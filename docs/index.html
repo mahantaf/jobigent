@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jobigent: a job search where every sentence has to be true</title>
+<meta name="description" content="Jobigent finds roles, judges them against a record of what you have done, tailors a résumé and drafts the form. Every generated sentence is checked against a fact ledger, and a person approves everything. In development.">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231c1b18'/%3E%3Cpath d='M9 17l5 5 9-12' fill='none' stroke='%23f4f1ea' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --paper: #f4f1ea;
+    --sheet: #fbf9f4;
+    --ink: #1c1b18;
+    --muted: #625e55;
+    --rule: #d8d2c4;
+    --strike: #b3261e;
+    --strike-bg: #f6dfdb;
+    --pass: #2a6337;
+    --pass-bg: #dfeadf;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #141412;
+      --sheet: #1b1b18;
+      --ink: #ece8dd;
+      --muted: #a39e91;
+      --rule: #33322c;
+      --strike: #ff9486;
+      --strike-bg: #3a1f1b;
+      --pass: #93d19f;
+      --pass-bg: #1d2f21;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 400 1.0625rem/1.6 var(--sans);
+  }
+  a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+  a:hover { text-decoration-thickness: 2px; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 2px; }
+  .skip {
+    position: absolute; left: 1rem; top: -4rem; background: var(--ink); color: var(--paper);
+    padding: 0.5rem 0.9rem; border-radius: 4px; text-decoration: none;
+  }
+  .skip:focus { top: 1rem; }
+  .vh {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap;
+  }
+  .wrap { max-width: 68rem; margin: 0 auto; padding: 0 1.5rem; }
+
+  header.top {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 1rem;
+    padding: 1.75rem 0 1.25rem; border-bottom: 1px solid var(--rule);
+  }
+  .mark { font: 600 1.35rem/1 var(--serif); letter-spacing: 0.01em; }
+  .state {
+    font: 500 0.75rem/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--muted); display: inline-flex; align-items: center; gap: 0.55rem;
+  }
+  .state::before {
+    content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%;
+    background: var(--strike);
+  }
+
+  .hero {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    gap: 3.5rem; align-items: start; padding: 4.5rem 0 4rem;
+  }
+  h1 {
+    font: 500 clamp(2.4rem, 5.2vw, 4rem)/1.05 var(--serif);
+    letter-spacing: -0.015em; margin: 0 0 1.5rem; text-wrap: balance;
+  }
+  h1 em { font-style: italic; }
+  .lede { font-size: 1.15rem; max-width: 34rem; margin: 0 0 2rem; color: var(--ink); }
+  .cta { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; }
+  .button {
+    display: inline-block; background: var(--ink); color: var(--paper);
+    font: 600 0.95rem/1 var(--sans); padding: 0.95rem 1.3rem; border-radius: 3px;
+    text-decoration: none; transition: transform 120ms ease;
+  }
+  .button:hover { transform: translateY(-1px); }
+  .soon { font: 500 0.8rem/1.4 var(--mono); color: var(--muted); }
+
+  /* The proof sheet: a drafted sentence held against its ledger. */
+  figure.proof {
+    margin: 0; background: var(--sheet); border: 1px solid var(--rule);
+    border-radius: 4px; box-shadow: 0 1px 0 var(--rule), 0 18px 40px -28px rgba(0, 0, 0, 0.45);
+  }
+  .proof .bar {
+    display: flex; justify-content: space-between; gap: 1rem;
+    padding: 0.7rem 1.1rem; border-bottom: 1px solid var(--rule);
+    font: 500 0.72rem/1.3 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted);
+  }
+  .proof .draft {
+    font: 400 1.3rem/1.75 var(--serif); padding: 1.4rem 1.25rem 1.1rem; margin: 0;
+  }
+  .proof mark { color: inherit; padding: 0.05em 0.25em; border-radius: 2px; }
+  .proof mark.no {
+    background: var(--strike-bg);
+    text-decoration: line-through; text-decoration-color: var(--strike); text-decoration-thickness: 2px;
+  }
+  .proof mark.ok { background: var(--pass-bg); }
+  .proof sup { font: 600 0.62em/1 var(--mono); margin-left: 0.15em; }
+  .proof .no + sup { color: var(--strike); }
+  .proof .ok + sup { color: var(--pass); }
+  .ledger {
+    margin: 0 1.25rem; padding: 0.9rem 1rem; border: 1px dashed var(--rule); border-radius: 3px;
+    font: 400 0.82rem/1.7 var(--mono); color: var(--muted); overflow-x: auto; white-space: pre;
+  }
+  .ledger b { color: var(--ink); font-weight: 600; }
+  .checks { list-style: none; margin: 0; padding: 1rem 1.25rem 0.4rem; font: 400 0.86rem/1.5 var(--mono); }
+  .checks li { display: grid; grid-template-columns: 1.4rem 1fr; gap: 0.3rem; padding: 0.28rem 0; }
+  .checks .n { font-weight: 600; }
+  .checks .fail .n, .checks .fail strong { color: var(--strike); }
+  .checks .okay .n, .checks .okay strong { color: var(--pass); }
+  .verdict {
+    display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem 1rem;
+    margin: 0.6rem 0 0; padding: 0.8rem 1.25rem; border-top: 1px solid var(--rule);
+    font: 600 0.78rem/1.3 var(--mono); letter-spacing: 0.04em;
+  }
+  .verdict span:last-child { color: var(--muted); font-weight: 500; }
+  figcaption { padding: 0 1.25rem 1rem; font-size: 0.8rem; color: var(--muted); }
+
+  section { padding: 3.5rem 0; border-top: 1px solid var(--rule); }
+  h2 {
+    font: 500 0.78rem/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--muted); margin: 0 0 2.25rem;
+  }
+  .ideas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.5rem 3.5rem; }
+  .ideas h3 { font: 500 1.6rem/1.2 var(--serif); margin: 0 0 0.6rem; }
+  .ideas p { margin: 0; color: var(--muted); max-width: 30rem; }
+
+  ol.path {
+    list-style: none; margin: 0; padding: 0; counter-reset: step;
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    border: 1px solid var(--rule); border-radius: 4px; background: var(--sheet);
+  }
+  ol.path li { counter-increment: step; padding: 1.2rem 1.1rem 1.3rem; border-left: 1px solid var(--rule); }
+  ol.path li:first-child { border-left: 0; }
+  ol.path li::before {
+    content: "0" counter(step); display: block;
+    font: 500 0.72rem/1 var(--mono); color: var(--muted); margin-bottom: 0.8rem;
+  }
+  ol.path strong { display: block; font: 500 1.2rem/1.2 var(--serif); margin-bottom: 0.35rem; }
+  ol.path span { font-size: 0.9rem; color: var(--muted); line-height: 1.45; display: block; }
+  ol.path li:last-child { background: var(--ink); color: var(--paper); border-radius: 0 3px 3px 0; }
+  ol.path li:last-child::before, ol.path li:last-child span { color: inherit; opacity: 0.75; }
+
+  .coming { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3.5rem; align-items: start; }
+  .coming p.big { font: 500 clamp(1.6rem, 3vw, 2.2rem)/1.2 var(--serif); margin: 0; text-wrap: balance; }
+  .coming ul { margin: 0 0 1.75rem; padding: 0; list-style: none; }
+  .coming li { padding: 0.7rem 0; border-bottom: 1px solid var(--rule); display: flex; justify-content: space-between; gap: 1rem; }
+  .coming li span:last-child { font: 500 0.75rem/1.9 var(--mono); color: var(--muted); white-space: nowrap; }
+
+  footer { border-top: 1px solid var(--rule); padding: 1.5rem 0 3rem; font-size: 0.85rem; color: var(--muted);
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 2rem; }
+
+  @media (max-width: 58rem) {
+    .hero, .coming { grid-template-columns: 1fr; gap: 2.5rem; }
+    .hero { padding: 3rem 0; }
+    .ideas { grid-template-columns: 1fr; }
+    ol.path { grid-template-columns: 1fr; }
+    ol.path li { border-left: 0; border-top: 1px solid var(--rule); }
+    ol.path li:first-child { border-top: 0; }
+    ol.path li:last-child { border-radius: 0 0 3px 3px; }
+  }
+  @media (max-width: 30rem) {
+    .proof .draft { font-size: 1.12rem; }
+    .ledger { font-size: 0.74rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { .button { transition: none; } .button:hover { transform: none; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="wrap">
+
+  <header class="top">
+    <span class="mark">Jobigent</span>
+    <span class="state">In development</span>
+  </header>
+
+  <main id="main">
+    <div class="hero">
+      <div>
+        <h1>A job search where every sentence has to be <em>true</em>.</h1>
+        <p class="lede">Jobigent finds roles, judges each one against a record of what you have done, tailors a résumé and drafts the application form. Each generated sentence is checked against that record. You approve everything before it is sent.</p>
+        <div class="cta">
+          <a class="button" href="https://github.com/mahantaf/jobigent">Read the design on GitHub</a>
+          <span class="soon">Code coming soon.</span>
+        </div>
+      </div>
+
+      <figure class="proof" aria-labelledby="proof-cap">
+        <div class="bar"><span>Draft bullet</span><span>Claims check</span></div>
+        <p class="draft">Cut checkout latency by <mark class="no">40%</mark><sup aria-hidden="true">1</sup><span class="vh"> (check 1, failed)</span> by moving session reads to <mark class="ok">Redis</mark><sup aria-hidden="true">2</sup><span class="vh"> (check 2, passed)</span> and <mark class="no">led</mark><sup aria-hidden="true">3</sup><span class="vh"> (check 3, failed)</span> the rollout.</p>
+        <div class="ledger" role="group" aria-label="Ledger entry for the project"><b>project</b>  checkout-cache
+<b>role</b>     built the cache layer
+<b>facts</b>    p95 checkout latency fell 38%
+<b>tech</b>     Redis, Go</div>
+        <ul class="checks">
+          <li class="fail"><span class="n">1</span><span><strong>Rejected.</strong> 40% is not in the facts. The ledger says 38%.</span></li>
+          <li class="okay"><span class="n">2</span><span><strong>Passed.</strong> Redis is on the project's list.</span></li>
+          <li class="fail"><span class="n">3</span><span><strong>Rejected.</strong> "Led" claims more than the role, which says "built".</span></li>
+        </ul>
+        <p class="verdict"><span>Sent back for revision</span><span>pass 1 of 3</span></p>
+        <figcaption id="proof-cap">An illustration with invented data. The check itself is code, not a model.</figcaption>
+      </figure>
+    </div>
+
+    <section aria-labelledby="ideas-h">
+      <h2 id="ideas-h">What makes it different</h2>
+      <div class="ideas">
+        <div>
+          <h3>Facts are immutable.</h3>
+          <p>A hand-kept ledger holds your projects, numbers, technologies and roles. The writer may reword. It may not add a number, name a tool you did not use, or promote "built" to "led".</p>
+        </div>
+        <div>
+          <h3>Models extract. Code scores.</h3>
+          <p>A model asked to rate a posting says 7 for nearly all of them. So no model returns a score. Models list requirements and cite evidence, a second model checks each citation blind, and Python does the arithmetic.</p>
+        </div>
+        <div>
+          <h3>Cheapest check first.</h3>
+          <p>Rules in code settle the clear cases with no model call. A small decision model answers the yes-or-no questions. The larger models only read what is left.</p>
+        </div>
+        <div>
+          <h3>Nothing is guessed.</h3>
+          <p>A form field the profile cannot answer is not filled with something plausible. The application parks and asks you. Every model call is logged, and every loop has a hard cap.</p>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="path-h">
+      <h2 id="path-h">How a role moves through it</h2>
+      <ol class="path">
+        <li><strong>Find</strong><span>Read company job boards every night and store what changed.</span></li>
+        <li><strong>Judge</strong><span>Match each requirement to evidence and compute a score.</span></li>
+        <li><strong>Tailor</strong><span>Build a résumé from the ledger and verify it in four layers.</span></li>
+        <li><strong>Draft</strong><span>Read the form and prepare each answer from your profile.</span></li>
+        <li><strong>You approve</strong><span>Read it, edit it, and click Submit yourself.</span></li>
+      </ol>
+    </section>
+
+    <section aria-labelledby="soon-h">
+      <h2 id="soon-h">Coming soon</h2>
+      <div class="coming">
+        <p class="big">It runs today for one person. It is not packaged for anyone else yet.</p>
+        <div>
+          <ul>
+            <li><span>Design overview and architecture</span><span>public now</span></li>
+            <li><span>Source code with example data</span><span>coming</span></li>
+            <li><span>Setup guide, tested on a clean machine</span><span>coming</span></li>
+          </ul>
+          <a class="button" href="https://github.com/mahantaf/jobigent">Watch the repository</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>Jobigent. Apache License 2.0.</span>
+    <span>This page loads nothing from other sites and collects nothing.</span>
+  </footer>
+</div>
+</body>
+</html>
