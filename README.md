@@ -14,92 +14,15 @@ Jobigent is built around those two failures. Models extract and draft. Code scor
 
 ## How it works
 
-```mermaid
-flowchart TD
-    A[Company list] --> B[Discovery<br/>find each company's job board]
-    B --> C[Poller<br/>nightly diff through board readers]
-    C --> D[(SQLite<br/>every posting stored first)]
-    D --> E[Gate 1<br/>rules in code, then a small decision model]
-    E -->|passes| F[Triage<br/>a model extracts requirements and cites evidence]
-    F --> G[Evidence check<br/>a second model rules on each citation, blind]
-    G --> H[Score computed in code]
-    H --> I[Queue for human review]
-    I --> J[Tailor<br/>build a résumé from the fact ledger]
-    J --> K[Verification layers<br/>claims, tells, clarity, entailment]
-    K -->|fails| J
-    K -->|passes| R[Typed review<br/>a different model reads the page]
-    R --> M[Form reader and answer drafts]
-    M --> N{Human approves}
-    N -->|yes| O[Human submits]
-    N -->|no| I
-    FL[(Fact ledger)] -.-> F
-    FL -.-> J
-    FL -.-> K
-    FL -.-> M
-```
+![How Jobigent works: sixteen numbered steps from a job board to an application you approve](docs/how-it-works.svg)
 
-### 1. Discovery and polling
-
-A company starts as a name. Discovery turns the name into a job board by probing known hiring platforms and reading the company's careers page. The poller then reads every board each night and stores what changed.
-
-Boards are read through adapters. There are 18 today: 10 for hiring platforms (Greenhouse, Lever, Ashby, Workday, Eightfold, Phenom, Oracle Recruiting Cloud, SAP SuccessFactors, Radancy TalentBrew and Y Combinator company pages) and 8 for single-company career sites. Every adapter returns the same five-field posting shape. Platform-specific JSON never leaves the adapter.
-
-An empty result is treated as a state to explain. A wrong board slug returns valid JSON with an empty list and looks exactly like "no openings". A board that returns nothing three nights in a row raises an alarm that stays until someone fixes it.
-
-### 2. Triage
-
-Every posting is written to the database before anything judges it. A rejected posting that was never stored would look new again tomorrow and cost another model call, every night.
-
-Triage then runs cheapest first:
-
-1. **Rules in code.** Phrases the user has marked as disqualifying, location, contract and short-term titles, seniority outside the target, and fields outside the target. A match is a skip with no model call.
-2. **A small decision model.** It answers typed yes-or-no and pick-one questions with a probability for each option. It rejects a posting only when it is nearly certain. A failed call decides nothing.
-3. **A screening model.** It splits the posting into requirements and, for each one, cites facts from the candidate's ledger that meet it.
-4. **A checking model.** A different model rules on whether each cited fact supports its claim. It sees the posting, the ledger and the citations. It never sees the screening model's reasoning, verdict or score.
-5. **A score, computed in code** from those rulings. The check can only lower it.
-
-Everything short of a hard rule is a flag on the row, not a rejection. The user sees the flags and decides.
-
-### 3. The fact ledger
-
-The ledger is a hand-maintained YAML file of the candidate's career facts, grouped by project. Each project lists what the person's role was, the facts with their numbers, the technologies that may be named, phrases that must never be used, and which facts are held back for interviews.
-
-Every generated sentence must be entailed by the facts of one project. A sentence may not:
-
-- state a number that is not in that project's facts,
-- name a technology outside that project's list,
-- use a phrase the project bans,
-- claim a larger role than the record gives. "Led", "owned" and "architected" are three different claims.
-
-### 4. Tailoring, with layered verification
-
-The tailor builds a two-page résumé for one posting from a bank of approved bullets, a set of base layouts and the ledger. The loop is generate, verify, revise, capped at 3 passes. Four layers check each page:
-
-| Layer | Kind | What it catches |
+| Steps | Where | What happens |
 |---|---|---|
-| 1. Claims | code | numbers, technology names, durations and banned phrases the cited facts do not back |
-| 2. Tells | code | the vocabulary and punctuation that mark text as machine-written |
-| 3. Clarity | code, then a model | one achievement per bullet, limits on length, named technologies and numbers; a reader model restates the page and a judge compares the restatement to the facts |
-| 4. Entailment | model | "list every assertion not entailed by these facts", asked of a model that never sees the writer's reasoning |
+| 1 to 3 | Top row | 18 board readers poll each night. Every posting is stored before anything judges it, then queued. |
+| 4 to 9 | Triage floor | Rules in code and a small decision model drop the clear cases. A screening model cites a ledger fact for each requirement, a second model checks each citation blind, and code computes the score. You pick the roles. |
+| 10 to 16 | Tailoring floor | The tailor builds a résumé from the fact ledger. Code checks and an entailment judge send it back for at most 3 passes. A different model reviews the compiled page, form answers come from your profile and are never guessed, and you approve and submit. |
 
-The layers written in code run first. The paid ones run only on a page that is already clean. The PDF is compiled with Tectonic and checked again as a PDF: page count, links, text.
-
-A separate review then reads the compiled page beside the posting, as a recruiter would, and proposes fixes that name bullets from the bank. Its score is computed in code. The reviewer is a different model from the writer, because model judges tend to favor their own output.
-
-### 5. Application forms
-
-The form reader reads an application form and maps each field to a line of the user's profile. The order of resolution is strict:
-
-1. the static profile,
-2. a bank of answers the user has already approved,
-3. the tailor, for free-text questions only, writing from the ledger under the same checks,
-4. park the application and ask.
-
-A field the profile cannot resolve is never guessed. The application parks with a screenshot and waits. A parked application costs a few minutes of attention. A guessed answer to a legal question can cost much more.
-
-### 6. A human approves everything
-
-The console shows each posting's requirements, the evidence cited for each, the score breakdown, the tailored page, the review and the drafted answers. The user edits, approves and submits. A browser extension fills the form in the user's own browser, and the user clicks Submit.
+The fact ledger is a hand-kept file of the candidate's career facts. No generated sentence may state a number, a technology or a role the ledger does not hold. [ARCHITECTURE.md](ARCHITECTURE.md) has the detail.
 
 ## Design principles
 

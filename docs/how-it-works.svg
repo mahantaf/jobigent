@@ -1,0 +1,253 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 880" width="1600" height="880" role="img" aria-labelledby="t d" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" xmlns:c2pa="http://c2pa.org/manifest">
+<title id="t">How Jobigent works</title>
+<desc id="d">Sixteen numbered steps. Top row: job boards are polled each night, every posting is stored in SQLite, a job queue feeds rules in code. Triage floor, right to left: a small decision model, a screening model, a blind checking model, a score computed in code, the console, and you picking the roles. Tailoring floor, left to right: the tailor, code checks, an entailment judge, the page, a reviewer, form answers, and you approving and submitting. A fact ledger and a cost guard stand behind every step.</desc>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 10,5 0,9.2 Z" fill="#8c959f"/></marker></defs>
+<rect x="0" y="0" width="1600" height="880" fill="#ffffff"/>
+<text x="40" y="42" font-size="20" font-weight="700" letter-spacing="3" fill="#59636e">HOW IT WORKS</text>
+<text x="1560" y="42" text-anchor="end" font-size="19" fill="#59636e">one posting, from a job board to an application you approve</text>
+<circle cx="150" cy="112" r="34.0" fill="#ffffff" stroke="#57606a" stroke-width="2.6"/>
+<path d="M136.0,122.0 a8.0,8.0 0 0 1 1.0,-16.0 a11.0,11.0 0 0 1 21.0,-2.0 a9.0,9.0 0 0 1 5.0,18.0 z" fill="none" stroke="#57606a" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="177" cy="85" r="11" fill="#ffffff" stroke="#1f2328" stroke-width="2"/>
+<path d="M177,79 V85 H181" fill="none" stroke="#1f2328" stroke-width="2" stroke-linecap="round"/>
+<text x="150" y="180" text-anchor="middle" font-size="21" font-weight="700" fill="#1f2328">Job boards</text>
+<text x="150" y="205" text-anchor="middle" font-size="19" fill="#59636e">18 readers, nightly</text>
+<path d="M364.0,90.0 V134.0 A36.0,10.0 0 0 0 436.0,134.0 V90.0" fill="#eef6ff" stroke="#0969da" stroke-width="2.6"/>
+<ellipse cx="400" cy="90.0" rx="36.0" ry="10.0" fill="#ffffff" stroke="#0969da" stroke-width="2.6"/>
+<path d="M364.0,112.0 A36.0,10.0 0 0 0 436.0,112.0" fill="none" stroke="#0969da" stroke-width="1.6"/>
+<text x="400" y="180" text-anchor="middle" font-size="21" font-weight="700" fill="#1f2328">SQLite</text>
+<text x="400" y="205" text-anchor="middle" font-size="19" fill="#59636e">stored before judged</text>
+<rect x="570.0" y="91.0" width="220" height="42" rx="21.0" fill="#eef6ff" stroke="#0969da" stroke-width="2.6"/>
+<rect x="607.0" y="105.0" width="22.0" height="14.0" rx="2" fill="#ffffff" stroke="#0969da" stroke-width="1.8"/>
+<path d="M607.0,105.0 618,113.0 629.0,105.0" fill="none" stroke="#0969da" stroke-width="1.8"/>
+<rect x="669.0" y="105.0" width="22.0" height="14.0" rx="2" fill="#ffffff" stroke="#0969da" stroke-width="1.8"/>
+<path d="M669.0,105.0 680,113.0 691.0,105.0" fill="none" stroke="#0969da" stroke-width="1.8"/>
+<rect x="731.0" y="105.0" width="22.0" height="14.0" rx="2" fill="#ffffff" stroke="#0969da" stroke-width="1.8"/>
+<path d="M731.0,105.0 742,113.0 753.0,105.0" fill="none" stroke="#0969da" stroke-width="1.8"/>
+<text x="680" y="180" text-anchor="middle" font-size="21" font-weight="700" fill="#1f2328">Job queue</text>
+<text x="680" y="205" text-anchor="middle" font-size="19" fill="#59636e">a table, three lanes</text>
+<polygon points="912.0,76.0 1008.0,76.0 974.0,116.0 974.0,152.0 946.0,152.0 946.0,116.0" fill="#fff3ea" stroke="#bc4c00" stroke-width="2.6" stroke-linejoin="round"/>
+<line x1="930" y1="92" x2="990" y2="92" stroke="#bc4c00" stroke-width="2" stroke-dasharray="3 5"/>
+<line x1="942" y1="106" x2="978" y2="106" stroke="#bc4c00" stroke-width="2" stroke-dasharray="3 5"/>
+<text x="1014" y="106" text-anchor="start" font-size="21" font-weight="700" fill="#1f2328">Rules in code</text>
+<text x="1014" y="131" text-anchor="start" font-size="19" fill="#59636e">no model call</text>
+<rect x="1252" y="70" width="52" height="68" rx="2" fill="#ffffff" stroke="#1f2328" stroke-width="1.8"/>
+<rect x="1248" y="74" width="52" height="68" rx="2" fill="#ffffff" stroke="#1f2328" stroke-width="1.8"/>
+<path d="M1244.0,78.0 H1281.0 l15.0,15.0 V146.0 H1244.0 Z" fill="#ffffff" stroke="#1f2328" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M1281.0,78.0 V93.0 H1296.0" fill="none" stroke="#1f2328" stroke-width="2.0" stroke-linejoin="round"/>
+<line x1="1253.0" y1="102.0" x2="1287.0" y2="102.0" stroke="#1f2328" stroke-width="1.6" opacity="0.55"/>
+<line x1="1253.0" y1="112.0" x2="1287.0" y2="112.0" stroke="#1f2328" stroke-width="1.6" opacity="0.55"/>
+<line x1="1253.0" y1="122.0" x2="1287.0" y2="122.0" stroke="#1f2328" stroke-width="1.6" opacity="0.55"/>
+<line x1="1253.0" y1="132.0" x2="1287.0" y2="132.0" stroke="#1f2328" stroke-width="1.6" opacity="0.55"/>
+<text x="1270" y="180" text-anchor="middle" font-size="21" font-weight="700" fill="#1f2328">Fact ledger</text>
+<text x="1270" y="205" text-anchor="middle" font-size="19" fill="#59636e">your career facts</text>
+<path d="M1441,132 A34,34 0 0 1 1499,92" fill="none" stroke="#1f2328" stroke-width="2.8" stroke-linecap="round"/>
+<path d="M1499,92 A34,34 0 0 1 1509,132" fill="none" stroke="#cf222e" stroke-width="2.8" stroke-linecap="round"/>
+<line x1="1475" y1="130" x2="1459" y2="108" stroke="#1f2328" stroke-width="2.8" stroke-linecap="round"/>
+<circle cx="1475" cy="130" r="4.5" fill="#1f2328"/>
+<text x="1475" y="180" text-anchor="middle" font-size="21" font-weight="700" fill="#1f2328">Cost guard</text>
+<text x="1475" y="205" text-anchor="middle" font-size="19" fill="#59636e">a cap per loop</text>
+<line x1="186" y1="112" x2="362" y2="112" stroke="#8c959f" stroke-width="2.2" marker-end="url(#ah)"/>
+<circle cx="274.0" cy="112.0" r="15" fill="#ffffff" stroke="#57606a" stroke-width="1.6"/>
+<text x="274.0" y="117.5" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2328">1</text>
+<line x1="438" y1="112" x2="568" y2="112" stroke="#8c959f" stroke-width="2.2" marker-end="url(#ah)"/>
+<circle cx="503.0" cy="112.0" r="15" fill="#ffffff" stroke="#57606a" stroke-width="1.6"/>
+<text x="503.0" y="117.5" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2328">2</text>
+<line x1="792" y1="112" x2="908" y2="112" stroke="#8c959f" stroke-width="2.2" marker-end="url(#ah)"/>
+<circle cx="850.0" cy="112.0" r="15" fill="#ffffff" stroke="#57606a" stroke-width="1.6"/>
+<text x="850.0" y="117.5" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2328">3</text>
+<path d="M960,154 V222 a14,14 0 0 0 14,14 H1426 a14,14 0 0 1 14,14 V311" fill="none" stroke="#8c959f" stroke-width="2.2" marker-end="url(#ah)"/>
+<circle cx="1200" cy="236" r="15" fill="#ffffff" stroke="#57606a" stroke-width="1.6"/>
+<text x="1200" y="241.5" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2328">4</text>
+<rect x="24" y="262" width="1552" height="208" rx="14" fill="none" stroke="#afb8c1" stroke-width="1.8" stroke-dasharray="8 7"/>
+<rect x="262" y="250" width="199.2" height="24" fill="#ffffff"/>
+<text x="274" y="269" font-size="19" font-weight="700" letter-spacing="2" fill="#59636e">TRIAGE FLOOR</text>
+<rect x="24" y="522" width="1552" height="228" rx="14" fill="none" stroke="#afb8c1" stroke-width="1.8" stroke-dasharray="8 7"/>
+<rect x="262" y="510" width="243.0" height="24" fill="#ffffff"/>
+<text x="274" y="529" font-size="19" font-weight="700" letter-spacing="2" fill="#59636e">TAILORING FLOOR</text>
+<text x="1440" y="420" text-anchor="middle" font-size="21" font-weight="700" fill="#1f2328">Decision model</text>
+<text x="1440" y="445" text-anchor="middle" font-size="19" fill="#59636e">small, yes or no</text>
+<text x="1190" y="420" text-anchor="middle" font-size="21" font-weight="700" fill="#1f2328">Screening model</text>
+<text x="1190" y="445" text-anchor="middle" font-size="19" fill="#59636e">Claude Sonnet</text>
+<text x="940" y="420" text-anchor="middle" font-size="21" font-weight="700" fill="#1f2328">Checking model</text>
+<text x="940" y="445" text-anchor="middle" font-size="19" fill="#59636e">Claude Opus, blind</text>
+<text x="690" y="420" text-anchor="middle" font-size="21" font-weight="700" fill="#1f2328">Score in code</text>
+<text x="690" y="445" text-anchor="middle" font-size="19" fill="#59636e">never by a model</text>
+<text x="440" y="420" text-anchor="middle" font-size="21" font-weight="700" fill="#1f2328">Console</text>
+<text x="440" y="445" text-anchor="middle" font-size="19" fill="#59636e">evidence and score</text>
+<text x="190" y="420" text-anchor="middle" font-size="21" font-weight="700" fill="#1f2328">You</text>
+<text x="190" y="445" text-anchor="middle" font-size="19" fill="#59636e">pick the roles</text>
+<polygon points="1400.0,350 1420.0,315.0 1460.0,315.0 1480.0,350 1460.0,385.0 1420.0,385.0" fill="#f6f1ff" stroke="#6f42c1" stroke-width="2.6" stroke-linejoin="round"/>
+<polygon points="1440,335.0 1426.0,360.0 1454.0,360.0" fill="none" stroke="#6f42c1" stroke-width="2.0"/>
+<circle cx="1440" cy="335.0" r="4.0" fill="#6f42c1"/>
+<circle cx="1426.0" cy="360.0" r="4.0" fill="#6f42c1"/>
+<circle cx="1454.0" cy="360.0" r="4.0" fill="#6f42c1"/>
+<polygon points="1150.0,350 1170.0,315.0 1210.0,315.0 1230.0,350 1210.0,385.0 1170.0,385.0" fill="#f6f1ff" stroke="#6f42c1" stroke-width="2.6" stroke-linejoin="round"/>
+<polygon points="1190,335.0 1176.0,360.0 1204.0,360.0" fill="none" stroke="#6f42c1" stroke-width="2.0"/>
+<circle cx="1190" cy="335.0" r="4.0" fill="#6f42c1"/>
+<circle cx="1176.0" cy="360.0" r="4.0" fill="#6f42c1"/>
+<circle cx="1204.0" cy="360.0" r="4.0" fill="#6f42c1"/>
+<polygon points="900.0,350 920.0,315.0 960.0,315.0 980.0,350 960.0,385.0 920.0,385.0" fill="#f6f1ff" stroke="#6f42c1" stroke-width="2.6" stroke-linejoin="round"/>
+<polygon points="940,335.0 926.0,360.0 954.0,360.0" fill="none" stroke="#6f42c1" stroke-width="2.0"/>
+<circle cx="940" cy="335.0" r="4.0" fill="#6f42c1"/>
+<circle cx="926.0" cy="360.0" r="4.0" fill="#6f42c1"/>
+<circle cx="954.0" cy="360.0" r="4.0" fill="#6f42c1"/>
+<circle cx="968" cy="316" r="15" fill="#ffffff" stroke="#1f2328" stroke-width="1.8"/>
+<path d="M958,316 Q968,307 978,316 Q968,325 958,316 Z" fill="none" stroke="#1f2328" stroke-width="1.7"/>
+<circle cx="968" cy="316" r="2.6" fill="#1f2328"/>
+<line x1="959" y1="325" x2="977" y2="307" stroke="#1f2328" stroke-width="2"/>
+<rect x="661" y="314" width="58" height="72" rx="6" fill="#fff8e6" stroke="#9a6700" stroke-width="2.6"/>
+<rect x="669" y="322" width="42" height="15" rx="2" fill="#9a6700" opacity="0.45"/>
+<circle cx="676" cy="349" r="3" fill="#9a6700"/>
+<circle cx="690" cy="349" r="3" fill="#9a6700"/>
+<circle cx="704" cy="349" r="3" fill="#9a6700"/>
+<circle cx="676" cy="361" r="3" fill="#9a6700"/>
+<circle cx="690" cy="361" r="3" fill="#9a6700"/>
+<circle cx="704" cy="361" r="3" fill="#9a6700"/>
+<circle cx="676" cy="373" r="3" fill="#9a6700"/>
+<circle cx="690" cy="373" r="3" fill="#9a6700"/>
+<circle cx="704" cy="373" r="3" fill="#9a6700"/>
+<rect x="396" y="314" width="88" height="58" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="2.6"/>
+<line x1="408" y1="328" x2="454" y2="328" stroke="#8c959f" stroke-width="3" stroke-linecap="round"/>
+<line x1="408" y1="341" x2="468" y2="341" stroke="#8c959f" stroke-width="3" stroke-linecap="round"/>
+<line x1="408" y1="354" x2="442" y2="354" stroke="#8c959f" stroke-width="3" stroke-linecap="round"/>
+<path d="M440,372 V386 M420,386 H460" stroke="#1f2328" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+<circle cx="190" cy="333.0" r="13.0" fill="#ffffff" stroke="#1f2328" stroke-width="2.6"/>
+<path d="M163.0,382.0 v-4.0 a27.0,24.0 0 0 1 54.0,0 v4.0 z" fill="#ffffff" stroke="#1f2328" stroke-width="2.6" stroke-linejoin="round"/>
+<line x1="1394" y1="350" x2="1236" y2="350" stroke="#8c959f" stroke-width="2.2" marker-end="url(#ah)"/>
+<circle cx="1315.0" cy="350.0" r="15" fill="#ffffff" stroke="#57606a" stroke-width="1.6"/>
+<text x="1315.0" y="355.5" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2328">5</text>
+<line x1="1144" y1="350" x2="986" y2="350" stroke="#8c959f" stroke-width="2.2" marker-end="url(#ah)"/>
+<circle cx="1065.0" cy="350.0" r="15" fill="#ffffff" stroke="#57606a" stroke-width="1.6"/>
+<text x="1065.0" y="355.5" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2328">6</text>
+<line x1="894" y1="350" x2="726" y2="350" stroke="#8c959f" stroke-width="2.2" marker-end="url(#ah)"/>
+<circle cx="810.0" cy="350.0" r="15" fill="#ffffff" stroke="#57606a" stroke-width="1.6"/>
+<text x="810.0" y="355.5" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2328">7</text>
+<line x1="654" y1="350" x2="490" y2="350" stroke="#8c959f" stroke-width="2.2" marker-end="url(#ah)"/>
+<circle cx="572.0" cy="350.0" r="15" fill="#ffffff" stroke="#57606a" stroke-width="1.6"/>
+<text x="572.0" y="355.5" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2328">8</text>
+<line x1="390" y1="350" x2="224" y2="350" stroke="#8c959f" stroke-width="2.2" marker-end="url(#ah)"/>
+<circle cx="307.0" cy="350.0" r="15" fill="#ffffff" stroke="#57606a" stroke-width="1.6"/>
+<text x="307.0" y="355.5" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2328">9</text>
+<line x1="190" y1="456" x2="190" y2="592" stroke="#8c959f" stroke-width="2.2" marker-end="url(#ah)"/>
+<circle cx="190" cy="496" r="15" fill="#ffffff" stroke="#57606a" stroke-width="1.6"/>
+<text x="190" y="501.5" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2328">10</text>
+<text x="190" y="700" text-anchor="middle" font-size="21" font-weight="700" fill="#1f2328">Tailor</text>
+<text x="190" y="725" text-anchor="middle" font-size="19" fill="#59636e">Claude Opus</text>
+<text x="405" y="700" text-anchor="middle" font-size="21" font-weight="700" fill="#1f2328">Code checks</text>
+<text x="405" y="725" text-anchor="middle" font-size="19" fill="#59636e">claims and clarity</text>
+<text x="620" y="700" text-anchor="middle" font-size="21" font-weight="700" fill="#1f2328">Entailment judge</text>
+<text x="620" y="725" text-anchor="middle" font-size="19" fill="#59636e">Claude Sonnet</text>
+<text x="835" y="700" text-anchor="middle" font-size="21" font-weight="700" fill="#1f2328">The page</text>
+<text x="835" y="725" text-anchor="middle" font-size="19" fill="#59636e">a résumé PDF</text>
+<text x="1050" y="700" text-anchor="middle" font-size="21" font-weight="700" fill="#1f2328">Reviewer</text>
+<text x="1050" y="725" text-anchor="middle" font-size="19" fill="#59636e">a different model</text>
+<text x="1265" y="700" text-anchor="middle" font-size="21" font-weight="700" fill="#1f2328">Form answers</text>
+<text x="1265" y="725" text-anchor="middle" font-size="19" fill="#59636e">never guessed</text>
+<text x="1464" y="700" text-anchor="middle" font-size="21" font-weight="700" fill="#1f2328">You</text>
+<text x="1464" y="725" text-anchor="middle" font-size="19" fill="#59636e">approve, submit</text>
+<path d="M620,594 V574 a14,14 0 0 0 -14,-14 H238 a14,14 0 0 0 -14,14 V614" fill="none" stroke="#6f42c1" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#ahp)"/>
+<defs><marker id="ahp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0.8 10,5 0,9.2 Z" fill="#6f42c1"/></marker></defs>
+<rect x="262" y="548" width="320" height="24" fill="#ffffff"/>
+<text x="422" y="566" text-anchor="middle" font-size="18" fill="#6f42c1">fails: revise, 3 passes max</text>
+<polygon points="150.0,630 170.0,595.0 210.0,595.0 230.0,630 210.0,665.0 170.0,665.0" fill="#f6f1ff" stroke="#6f42c1" stroke-width="2.6" stroke-linejoin="round"/>
+<polygon points="190,615.0 176.0,640.0 204.0,640.0" fill="none" stroke="#6f42c1" stroke-width="2.0"/>
+<circle cx="190" cy="615.0" r="4.0" fill="#6f42c1"/>
+<circle cx="176.0" cy="640.0" r="4.0" fill="#6f42c1"/>
+<circle cx="204.0" cy="640.0" r="4.0" fill="#6f42c1"/>
+<rect x="320.0" y="591.0" width="170" height="78" rx="8.0" fill="#fff8e6" stroke="#9a6700" stroke-width="2.4"/>
+<line x1="320.0" y1="615.0" x2="490.0" y2="615.0" stroke="#9a6700" stroke-width="1.6"/>
+<circle cx="334.0" cy="603.0" r="3.0" fill="#9a6700"/>
+<circle cx="345.0" cy="603.0" r="3.0" fill="#9a6700"/>
+<circle cx="356.0" cy="603.0" r="3.0" fill="#9a6700"/>
+<text x="334.0" y="649.0" font-size="19" font-weight="700" fill="#9a6700">&gt;</text>
+<text x="354.0" y="649.0" font-size="19" fill="#1f2328">3 layers</text>
+<polygon points="580.0,630 600.0,595.0 640.0,595.0 660.0,630 640.0,665.0 600.0,665.0" fill="#f6f1ff" stroke="#6f42c1" stroke-width="2.6" stroke-linejoin="round"/>
+<polygon points="620,615.0 606.0,640.0 634.0,640.0" fill="none" stroke="#6f42c1" stroke-width="2.0"/>
+<circle cx="620" cy="615.0" r="4.0" fill="#6f42c1"/>
+<circle cx="606.0" cy="640.0" r="4.0" fill="#6f42c1"/>
+<circle cx="634.0" cy="640.0" r="4.0" fill="#6f42c1"/>
+<circle cx="648" cy="596" r="15" fill="#ffffff" stroke="#1f2328" stroke-width="1.8"/>
+<path d="M648,587 V604 M643,604 H653 M640,590 H656" fill="none" stroke="#1f2328" stroke-width="1.7" stroke-linecap="round"/>
+<path d="M636,597 a4,4 0 0 0 8,0 z M636,597 640,590 644,597" fill="none" stroke="#1f2328" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="M652,597 a4,4 0 0 0 8,0 z M652,597 656,590 660,597" fill="none" stroke="#1f2328" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="M809.0,596.0 H846.0 l15.0,15.0 V664.0 H809.0 Z" fill="#f6f1ff" stroke="#6f42c1" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M846.0,596.0 V611.0 H861.0" fill="none" stroke="#6f42c1" stroke-width="2.0" stroke-linejoin="round"/>
+<line x1="818.0" y1="620.0" x2="852.0" y2="620.0" stroke="#6f42c1" stroke-width="1.6" opacity="0.55"/>
+<line x1="818.0" y1="630.0" x2="852.0" y2="630.0" stroke="#6f42c1" stroke-width="1.6" opacity="0.55"/>
+<line x1="818.0" y1="640.0" x2="852.0" y2="640.0" stroke="#6f42c1" stroke-width="1.6" opacity="0.55"/>
+<line x1="818.0" y1="650.0" x2="852.0" y2="650.0" stroke="#6f42c1" stroke-width="1.6" opacity="0.55"/>
+<rect x="837" y="646" width="38" height="20" rx="4" fill="#6f42c1"/>
+<text x="856" y="661" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">PDF</text>
+<polygon points="1010.0,630 1030.0,595.0 1070.0,595.0 1090.0,630 1070.0,665.0 1030.0,665.0" fill="#f6f1ff" stroke="#6f42c1" stroke-width="2.6" stroke-linejoin="round"/>
+<polygon points="1050,615.0 1036.0,640.0 1064.0,640.0" fill="none" stroke="#6f42c1" stroke-width="2.0"/>
+<circle cx="1050" cy="615.0" r="4.0" fill="#6f42c1"/>
+<circle cx="1036.0" cy="640.0" r="4.0" fill="#6f42c1"/>
+<circle cx="1064.0" cy="640.0" r="4.0" fill="#6f42c1"/>
+<path d="M1239.0,596.0 H1276.0 l15.0,15.0 V664.0 H1239.0 Z" fill="#ffffff" stroke="#1f2328" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M1276.0,596.0 V611.0 H1291.0" fill="none" stroke="#1f2328" stroke-width="2.0" stroke-linejoin="round"/>
+<rect x="1248" y="616" width="34" height="9" rx="2" fill="#ffffff" stroke="#1f2328" stroke-width="1.5"/>
+<rect x="1248" y="631" width="34" height="9" rx="2" fill="#ffffff" stroke="#1f2328" stroke-width="1.5"/>
+<rect x="1248" y="646" width="34" height="9" rx="2" fill="#ffffff" stroke="#1f2328" stroke-width="1.5"/>
+<circle cx="1464" cy="613.0" r="13.0" fill="#ffffff" stroke="#1f2328" stroke-width="2.6"/>
+<path d="M1437.0,662.0 v-4.0 a27.0,24.0 0 0 1 54.0,0 v4.0 z" fill="#ffffff" stroke="#1f2328" stroke-width="2.6" stroke-linejoin="round"/>
+<line x1="236" y1="630" x2="314" y2="630" stroke="#8c959f" stroke-width="2.2" marker-end="url(#ah)"/>
+<circle cx="275.0" cy="630.0" r="15" fill="#ffffff" stroke="#57606a" stroke-width="1.6"/>
+<text x="275.0" y="635.5" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2328">11</text>
+<line x1="496" y1="630" x2="574" y2="630" stroke="#8c959f" stroke-width="2.2" marker-end="url(#ah)"/>
+<circle cx="535.0" cy="630.0" r="15" fill="#ffffff" stroke="#57606a" stroke-width="1.6"/>
+<text x="535.0" y="635.5" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2328">12</text>
+<line x1="666" y1="630" x2="801" y2="630" stroke="#8c959f" stroke-width="2.2" marker-end="url(#ah)"/>
+<circle cx="733.5" cy="630.0" r="15" fill="#ffffff" stroke="#57606a" stroke-width="1.6"/>
+<text x="733.5" y="635.5" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2328">13</text>
+<line x1="869" y1="630" x2="1004" y2="630" stroke="#8c959f" stroke-width="2.2" marker-end="url(#ah)"/>
+<circle cx="936.5" cy="630.0" r="15" fill="#ffffff" stroke="#57606a" stroke-width="1.6"/>
+<text x="936.5" y="635.5" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2328">14</text>
+<line x1="1096" y1="630" x2="1231" y2="630" stroke="#8c959f" stroke-width="2.2" marker-end="url(#ah)"/>
+<circle cx="1163.5" cy="630.0" r="15" fill="#ffffff" stroke="#57606a" stroke-width="1.6"/>
+<text x="1163.5" y="635.5" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2328">15</text>
+<line x1="1299" y1="630" x2="1430" y2="630" stroke="#8c959f" stroke-width="2.2" marker-end="url(#ah)"/>
+<circle cx="1364.5" cy="630.0" r="15" fill="#ffffff" stroke="#57606a" stroke-width="1.6"/>
+<text x="1364.5" y="635.5" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2328">16</text>
+<polygon points="45.2,796 53.6,781.3 70.4,781.3 78.8,796 70.4,810.7 53.6,810.7" fill="#f6f1ff" stroke="#6f42c1" stroke-width="1.1" stroke-linejoin="round"/>
+<polygon points="62,789.7 56.12,800.2 67.88,800.2" fill="none" stroke="#6f42c1" stroke-width="0.8"/>
+<circle cx="62" cy="789.7" r="1.7" fill="#6f42c1"/>
+<circle cx="56.12" cy="800.2" r="1.7" fill="#6f42c1"/>
+<circle cx="67.88" cy="800.2" r="1.7" fill="#6f42c1"/>
+<text x="88" y="802" text-anchor="start" font-size="19" fill="#59636e">model call</text>
+<rect x="238.5" y="783.0" width="36" height="26" rx="4.0" fill="#fff8e6" stroke="#9a6700" stroke-width="1.2"/>
+<line x1="238.5" y1="795.0" x2="274.5" y2="795.0" stroke="#9a6700" stroke-width="0.8"/>
+<circle cx="245.5" cy="789.0" r="1.5" fill="#9a6700"/>
+<circle cx="251.0" cy="789.0" r="1.5" fill="#9a6700"/>
+<circle cx="256.5" cy="789.0" r="1.5" fill="#9a6700"/>
+<text x="282.5" y="802" text-anchor="start" font-size="19" fill="#59636e">code that runs</text>
+<path d="M479.29999999999995,791.5 V800.5 A13.5,9.0 0 0 0 506.29999999999995,800.5 V791.5" fill="#eef6ff" stroke="#0969da" stroke-width="2.3"/>
+<ellipse cx="492.79999999999995" cy="791.5" rx="13.5" ry="9.0" fill="#ffffff" stroke="#0969da" stroke-width="2.3"/>
+<path d="M479.29999999999995,796.0 A13.5,9.0 0 0 0 506.29999999999995,796.0" fill="none" stroke="#0969da" stroke-width="1.4"/>
+<text x="518.8" y="802" text-anchor="start" font-size="19" fill="#59636e">data store</text>
+<rect x="668.3" y="787" width="38" height="18" rx="9" fill="#eef6ff" stroke="#0969da" stroke-width="2"/>
+<text x="713.3" y="802" text-anchor="start" font-size="19" fill="#59636e">queue</text>
+<polygon points="803.27,782.04 837.8299999999999,782.04 825.5899999999999,796.44 825.5899999999999,809.4 815.51,809.4 815.51,796.44" fill="#fff3ea" stroke="#bc4c00" stroke-width="0.9" stroke-linejoin="round"/>
+<text x="846.55" y="802" text-anchor="start" font-size="19" fill="#59636e">rules</text>
+<path d="M942.88,781.72 H958.4200000000001 l6.3,6.3 V810.28 H942.88 Z" fill="#ffffff" stroke="#1f2328" stroke-width="1.1" stroke-linejoin="round"/>
+<path d="M958.4200000000001,781.72 V788.02 H964.72" fill="none" stroke="#1f2328" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="979.8" y="802" text-anchor="start" font-size="19" fill="#59636e">document</text>
+<circle cx="1121.3999999999999" cy="786.86" r="5.46" fill="#ffffff" stroke="#1f2328" stroke-width="1.1"/>
+<path d="M1110.06,807.44 v-1.68 a11.34,10.08 0 0 1 22.68,0 v1.68 z" fill="#ffffff" stroke="#1f2328" stroke-width="1.1" stroke-linejoin="round"/>
+<text x="1147.3999999999999" y="802" text-anchor="start" font-size="19" fill="#59636e">you</text>
+<circle cx="1231.7499999999998" cy="796" r="14.28" fill="#ffffff" stroke="#57606a" stroke-width="1.1"/>
+<path d="M1225.8699999999997,800.2 a3.36,3.36 0 0 1 0.42,-6.72 a4.62,4.62 0 0 1 8.82,-0.84 a3.78,3.78 0 0 1 2.1,7.56 z" fill="none" stroke="#57606a" stroke-width="0.9" stroke-linejoin="round"/>
+<text x="1257.7499999999998" y="802" text-anchor="start" font-size="19" fill="#59636e">outside service</text>
+<circle cx="62" cy="842" r="15" fill="#ffffff" stroke="#1f2328" stroke-width="1.8"/>
+<path d="M52,842 Q62,833 72,842 Q62,851 52,842 Z" fill="none" stroke="#1f2328" stroke-width="1.7"/>
+<circle cx="62" cy="842" r="2.6" fill="#1f2328"/>
+<line x1="53" y1="851" x2="71" y2="833" stroke="#1f2328" stroke-width="2"/>
+<text x="88" y="848" text-anchor="start" font-size="19" fill="#59636e">blind: never sees the first model's reasoning</text>
+<circle cx="663.25" cy="842" r="15" fill="#ffffff" stroke="#1f2328" stroke-width="1.8"/>
+<path d="M663.25,833 V850 M658.25,850 H668.25 M655.25,836 H671.25" fill="none" stroke="#1f2328" stroke-width="1.7" stroke-linecap="round"/>
+<path d="M651.25,843 a4,4 0 0 0 8,0 z M651.25,843 655.25,836 659.25,843" fill="none" stroke="#1f2328" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="M667.25,843 a4,4 0 0 0 8,0 z M667.25,843 671.25,836 675.25,843" fill="none" stroke="#1f2328" stroke-width="1.4" stroke-linejoin="round"/>
+<text x="689.25" y="848" text-anchor="start" font-size="19" fill="#59636e">judge: do the facts back each sentence?</text>
+<circle cx="1195.8" cy="842" r="15" fill="#ffffff" stroke="#57606a" stroke-width="1.6"/>
+<text x="1195.8" y="847.5" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2328">n</text>
+<text x="1221.8" y="848" text-anchor="start" font-size="19" fill="#59636e">step order</text>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTowNTFlOTAzNy1mYTJjLTRiMGItOTE3OS1mYjNhOWVhN2Y3M2UAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaPrabrkZb+UTWOlP618/QmoAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDplMjEwMDY3OC1kODAyLTRlZDgtOTM5MC1mOTkwMWIwMThiNWVscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNomqxPhp1bD2eMWc1M2hvrtQAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggzntnvqj0MmFBHxW1y+pVJ1+m+8GBksZbC/WJiFCjJ6ikZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaGH8sXuiR3QOCeWG+3xzm4oAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYICYyMWQtghchhtKEZ9j6hloygjO0kq4lqPgR2nwlVnVdZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GWQUZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjA1MWU5MDM3LWZhMmMtNGIwYi05MTc5LWZiM2E5ZWE3ZjczZS9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOmQzODdhZTFjLTEwMzMtNGFmNC1iZjg2LWZlZTUyMmFjMDJmNXJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCDOe2e+qPQyYUEfFbXL6lUnX6b7wYGSxlsL9YmIUKMnqKJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggE53nzKmrLSd/0q5PUSE2CMFf4I3FPMgI5vdseSMWkCiiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggWgznaJkJRWBPS2ruLd1Qx593jZV6OAFOWs3BtB9MvvB0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQKx0tW/uWZDzMkt20ld4f/oYR/CHNWlDaXRx+0Oxhw181qVtCDhF03XqJ8ulwXiGhDFyNiF0NFZBykD29Jl8cbo=</c2pa:manifest></metadata></svg>
