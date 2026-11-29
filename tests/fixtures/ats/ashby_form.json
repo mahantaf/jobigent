@@ -1,0 +1,27 @@
+{
+  "id": "c0ffee00-1234-4abc-9def-000000000001",
+  "title": "Software Engineer, Routing",
+  "applicationForm": {
+    "sections": [
+      {"title": "Basics", "isHidden": false, "fieldEntries": [
+        {"id": "e1", "isRequired": true, "isHidden": false, "descriptionHtml": null,
+         "field": {"path": "_systemfield_name", "title": "Name", "type": "String"}},
+        {"id": "e2", "isRequired": true, "isHidden": false, "descriptionHtml": null,
+         "field": {"path": "_systemfield_resume", "title": "Resume", "type": "File"}},
+        {"id": "e3", "isRequired": false, "isHidden": false, "descriptionHtml": "<p>One  paragraph is enough.</p>",
+         "field": {"path": "q_why", "title": "Why routing?", "type": "LongText"}},
+        {"id": "e4", "isRequired": true, "isHidden": false, "descriptionHtml": null,
+         "field": {"path": "q_onsite", "title": "Can you work from the Denver office?", "type": "Boolean"}},
+        {"id": "e5", "isRequired": false, "isHidden": false, "descriptionHtml": null,
+         "field": {"path": "q_level", "title": "Level", "type": "ValueSelect",
+                   "selectableValues": [{"label": "Mid", "value": "mid"}, {"label": "Senior", "value": "senior"}]}},
+        {"id": "e6", "isRequired": false, "isHidden": true, "descriptionHtml": null,
+         "field": {"path": "q_hidden", "title": "Hidden", "type": "String"}}
+      ]},
+      {"title": "Internal", "isHidden": true, "fieldEntries": [
+        {"id": "e7", "isRequired": false, "isHidden": false, "descriptionHtml": null,
+         "field": {"path": "q_internal", "title": "Internal note", "type": "String"}}
+      ]}
+    ]
+  }
+}

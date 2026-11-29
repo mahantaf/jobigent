@@ -1,0 +1,29 @@
+[
+  {
+    "id": "0b6f0c1e-1111-4222-8333-444455556666",
+    "text": "Software Engineer, Evaluation",
+    "categories": {"location": "Portland, OR", "team": "Engineering"},
+    "workplaceType": "hybrid",
+    "descriptionPlain": "Tidewater Labs builds test tooling for LLM products.",
+    "description": "<p>Tidewater Labs builds test tooling for LLM products.</p>",
+    "lists": [
+      {"text": "What you will do", "content": "<li>Build the replay harness</li><li>Keep the suite fast</li>"},
+      {"text": "What we look for", "content": "<li>Python</li><li>pytest</li>"}
+    ],
+    "additionalPlain": "We read every application.",
+    "additional": "<p>We read every application.</p>"
+  },
+  {
+    "id": "7a1d2e3f-aaaa-4bbb-8ccc-ddddeeeeffff",
+    "text": "Developer Advocate",
+    "categories": {"location": "Remote"},
+    "workplaceType": "remote",
+    "descriptionPlain": "Write and speak about evaluation."
+  },
+  {
+    "id": "5c5c5c5c-0000-4000-8000-123412341234",
+    "text": "Support Engineer",
+    "categories": {"location": "Portland, OR"},
+    "descriptionPlain": 42
+  }
+]

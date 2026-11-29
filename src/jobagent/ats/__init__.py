@@ -1,0 +1,374 @@
+"""
+The ATS adapters' shared parts: URL recognition, the HTTP client, HTML to text,
+board fetch and careers-page fingerprints. Implements the design document, §2.3,
+with the URL shapes of §2.2 (stage 2) and §5.
+
+Each adapter returns the canonical shape {title, location, url, jd, remote, jd_html}, jd_html stored only;
+ATS-specific JSON never leaves this package. The ycombinator board (§2.3) is a board too, read from a YC
+company's own jobs page, but never probed by name: it is in BOARDS, not in ADAPTERS, stage 1's probe order (§2.2). So
+is every search platform (§2.3, Search boards): a company's searches on its career site, read by the platform's own
+module and never fetched through fetch_board. PLATFORMS names each, a module with the same parts (ats/sites.py). This
+release holds two, `workday` and `eightfold`.
+"""
+
+import contextvars
+import html
+import json
+import re
+import time
+from html.parser import HTMLParser
+from urllib.parse import parse_qs, unquote, urlsplit
+
+import httpx
+
+TIMEOUT = 10                                         # seconds (§2.3)
+USER_AGENT = "jobagent/0.1"                          # (§2.3)
+DEADLINE = 60                                        # seconds for one whole fetch, redirects and body included (§2.3)
+PAGE_LIMIT = 5_000_000                               # bytes: a careers page over it is a miss (§2.2)
+BOARD_LIMIT = 50_000_000                             # bytes: a board over it is an error (§2.3)
+clock = time.monotonic                               # tests replace it
+
+
+class BoardError(Exception):
+    """A board fetch that failed: a 404, any other status, a body that isn't the
+    expected JSON, or no response (a YC page that isn't the expected page, too). `status` is the HTTP status, None when the body
+    failed or nothing answered; `answered` is False when no HTTP response came
+    back at all (§2.2, §2.3)."""
+
+    def __init__(self, message: str, *, answered: bool, status: int | None = None):
+        super().__init__(message)
+        self.answered = answered
+        self.status = status
+
+
+def client(transport: httpx.BaseTransport | None = None) -> httpx.Client:
+    """The one place an HTTP client is made: one per job (§2.3). Tests pass an
+    httpx.MockTransport, so the timeout and User-Agent are still these."""
+    return httpx.Client(timeout=TIMEOUT, follow_redirects=True, headers={"User-Agent": USER_AGENT},
+                        transport=transport, event_hooks={"request": [_in_time, _yc_pace]})
+
+
+def _yc_pace(request: httpx.Request) -> None:
+    """Every request to ycombinator.com waits for its pace, from the whole process (§2.3, The ycombinator board)."""
+    ycombinator.pace(request)
+
+
+class Overrun(Exception):
+    """A fetch past its deadline or over its size limit (§2.3). Something answered."""
+
+
+_deadline = contextvars.ContextVar("deadline", default=None)
+
+
+def _in_time(request: httpx.Request) -> None:
+    """Before each request, each redirect included: past the fetch's deadline, stop."""
+    deadline = _deadline.get()
+    if deadline is not None and clock() > deadline:
+        raise Overrun(f"past the {DEADLINE}s deadline")
+
+
+def get(client: httpx.Client, url: str, *, limit: int, seconds: float | None = None, post: dict | None = None,
+        headers: dict | None = None, form: dict | None = None) -> tuple[httpx.Response, bytes]:
+    """One GET within DEADLINE seconds in all, redirects included, and a body of at
+    most `limit` bytes; else Overrun (§2.3). The timeout bounds each wait, and this,
+    the whole fetch. A body is read only for a 200. `seconds`, a caller's own shorter
+    budget (the form search's, §2.7), trims both the deadline and each wait to fit.
+    `post`, a JSON body, makes it a POST, as a Workday search is (§2.3, The Workday reader); `form`, a form-encoded body,
+    makes it a POST too; `headers` are sent besides."""
+    deadline = clock() + (DEADLINE if seconds is None else min(DEADLINE, seconds))
+    token = _deadline.set(deadline)
+    wait = {} if seconds is None else {"timeout": max(0.001, min(TIMEOUT, seconds))}
+    sent = {"headers": headers} if headers else {}
+    if post is not None:
+        sent["json"] = post
+    if form is not None:
+        sent["data"] = form
+    try:
+        body = bytearray()
+        with client.stream("GET" if post is None and form is None else "POST", url, **wait, **sent) as response:
+            if response.status_code == 200:
+                for chunk in response.iter_bytes():
+                    body += chunk
+                    if len(body) > limit:
+                        raise Overrun(f"body over {limit} bytes")
+                    if clock() > deadline:
+                        raise Overrun(f"past the {DEADLINE}s deadline")
+        return response, bytes(body)
+    finally:
+        _deadline.reset(token)
+
+
+# ------------------------------------------------------------- text
+
+BLOCKS = {"p", "div", "br", "hr", "li", "ul", "ol", "dl", "dt", "dd", "h1", "h2", "h3", "h4", "h5", "h6",
+          "table", "tr", "td", "th", "thead", "tbody", "tfoot", "caption", "section", "article", "header",
+          "footer", "main", "nav", "aside", "blockquote", "pre", "figure", "figcaption"}       # §2.3
+
+
+INLINE = {"b", "strong", "i", "em", "span", "a", "u", "small", "sub", "sup", "mark", "code", "font",
+          "wbr"}                                     # add nothing, as a browser shows them (§2.3)
+HIDDEN = {"script", "style"}                         # their text is never shown (§2.3)
+
+
+INVISIBLE = re.compile("[\u200b\u200c\u200d\u2060\ufeff\u00ad]")   # removed from stored text (§2.3)
+
+
+def visible(text: str) -> str:
+    """The text without zero-width spaces, joiners, word joiners, BOMs and soft hyphens (§2.3, §2.4)."""
+    return INVISIBLE.sub("", text)                   # a regex scan: str.translate is slow on long JDs
+
+
+def _boundary(tag: str) -> str:
+    return "\n" if tag in BLOCKS else "" if tag in INLINE else " "
+
+
+class _Text(HTMLParser):
+    """A block element inserts a newline, an inline element nothing, any other
+    tag a space. Text inside script and style is dropped (§2.3)."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts, self.hidden = [], None
+
+    def handle_starttag(self, tag, attrs):
+        self.parts.append(_boundary(tag))
+        if tag in HIDDEN:
+            self.hidden = tag
+
+    def handle_endtag(self, tag):
+        self.parts.append(_boundary(tag))
+        if tag == self.hidden:
+            self.hidden = None
+
+    def handle_data(self, data):
+        if self.hidden is None:
+            self.parts.append(data)
+
+
+def clean(text: str) -> str:
+    """A non-breaking space becomes a space; invisible characters, trailing spaces
+    and runs of blank lines go."""
+    lines = [line.rstrip() for line in visible(text).replace("\xa0", " ").splitlines()]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+
+
+TAG = re.compile(r"<[^>]*>")
+OPENER = re.compile(r"<(?:!--|!\[CDATA\[|!\[?|\?|/?[A-Za-z][^\s<>]*)")   # markup that never closed
+
+
+def _stripped(markup: str) -> str:
+    """The text of markup the parser couldn't finish: its tags, and any it opened
+    and never closed, stripped."""
+    return html.unescape(OPENER.sub(" ", TAG.sub(" ", markup)))
+
+
+def html_or_none(value) -> str | None:
+    """A posting's HTML as its ATS gave it, stored only (§2.3): a non-blank string, else None. Nothing reads it yet."""
+    return value if isinstance(value, str) and value.strip() else None
+
+
+def html_to_text(markup: str, notes: list | None = None, field: str = "html") -> str:
+    """Plain text from HTML with the stdlib parser, as a browser shows it: a newline
+    at each block element, nothing at an inline one, a space at any other tag,
+    then each run of spaces collapsed to one (§2.3).
+
+    No text is dropped but script and style: what the parser leaves unparsed at
+    the end (an unclosed comment, an unbalanced quote, an unclosed script) is
+    appended with its tags stripped and noted, so a hard stop always reaches
+    gate 1 (§2.3)."""
+    parser = _Text()
+    parser.feed(markup)
+    tail, start = parser.rawdata, len(parser.parts)
+    parser.close()
+    kept = " ".join(_stripped(tail).split())
+    if kept and kept not in " ".join("".join(parser.parts[start:]).split()):     # close() lost words
+        parser.parts[start:] = ["\n", kept]
+        if notes is not None:
+            notes.append(f"{field}: unparsed markup at the end; its text kept with the tags stripped")
+    text = visible("".join(parser.parts)).replace("\xa0", " ")
+    return clean("\n".join(re.sub(r"[ \t]+", " ", line).strip() for line in text.splitlines()))
+
+
+# ------------------------------------------------------------- URLs
+
+def posting_url(ats: str, slug: str, job_id) -> str:
+    """The canonical posting URL (§2.3)."""
+    return BOARDS[ats].posting_url(slug, job_id)
+
+
+def recognize(url: str) -> tuple[str, str, str | None] | None:
+    """(ats, slug, job_id) for one of the three ATS posting shapes, a YC job page or a search platform's job page, job_id
+    None for a board URL (a YC company's page or its jobs page, a platform's search link), or None for anything else.
+    A Workday job page is `/{site}/details/{id}` or `/{site}/job/{location}/{id}` on `*.myworkdayjobs.com`, slug
+    `{host}/{site}` lowercased; an Eightfold one `/careers/job/{id}` or `/careers?pid={id}` on the site's host, its
+    slug (§5). Drops the query, the fragment, a trailing /, Lever's /apply and Ashby's /application; accepts
+    boards.greenhouse.io and gh_jid= (§5).
+    A path with anything but printable ASCII in it is none of the three shapes.
+    The slug comes back as written: slugs match case-insensitively (§5), so the
+    caller looks it up rather than building a URL from it."""
+    parts = urlsplit(url.strip())
+    host = (parts.hostname or "").lower()
+    segs = [s for s in parts.path.split("/") if s]
+    if not segs or not all(s.isascii() and s.isprintable() for s in segs):
+        return None
+    if host in ("job-boards.greenhouse.io", "boards.greenhouse.io"):
+        if segs[0].lower() == "embed":
+            return None
+        if len(segs) == 3 and segs[1].lower() == "jobs" and segs[2].isdigit():
+            return "greenhouse", segs[0], segs[2]
+        jid = parse_qs(parts.query).get("gh_jid", [""])[0]
+        if jid.isascii() and jid.isdigit():
+            return "greenhouse", segs[0], jid
+        return ("greenhouse", segs[0], None) if len(segs) == 1 else None
+    if host == "jobs.lever.co":
+        if len(segs) == 3 and segs[2].lower() == "apply":
+            segs = segs[:2]
+        if len(segs) <= 2:
+            return "lever", segs[0], segs[1] if len(segs) == 2 else None
+        return None
+    if host == "jobs.ashbyhq.com":
+        if len(segs) == 3 and segs[2].lower() == "application":   # the link after clicking Apply (§5)
+            segs = segs[:2]
+        if len(segs) <= 2:
+            return "ashby", segs[0], segs[1] if len(segs) == 2 else None
+        return None
+    if host in ycombinator.HOSTS and len(segs) >= 2 and segs[0].lower() == "companies":   # §5
+        if len(segs) == 2 or (len(segs) == 3 and segs[2].lower() == "jobs"):
+            return "ycombinator", segs[1], None
+        if len(segs) == 4 and segs[2].lower() == "jobs":
+            return "ycombinator", segs[1], segs[3]
+    for platform in PLATFORMS.values():               # §5: the site's own host is its slug
+        if (job := platform.job_ref(url)) is not None:
+            return platform.NAME, job[0], job[1]
+        if platform.recognized(url):
+            return platform.NAME, platform.host_of(url), None
+    return None
+
+
+def platform_of(link: str, default: str | None = None):
+    """The search platform a search link belongs to (§2.2), else the one named `default`, else None."""
+    found = next((p for p in PLATFORMS.values() if p.recognized(link)), None)
+    return found or PLATFORMS.get(default or "")
+
+
+SLUG = r"([A-Za-z0-9][A-Za-z0-9_.-]*)"
+FINGERPRINTS = [                                     # §2.2 stage 2; fingerprints() returns matches in page order
+    ("greenhouse", re.compile(r"boards\.greenhouse\.io/(?!embed\b)" + SLUG, re.I)),
+    ("greenhouse", re.compile(r"job-boards\.greenhouse\.io/(?!embed\b)" + SLUG, re.I)),
+    ("greenhouse", re.compile(r"boards-api\.greenhouse\.io/v1/boards/" + SLUG, re.I)),
+    ("greenhouse", re.compile(r"greenhouse\.io/embed/job_board\?for=" + SLUG, re.I)),
+    ("lever", re.compile(r"jobs\.lever\.co/" + SLUG, re.I)),
+    ("ashby", re.compile(r"jobs\.ashbyhq\.com/" + SLUG, re.I)),
+    ("ycombinator", re.compile(r"(?<![\w.-])(?:www\.)?ycombinator\.com/companies/" + SLUG, re.I)),
+]
+
+
+def fingerprints(page: str) -> list[tuple[str, str]]:
+    """Every (ats, slug) a careers page names, in order of first appearance, without
+    repeats, a YC company page after every ATS board (§2.2). Hosts match in any case, and a URL written
+    JSON-escaped (\\/) or percent-encoded counts as written plainly."""
+    page = unquote(html.unescape(page).replace("\\/", "/"))
+    found = sorted((ats == "ycombinator", m.start(), ats, m[1].rstrip("."))
+                   for ats, rx in FINGERPRINTS for m in rx.finditer(page))
+    out = []
+    for _, _, ats, slug in found:
+        if (ats, slug) not in out:
+            out.append((ats, slug))
+    return out
+
+
+# ------------------------------------------------------------- fetch
+
+PARSE_ERRORS = (ValueError, KeyError, TypeError, AttributeError)    # a body that isn't the expected JSON
+
+
+def job_id(job: dict) -> str | int:
+    """A raw posting's id, which builds its canonical URL; a missing or empty one won't parse."""
+    found = job["id"]
+    if isinstance(found, bool) or not isinstance(found, (str, int)) or found == "":
+        raise ValueError(f"posting id {found!r}")
+    return found
+
+
+def _is(value, kind: type) -> bool:
+    return isinstance(value, kind) and not (isinstance(value, bool) and kind is not bool)
+
+
+def required(value, kind: type, field: str):
+    """A required field (id, title, jd): of the wrong type, the posting won't parse (§2.3)."""
+    if not _is(value, kind):
+        raise TypeError(f"{field}: expected {kind.__name__}, got {type(value).__name__}")
+    return value
+
+
+def optional(value, kind: type, field: str, notes: list):
+    """An optional field (location, remote): None stays None, and a value of the
+    wrong type becomes None and is noted, to be listed in errors (§2.3)."""
+    if value is None or _is(value, kind):
+        return value
+    notes.append(f"{field}: expected {kind.__name__}, got {type(value).__name__}; set to None")
+    return None
+
+
+def each(jobs: list, slug: str, one, posting_url) -> tuple[list[dict], list[dict]]:
+    """Each raw posting through the adapter's `one(job, slug, notes)`. A posting
+    that won't parse, an empty or blank title or JD included, is skipped and
+    listed as {url, error}, url None when its id can't be read; an optional field
+    set to None is listed the same way, with its posting kept. The rest of the
+    board still lands (§2.3)."""
+    if not isinstance(jobs, list):
+        raise TypeError(f"expected a list of postings, got {type(jobs).__name__}")
+    postings, errors = [], []
+    for job in jobs:
+        notes = []
+        try:
+            posting = one(job, slug, notes)
+            for field in ("title", "jd"):             # a posting with no JD can't be checked for hard stops
+                if not posting[field].strip():
+                    raise ValueError(f"{field}: empty")
+            postings.append(posting)
+            errors += [{"url": postings[-1]["url"], "error": note} for note in notes]
+        except PARSE_ERRORS as e:
+            try:
+                url = posting_url(slug, job_id(job))
+            except PARSE_ERRORS:
+                url = None
+            errors.append({"url": url, "error": f"{type(e).__name__}: {e}"})
+    return postings, errors
+
+
+def fetch_board(ats: str, slug: str, *, client: httpx.Client, seconds: float | None = None) -> tuple[list[dict], list[dict]]:
+    """Every posting on a board, in the canonical shape, and the postings that
+    wouldn't parse, as {url, error} (§2.3). A failure of the whole board, a 404
+    (the wrong-slug case) included, raises BoardError, whose message is the
+    `error` the poll records: "HTTP 404" for a 404 (§2.3). `seconds` as in get().
+    A ycombinator board's jobs come with jd None where its page carries none, and a 429 or 403 raises
+    ycombinator.Limited or ycombinator.Blocked (§2.3, The ycombinator board)."""
+    if ats == "ycombinator":
+        return ycombinator.listings(slug, client=client)
+    if ats in PLATFORMS:                             # read from its searches, never as one board
+        raise BoardError(f"a {ats} site is read from its company's searches", answered=True)
+    adapter = ADAPTERS[ats]
+    try:
+        response, body = get(client, adapter.BOARD.format(slug=slug), limit=BOARD_LIMIT, seconds=seconds)
+    except Overrun as e:                             # it answered, too slowly or too much (§2.3)
+        raise BoardError(str(e), answered=True) from e
+    except httpx.TooManyRedirects as e:              # a redirect is an answer (§2.3)
+        raise BoardError(f"{type(e).__name__}: {e}", answered=True) from e
+    except (httpx.HTTPError, httpx.InvalidURL) as e:     # InvalidURL is not an HTTPError
+        raise BoardError(f"{type(e).__name__}: {e}", answered=False) from e
+    if response.status_code != 200:
+        raise BoardError(f"HTTP {response.status_code}", answered=True, status=response.status_code)
+    try:
+        return adapter.parse(json.loads(body), slug)
+    except PARSE_ERRORS as e:
+        raise BoardError(f"unexpected response: {type(e).__name__}: {e}", answered=True) from e
+
+
+from jobagent.ats import ashby, eightfold, greenhouse, lever, workday, ycombinator  # noqa: E402 (they use the helpers above)
+
+ADAPTERS = {"greenhouse": greenhouse, "lever": lever, "ashby": ashby}   # probe order (§2.2)
+PLATFORMS = {"workday": workday,                     # the search platforms, each only from a search link (§2.2, §2.3);
+             "eightfold": eightfold}                 # eightfold's job link fits any host, so it is last
+BOARDS = {**ADAPTERS, "ycombinator": ycombinator,    # every board kind; ycombinator only from a link (§2.2)
+          **PLATFORMS}

@@ -1,0 +1,124 @@
+# The claims ledger of an invented candidate, Robin Vale. Nothing in this file describes a real
+# person, employer or product. It exists so the checks have something to run on.
+#
+# A project lists what the candidate's role was, the facts with their numbers, the technologies that
+# may be named, and the phrases that must never be used. A fact's audience says where it may appear:
+#   page       a résumé page (the default)
+#   interview  never written down; kept for conversation
+#   hold       never stated anywhere
+#   answer     application answers and letters only
+
+meta:
+  held_bullets: []
+  selection_bullets: [N6]          # being chosen isn't work, so it prints last in its role
+  standards: [OpenAPI]             # named, never counted as a technology in the density check
+  employer_short:
+    Northwind Freight Systems: Northwind
+  pinned:
+    A: [N1]                        # layout A always prints N1
+
+roles:
+  - employer: Northwind Freight Systems
+    kind: work
+    title: Software Engineer
+    period: 2019-03 to 2023-06
+    never_say: ["tech lead", "CTO"]
+  - employer: Tidewater Labs
+    kind: work
+    title: Software Engineer
+    period: 2023-08 to 2025-08
+    never_say: []
+
+projects:
+  - id: dispatch-api
+    name: Dispatch API
+    employer: Northwind Freight Systems
+    period: 2019-03 to 2021-02
+    role: built
+    audience: page
+    domain: logistics
+    tech: [Python, FastAPI, PostgreSQL, Redis, OpenAPI]
+    never_say: ["led", "architected"]
+    plain_terms:
+      drayage: short-haul trucking
+      LTL: shared-truck shipments
+    exemplars: [N1, N2, N2b]
+    versions:
+      - bullets: [N2, N2b]
+        states: the latency result, with and without the cache named
+    facts:
+      - id: DA1
+        text: Built the dispatch API in Python and FastAPI on PostgreSQL, serving 40 carrier integrations.
+        value: "40"
+      - id: DA2
+        text: Cut median quote latency from 900 to 300 milliseconds by caching rate tables in Redis.
+        value: "900; 300"
+        derived:
+          - {say: "3x", from: ["300", "900"], how: ratio}
+      - id: DA3
+        text: Published the API's contract as an OpenAPI document.
+      - id: DA4
+        text: The team was 7 engineers.
+        value: "7"
+        audience: hold
+      - id: DA5
+        text: Chose FastAPI over Flask after a short trial of both.
+        audience: interview
+
+  - id: route-planner
+    name: Route planner
+    employer: Northwind Freight Systems
+    period: 2021-03 to 2023-06
+    role: built
+    audience: page
+    domain: logistics
+    tech: [Go, Kafka, PostgreSQL, Kubernetes]
+    never_say: ["led"]
+    exemplars: [N3, N4, N5, N6]
+    pairs:
+      - bullet: N4                 # the planning time only makes sense right after the rewrite
+        after: [N3]
+    facts:
+      - id: RP1
+        text: Rewrote the route planner as a Go service consuming shipment events from Kafka.
+      - id: RP2
+        text: Planning time for a 2,000-stop day fell from 45 minutes to 6 minutes.
+        value: "45; 6"
+      - id: RP3
+        text: On-call pages fell by about 60% over two quarters after adding load shedding on Kubernetes.
+        value: "60%"
+      - id: RP4
+        text: Selected to present the route planner at the 2022 engineering summit.
+
+  - id: eval-harness
+    name: Evaluation harness
+    employer: Tidewater Labs
+    period: 2023-08 to 2025-08
+    role: built
+    audience: page
+    tech: [Python, pytest, SQLite]
+    never_say: ["benchmark"]
+    exemplars: [W1, W2]
+    facts:
+      - id: EH1
+        text: Built an offline evaluation harness in Python that replays recorded model replies in tests.
+      - id: EH2
+        text: The harness covers 1,200 recorded cases and runs in under 4 minutes on pytest.
+        value: "1,200; 4"
+      - id: EH3
+        text: I moved to Tidewater Labs to work on evaluation full time.
+        audience: answer
+
+  - id: lanternfish
+    name: Lanternfish
+    employer: Personal project
+    period: 2024-01 to 2025-06
+    role: built
+    audience: page
+    no_figures: true               # no number about this project is ever stated
+    tech: [Python, SQLite]
+    never_say: []
+    exemplars: [S1]
+    facts:
+      - id: LF1
+        text: Built Lanternfish, an open-source command-line tool that diffs SQLite schemas.
