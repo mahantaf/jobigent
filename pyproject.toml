@@ -1,17 +1,19 @@
 [project]
 name = "jobigent"
-version = "0.1.0"
-description = "A job-search pipeline that checks every generated sentence against a fact ledger. First code release: the board readers and the deterministic verification layers."
+version = "0.2.0"
+description = "A job-search pipeline that checks every generated sentence against a fact ledger. Second code release: polling, storage, triage and scoring run end to end on an invented candidate."
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.11"
 dependencies = [
   "httpx",
   "pyyaml",
+  "pydantic>=2",
 ]
 
 [project.optional-dependencies]
 dev = ["pytest"]
+live = ["anthropic"]
 
 [build-system]
 requires = ["setuptools>=68"]
@@ -19,6 +21,9 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+jobagent = ["prompts/*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -1,0 +1,44 @@
+{
+  "jobs": [
+    {
+      "id": 5200001,
+      "title": "Backend Engineer, Scheduling",
+      "location": {
+        "name": "Portland, OR"
+      },
+      "content": "&lt;p&gt;Kestrel Yard runs scheduling software for rail freight yards. You will build the services that plan which car goes where.&lt;/p&gt;&lt;h3&gt;What you will do&lt;/h3&gt;&lt;ul&gt;&lt;li&gt;Build and run the scheduling API&lt;/li&gt;&lt;li&gt;Keep the event pipeline that feeds it healthy&lt;/li&gt;&lt;/ul&gt;&lt;h3&gt;Who you are&lt;/h3&gt;&lt;ul&gt;&lt;li&gt;Three or more years building backend services in Python&lt;/li&gt;&lt;li&gt;Production experience with PostgreSQL&lt;/li&gt;&lt;li&gt;Experience with an event pipeline such as Kafka&lt;/li&gt;&lt;li&gt;Clear written communication&lt;/li&gt;&lt;/ul&gt;&lt;h3&gt;Nice to have&lt;/h3&gt;&lt;ul&gt;&lt;li&gt;Terraform&lt;/li&gt;&lt;/ul&gt;"
+    },
+    {
+      "id": 5200002,
+      "title": "Engineering Manager, Platform",
+      "location": {
+        "name": "Portland, OR"
+      },
+      "content": "&lt;p&gt;Lead the platform team of six engineers.&lt;/p&gt;"
+    },
+    {
+      "id": 5200003,
+      "title": "Software Engineering Intern",
+      "location": {
+        "name": "Portland, OR"
+      },
+      "content": "&lt;p&gt;A twelve-week summer program on the scheduling team.&lt;/p&gt;"
+    },
+    {
+      "id": 5200004,
+      "title": "Backend Engineer",
+      "location": {
+        "name": "Berlin, Germany"
+      },
+      "content": "&lt;p&gt;The same scheduling work, from our Berlin office.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Python&lt;/li&gt;&lt;li&gt;PostgreSQL&lt;/li&gt;&lt;/ul&gt;"
+    },
+    {
+      "id": 5200005,
+      "title": "Field Engineer",
+      "location": {
+        "name": "Chicago, IL"
+      },
+      "content": "&lt;p&gt;Install and tune the yard sensors at customer sites. This role is commission only for its first year.&lt;/p&gt;"
+    }
+  ]
+}

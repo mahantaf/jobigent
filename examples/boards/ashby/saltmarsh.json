@@ -1,0 +1,28 @@
+{
+  "jobs": [
+    {
+      "id": "a1b2c3d4-0001-4e5f-8a9b-c0d1e2f3a4b5",
+      "title": "Software Engineer, Pipelines",
+      "location": "Austin, TX",
+      "isRemote": false,
+      "descriptionPlain": "Saltmarsh Analytics measures coastal erosion from survey data. You will build the pipelines that turn raw surveys into maps.\n\nRequirements:\n- Go services in production\n- Experience consuming events from Kafka\n- Experience operating Kubernetes clusters in production\n\nWe are a team of nine.",
+      "descriptionHtml": "<p>Saltmarsh Analytics measures coastal erosion from survey data.</p>"
+    },
+    {
+      "id": "a1b2c3d4-0002-4e5f-8a9b-c0d1e2f3a4b5",
+      "title": "Firmware Engineer, Survey Drones",
+      "location": "Austin, TX",
+      "isRemote": false,
+      "descriptionPlain": "Write the firmware for our survey drones.",
+      "descriptionHtml": ""
+    },
+    {
+      "id": "a1b2c3d4-0003-4e5f-8a9b-c0d1e2f3a4b5",
+      "title": "Office Coordinator",
+      "location": "Austin, TX",
+      "isRemote": false,
+      "descriptionPlain": "Keep the Austin office running.",
+      "descriptionHtml": ""
+    }
+  ]
+}

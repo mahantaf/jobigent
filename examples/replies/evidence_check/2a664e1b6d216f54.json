@@ -1,0 +1,9 @@
+{
+  "for": "https://jobs.ashbyhq.com/saltmarsh/a1b2c3d4-0001-4e5f-8a9b-c0d1e2f3a4b5",
+  "note": "Hand-written for the example. Not a model's output; the token counts are estimates.",
+  "model": "claude-sonnet-5-5",
+  "text": "{\n \"rulings\": [\n  {\n   \"n\": 1,\n   \"part\": 1,\n   \"ruling\": \"supported\",\n   \"why\": \"Rewrote the planner as a Go service.\"\n  },\n  {\n   \"n\": 2,\n   \"part\": 1,\n   \"ruling\": \"supported\",\n   \"why\": \"The service consumed shipment events from Kafka.\"\n  },\n  {\n   \"n\": 3,\n   \"part\": 1,\n   \"ruling\": \"partial\",\n   \"why\": \"Added load shedding to a service that runs on Kubernetes; nothing shows running the clusters themselves.\"\n  }\n ],\n \"missing_met\": [],\n \"left_out\": []\n}",
+  "stop_reason": "end_turn",
+  "tokens_in": 6100,
+  "tokens_out": 115
+}

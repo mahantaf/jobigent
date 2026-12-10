@@ -48,20 +48,25 @@ projects:
         states: the latency result, with and without the cache named
     facts:
       - id: DA1
+        kind: built
         text: Built the dispatch API in Python and FastAPI on PostgreSQL, serving 40 carrier integrations.
         value: "40"
       - id: DA2
+        kind: result
         text: Cut median quote latency from 900 to 300 milliseconds by caching rate tables in Redis.
         value: "900; 300"
         derived:
           - {say: "3x", from: ["300", "900"], how: ratio}
       - id: DA3
+        kind: built
         text: Published the API's contract as an OpenAPI document.
       - id: DA4
+        kind: scope
         text: The team was 7 engineers.
         value: "7"
         audience: hold
       - id: DA5
+        kind: decision
         text: Chose FastAPI over Flask after a short trial of both.
         audience: interview
 
@@ -80,14 +85,18 @@ projects:
         after: [N3]
     facts:
       - id: RP1
+        kind: built
         text: Rewrote the route planner as a Go service consuming shipment events from Kafka.
       - id: RP2
+        kind: result
         text: Planning time for a 2,000-stop day fell from 45 minutes to 6 minutes.
         value: "45; 6"
       - id: RP3
+        kind: result
         text: On-call pages fell by about 60% over two quarters after adding load shedding on Kubernetes.
         value: "60%"
       - id: RP4
+        kind: recognition
         text: Selected to present the route planner at the 2022 engineering summit.
 
   - id: eval-harness
@@ -101,11 +110,14 @@ projects:
     exemplars: [W1, W2]
     facts:
       - id: EH1
+        kind: built
         text: Built an offline evaluation harness in Python that replays recorded model replies in tests.
       - id: EH2
+        kind: scope
         text: The harness covers 1,200 recorded cases and runs in under 4 minutes on pytest.
         value: "1,200; 4"
       - id: EH3
+        kind: reason
         text: I moved to Tidewater Labs to work on evaluation full time.
         audience: answer
 
@@ -121,4 +133,5 @@ projects:
     exemplars: [S1]
     facts:
       - id: LF1
+        kind: built
         text: Built Lanternfish, an open-source command-line tool that diffs SQLite schemas.

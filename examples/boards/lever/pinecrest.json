@@ -1,0 +1,61 @@
+[
+  {
+    "id": "2d9a4c10-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+    "text": "Software Engineer, Evaluation Tooling",
+    "categories": {
+      "location": "Remote, United States",
+      "team": "Engineering"
+    },
+    "workplaceType": "remote",
+    "descriptionPlain": "Pinecrest Metering reads water and power meters for small utilities. We use LLM features to read handwritten service notes, and this role builds the tooling that tells us whether they work.",
+    "description": "<p>Pinecrest Metering reads water and power meters for small utilities.</p>",
+    "lists": [
+      {
+        "text": "What you will do",
+        "content": "<li>Own the evaluation suite for our LLM features</li><li>Make every failure reproducible offline</li>"
+      },
+      {
+        "text": "What we look for",
+        "content": "<li>Experience building test or evaluation harnesses for LLM products</li><li>Strong Python, with tests written in pytest</li><li>8+ years of software engineering experience</li><li>Comfort reading model outputs critically</li>"
+      },
+      {
+        "text": "Bonus",
+        "content": "<li>Experience with a tracing tool (e.g. OpenTelemetry, Jaeger)</li>"
+      }
+    ],
+    "additionalPlain": "We answer every application within two weeks."
+  },
+  {
+    "id": "9f8e7d6c-1a2b-4c3d-9e4f-5a6b7c8d9e0f",
+    "text": "Account Executive",
+    "categories": {
+      "location": "Remote, United States"
+    },
+    "workplaceType": "remote",
+    "descriptionPlain": "Sell Pinecrest to municipal utilities in the Midwest."
+  },
+  {
+    "id": "4b3a2c1d-7e8f-4091-a2b3-c4d5e6f7a8b9",
+    "text": "Solutions Engineer - Utilities",
+    "categories": {
+      "location": "Columbus, OH"
+    },
+    "workplaceType": "hybrid",
+    "descriptionPlain": "Run technical evaluations with prospective customers and scope their integrations."
+  },
+  {
+    "id": "6c5d4e3f-2a1b-4c0d-8e9f-a0b1c2d3e4f5",
+    "text": "Platform Engineer, Data Plane",
+    "categories": {
+      "location": "Columbus, OH"
+    },
+    "workplaceType": "onsite",
+    "descriptionPlain": "Build the ingest path that takes meter readings off the wire.",
+    "lists": [
+      {
+        "text": "Requirements",
+        "content": "<li>Expert Rust, in production</li><li>Kubernetes in production</li><li>gRPC service design</li>"
+      }
+    ]
+  }
+]

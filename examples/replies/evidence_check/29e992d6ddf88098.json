@@ -1,0 +1,9 @@
+{
+  "for": "https://jobs.lever.co/pinecrest/2d9a4c10-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+  "note": "Hand-written for the example. Not a model's output; the token counts are estimates.",
+  "model": "claude-sonnet-5-5",
+  "text": "{\n \"rulings\": [\n  {\n   \"n\": 1,\n   \"part\": 1,\n   \"ruling\": \"supported\",\n   \"why\": \"Built a harness that replays recorded model replies in tests.\"\n  },\n  {\n   \"n\": 2,\n   \"part\": 1,\n   \"ruling\": \"supported\",\n   \"why\": \"The harness is written in Python and its cases run on pytest.\"\n  },\n  {\n   \"n\": 3,\n   \"part\": 1,\n   \"ruling\": \"supported\",\n   \"why\": \"Built an API and rewrote a planner as a software engineer.\"\n  }\n ],\n \"missing_met\": [],\n \"left_out\": [\n  {\n   \"text\": \"Comfort reading model outputs critically\",\n   \"section\": \"required\",\n   \"kind\": \"soft\",\n   \"why\": \"The list's fourth item has no row.\"\n  }\n ]\n}",
+  "stop_reason": "end_turn",
+  "tokens_in": 6100,
+  "tokens_out": 153
+}

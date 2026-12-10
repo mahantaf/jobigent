@@ -1,0 +1,7 @@
+# The seed list: one company a line, its careers address after the name. Every company here is invented.
+# The last one's address has a misspelt slug on purpose: its board answers 404, and the poll counts it.
+
+Kestrel Yard https://job-boards.greenhouse.io/kestrelyard
+Pinecrest Metering https://jobs.lever.co/pinecrest
+Saltmarsh Analytics https://jobs.ashbyhq.com/saltmarsh
+Quillfeather https://job-boards.greenhouse.io/quillfether
