@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Jobigent works: one posting, start to finish</title>
+<meta name="description" content="What happens between a job posting and an application you are willing to sign: plain rules, a reader that must cite your record, a blind second reader, and a fit computed in code.">
+<meta name="theme-color" content="rgb(11,11,10)">
+<link rel="stylesheet" href="site.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top">
+  <a class="mark" href="index.html"><i>▪</i> jobigent</a>
+  <nav aria-label="Site">
+    <a href="how-it-works.html" aria-current="page">How it works</a>
+    <a href="engineering.html">Engineering</a>
+    <a href="console.html">Console</a>
+    <a href="https://github.com/mahantaf/jobigent">GitHub</a>
+  </nav>
+</header>
+
+<main id="main">
+<section class="head wrap">
+  <p class="label">How it works</p>
+  <h1>One posting, start to <em>finish</em>.</h1>
+  <p class="sub">Seven things happen to a posting before Jobigent tells you to apply. Each one is in the public repository, and each line of output below is from its sample run.</p>
+</section>
+
+<section class="wrap" aria-label="The seven steps">
+<ol class="steps">
+  <li class="rv">
+    <span class="n">01 <span>/ 07</span></span>
+    <div><h3>It is kept before it is judged.</h3><p>Every posting is written down first, then given a verdict and a reason. A job you passed on never comes back as new, and you can always see why it was dropped.</p></div>
+<pre>poll: 4 boards, <b>12 new postings stored</b>,
+      0 entries that would not parse,
+      1 empty or failed</pre>
+  </li>
+  <li class="rv">
+    <span class="n">02 <span>/ 07</span></span>
+    <div><h3>Rules run before any model.</h3><p>Plain rules drop the clear cases: the wrong kind of role, the wrong place, the wrong field. Each keeps its reason, and you can overrule any of them.</p></div>
+<pre> 2  skip   off-target title: <b>Manager</b>
+ 3  skip   short-term role: <b>Intern</b>
+ 4  skip   outside the US: <b>Berlin, Germany</b>
+ 8  skip   outside your field: <b>sales or solutions</b>
+11  skip   outside your field: <b>hardware or firmware</b>
+
+<b>8 of 12</b> ruled out, each with its reason.</pre>
+  </li>
+  <li class="rv">
+    <span class="n">03 <span>/ 07</span></span>
+    <div><h3>The model extracts. It never scores.</h3><p>It lists each thing the posting asks for and cites a fact from your record for each part it calls met. The prompt has no field for a score, and the reply's schema refuses one.</p></div>
+<pre>row 1 [required, weight 4] <b>Go services in production</b>
+  part 1 model said met, cites ['RP1']
+row 2 [required, weight 4] <b>Experience consuming events from Kafka</b>
+  part 1 model said met, cites ['RP1']
+row 3 [required, weight 4] <b>Experience operating Kubernetes
+      clusters in production</b>
+  part 1 model said met, cites ['RP3']</pre>
+  </li>
+  <li class="rv">
+    <span class="n">04 <span>/ 07</span></span>
+    <div><h3>Code checks every quote and every citation.</h3><p>A requirement that is not in the posting word for word earns nothing. A skill called met with no fact of yours behind it earns nothing and is flagged.</p></div>
+<pre> 1  apply  92  Kestrel Yard: Backend Engineer, Scheduling
+     flags: <b>met_without_evidence</b></pre>
+  </li>
+  <li class="rv">
+    <span class="n">05 <span>/ 07</span></span>
+    <div><h3>A second reader checks the citations, blind.</h3><p>It sees the rows and the cited facts, never the first reader's reasons or verdict. It can lower a score. It can never raise one.</p></div>
+<pre>row 3 <b class="amber">partial</b> (credit 0.50)
+  part 1 model said met, cites ['RP3'] [check: <b class="amber">partial</b>]
+
+the evidence check moved the fit <b>from 100 to 83</b></pre>
+  </li>
+  <li class="rv">
+    <span class="n">06 <span>/ 07</span></span>
+    <div><h3>The verdict is computed.</h3><p>For posting 9 the model said consider. Its core requirement is missing from the record, the fit is 30, and the verdict is skip. A model can talk a posting down. It can never talk one up.</p></div>
+<pre> 9  <b class="red">skip</b>  30  Pinecrest Metering: Platform Engineer, Data Plane
+     Skip: <b>fit 30% is under 55%.</b></pre>
+  </li>
+  <li class="rv">
+    <span class="n">07 <span>/ 07</span></span>
+    <div><h3>A silent company is noticed.</h3><p>A company's board that answers with nothing looks exactly like no openings. Jobigent counts the days and after three tells you, so a company you care about never goes quiet unnoticed.</p></div>
+<pre>Quillfeather (greenhouse/quillfether): <b>HTTP 404, day 1</b></pre>
+  </li>
+</ol>
+</section>
+
+<section class="band" aria-labelledby="line-h">
+  <div class="wrap">
+    <span class="label">The whole line</span>
+    <h2 id="line-h">Sixteen steps from a job board to an application you approve.</h2>
+    <div class="floors rv">
+      <div>
+        <span class="label">Intake</span>
+        <ol>
+          <li class="pub"><i>01</i>Readers for 18 kinds of job board</li>
+          <li class="pub"><i>02</i>Every posting kept first</li>
+          <li class="pub"><i>03</i>Queued to be read</li>
+        </ol>
+      </div>
+      <div>
+        <span class="label">Triage</span>
+        <ol>
+          <li class="pub"><i>04</i>Rules in code, no model call</li>
+          <li><i>05</i>A small model answers the yes or no questions</li>
+          <li class="pub"><i>06</i>A reader cites a fact of yours for each requirement</li>
+          <li class="pub"><i>07</i>A second reader checks it, blind</li>
+          <li class="pub"><i>08</i>The fit, computed in code</li>
+          <li><i>09</i>You pick the jobs</li>
+        </ol>
+      </div>
+      <div>
+        <span class="label">Tailoring</span>
+        <ol>
+          <li><i>10</i>The tailor writes from your record, when you ask</li>
+          <li class="pub"><i>11</i>Code checks claims and clarity</li>
+          <li><i>12</i>A judge asks if the facts back each sentence. Three passes at most.</li>
+          <li><i>13</i>Your resume, as a PDF</li>
+          <li><i>14</i>A different model reviews it</li>
+          <li><i>15</i>Form answers from your profile, never guessed</li>
+          <li><i>16</i>You approve and send</li>
+        </ol>
+      </div>
+    </div>
+    <p class="key"><span><b class="green">01</b> in the public repository today (six of the 18 readers)</span><span><b class="dim">05</b> built, not public yet</span></p>
+  </div>
+</section>
+
+<a class="next" href="engineering.html"><span class="wrap" style="display:block"><span class="label">Next</span><span class="t">How it is engineered</span></span></a>
+</main>
+
+<footer class="foot">
+  <p>Jobigent, by <a href="https://github.com/mahantaf/jobigent">mahantaf</a>. Apache 2.0.<br>Early and open source. No account and no waitlist: clone it and run it.</p>
+  <p>This site loads nothing from other sites and collects nothing.<br>Matching is public today. Tailoring and form filling follow, part by part.</p>
+</footer>
+</body>
+</html>

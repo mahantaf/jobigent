@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 880" width="1600" height="880" role="img" aria-labelledby="t d" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
 <title id="t">How Jobigent works</title>
-<desc id="d">Sixteen numbered steps. Top row: job boards are polled each night, every posting is stored in SQLite, a job queue feeds rules in code. Triage floor, right to left: a small decision model, a screening model, a blind checking model, a score computed in code, the console, and you picking the roles. Tailoring floor, left to right: the tailor, code checks, an entailment judge, the page, a reviewer, form answers, and you approving and submitting. A fact ledger and a cost guard stand behind every step.</desc>
+<desc id="d">Sixteen numbered steps. Top row: job boards are read for new roles, every posting is stored in SQLite, a job queue feeds rules in code. Triage floor, right to left: a small decision model, a screening model, a blind checking model, a score computed in code, the console, and you picking the roles. Tailoring floor, left to right: the tailor, code checks, an entailment judge, the page, a reviewer, form answers, and you approving and submitting. A fact ledger and a loop guard stand behind every step.</desc>
 <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 10,5 0,9.2 Z" fill="#8c959f"/></marker></defs>
 <rect x="0" y="0" width="1600" height="880" fill="#ffffff"/>
 <text x="40" y="42" font-size="20" font-weight="700" letter-spacing="3" fill="#59636e">HOW IT WORKS</text>
@@ -10,7 +10,7 @@
 <circle cx="177" cy="85" r="11" fill="#ffffff" stroke="#1f2328" stroke-width="2"/>
 <path d="M177,79 V85 H181" fill="none" stroke="#1f2328" stroke-width="2" stroke-linecap="round"/>
 <text x="150" y="180" text-anchor="middle" font-size="21" font-weight="700" fill="#1f2328">Job boards</text>
-<text x="150" y="205" text-anchor="middle" font-size="19" fill="#59636e">18 readers, nightly</text>
+<text x="150" y="205" text-anchor="middle" font-size="19" fill="#59636e">18 kinds of board</text>
 <path d="M364.0,90.0 V134.0 A36.0,10.0 0 0 0 436.0,134.0 V90.0" fill="#eef6ff" stroke="#0969da" stroke-width="2.6"/>
 <ellipse cx="400" cy="90.0" rx="36.0" ry="10.0" fill="#ffffff" stroke="#0969da" stroke-width="2.6"/>
 <path d="M364.0,112.0 A36.0,10.0 0 0 0 436.0,112.0" fill="none" stroke="#0969da" stroke-width="1.6"/>
@@ -44,7 +44,7 @@
 <path d="M1499,92 A34,34 0 0 1 1509,132" fill="none" stroke="#cf222e" stroke-width="2.8" stroke-linecap="round"/>
 <line x1="1475" y1="130" x2="1459" y2="108" stroke="#1f2328" stroke-width="2.8" stroke-linecap="round"/>
 <circle cx="1475" cy="130" r="4.5" fill="#1f2328"/>
-<text x="1475" y="180" text-anchor="middle" font-size="21" font-weight="700" fill="#1f2328">Cost guard</text>
+<text x="1475" y="180" text-anchor="middle" font-size="21" font-weight="700" fill="#1f2328">Loop guard</text>
 <text x="1475" y="205" text-anchor="middle" font-size="19" fill="#59636e">a cap per loop</text>
 <line x1="186" y1="112" x2="362" y2="112" stroke="#8c959f" stroke-width="2.2" marker-end="url(#ah)"/>
 <circle cx="274.0" cy="112.0" r="15" fill="#ffffff" stroke="#57606a" stroke-width="1.6"/>
@@ -138,7 +138,7 @@
 <text x="620" y="700" text-anchor="middle" font-size="21" font-weight="700" fill="#1f2328">Entailment judge</text>
 <text x="620" y="725" text-anchor="middle" font-size="19" fill="#59636e">Claude Sonnet</text>
 <text x="835" y="700" text-anchor="middle" font-size="21" font-weight="700" fill="#1f2328">The page</text>
-<text x="835" y="725" text-anchor="middle" font-size="19" fill="#59636e">a résumé PDF</text>
+<text x="835" y="725" text-anchor="middle" font-size="19" fill="#59636e">a resume PDF</text>
 <text x="1050" y="700" text-anchor="middle" font-size="21" font-weight="700" fill="#1f2328">Reviewer</text>
 <text x="1050" y="725" text-anchor="middle" font-size="19" fill="#59636e">a different model</text>
 <text x="1265" y="700" text-anchor="middle" font-size="21" font-weight="700" fill="#1f2328">Form answers</text>

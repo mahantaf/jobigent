@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Jobigent is engineered: no framework, one SQLite file, every loop capped</title>
+<meta name="description" content="The architecture of Jobigent: agents as plain functions, a job queue in one SQLite table, one module for every model call, hard caps on every loop, and how the system itself is built.">
+<meta name="theme-color" content="rgb(11,11,10)">
+<link rel="stylesheet" href="site.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top">
+  <a class="mark" href="index.html"><i>▪</i> jobigent</a>
+  <nav aria-label="Site">
+    <a href="how-it-works.html">How it works</a>
+    <a href="engineering.html" aria-current="page">Engineering</a>
+    <a href="console.html">Console</a>
+    <a href="https://github.com/mahantaf/jobigent">GitHub</a>
+  </nav>
+</header>
+
+<main id="main">
+<section class="head wrap">
+  <p class="label">Engineering</p>
+  <h1>No framework. One file. Every loop <em>capped</em>.</h1>
+  <p class="sub">For the reader who wants to know why it can be trusted with a resume. Python, one SQLite file and a handful of model calls, each made through one module. What is not public yet is marked.</p>
+</section>
+
+<section class="band" aria-labelledby="shape-h">
+  <div class="wrap">
+    <span class="label">The shape</span>
+    <h2 id="shape-h">Agents are functions. The queue is a table.</h2>
+    <div class="sheet">
+<pre class="rv" role="img" aria-label="A drawing of the system. Job boards feed a store. A job table in SQLite is drained by a worker in three lanes: fetch, triage and main. Every model call goes through one module that hashes the prompt, logs the call and replays it in tests. Checks in code sit between the models and the person, who approves.">
+┌────────────────────────────────────────┐
+│ <b>job boards</b>     18 readers              │
+└───────────────────┬────────────────────┘
+                    ▼
+┌────────────────────────────────────────┐
+│ <b>store</b>          every posting,          │
+│                before judgment         │
+└───────────────────┬────────────────────┘
+                    ▼
+┌────────────────────────────────────────┐
+│ <b>job table</b>      SQLite, WAL             │
+│                payload in, result out, │
+│                successors returned     │
+└─────┬──────────────┬─────────────┬─────┘
+      ▼              ▼             ▼
+┌──────────┐   ┌──────────┐   ┌──────────┐
+│ <b>fetch</b>    │   │ <b>triage</b>   │   │ <b>main</b>     │
+│ no model │   │ several  │   │ tailor,  │
+│ call     │   │ slots    │   │ forms    │
+└─────┬────┘   └─────┬────┘   └────┬─────┘
+      │              ▼             ▼
+      │        ┌────────────────────────┐
+      │        │ <b>one module</b>             │
+      │        │ prompt as a file,      │
+      │        │ hash, log row,         │
+      │        │ replay in tests        │
+      │        └───────────┬────────────┘
+      ▼                    ▼
+┌────────────────────────────────────────┐
+│ <b>checks in code</b> quotes, facts,          │
+│                score, caps             │
+└───────────────────┬────────────────────┘
+                    ▼
+┌────────────────────────────────────────┐
+│ <b>you</b>            pick, approve,          │
+│                submit                  │
+└────────────────────────────────────────┘
+</pre>
+      <ol class="rules rv">
+        <li><span class="n">01</span><div><b>The model never returns a score.</b><span>A model asked for a number anchors on it and bends its other answers to match. Prompts ask for extraction. Python computes.</span></div></li>
+        <li><span class="n">02</span><div><b>Facts are immutable.</b><span>Prose may be rewritten freely. Claims may not change. Code checks first, a model second.</span></div></li>
+        <li><span class="n">03</span><div><b>Every model call is logged.</b><span>The prompt, its hash and the model. Every row a call produces names what made it, so any verdict can be traced to the words that asked for it.</span></div></li>
+        <li><span class="n">04</span><div><b>Prompts are files.</b><span>One Markdown file per task, never inline strings. They diff like code.</span></div></li>
+        <li><span class="n">05</span><div><b>Tests replay recordings.</b><span>No test touches the network or a model: replies are recorded once and replayed.</span></div></li>
+        <li><span class="n">06</span><div><b>The design document binds the code.</b><span>A conformance test fails when the two disagree. A design change lands in the document first.</span></div></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="caps-h">
+  <div class="wrap">
+    <span class="label">Caps</span>
+    <h2 id="caps-h">A loop that hits its cap parks and asks. It does not retry.</h2>
+    <div class="caps rv">
+      <div><b>6</b>iterations to find a company's board</div>
+      <div><b>3</b>revision passes for the tailor</div>
+      <div><b>40</b>actions on one application form</div>
+      <div><b>0</b>form answers guessed</div>
+    </div>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="stack-h">
+  <div class="wrap">
+    <span class="label">The stack</span>
+    <h2 id="stack-h">What it uses, and what it does without.</h2>
+    <table class="stack rv">
+      <thead><tr><th scope="col">Layer</th><th scope="col">Choice</th><th scope="col">Instead of</th></tr></thead>
+      <tbody>
+        <tr><td>Datastore and queue</td><td>SQLite, raw SQL, WAL mode</td><td>Postgres, an ORM, Celery, Redis</td></tr>
+        <tr><td>Model calls</td><td>the vendor SDK, from one module</td><td>an agent framework</td></tr>
+        <tr><td>Yes or no checks</td><td>a small decision model, plain HTTP</td><td>a second general model call</td></tr>
+        <tr><td>Model replies</td><td>one pydantic schema per prompt</td><td>free text</td></tr>
+        <tr><td>Browser</td><td>Playwright, launched per job and torn down</td><td>a browser agent</td></tr>
+        <tr><td>PDF</td><td>Tectonic to compile, pypdf to read</td><td>a full TeX distribution</td></tr>
+        <tr><td>Console</td><td>React and TypeScript, built to static files</td><td>a Node server at run time</td></tr>
+        <tr><td>Running it</td><td>your own machine, plain processes</td><td>Docker</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="say" aria-labelledby="built-h">
+  <div class="wrap">
+    <div class="rv">
+      <span class="label">How it is built</span>
+      <h2 id="built-h">Agents build it. A person <em>ships</em> it.</h2>
+      <p>Each change to Jobigent starts as a written issue. A coding agent builds it on its own branch. A separate agent, which did not write the change, reviews it. It is merged only when the review is clean and the full suite passes.</p>
+      <span class="np">Not public yet</span>
+    </div>
+    <figure class="fig rv" id="fig-chain">
+      <ol class="chain">
+        <li class="on"><span class="g">✓</span><b>issue</b><span>written by a person</span></li>
+        <li class="on"><span class="g">✓</span><b>builder</b><span>a coding agent, on its own branch</span></li>
+        <li class="on"><span class="g">✓</span><b>reviewer</b><span>a second agent that did not write it</span></li>
+        <li class="on"><span class="g">✓</span><b>full suite</b><span>every test, offline</span></li>
+        <li class="on"><span class="g">✓</span><b>merge</b><span>only on a clean review</span></li>
+        <li class="on hold"><span class="g">◆</span><b>owner</b><span>decides what runs live</span></li>
+      </ol>
+    </figure>
+  </div>
+</section>
+
+<a class="next" href="console.html"><span class="wrap" style="display:block"><span class="label">Next</span><span class="t">The console</span></span></a>
+</main>
+
+<footer class="foot">
+  <p>Jobigent, by <a href="https://github.com/mahantaf/jobigent">mahantaf</a>. Apache 2.0.<br>Early and open source. No account and no waitlist: clone it and run it.</p>
+  <p>This site loads nothing from other sites and collects nothing.<br>Matching is public today. Tailoring and form filling follow, part by part.</p>
+</footer>
+</body>
+</html>
