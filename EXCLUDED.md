@@ -611,6 +611,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_llm_trailing.py`: holds his own text
 - `tests/test_main_resume.py`: holds his own text
 - `tests/test_max_tokens_cost_896.py`: fails on the example data (tests/test_max_tokens_cost_896.py)
+- `tests/test_mcp_server.py`: fails on the example data (tests/test_mcp_server.py)
 - `tests/test_measured.py`: holds his own text
 - `tests/test_migration_21.py`: holds his own text
 - `tests/test_mindset.py`: holds his own text
@@ -712,6 +713,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_runner_bisect.py`: fails on the example data (tests/test_runner_bisect.py)
 - `tests/test_runner_blank_reply_819.py`: fails on the example data (tests/test_runner_blank_reply_819.py)
 - `tests/test_runner_build_limit_864.py`: fails on the example data (tests/test_runner_build_limit_864.py)
+- `tests/test_runner_connector_1299.py`: fails on the example data (tests/test_runner_connector_1299.py)
 - `tests/test_runner_console_window_1108.py`: fails on the example data (tests/test_runner_console_window_1108.py)
 - `tests/test_runner_deploy_580.py`: fails on the example data (tests/test_runner_deploy_580.py)
 - `tests/test_runner_dev_moves_api.py`: fails on the example data (tests/test_runner_dev_moves_api.py)
@@ -760,15 +762,15 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_sent_on_confirmation_1011.py`: fails on the example data (tests/test_sent_on_confirmation_1011.py)
 - `tests/test_server.py`: fails on the example data (tests/test_server.py::test_each_script_parses[script0])
 - `tests/test_server_swap_967.py`: fails on the example data (tests/test_server_swap_967.py::test_no_swap_prints_the_swap_files_steps_and_changes_nothing)
-- `tests/test_server_token.py`: fails on the example data (tests/test_server_token.py::test_the_script_never_touches_the_token_file)
+- `tests/test_server_token.py`: fails on the example data (tests/test_server_token.py::test_the_runners_unit_holds_the_optional_token_file)
 - `tests/test_server_webkit_405.py`: fails on the example data (tests/test_server_webkit_405.py::test_the_dry_run_lists_webkits_install_for_each_venv_and_its_libraries)
 - `tests/test_settings.py`: holds his own text
 - `tests/test_settings_contract_483.py`: fails on the example data (tests/test_settings_contract_483.py)
 - `tests/test_settings_db.py`: fails on the example data (tests/test_settings_db.py)
-- `tests/test_settings_outside.py`: fails on the example data (tests/test_settings_outside.py::test_the_knob_is_listed_under_everything_else_off_when_absent)
+- `tests/test_settings_outside.py`: fails on the example data (tests/test_settings_outside.py::test_the_models_row_lists_read_outside_with_the_other_prompts)
 - `tests/test_settings_outside_zdr.py`: fails on the example data (tests/test_settings_outside_zdr.py::test_the_knob_is_listed_under_everything_else_true_when_absent)
 - `tests/test_settings_own_db.py`: fails on the example data (tests/test_settings_own_db.py)
-- `tests/test_setup_timers_stay_on.py`: fails on the example data (tests/test_setup_timers_stay_on.py::test_the_script_names_no_timer_to_turn_off)
+- `tests/test_setup_timers_stay_on.py`: fails on the example data (tests/test_setup_timers_stay_on.py::test_live_install_schedule_is_followed_by_no_timer_command[a)
 - `tests/test_shopify_420.py`: fails on the example data (tests/test_shopify_420.py)
 - `tests/test_skills_rows.py`: holds his own text
 - `tests/test_skip_blocked_nowhere.py`: fails on the example data (tests/test_skip_blocked_nowhere.py)
