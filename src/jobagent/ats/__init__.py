@@ -1,14 +1,16 @@
 """
 The ATS adapters' shared parts: URL recognition, the HTTP client, HTML to text,
-board fetch and careers-page fingerprints. Implements the design document, §2.3,
+board fetch and careers-page fingerprints. Implements docs/architecture.md §2.3,
 with the URL shapes of §2.2 (stage 2) and §5.
 
-Each adapter returns the canonical shape {title, location, url, jd, remote, jd_html}, jd_html stored only;
-ATS-specific JSON never leaves this package. The ycombinator board (§2.3) is a board too, read from a YC
-company's own jobs page, but never probed by name: it is in BOARDS, not in ADAPTERS, stage 1's probe order (§2.2). So
-is every search platform (§2.3, Search boards): a company's searches on its career site, read by the platform's own
-module and never fetched through fetch_board. PLATFORMS names each, a module with the same parts (ats/sites.py). This
-release holds two, `workday` and `eightfold`.
+Each adapter returns the canonical shape {title, location, url, jd, remote, jd_html}, jd_html stored only (build 7.5);
+ATS-specific JSON never leaves this package. The ycombinator board (§2.3, issue 180) is a board too, read from a YC
+company's own jobs page, but never probed by name: it is in BOARDS, not in ADAPTERS, stage 1's probe order (§2.2). So is
+the eightfold board (§2.3, Search boards, issue 373): a company's searches on its Eightfold career site, read by
+ats/eightfold.py, never fetched through fetch_board. Every search platform is (issue 390): PLATFORMS names each, a
+module with the same parts (ats/sites.py), `eightfold`, `amazon`, `google` (issue 391), `apple` (issue 392), `meta`
+(issue 393), `workday` (issue 394), `ibm` (issue 417), `shopify` (issue 420), `salesforce` and `snap` (issue 416),
+`successfactors` (issue 418), `talentbrew` (issue 421), `phenom` (issue 395) and `oraclecloud` (issue 415).
 """
 
 import contextvars
@@ -73,8 +75,8 @@ def get(client: httpx.Client, url: str, *, limit: int, seconds: float | None = N
     most `limit` bytes; else Overrun (§2.3). The timeout bounds each wait, and this,
     the whole fetch. A body is read only for a 200. `seconds`, a caller's own shorter
     budget (the form search's, §2.7), trims both the deadline and each wait to fit.
-    `post`, a JSON body, makes it a POST, as a Workday search is (§2.3, The Workday reader); `form`, a form-encoded body,
-    makes it a POST too; `headers` are sent besides."""
+    `post`, a JSON body, makes it a POST, as Apple's search is (§2.3, The Apple reader); `form`, a form-encoded body,
+    makes it a POST too, as Meta's GraphQL call is (§2.3, The Meta reader); `headers` are sent besides."""
     deadline = clock() + (DEADLINE if seconds is None else min(DEADLINE, seconds))
     token = _deadline.set(deadline)
     wait = {} if seconds is None else {"timeout": max(0.001, min(TIMEOUT, seconds))}
@@ -163,7 +165,7 @@ def _stripped(markup: str) -> str:
 
 
 def html_or_none(value) -> str | None:
-    """A posting's HTML as its ATS gave it, stored only (§2.3): a non-blank string, else None. Nothing reads it yet."""
+    """A posting's HTML as its ATS gave it, stored only (build 7.5, §2.3): a non-blank string, else None. Nothing reads it yet."""
     return value if isinstance(value, str) and value.strip() else None
 
 
@@ -199,9 +201,22 @@ def posting_url(ats: str, slug: str, job_id) -> str:
 def recognize(url: str) -> tuple[str, str, str | None] | None:
     """(ats, slug, job_id) for one of the three ATS posting shapes, a YC job page or a search platform's job page, job_id
     None for a board URL (a YC company's page or its jobs page, a platform's search link), or None for anything else.
-    A Workday job page is `/{site}/details/{id}` or `/{site}/job/{location}/{id}` on `*.myworkdayjobs.com`, slug
-    `{host}/{site}` lowercased; an Eightfold one `/careers/job/{id}` or `/careers?pid={id}` on the site's host, its
-    slug (§5). Drops the query, the fragment, a trailing /, Lever's /apply and Ashby's /application; accepts
+    An Eightfold job page is `/careers/job/{id}` or `/careers?pid={id}` on the site's host, its slug (§5, issue 373);
+    an Amazon one `/{lang}/jobs/{id}` on amazon.jobs, slug `amazon.jobs` (issue 390); a Google one
+    `/about/careers/applications/jobs/results/{id}` on www.google.com, slug `www.google.com` (issue 391); an Apple one
+    `/{locale}/details/{id}` on jobs.apple.com, slug `jobs.apple.com` (issue 392); a Meta one `/jobs/{id}` or
+    `/profile/job_details/{id}` on www.metacareers.com, slug `www.metacareers.com` (issue 393); a Workday one
+    `/{site}/details/{id}` or `/{site}/job/{location}/{id}` on `*.myworkdayjobs.com`, slug `{host}/{site}` lowercased
+    (issue 394); a Phenom one `/{country}/{language}/job/{id}` on the site's own host, slug `{host}/{country}/{language}`
+    (issue 395); an Oracle Recruiting Cloud one `/{lang}/sites/{site}/job/{id}` (or `/jobs/preview/{id}`), under
+    `/hcmUI/CandidateExperience` on `*.oraclecloud.com`, slug `{host}/{site}` (issue 415); an IBM one
+    `/[{locale}/]careers/JobDetail?jobId={id}` on careers.ibm.com, slug `www.ibm.com` (issue 417); a Shopify one
+    `/[{locale}/]careers/{slug}_{id}` or `/careers?ashby_jid={id}` on www.shopify.com, slug `www.shopify.com`
+    (issue 420); a Salesforce one `/company/careers/jobs/{id}/{slug}/` on www.salesforce.com, slug `www.salesforce.com`,
+    and a Snap one `/job?id={id}` on careers.snap.com, slug `careers.snap.com` (issue 416); a SuccessFactors one `/job/{slug}/{id}/` on careers.sap.com or jobs.sap.com, slug `careers.sap.com`
+    (issue 418); a TalentBrew one `[/{lang}]/job/{place}/{title}/{org}/{id}` on any host, slug its host, id `{org}/{id}`
+    (issue 421). Drops the query, the
+    fragment, a trailing /, Lever's /apply and Ashby's /application; accepts
     boards.greenhouse.io and gh_jid= (§5).
     A path with anything but printable ASCII in it is none of the three shapes.
     The slug comes back as written: slugs match case-insensitively (§5), so the
@@ -232,12 +247,12 @@ def recognize(url: str) -> tuple[str, str, str | None] | None:
         if len(segs) <= 2:
             return "ashby", segs[0], segs[1] if len(segs) == 2 else None
         return None
-    if host in ycombinator.HOSTS and len(segs) >= 2 and segs[0].lower() == "companies":   # §5
+    if host in ycombinator.HOSTS and len(segs) >= 2 and segs[0].lower() == "companies":   # §5, issue 180
         if len(segs) == 2 or (len(segs) == 3 and segs[2].lower() == "jobs"):
             return "ycombinator", segs[1], None
         if len(segs) == 4 and segs[2].lower() == "jobs":
             return "ycombinator", segs[1], segs[3]
-    for platform in PLATFORMS.values():               # §5: the site's own host is its slug
+    for platform in PLATFORMS.values():               # §5, issues 373 and 390: the site's own host is its slug
         if (job := platform.job_ref(url)) is not None:
             return platform.NAME, job[0], job[1]
         if platform.recognized(url):
@@ -246,7 +261,7 @@ def recognize(url: str) -> tuple[str, str, str | None] | None:
 
 
 def platform_of(link: str, default: str | None = None):
-    """The search platform a search link belongs to (§2.2), else the one named `default`, else None."""
+    """The search platform a search link belongs to (§2.2, issue 390), else the one named `default`, else None."""
     found = next((p for p in PLATFORMS.values() if p.recognized(link)), None)
     return found or PLATFORMS.get(default or "")
 
@@ -259,13 +274,13 @@ FINGERPRINTS = [                                     # §2.2 stage 2; fingerprin
     ("greenhouse", re.compile(r"greenhouse\.io/embed/job_board\?for=" + SLUG, re.I)),
     ("lever", re.compile(r"jobs\.lever\.co/" + SLUG, re.I)),
     ("ashby", re.compile(r"jobs\.ashbyhq\.com/" + SLUG, re.I)),
-    ("ycombinator", re.compile(r"(?<![\w.-])(?:www\.)?ycombinator\.com/companies/" + SLUG, re.I)),
+    ("ycombinator", re.compile(r"(?<![\w.-])(?:www\.)?ycombinator\.com/companies/" + SLUG, re.I)),   # issue 180
 ]
 
 
 def fingerprints(page: str) -> list[tuple[str, str]]:
     """Every (ats, slug) a careers page names, in order of first appearance, without
-    repeats, a YC company page after every ATS board (§2.2). Hosts match in any case, and a URL written
+    repeats, a YC company page after every ATS board (§2.2, issue 180). Hosts match in any case, and a URL written
     JSON-escaped (\\/) or percent-encoded counts as written plainly."""
     page = unquote(html.unescape(page).replace("\\/", "/"))
     found = sorted((ats == "ycombinator", m.start(), ats, m[1].rstrip("."))
@@ -346,7 +361,7 @@ def fetch_board(ats: str, slug: str, *, client: httpx.Client, seconds: float | N
     ycombinator.Limited or ycombinator.Blocked (§2.3, The ycombinator board)."""
     if ats == "ycombinator":
         return ycombinator.listings(slug, client=client)
-    if ats in PLATFORMS:                             # read from its searches, never as one board
+    if ats in PLATFORMS:                             # read from its searches, never as one board (issues 373, 390)
         raise BoardError(f"a {ats} site is read from its company's searches", answered=True)
     adapter = ADAPTERS[ats]
     try:
@@ -365,10 +380,24 @@ def fetch_board(ats: str, slug: str, *, client: httpx.Client, seconds: float | N
         raise BoardError(f"unexpected response: {type(e).__name__}: {e}", answered=True) from e
 
 
-from jobagent.ats import ashby, eightfold, greenhouse, lever, workday, ycombinator  # noqa: E402 (they use the helpers above)
+from jobagent.ats import (amazon, apple, ashby, eightfold, google, greenhouse, ibm, lever, meta,  # noqa: E402
+                          oraclecloud, phenom, salesforce, shopify, snap, successfactors, talentbrew, workday,
+                          ycombinator)                                                        # (they use the helpers above)
 
 ADAPTERS = {"greenhouse": greenhouse, "lever": lever, "ashby": ashby}   # probe order (§2.2)
-PLATFORMS = {"workday": workday,                     # the search platforms, each only from a search link (§2.2, §2.3);
-             "eightfold": eightfold}                 # eightfold's job link fits any host, so it is last
-BOARDS = {**ADAPTERS, "ycombinator": ycombinator,    # every board kind; ycombinator only from a link (§2.2)
+PLATFORMS = {"amazon": amazon,                       # the search platforms, each only from a search link (§2.2, §2.3,
+             "google": google,                       # issues 373, 390-395, 415-418, 420 and 421); oraclecloud's
+             "apple": apple,                         # and phenom's links and eightfold's job link fit any host, so after
+             "meta": meta,                           # the others, and eightfold last
+             "workday": workday,                     # issue 394
+             "ibm": ibm,                             # issue 417
+             "shopify": shopify,                     # issue 420
+             "salesforce": salesforce,               # issue 416
+             "snap": snap,                           # issue 416
+             "successfactors": successfactors,       # issue 418: a search link on any host only by its own parameters
+             "talentbrew": talentbrew,               # issue 421: the same, by the organization its links name
+             "oraclecloud": oraclecloud,             # issue 415
+             "phenom": phenom,                       # issue 395
+             "eightfold": eightfold}
+BOARDS = {**ADAPTERS, "ycombinator": ycombinator,    # every board kind; ycombinator only from a link (§2.2, issue 180)
           **PLATFORMS}

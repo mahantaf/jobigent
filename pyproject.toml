@@ -1,19 +1,20 @@
 [project]
-name = "jobigent"
-version = "0.2.0"
-description = "A job-search pipeline that checks every generated sentence against a fact ledger. Second code release: polling, storage, triage and scoring run end to end on an invented candidate."
-readme = "README.md"
-license = { text = "Apache-2.0" }
+name = "jobagent"
+version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = [
-  "httpx",
-  "pyyaml",
-  "pydantic>=2",
+  "fastapi==0.162.4",                              # every dependency exact, at the version the full suite passes on;
+  "uvicorn[standard]==0.54.0",                     # theirs in constraints.txt, which every .venv installs with
+  "httpx==0.28.1",                                 # (-c constraints.txt); an upgrade is its own issue (issue 1038)
+  "anthropic==2.8.0",
+  "pyyaml==6.0.3",
+  "pypdf==7.2.0",
+  "pydantic==2.14.3",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest"]
-live = ["anthropic"]
+browser = ["playwright==1.65.0"]                 # pinned: the Mac and the server run one Playwright, its Chromium installed per venv
+dev = ["pytest==9.2.0", "pytest-xdist==3.8.0", "coverage==7.17.5", "pytest-cov==7.1.0"]   # coverage, pytest-cov: the test map (issue 680)
 
 [build-system]
 requires = ["setuptools>=68"]
@@ -22,8 +23,13 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools.packages.find]
 where = ["src"]
 
-[tool.setuptools.package-data]
-jobagent = ["prompts/*.md"]
-
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+addopts = "-n auto --dist worksteal -m 'not slow'"   # workers from tests/conftest.py: 2 on the Mac, the server's 4; -n 0 runs in one process;
+                                                    # worksteal: an idle worker takes half of a busy one's queue, so no file's run of
+                                                    # slow tests is left to one worker at the end (issue 108)
+testpaths = ["tests"]                               # never out/, where scratch scripts live
+faulthandler_timeout = 240                          # a test past 4 minutes dumps every thread's stack: what it waits on
+markers = [
+  "nightly: a long flow, past 30 s on the server, run only in the whole suite on dev each night and before a release; marked slow too (issue 1227)",
+  "slow: starts a real worker process, waits on a real clock, or takes longer than 1.4 s on the server; pytest -x -q -m '' runs everything, these included",
+]

@@ -1,0 +1,9 @@
+% A link that starts at the margin and wraps, its second line starting at the same x, then a code link
+% beside it: verify/pdf.py link_runs counts it once (build 7.0). Built once by Tectonic: tectonic wrapped-margin.tex
+\documentclass{article}
+\usepackage[hidelinks]{hyperref}
+\begin{document}
+\noindent\href{https://example.com/paper}{A publication title that starts at the margin and runs on long enough that it has to wrap onto the next line} (\href{https://example.com/code}{code})
+
+\noindent Next.
+\end{document}

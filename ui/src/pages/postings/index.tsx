@@ -1,0 +1,331 @@
+// Implements docs/architecture.md §6 (Proof, the new interface: Postings; docs/console/postings.md). The Postings page,
+// at #/postings and #/postings/:id: the plan's R2 (§4.2, §4.15, §7.1 moment 16, §12.5, §17.1 and §17.5). Three tabs,
+// Found for you first, Added by you, Stopped by rules (the plan's R3 fills the last), the tab last used remembered, and
+// a posting opened from elsewhere opened on the tab its `added_by` names, on the page that holds it. One read a view,
+// GET /api/postings, the server filtering, sorting, paging and counting: on open, on focus when older than 30 s, after
+// an action, never on a timer (queries.ts); a reply to an older ask is dropped. Its heading draws at once; while the
+// first read is out the table's box holds grey rows; while another tab, filter, sort, search or page loads, the old rows
+// of the same tab stay with the edge bar, or on a tab with none yet, grey rows in the same box, so the table's place
+// holds. A refresh never moves scroll, focus, an open fold, an open menu or typed text: rows are keyed, and the search
+// box, the folds and the ticks are the page's own state, never the read's. The posting's drawer (issue 479) opens over
+// the list while the address names a posting, so a reload reopens it; a posting opened from a row of this page keeps
+// the tab as it is, and one opened from elsewhere opens on its tab as above. Closing it goes back to #/postings and
+// focus to the row that opened it. Stopped by rules is Rules.tsx's (issue 479). Has a note (issue 700) is kept in the
+// address, `#/postings?note=1`, one for both list tabs, and opening or closing a drawer keeps it. Search's "Search
+// postings for ..." opens #/postings?q=<words>: the words go in the box and the read at once (issue 476).
+
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { get } from "../../api/client";
+import type { PostingRow, PostingsPage, PostingsQuery } from "../../api/planned";
+import { queryOptions } from "../../api/queries";
+import { STILL_LOADING, STILL_LOADING_MS } from "../../frame/PageLoad";
+import { Button } from "../../kit/Button";
+import { Segmented } from "../../kit/Segmented";
+import { Toaster, toast } from "../../kit/Toast";
+import { ArchiveSelected, TriageAll, TriageSelected } from "./Actions";
+import { PostingDrawer } from "./PostingDrawer";
+import { RulesTab } from "./Rules";
+import {
+  DEFAULT_ORDER, type Filters, FROM_ROW, NO_FILTERS, NOTE_PARAM, type Order, SIZES, TABS, type Tab, emptyWords, filtersQuery,
+  isTab, lastPollWords, listQuery, nightReads, pagesOf, rangeWords, rememberTab, rememberedTab, startSize, tabOf,
+} from "./model";
+import { PostingsTable, takesTick } from "./Table";
+import { Toolbar } from "./Toolbar";
+import "./postings.css";
+
+type ListTab = Exclude<Tab, "rules">;
+
+/** What each list tab keeps while another is shown: its filters, its order, its page and its size. */
+interface TabState {
+  readonly filters: Filters;
+  readonly typed: string;
+  readonly order: Order;
+  readonly page: number;
+  readonly size: number;
+}
+
+function fresh(tab: ListTab, q = ""): TabState {
+  return { filters: q ? { ...NO_FILTERS, q } : NO_FILTERS, typed: q, order: DEFAULT_ORDER, page: 1, size: startSize(tab) };
+}
+
+/** The words of Search's "Search postings for ..." (issue 476), `#/postings?q=<words>`, or "" when it names none. */
+export function searchedWords(q: string | null): string {
+  return (q ?? "").trim();
+}
+
+/** The search's wait: the words are asked for 220 ms after the last keystroke (§6). */
+export const SEARCH_WAIT_MS = 220;
+
+/** Whether tonight's run reads a posting: GET /api/tonight under its own key, `nightlyState`, never Tonight's, so
+ * Tonight's first visit still shows its grey blocks (issue 798). */
+function useNightly(): { on: boolean; nightPoller: boolean } | null {
+  const tonight = useQuery({ ...queryOptions("nightlyState"), refetchInterval: false, refetchOnWindowFocus: false,
+                             refetchOnMount: false, staleTime: 60_000 });
+  const n = tonight.data?.tonight;
+  return useMemo(() => (n ? { on: n.on, nightPoller: n.tonight.night_poller } : null), [n]);
+}
+
+function fromRow(state: unknown): boolean {
+  return typeof state === "object" && state !== null && (state as { from?: unknown }).from === FROM_ROW.from;
+}
+
+/** A posting opened from elsewhere, `#/postings/:id`: the list asked with `open` over every posting tells its tab. One
+ * opened from a row of this page is where it is already. */
+function useOpened(id: number | null, here: boolean, onTab: (tab: ListTab) => void): void {
+  const told = useRef<number | null>(null);
+  useEffect(() => {
+    if (id === null || told.current === id) return;
+    told.current = id;
+    if (here) return;
+    const controller = new AbortController();
+    get("/api/postings", { query: { open: id, size: 25, hide_skip_blocked: true }, signal: controller.signal })
+      .then((page) => {
+        const row = page.rows.find((r) => r.id === id);
+        if (row) onTab(tabOf(row));
+        else toast("That posting isn't in the table, even with no filters.");
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [id, here, onTab]);
+}
+
+export function Component() {
+  const params = useParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [search, setSearch] = useSearchParams();
+  const noted = search.get(NOTE_PARAM) === "1";          // Has a note lives in the address, one for both tabs
+  const setNoted = useCallback((on: boolean) => {
+    setSearch((was) => {
+      const next = new URLSearchParams(was);
+      if (on) next.set(NOTE_PARAM, "1");
+      else next.delete(NOTE_PARAM);
+      return next;
+    }, { replace: true, preventScrollReset: true });
+  }, [setSearch]);
+  const openId = params.id !== undefined && /^\d+$/.test(params.id) ? Number(params.id) : null;
+  const searched = searchedWords(search.get("q"));
+  // Search's words open a list tab (Found for you when Stopped by rules was the last) with them in the box, asked at once.
+  const [tab, setTabState] = useState<Tab>(() => {
+    const last = rememberedTab();
+    return searched && last === "rules" ? "poller" : last;
+  });
+  const [states, setStates] = useState<Record<ListTab, TabState>>(
+    () => ({ poller: fresh("poller", searched), you: fresh("you", searched) }));
+  const seeded = useRef(searched);
+  const [ticked, setTicked] = useState<ReadonlySet<number>>(new Set());
+  const [foldOpen, setFoldOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [opening, setOpening] = useState<number | null>(null);      // asked with `open` until its page lands
+  const [marked, setMarked] = useState<number | null>(null);        // the row opened from elsewhere, kept marked
+  const [tries, setTries] = useState(0);
+  const [still, setStill] = useState(false);
+
+  const setTab = useCallback((next: Tab) => {
+    setTabState(next);
+    rememberTab(next);
+    setTicked(new Set());
+  }, []);
+  // New words from Search while Postings is open: each list tab starts again from them.
+  useEffect(() => {
+    if (!searched || searched === seeded.current) return;
+    seeded.current = searched;
+    setStates((was) => ({ poller: { ...fresh("poller", searched), size: was.poller.size },
+                          you: { ...fresh("you", searched), size: was.you.size } }));
+    setTabState((was) => (was === "rules" ? "poller" : was));
+  }, [searched]);
+  const onOpenedTab = useCallback((t: ListTab) => {
+    setTab(t);
+    setStates((was) => ({ ...was, [t]: { ...fresh(t), size: was[t].size } }));
+    setOpening(openId);
+  }, [setTab, openId]);
+  useOpened(openId, fromRow(location.state), onOpenedTab);
+
+  // The drawer closes to the list, and focus goes to the row that opened it when the drawer's own return found none.
+  const closeDrawer = useCallback(() => {
+    const id = openId;
+    navigate({ pathname: "/postings", search: location.search });
+    window.setTimeout(() => {
+      const active = document.activeElement;
+      if (id === null || (active !== null && active !== document.body)) return;
+      document.querySelector<HTMLElement>(`[data-row="${id}"] .ps-title, [data-open-posting="${id}"]`)?.focus();
+    }, 260);
+  }, [navigate, openId, location.search]);
+
+  const listTab: ListTab | null = tab === "rules" ? null : tab;
+  const kept = listTab ? states[listTab] : null;
+  const state = useMemo(() => (kept ? { ...kept, filters: { ...kept.filters, note: noted } } : null), [kept, noted]);
+  const update = useCallback((change: Partial<TabState>, keepPage = false) => {
+    if (listTab === null) return;
+    setStates((was) => ({ ...was, [listTab]: { ...was[listTab], ...change, ...(keepPage ? {} : { page: 1 }) } }));
+    if (!keepPage) setTicked(new Set());
+  }, [listTab]);
+
+  // The search: typed text is the box's own, asked for 220 ms after the last keystroke. The timer reads the tab as it
+  // is when it fires, never the filters it was set under: a reset in between (a posting opened from elsewhere, which
+  // empties the box) is kept, and a timer whose words are no longer in the box asks nothing (issue 1086).
+  const typed = state?.typed ?? "";
+  useEffect(() => {
+    if (listTab === null || state === null || typed === state.filters.q) return undefined;
+    const timer = setTimeout(() => {
+      setStates((was) => {
+        const now = was[listTab];
+        if (now.typed !== typed || now.filters.q === typed) return was;
+        return { ...was, [listTab]: { ...now, filters: { ...now.filters, q: typed }, page: 1 } };
+      });
+      setTicked(new Set());
+    }, SEARCH_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [typed, state, listTab]);
+
+  const query: PostingsQuery | null = listTab && state
+    ? listQuery(listTab, state.filters, state.order, state.page, state.size, opening) : null;
+  const read = useQuery({
+    ...queryOptions("postings", { query: (query ?? {}) as Record<string, string | number | boolean> }),
+    enabled: query !== null,
+    // the same tab's old rows stay while its next ask is out; another tab's never stand in for this one's
+    placeholderData: (previous, previousQuery) => {
+      const was = (previousQuery?.queryKey[1] ?? {}) as PostingsQuery;
+      return previous !== undefined && was.added_by === query?.added_by ? keepPreviousData(previous) : undefined;
+    },
+  });
+  const page: PostingsPage | undefined = read.data;
+  const nightly = useNightly();
+  const night = useCallback((row: PostingRow) => nightReads(row, nightly), [nightly]);
+
+  // The ticks are the table's own: a tick whose row left the page goes with it.
+  useEffect(() => {
+    if (!page || read.isPlaceholderData) return;
+    const here = new Set(page.rows.map((r) => r.id));
+    setTicked((was) => {
+      const kept = [...was].filter((id) => here.has(id));
+      return kept.length === was.size ? was : new Set(kept);
+    });
+  }, [page, read.isPlaceholderData]);
+
+  // A posting opened from elsewhere: once the page holding it is here, its row is marked and scrolled to, once; the
+  // page it landed on becomes the tab's own and `open` is never asked again, so paging, sorting and later refreshes
+  // are the tab's as before and never move the scroll.
+  useEffect(() => {
+    if (opening === null || !page || read.isPlaceholderData || read.isFetching) return;
+    if (page.opened === false) toast("That posting isn't in the table, even with no filters.");
+    else document.querySelector(`[data-row="${opening}"]`)?.scrollIntoView({ block: "center" });
+    setMarked(page.opened === false ? null : opening);
+    setOpening(null);
+    update({ page: page.page }, true);
+  }, [opening, page, read.isPlaceholderData, read.isFetching, update]);
+
+  const waiting = page === undefined && query !== null && (read.isFetching || read.error === null);
+  useEffect(() => {
+    setStill(false);
+    if (!waiting) return undefined;
+    const timer = setTimeout(() => setStill(true), STILL_LOADING_MS);
+    return () => clearTimeout(timer);
+  }, [waiting, tries]);
+  const retry = () => {
+    setTries((n) => n + 1);
+    void read.refetch();
+  };
+
+  const rows = page?.rows ?? [];
+  const tickedRows = rows.filter((r) => ticked.has(r.id));
+  const clearTicks = () => setTicked(new Set());
+  const counts = page?.counts;
+  const tabCount = (t: Tab): number | null => {
+    if (t === "rules" || !counts || !state || state.filters.view !== "live") return null;
+    return counts.added_by[t] ?? 0;
+  };
+  const loading = read.isPlaceholderData ? "again" : page === undefined && read.error === null ? "first" : false;
+  const pages = page ? pagesOf(page) : 1;
+
+  let body = null;
+  if (listTab === null) {
+    body = <RulesTab />;
+  } else if (state !== null) {
+    const failedFirst = page === undefined && read.error !== null && !read.isFetching;
+    body = (
+      <div className="ps-body" data-tab-body={listTab}>
+        <Toolbar tab={listTab} typed={state.typed} onType={(text) => update({ typed: text }, true)}
+                 filters={state.filters} onFilters={(filters) => {
+                   if (filters.note !== noted) setNoted(filters.note);
+                   update({ filters: { ...filters, note: false } });
+                 }}
+                 counts={counts} order={state.order} onOrder={(order) => update({ order })}
+                 foldOpen={foldOpen} onFold={setFoldOpen} moreOpen={moreOpen} onMore={setMoreOpen}
+                 actions={(
+                   <>
+                     <TriageSelected rows={tickedRows} onDone={clearTicks} />
+                     <ArchiveSelected rows={tickedRows} onDone={clearTicks} />
+                     <TriageAll n={page?.triage_all ?? 0} filters={filtersQuery(listTab, state.filters)} />
+                   </>
+                 )} />
+        {read.error && page !== undefined ? (
+          <p className="ps-said" role="alert" data-refresh-error="">
+            {`${read.error.message} The rows below are from the last read.`}{" "}
+            <Button kind="outlined" size="sm" onClick={retry}>Try again</Button>
+          </p>
+        ) : null}
+        {failedFirst ? (
+          <p className="ps-said" role="alert" data-page-error="">
+            {read.error?.message} <Button kind="outlined" size="sm" onClick={retry}>Try again</Button>
+          </p>
+        ) : (
+          <PostingsTable rows={rows} filters={state.filters} order={state.order} onOrder={(order) => update({ order })}
+                         ticked={ticked} onTick={(id, on) => setTicked((was) => {
+                           const next = new Set(was);
+                           if (on) next.add(id);
+                           else next.delete(id);
+                           return next;
+                         })}
+                         onTickAll={(on) => setTicked(on ? new Set(rows.filter(takesTick).map((r) => r.id)) : new Set())}
+                         night={night} loading={loading} empty={emptyWords(state.filters)} opened={marked} />
+        )}
+        {still ? (
+          <p className="ps-said" role="status" data-still="">
+            {STILL_LOADING} <Button kind="outlined" size="sm" onClick={retry}>Retry</Button>
+          </p>
+        ) : null}
+        {page && page.total > 0 ? (
+          <div className="ps-foot" data-pager="">
+            <span data-range="">{rangeWords(page)}</span>
+            <span className="ps-grow" />
+            <Button kind="quiet" size="sm" disabled={page.page <= 1}
+                    onClick={() => update({ page: page.page - 1 }, true)} data-prev="">Previous</Button>
+            <span className="ps-pageno">{`Page ${page.page} of ${pages}`}</span>
+            <Button kind="quiet" size="sm" disabled={page.page >= pages}
+                    onClick={() => update({ page: page.page + 1 }, true)} data-next="">Next</Button>
+            <label className="vh" htmlFor="ps-size">Rows a page</label>
+            <select id="ps-size" className="input ps-size" value={state.size}
+                    onChange={(e) => update({ size: Number(e.target.value) })}>
+              {SIZES.map((s) => <option key={s} value={s}>{`${s} a page`}</option>)}
+            </select>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  const poll = tab === "poller" ? lastPollWords(page) : null;
+  return (
+    <div className="ps-page">
+      <h1>Postings</h1>
+      <p className="ps-lede" data-last-poll="">{poll ?? (tab === "you" ? "The postings you added, from a link or pasted." : " ")}</p>
+      <div className="ps-tabs">
+        <Segmented label="Which postings" value={tab}
+                   items={TABS.map((t) => ({ key: t.key, label: t.label, count: tabCount(t.key) }))}
+                   onChange={(key) => {
+                     if (!isTab(key)) return;
+                     setTab(key);
+                     if (openId !== null) navigate({ pathname: "/postings", search: location.search });
+                     setOpening(null);
+                     setMarked(null);
+                   }} />
+      </div>
+      {body}
+      <PostingDrawer id={openId} onClose={closeDrawer} />
+      <Toaster />
+    </div>
+  );
+}

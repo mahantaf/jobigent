@@ -1,70 +1,31 @@
 """
 Would a busy reader from another industry get this bullet in one read? The
-deterministic half of the tailor's clarity layer. Implements
-the design document, §2.6 (layer 3).
 
-tools/check_clarity.py wraps this module. A bullet is flagged when it:
-
-  long     runs past 40 words, not counting a trailing venue tag, words split on
-           spaces as a reader counts them; past 32 is a warning only
-  explains carries a trailing "so ..." or "since ..." clause: a bullet is a
-           verb, the result, then by, through, with, using or to
-  dense    names more than 4 technologies (a name and its short form one, standards none)
-  numbers  carries more than 3 quantities. A reader holds about three numbers
-           per sentence; past that the bullet becomes a table. "from 45% to
-           under 10%", "3x to 900", "4 of 120" and a range, "0-10", each count once.
-  ideas    carries more than one achievement: three or more main verbs,
-           or two achievements chained with ", then"
-  list     packs an inline list of 4+ items into parentheses
-  jargon   uses a domain term that has a plain alternative in claims.yaml
-           (plain_terms), unless the reader shares the domain
-  figures  holds a digit or a number word above two while a project marked
-           no_figures backs it or it names one, in check_bank, which knows its projects
-
-A standard compound keeps its hyphen in a bullet and a summary sentence. The ban
-on long dashes is verify/ai_tells.py's.
-
-A summary sentence is flagged (summary_issues) when it is about the record
-rather than the work: it starts with "The record", "His record", "This record", "His background",
-"Together" or "This combination", or links two themes with "joins" or
-"bridges".
-
-The helpers a page's layout is held to are here too, each over plain lists of
-bullet IDs: pairs (a bullet that only makes sense directly after another),
-selections (being chosen isn't work, so it prints last in its role), the cap of
-6 bullets a role, the bullets pinned to a layout, and versions (a page prints
-at most one version of a piece of work). The checks that read the LaTeX
-layouts themselves ship with the tailor and are not in this release.
-
-What this cannot catch: a bullet that is short, plain and still assumes the
-reader knows why the thing existed. That needs a reader: the LLM outsider read
-(the outsider_read prompt, §3), whose restatement then goes to the entailment
-judge, which catches the misreads.
+left out of the public code: the working candidate's own material
 """
 
 import functools
+import os
 import re
 
 from jobagent.verify import ledger as ledger_checks
-from jobagent.verify.ledger import plain
+from jobagent.verify.ledger import BULLET_ID, plain
 
-MAX_WORDS, MAX_TECH, MAX_VERBS, MAX_QTY = 40, 4, 2, 3   # past 40 words fails
-WARN_WORDS = 32                                      # past 32 words is a warning only
-# A trailing "so ...", "so that ..." or "since ..." explanation clause, comma or none. A "since" that names a
-# starting point is no clause: day one, inception, its launch, founding, joining, then, a date or a year (a
-# number only as a year or a date);
+MAX_WORDS, MAX_TECH, MAX_VERBS, MAX_QTY = 40, 4, 2, 3   # past 40 words fails (rule R7, 2026-11-06)
+WARN_WORDS = 32                                      # past 32 words is a warning only (rule R7)
+# A trailing "so ...", "so that ..." or "since ..." explanation clause, comma or none (rule R2). A "since" that names a
+# starting point is no clause: day one, inception, its launch, founding, joining, then, a date or a year (2026-11-06; a
+# number only as a year or a date, build 7.4);
 # nor are the fixed phrases "and so on", "so far" and "so-called".
 MONTHS = (r"(?:january|february|march|april|may|june|july|august|september|october|november|december|"
           r"jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec)")
 # A number after "since" is a starting point only as a year, a day of a month or an ISO date, never a share or a count
-# ("since 90% of requests..." explains); a year before a launch, founding or release is one ("since the 2019 launch").
+# left out of the public code: the working candidate's own material
 TIME_SINCE = (r"(?:then\b|(?:19|20)\d\d\b|\d{1,2}(?:st|nd|rd|th)?\s+" + MONTHS + r"\b|\d{4}-\d{2}(?:-\d{2})?\b|"
               r"day\s+one\b|inception\b|(?:(?:its|the|their|our)\s+)?(?:(?:19|20)\d\d\s+)?(?:launch\w*|founding|release\w*)\b|joining\b|"
               rf"{MONTHS}\b|(?:a|an|one|two|three|four|five|six|several|many)\s+(?:years?|months?|weeks?|days?)\b)")
 EXPLAINS = re.compile(rf"\b(?:so\s+that|(?<!\band\s)so(?!\s+far\b)|since(?!\s+{TIME_SINCE}))\s+\w", re.I)
-# Standards are named, never counted as technologies in the density check: the ledger lists its own (meta.standards).
-STANDARDS = frozenset()
-NUMERIC_RANGE = re.compile("(?<![\\w.])(\\d[\\d,.]*)\\s?[-\u2013]\\s?\\d[\\d,.]*(?![\\w.])")   # 0-10 is one number
+NUMERIC_RANGE = re.compile(r"(?<![\w.])(\d[\d,.]*)\s?[-–]\s?\d[\d,.]*(?![\w.])")   # 0-10 is one number (rule R7)
 MAX_PER_ROLE = 6                                     # bullets under any one role, on every page and variant (§2.6)
 VERBS = r"(built|led|designed|implemented|secured|containerized|moved|introduced|trained|unified|integrated|split|merged|consolidated|cut|scaled|increased|showed|ran|architected|created|found|kept|co-developed|(?<!co-)developed|replaced|prioritized|automated)"
 NUMBER_WORDS = r"two|three|four|five|six|seven|eight|nine|ten|eleven|twelve"
@@ -77,21 +38,24 @@ RANGE = re.compile(
 @functools.lru_cache(maxsize=None)
 def _tech_name(t):
     """One technology's name as quantities() blanks it, compiled once: a ledger's few hundred names overflow re's own
-    cache of 512 patterns, so re.sub compiled each again on every call."""
+    cache of 512 patterns, so re.sub compiled each again on every call (issue 108)."""
     return re.compile(rf"(?<![\w.]){re.escape(t)}(?![\w+#])")
 
 
 def quantities(body, tech=()):
-    """Numbers a reader has to hold. Versions ("HTTP/2", "GPT-3.5") and
-    years are names, not quantities, so they are blanked out first."""
+    """left out of the public code: the working candidate's own material"""
     for t in sorted(tech, key=len, reverse=True):
         body = _tech_name(t).sub(" ", body)
     body = re.sub(r"\b(19|20)\d\d\b", " ", body)
-    body = NUMERIC_RANGE.sub(r"\1", body)       # a numeric range, 0-10, is one quantity
+    body = NUMERIC_RANGE.sub(r"\1", body)       # a numeric range, 0-10, is one quantity (rule R7)
     collapsed = RANGE.sub(r"\1", body)          # a before/after pair is one quantity
     return QTY.findall(collapsed)
 
 
+# left out of the public code: the working candidate's own material
+# clarity read it (build 7.6).
+TRAVEL = re.compile(r"\b(?:hotels?|hospitality|lodging|airlines?|travel (?:industry|platform|booking|agency|agencies|tech))\b",
+                    re.I)
 COPY_RUN = 6                                         # words in a row a summary sentence may share with a bullet, less one
 DIGITS = re.compile(r"\d")
 
@@ -111,7 +75,7 @@ def prose_runs(text):
 
 
 def summary_copies(summary, bullets, tech=()):
-    """The summary's sentences that copy a bullet (the tailor's summary rule, §2.6): [(sentence index from 1,
+    """The summary's sentences that copy a bullet (the tailor's summary rule, build 7.6, §2.6): [(sentence index from 1,
     bullet key, why)], one per sentence, for a sentence that repeats a bullet's number (a quantity with a digit; a
     year or a version is a name) or COPY_RUN words of it in a row, a run of prose: a word capitalized or holding a digit
     is a name (an award, a venue, a product) and breaks a run. A summary names the theme a bullet proves; it never
@@ -130,7 +94,7 @@ def summary_copies(summary, bullets, tech=()):
     return out
 
 
-# What a core item may ask for in other words: a summary term in one of these families is
+# What a core item may ask for in other words (the first A/B run, Nov 9): a summary term in one of these families is
 # asked for when a core item names the family in any of its words. A term in none needs its own name in a core item.
 CONCEPTS = {"llm": r"\bllms?\b|large language models?|\bai\b|\bgpt|\bclaude\b|model output",
             "agent": r"\bagent(?:s|ic)?\b",
@@ -138,36 +102,28 @@ CONCEPTS = {"llm": r"\bllms?\b|large language models?|\bai\b|\bgpt|\bclaude\b|mo
 
 
 def concepts_of(term):
-    """The families a summary term belongs to, by its own words: "LLM agents" is llm and agent, "LLM-as-a-judge" llm and
-    evaluation, "context engineering" none."""
+    """left out of the public code: the working candidate's own material"""
     return {name for name, pattern in CONCEPTS.items() if re.search(pattern, term.lower())}
 
 
-def summary_tools(summary, tech, core_texts, themes=()):
-    """The summary rule's tool half: [(sentence index from 1, technology)] for each ledger technology a
-    summary sentence names that no core item of the posting names, in its own words or, for a term in CONCEPTS families,
-    in each of those families' words (an LLM, an agent, evaluation): "LLM agents" needs both
-    LLMs and agents asked; "AI" in a core item asks for LLMs. The role's core requirements may be
-    named."""
+def summary_tools(summary, tech, core_texts, themes=(), standards=()):
+    """The summary rule's tool half (Robin, Nov 8): [(sentence index from 1, technology)] for each ledger technology a
+
+left out of the public code: the working candidate's own material
+"""
     core = " ".join(core_texts).lower()
     asked = {name for name, pattern in CONCEPTS.items() if re.search(pattern, core)}
     out = []
     for i, sentence in enumerate(summary, 1):
-        for t in technologies(sentence, tech):
-            if t.lower() in themes:                  # the page's theme, never a detailed tool
+        for t in technologies(sentence, tech, standards):
+            if t.lower() in themes:                  # the platform's theme, never a detailed tool (Robin, Nov 10: the plan)
                 continue
             if any(re.search(rf"(?<![\w.]){re.escape(n.lower())}(?![\w+#])", core) for n in filter(None, (t, short_form(t)))):
                 continue
-            if (families := concepts_of(t)) and families <= asked:   # every family it belongs to asked
+            if (families := concepts_of(t)) and families <= asked:   # every family it belongs to asked (the check of 7b35b3d)
                 continue
             out.append((i, t))
     return out
-
-
-def standards_of(ledger):
-    """meta.standards: the names in the ledger's tech lists that are standards, named and never counted as technologies
-    in the density check; empty when the ledger gives none."""
-    return frozenset((ledger.get("meta") or {}).get("standards") or [])
 
 
 def vocabulary(ledger):
@@ -181,14 +137,21 @@ def vocabulary(ledger):
     return tech, plain, domain_of
 
 
+def standards_of(ledger):
+    """left out of the public code: the working candidate's own material"""
+    return frozenset((ledger.get("meta") or {}).get("standards") or [])
+
+
 def short_form(name):
-    """A tech name's short form, which names the same technology: Express for Express.js, Vue for Vue.js."""
+    """A tech name's short form, which names the same technology: Express for Express.js, Vue for Vue.js (2026-11-06)."""
     return name[:-3] if name.endswith(".js") else None
 
 
-def technologies(body, tech, standards=STANDARDS):
-    """The technologies a bullet names, each once, standards left out (`standards`, the ledger's meta.standards): a name and its short form are one
-    (Express and Express.js), and a name inside a longer name it is part of (GPT in GPT-3.5) is that one mention (§2.6)."""
+def technologies(body, tech, standards=()):
+    """The technologies a bullet names, each once, `standards` left out (standards_of): a name and its short form are one
+
+left out of the public code: the working candidate's own material
+"""
     found = []
     for t in tech:
         for name in filter(None, (t, short_form(t))):
@@ -199,17 +162,17 @@ def technologies(body, tech, standards=STANDARDS):
     return sorted(kept - set(standards))
 
 
-# A participle after a noun, before a preposition, describes the noun and is no main verb: "a retry loop built on Kafka".
-# A verb after "and", "or" or a comma still counts.
+# A participle after a noun, before a preposition, describes the noun and is no main verb: "a feedback loop built on ReAct"
+# (Robin's G5, Nov 12). A verb after "and", "or" or a comma still counts.
 PARTICIPLE = re.compile(r"\s+(?:on|upon|by|with|from|for|in|into|around)\b", re.I)
 NOUN_BEFORE = re.compile(r"(?<![,;:])\b(?!(?:and|or|then|but|to)\b)[a-z][\w-]*\s+$")
 
 
 def main_verbs(body):
     """The main verbs a bullet uses, lowercased: never an adjective after an article ("a unified API"), nor the
-    first verb after "to", a purpose ("to cut overhead"), nor a participle after a noun and before a preposition
-    ("a loop built on Kafka", PARTICIPLE); a later "to" verb counts, since a second purpose marks a second achievement
-    (§2.6)."""
+    first verb after "to", R2's purpose ("to cut overhead"), nor a participle after a noun and before a preposition
+    ("a loop built on ReAct", PARTICIPLE); a later "to" verb counts, since a second purpose marks a second achievement
+    (rule R2, §2.6)."""
     found, purpose_seen = set(), False
     for m in re.finditer(rf"(?<!\ba )(?<!\ban )(?<!\bthe )\b{VERBS}\b", body, re.I):
         if re.search(r"\bto\s+$", body[:m.start()]) and not purpose_seen:
@@ -221,16 +184,18 @@ def main_verbs(body):
     return found
 
 
-# A summary sentence about the record, not the work ("The record joins production services with research..."):
-# its opening, or "joins" or "bridges" linking two themes.
+# A summary sentence about the record, not the work (Robin, Nov 12, on a live page: "The record joins production services kept
+# running at scale with empirical studies..."): its opening, or "joins" or "bridges" linking two themes.
 RECORD_OPENINGS = ("The record", "His record", "This record", "His background", "Together", "This combination")
 RECORD_OPENING = re.compile(r"^[\s\"'“‘(]*(?:" + "|".join(re.escape(o) for o in RECORD_OPENINGS) + r")\b", re.I)
 RECORD_LINK = re.compile(r"\b(?:joins|bridges)\b.*\b(?:with|and|to)\b", re.I)
 
 
 def record_sentence(sentence):
-    """Why a summary sentence is about the record rather than the work, or None: every sentence states the candidate's
-    own work, never the record, the background or how two parts of the work go together."""
+    """Why a summary sentence is about the record rather than his work, or None (Robin, Nov 12): every sentence states his
+
+left out of the public code: the working candidate's own material
+"""
     if m := RECORD_OPENING.match(sentence):
         opening = m[0].strip(" \"'“‘(")           # stripped first: Python 3.11 takes no backslash in a replacement field
         return f'starts with "{opening}"'
@@ -240,17 +205,19 @@ def record_sentence(sentence):
 
 
 def summary_issues(sentences):
-    """[(sentence index from 1, issue)] for a summary's sentences: the record sentence."""
+    """[(sentence index from 1, issue)] for a summary's sentences: the record sentence (Robin, Nov 12). Rule R1's hyphen
+    check is retired (Robin, Nov 21, issue 341)."""
     out = []
     for i, sentence in enumerate(sentences, 1):
         if why := record_sentence(sentence):
-            out.append((i, f"record ({why}: state the work itself, never the record, the background or how two parts of it go together)"))
+            out.append((i, "left out of the public code: the working candidate's own material"))
     return out
 
 
-def bullet_issues(text, *, tech, plain, domain_of, domain="", standards=STANDARDS):
+def bullet_issues(text, *, tech, plain, domain_of, domain="", standards=()):
     """The rules one bullet breaks, each as "rule (detail)"; empty when it is clear.
-    domain: the reader's, e.g. logistics, whose own terms are not jargon. A standard compound keeps its hyphen."""
+    domain: the reader's, e.g. travel, whose own terms are not jargon. A standard compound keeps its hyphen (rule R1
+    retired, Robin, Nov 21, issue 341)."""
     body = re.sub(r"\s*\([^()]*\b(19|20)\d\d\b[^()]*\)\.?\s*$", "", text)   # venue tag
     words = len(body.split())                          # as a reader counts them: "4,500", "requests/second" and "program's" are one each
     techs = technologies(body, tech, standards)
@@ -279,7 +246,7 @@ def bullet_issues(text, *, tech, plain, domain_of, domain="", standards=STANDARD
 
 
 def bullet_warnings(text):
-    """What one bullet earns a warning for and never fails: past 32 words, up to 40."""
+    """What one bullet earns a warning for and never fails: past 32 words, up to 40 (rule R7)."""
     body = re.sub(r"\s*\([^()]*\b(19|20)\d\d\b[^()]*\)\.?\s*$", "", text)
     words = len(body.split())
     return [f"long ({words} words, past {WARN_WORDS}; {MAX_WORDS} fails)"] if WARN_WORDS < words <= MAX_WORDS else []
@@ -287,7 +254,9 @@ def bullet_warnings(text):
 
 def check_bank(ledger, bank, domain=""):
     """([(bullet ID, issues)] for every flagged page bullet in bank order,
-    the number of page bullets). Held bullets never reach a page and are skipped, as are an answer project's. A bullet a no_figures project backs, or that names one, is flagged for every figure it holds (figures)."""
+    the number of page bullets). Held bullets never reach a page and are skipped, as are an answer project's (issue
+    705). A bullet a no_figures project backs, or that names one, is flagged for every figure it holds (figures), but
+    for the derived figures its project's figures_in allows it (J6's "about a third", issue 984)."""
     tech, plain, domain_of = vocabulary(ledger)
     standards = standards_of(ledger)
     held = set((ledger.get("meta") or {}).get("held_bullets") or [])
@@ -305,7 +274,8 @@ def check_bank(ledger, bank, domain=""):
             continue
         issues = bullet_issues(text, tech=tech, plain=plain, domain_of=domain_of, domain=domain, standards=standards)
         if ledger_checks.figure_failures(bid, text, backers.get(bid, []), ledger):
-            issues.append(f"figures ({', '.join(ledger_checks.figures(text))}: no figure in a no_figures project's bullet)")
+            rest = ledger_checks.without_allowed(bid, text, ledger_checks.no_figures_projects(ledger))
+            issues.append(f"figures ({', '.join(ledger_checks.figures(rest))}: no figure in a no_figures project's bullet)")
         if issues:
             flagged.append((bid, issues))
     return flagged, len(bank) - len(held & set(bank))
@@ -342,6 +312,33 @@ def pinned_of(ledger):
     return {v: list(ids or []) for v, ids in ((ledger.get("meta") or {}).get("pinned") or {}).items()}
 
 
+ROLE_HEADERS = {"senior": "northwindSeniorHeader", "engineer": "northwindEngHeader", None: "graHeader"}   # by a project's page_role
+
+
+def entry_pins_of(ledger):
+    """bullet ID -> (the header of the entry it prints in, the place it prints at, 1 first), from meta.entry_pins: a
+    Projects entry's header for J7 (rule R6), else the role its first backing project's page_role names, L21 first under
+    Software Engineer (issue 76, Robin, 2026-11-13) (§2.6). A pin no project backs raises ValueError."""
+    entries = {bid: p["entry"]["header"] for p in ledger.get("projects") or [] if p.get("entry") for bid in p["entry"].get("bullets") or []}
+    roles = {}
+    for p in ledger.get("projects") or []:
+        for bid in p.get("exemplars") or []:
+            roles.setdefault(bid, ROLE_HEADERS.get(p.get("page_role"), "graHeader"))
+    out = {}
+    for bid, at in ((ledger.get("meta") or {}).get("entry_pins") or {}).items():
+        if bid not in entries and bid not in roles:
+            raise ValueError(f"meta.entry_pins names {bid}, which no project backs")
+        out[bid] = (entries.get(bid) or roles[bid], int(at))
+    return out
+
+
+def entry_pin_breaks(blocks, pins):
+    """(bullet, its entry's header, its place) for each entry pin whose entry prints, in `blocks` ({header: [IDs]}),
+    without the bullet at its place (rule R6, §2.6)."""
+    return [(bid, header, at) for bid, (header, at) in pins.items()
+            if blocks.get(header) and (len(blocks[header]) < at or blocks[header][at - 1] != bid)]
+
+
 def over_cap(ids):
     """How many bullets one role prints past MAX_PER_ROLE: 0 when it is within the cap (§2.6)."""
     return max(len(ids) - MAX_PER_ROLE, 0)
@@ -354,9 +351,9 @@ def missing_pins(ids, variant, pinned):
 
 def versions_of(ledger):
     """Each version group of every project (claims.yaml `versions`), in ledger order: {project, bullets,
-    lines, facts, states, allowed_on, with}. A page prints at most one of a group, its `lines` counted, except
-    that on a variant `allowed_on` names a bullet may print beside the group's line (§2.6). `with` names the other
-    projects whose bullets the group holds, one piece of work two projects record."""
+
+left out of the public code: the working candidate's own material
+"""
     return [{"project": p["id"], "bullets": list(g["bullets"]), "lines": list(g.get("lines") or []), "with": list(g.get("with") or []),
              "facts": list(g.get("facts") or []), "states": g.get("states", ""),
              "allowed_on": list(g.get("allowed_on") or [])}
@@ -366,7 +363,7 @@ def versions_of(ledger):
 def version_problems(ledger):
     """What is wrong with the ledger's version groups: a bullet neither its project nor a project its `with` names backs,
     a `with` project the ledger lacks, a fact its project doesn't have, a group of fewer than two things, or of none when
-    it names facts: a written bullet citing them is its second. Empty when
+    it names facts: a written bullet citing them is its second (Marlpit's [G3], Robin, Nov 21, issue 341). Empty when
     they are sound."""
     projects, out = {p["id"]: p for p in ledger["projects"]}, []
     for g in versions_of(ledger):
@@ -389,7 +386,7 @@ def page_lines(src, groups):
 def version_clashes(ids, groups, lines=(), variant=None):
     """(bullet, what it repeats) for each bullet that is a second of a version group, in print order: the
     bullet before it from the group, else the group's line the page prints, unless the group is
-    `allowed_on` this variant (§2.6)."""
+    `allowed_on` this variant (G10 beside the publications list on C and D) (§2.6)."""
     out, seen = [], []
     for bid in ids:
         for g in groups:
@@ -407,5 +404,53 @@ SUMMARY_SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-Z])")   # a summary's sentenc
 
 
 def summary_sentences(tex_summary):
-    """A variant's \\cvsummary as its sentences, plain text."""
+    """A variant's \\cvsummary as its sentences, plain text (Robin, Nov 12: the version's summary prints word for word)."""
     return [s for s in SUMMARY_SENTENCE.split(plain(tex_summary)) if s.strip()]
+
+
+def variant_summary(src):
+    """The argument of a variant's \\cvsummary, balanced braces read, or None."""
+    m = re.search(r"\\cvsummary\{", src)
+    if not m:
+        return None
+    depth, i = 1, m.end()
+    while i < len(src) and depth:
+        depth += {"{": 1, "}": -1}.get(src[i], 0) if src[i - 1] != "\\" else 0
+        i += 1
+    return src[m.end():i - 1]
+
+
+def check_variants(ledger, bank, paths):
+    """Every pairs break, selection out of place, second version, role over the cap, missing pin and unknown
+    bullet ID in the variant files at `paths`, in order, and each summary sentence summary_issues flags. A file's
+    variant is the letter after `cv-` in its name."""
+    pairs, selections, groups, pinned = pairs_of(ledger), selections_of(ledger), versions_of(ledger), pinned_of(ledger)
+    problems = []
+    for path in paths:
+        src = open(path).read()
+        if (summary := variant_summary(src)) is not None:
+            problems += [f"{path}: summary sentence {i}: {issue}" for i, issue in summary_issues(summary_sentences(summary))]
+        printed = [bid for block in re.findall(r"\\begin\{cvbullets\}(.*?)\\end\{cvbullets\}", src, re.S)
+                   for bid in re.findall(rf"\\cvitem\{{\\\w+\}}\s*%\s*({BULLET_ID})", block)]
+        letter = m[1].upper() if (m := re.match(r"cv-([a-z])-", os.path.basename(path))) else None
+        problems += [f"{path}: {bid} is pinned to variant {letter} and isn't on it" for bid in missing_pins(printed, letter, pinned)]
+        problems += [f"{path}: {bid} is a version of {other}, which the page already prints"
+                     for bid, other in version_clashes(printed, groups, page_lines(src, groups), letter)]
+        by_header = {h: re.findall(rf"\\cvitem\{{\\\w+\}}\s*%\s*({BULLET_ID})", body)
+                     for h, body in re.findall(r"\\(\w+Header)\s*\n\s*\\begin\{cvbullets\}(.*?)\\end\{cvbullets\}", src, re.S)}
+        problems += [f"{path}: {bid} prints at place {at} in {header} whenever that entry prints, and doesn't"
+                     for bid, header, at in entry_pin_breaks(by_header, entry_pins_of(ledger))]
+        for block in re.findall(r"\\begin\{cvbullets\}(.*?)\\end\{cvbullets\}", src, re.S):
+            ids = re.findall(rf"\\cvitem\{{\\\w+\}}\s*%\s*({BULLET_ID})", block)
+            if over_cap(ids):
+                problems.append(f"{path}: a role prints {len(ids)} bullets ({' '.join(ids)}), over the {MAX_PER_ROLE} a role may print")
+            breaks = {bid: (after, before) for bid, after, before in pair_breaks(ids, pairs)}
+            for bid in ids:
+                if bid not in bank:
+                    problems.append(f"{path}: {bid} is not in the bank (retired?)")
+                if bid in breaks:
+                    after, before = breaks[bid]
+                    problems.append(f"{path}: {bid} must sit directly after {after}, follows {before or 'nothing'}")
+            problems += [f"{path}: {bid} is a selection and must be last in its role, {after} follows it"
+                         for bid, after in selection_breaks(ids, selections)]
+    return problems

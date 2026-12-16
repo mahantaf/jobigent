@@ -1,0 +1,362 @@
+{
+  "source": "you",
+  "groups": [
+    {
+      "key": "other",
+      "label": "Other"
+    },
+    {
+      "key": "research",
+      "label": "Research"
+    },
+    {
+      "key": "qa",
+      "label": "Testing and QA"
+    },
+    {
+      "key": "senior",
+      "label": "Senior"
+    }
+  ],
+  "verdicts": [
+    "apply",
+    "consider",
+    "skip"
+  ],
+  "rules": [
+    {
+      "key": "citizenship",
+      "label": "citizenship or permanent residency"
+    },
+    {
+      "key": "outside_us",
+      "label": "outside the US"
+    },
+    {
+      "key": "short_term",
+      "label": "short-term or contract"
+    },
+    {
+      "key": "off_target",
+      "label": "off-target title"
+    },
+    {
+      "key": "not_engineering",
+      "label": "no engineering work"
+    },
+    {
+      "key": "off_field",
+      "label": "outside your field"
+    }
+  ],
+  "kinds": [
+    {
+      "key": "research",
+      "label": "Research",
+      "postings": 0,
+      "untriaged": {
+        "other": 0,
+        "research": 0,
+        "qa": 0,
+        "senior": 0
+      },
+      "triaged": {
+        "apply": 0,
+        "consider": 0,
+        "skip": 0
+      },
+      "gate_1": {
+        "citizenship": 0,
+        "outside_us": 0,
+        "short_term": 0,
+        "off_target": 0,
+        "not_engineering": 0,
+        "off_field": 0
+      },
+      "fields": [],
+      "blocked": 0,
+      "tailored": 0,
+      "sent": 0
+    },
+    {
+      "key": "ai",
+      "label": "AI and LLM",
+      "postings": 4,
+      "untriaged": {
+        "other": 1,
+        "research": 0,
+        "qa": 0,
+        "senior": 0
+      },
+      "triaged": {
+        "apply": 2,
+        "consider": 0,
+        "skip": 1
+      },
+      "gate_1": {
+        "citizenship": 0,
+        "outside_us": 0,
+        "short_term": 0,
+        "off_target": 0,
+        "not_engineering": 0,
+        "off_field": 0
+      },
+      "fields": [],
+      "blocked": 0,
+      "tailored": 2,
+      "sent": 1
+    },
+    {
+      "key": "quant",
+      "label": "Quant and trading",
+      "postings": 0,
+      "untriaged": {
+        "other": 0,
+        "research": 0,
+        "qa": 0,
+        "senior": 0
+      },
+      "triaged": {
+        "apply": 0,
+        "consider": 0,
+        "skip": 0
+      },
+      "gate_1": {
+        "citizenship": 0,
+        "outside_us": 0,
+        "short_term": 0,
+        "off_target": 0,
+        "not_engineering": 0,
+        "off_field": 0
+      },
+      "fields": [],
+      "blocked": 0,
+      "tailored": 0,
+      "sent": 0
+    },
+    {
+      "key": "qa",
+      "label": "Testing and QA",
+      "postings": 0,
+      "untriaged": {
+        "other": 0,
+        "research": 0,
+        "qa": 0,
+        "senior": 0
+      },
+      "triaged": {
+        "apply": 0,
+        "consider": 0,
+        "skip": 0
+      },
+      "gate_1": {
+        "citizenship": 0,
+        "outside_us": 0,
+        "short_term": 0,
+        "off_target": 0,
+        "not_engineering": 0,
+        "off_field": 0
+      },
+      "fields": [],
+      "blocked": 0,
+      "tailored": 0,
+      "sent": 0
+    },
+    {
+      "key": "backend",
+      "label": "Backend",
+      "postings": 6,
+      "untriaged": {
+        "other": 2,
+        "research": 0,
+        "qa": 0,
+        "senior": 1
+      },
+      "triaged": {
+        "apply": 2,
+        "consider": 1,
+        "skip": 0
+      },
+      "gate_1": {
+        "citizenship": 0,
+        "outside_us": 0,
+        "short_term": 0,
+        "off_target": 0,
+        "not_engineering": 0,
+        "off_field": 0
+      },
+      "fields": [],
+      "blocked": 0,
+      "tailored": 3,
+      "sent": 1
+    },
+    {
+      "key": "full_stack",
+      "label": "Full stack",
+      "postings": 0,
+      "untriaged": {
+        "other": 0,
+        "research": 0,
+        "qa": 0,
+        "senior": 0
+      },
+      "triaged": {
+        "apply": 0,
+        "consider": 0,
+        "skip": 0
+      },
+      "gate_1": {
+        "citizenship": 0,
+        "outside_us": 0,
+        "short_term": 0,
+        "off_target": 0,
+        "not_engineering": 0,
+        "off_field": 0
+      },
+      "fields": [],
+      "blocked": 0,
+      "tailored": 0,
+      "sent": 0
+    },
+    {
+      "key": "frontend",
+      "label": "Frontend",
+      "postings": 0,
+      "untriaged": {
+        "other": 0,
+        "research": 0,
+        "qa": 0,
+        "senior": 0
+      },
+      "triaged": {
+        "apply": 0,
+        "consider": 0,
+        "skip": 0
+      },
+      "gate_1": {
+        "citizenship": 0,
+        "outside_us": 0,
+        "short_term": 0,
+        "off_target": 0,
+        "not_engineering": 0,
+        "off_field": 0
+      },
+      "fields": [],
+      "blocked": 0,
+      "tailored": 0,
+      "sent": 0
+    },
+    {
+      "key": "product",
+      "label": "Product engineering",
+      "postings": 0,
+      "untriaged": {
+        "other": 0,
+        "research": 0,
+        "qa": 0,
+        "senior": 0
+      },
+      "triaged": {
+        "apply": 0,
+        "consider": 0,
+        "skip": 0
+      },
+      "gate_1": {
+        "citizenship": 0,
+        "outside_us": 0,
+        "short_term": 0,
+        "off_target": 0,
+        "not_engineering": 0,
+        "off_field": 0
+      },
+      "fields": [],
+      "blocked": 0,
+      "tailored": 0,
+      "sent": 0
+    },
+    {
+      "key": "general",
+      "label": "Software, unqualified",
+      "postings": 0,
+      "untriaged": {
+        "other": 0,
+        "research": 0,
+        "qa": 0,
+        "senior": 0
+      },
+      "triaged": {
+        "apply": 0,
+        "consider": 0,
+        "skip": 0
+      },
+      "gate_1": {
+        "citizenship": 0,
+        "outside_us": 0,
+        "short_term": 0,
+        "off_target": 0,
+        "not_engineering": 0,
+        "off_field": 0
+      },
+      "fields": [],
+      "blocked": 0,
+      "tailored": 0,
+      "sent": 0
+    },
+    {
+      "key": "other",
+      "label": "Other",
+      "postings": 0,
+      "untriaged": {
+        "other": 0,
+        "research": 0,
+        "qa": 0,
+        "senior": 0
+      },
+      "triaged": {
+        "apply": 0,
+        "consider": 0,
+        "skip": 0
+      },
+      "gate_1": {
+        "citizenship": 0,
+        "outside_us": 0,
+        "short_term": 0,
+        "off_target": 0,
+        "not_engineering": 0,
+        "off_field": 0
+      },
+      "fields": [],
+      "blocked": 0,
+      "tailored": 0,
+      "sent": 0
+    }
+  ],
+  "total": {
+    "key": "all",
+    "label": "All kinds",
+    "postings": 10,
+    "untriaged": {
+      "other": 3,
+      "research": 0,
+      "qa": 0,
+      "senior": 1
+    },
+    "triaged": {
+      "apply": 4,
+      "consider": 1,
+      "skip": 1
+    },
+    "gate_1": {
+      "citizenship": 0,
+      "outside_us": 0,
+      "short_term": 0,
+      "off_target": 0,
+      "not_engineering": 0,
+      "off_field": 0
+    },
+    "fields": [],
+    "blocked": 0,
+    "tailored": 5,
+    "sent": 2
+  }
+}

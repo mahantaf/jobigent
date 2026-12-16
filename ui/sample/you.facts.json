@@ -1,0 +1,126 @@
+{
+  "read_only_said": "Read only: Proof shows what it works from and never writes to config/. Mark what is wrong, then fix it in the file.",
+  "projects": [
+    {
+      "id": "route-planner",
+      "name": "Route planner for depot crews",
+      "employer": "Northwind Transit Lab",
+      "period": "2021 to 2023",
+      "role": "built",
+      "audience": "resume",
+      "tech": [
+        "Python",
+        "PostgreSQL",
+        "FastAPI",
+        "Redis"
+      ],
+      "never_say": [
+        "led the team",
+        "real-time"
+      ],
+      "bullets": 3,
+      "bullet_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "facts": [
+        {
+          "id": "rp-1",
+          "kind": "outcome",
+          "text": "Cut the morning dispatch from 40 minutes to 12 for 9 depots.",
+          "audience": "resume",
+          "value": "40 to 12 minutes",
+          "confidence": "measured",
+          "notes": [
+            {
+              "id": 4,
+              "note": "It was 8 depots, not 9.",
+              "created_at": "2026-11-25T18:30:00Z"
+            }
+          ]
+        },
+        {
+          "id": "rp-2",
+          "kind": "scope",
+          "text": "Wrote the scheduler's constraint model and its test suite.",
+          "audience": "resume",
+          "value": null,
+          "confidence": null,
+          "notes": []
+        },
+        {
+          "id": "rp-3",
+          "kind": "context",
+          "text": "The pilot depot's name stays private.",
+          "audience": "hold",
+          "value": null,
+          "confidence": null,
+          "notes": []
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "sensor-thesis",
+      "name": "Thesis: drift detection in sensor streams",
+      "employer": "Harbor State University",
+      "period": "2019 to 2021",
+      "role": "researched",
+      "audience": "resume",
+      "tech": [
+        "Python",
+        "PyTorch"
+      ],
+      "never_say": [
+        "state of the art"
+      ],
+      "bullets": 2,
+      "bullet_ids": [
+        "T1",
+        "T2"
+      ],
+      "facts": [
+        {
+          "id": "st-1",
+          "kind": "outcome",
+          "text": "Detected drift 30% sooner than the baseline on three public datasets.",
+          "audience": "resume",
+          "value": "30%",
+          "confidence": "published",
+          "notes": []
+        },
+        {
+          "id": "st-2",
+          "kind": "context",
+          "text": "Advised by a two-person committee.",
+          "audience": "interview",
+          "value": null,
+          "confidence": null,
+          "notes": []
+        }
+      ],
+      "notes": [
+        {
+          "id": 6,
+          "note": "The period ends in May 2021; say the month.",
+          "created_at": "2026-11-26T18:12:00Z"
+        }
+      ]
+    },
+    {
+      "id": "volunteer-site",
+      "name": "Food bank volunteer site",
+      "employer": null,
+      "period": null,
+      "role": "contributed",
+      "audience": "resume",
+      "tech": [],
+      "never_say": [],
+      "bullets": 0,
+      "bullet_ids": [],
+      "facts": [],
+      "notes": []
+    }
+  ]
+}

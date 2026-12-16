@@ -1,0 +1,248 @@
+/* Implements docs/architecture.md §6 (Proof, the new interface: The frame). The frame's layout at each width of the
+   plan's §10 (the rail at 1100 px and wider, the icon rail from 761 to 1099 px, the top bar and tab bar at 760 px and
+   narrower), the spend meter's three forms, the page change's two steps (§7.1 moment 1, §7.3) and the theme's
+   cross-fade (moment 14), from the prototype's css/app.css. Every color is a token; every distance that moves is
+   multiplied by --m, which is 0 under reduced motion. Nothing is wider than the window at any width.
+   The safe areas of the app on his phone (The installable app, issue 486; the plan's §10.1): the four insets are the
+   variables --inset-top, --inset-right, --inset-bottom and --inset-left, the phone's own (env()) unless a test sets
+   them, and nothing reads env() but these four. The top bar sits below the top inset, the tab bar's color fills the
+   bottom inset under 44 px tabs, the rails and the bars pad by the side insets in landscape, sheets keep clear of
+   both, and pulling down at the top does nothing. */
+
+:root { --inset-top: env(safe-area-inset-top, 0px); --inset-right: env(safe-area-inset-right, 0px);
+        --inset-bottom: env(safe-area-inset-bottom, 0px); --inset-left: env(safe-area-inset-left, 0px);
+        --rail: calc(236px + var(--inset-left)); }
+*, *::before, *::after { box-sizing: border-box; }
+html, body { overscroll-behavior-y: none; }
+body { margin: 0; line-height: 1.5; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+h1:focus, h2:focus { outline: 0; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.xs { font-size: var(--t-xs); }
+.soft { color: var(--ink-2); }
+.grow { flex: 1 1 auto; min-width: 0; }
+.clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.quote { font-family: var(--serif); font-size: 1.04em; }
+svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7;
+        stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- the skip link: shown when focused, top left (§9) ---------- */
+.skip { position: fixed; top: calc(8px + var(--inset-top)); left: calc(8px + var(--inset-left)); z-index: 100; height: 36px; padding: 0 14px; display: inline-flex;
+        align-items: center; background: var(--ink); color: var(--ground); border-radius: var(--r-ctl); font-weight: 600;
+        text-decoration: none; }
+.skip:not(:focus) { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+
+/* ---------- buttons the frame uses: under :where(), so the kit's own rules win whichever file loads first (issue 476,
+   where Add brings the kit into the frame's bundle) ---------- */
+:where(.btn) { display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-8); height: 36px;
+       padding: 0 var(--sp-14); border-radius: var(--r-ctl); border: 1px solid var(--line-strong); background: var(--raised);
+       color: var(--ink); font: 600 var(--t-sm) var(--sans); white-space: nowrap; cursor: pointer; text-decoration: none; }
+:where(.btn):hover { border-color: var(--ink-2); }
+:where(.btn.quiet) { border-color: transparent; background: transparent; color: var(--ink-2); }
+:where(.btn.quiet):hover { background: var(--sunken); color: var(--ink); }
+:where(.btn.icon) { width: 36px; padding: 0; }
+
+/* ---------- the rail: 236 px at 1100 px and wider ---------- */
+.rail { position: fixed; inset: 0 auto 0 0; width: var(--rail); z-index: 20; display: flex; flex-direction: column;
+        gap: var(--sp-6); background: var(--raised);
+        padding: calc(18px + var(--inset-top)) var(--sp-12) calc(var(--sp-14) + var(--inset-bottom)) calc(var(--sp-12) + var(--inset-left));
+        border-right: 1px solid var(--line-soft); overflow-y: auto; overscroll-behavior: contain; }
+.rail-brand { display: flex; align-items: center; gap: var(--sp-8); padding: 0 0 var(--sp-12) 0; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: var(--sp-10); padding: var(--sp-4) var(--sp-10); font-weight: 700;
+         font-size: var(--t-lg); letter-spacing: -.01em; color: var(--ink); text-decoration: none; border-radius: var(--r-ctl); }
+.brand .logo { width: 26px; height: 26px; flex: none; }
+.sample-flag { font-size: var(--t-xs); font-weight: 600; color: var(--wait); background: var(--wait-soft); padding: 2px var(--sp-8);
+               border-radius: 99px; white-space: nowrap; }
+.nav { display: flex; flex-direction: column; gap: 2px; }
+.nav a { position: relative; display: flex; align-items: center; gap: var(--sp-12); height: 40px; padding: 0 var(--sp-12);
+         border-radius: var(--r-ctl); color: var(--ink-2); text-decoration: none; font-weight: 500;
+         transition: color var(--d-press) linear, background-color var(--d-press) linear; }
+.nav a:hover { color: var(--ink); background: var(--sunken); }
+.nav a[aria-current="page"] { color: var(--ink); font-weight: 600; background: var(--ground); box-shadow: inset 0 0 0 1px var(--line); }
+.nav a[aria-current="page"] svg { color: var(--accent); }
+.slot:empty { display: none; }
+/* Add and Search (issue 476): the ink button, then Search with its key, under the destinations */
+.slot[data-slot="add"] { padding-top: var(--sp-10); }
+.rail-add { width: 100%; height: 40px; justify-content: flex-start; padding: 0 var(--sp-12); gap: var(--sp-12); }
+.rail-add .i, .rail-search .i { width: 18px; height: 18px; }
+.rail-search { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: var(--sp-12); width: 100%;
+               height: 40px; padding: 0 var(--sp-12); border-radius: var(--r-ctl); color: var(--ink-2); font-weight: 500;
+               cursor: pointer; }
+.rail-search:hover { color: var(--ink); background: var(--sunken); }
+.rail-search:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.rail-search kbd { margin-left: auto; }
+.rail-foot { margin-top: auto; display: flex; flex-direction: column; gap: var(--sp-10); }
+.rail-tools { display: flex; gap: var(--sp-6); padding: 0 var(--sp-4); align-items: center; }
+.rail-status { display: flex; align-items: center; gap: var(--sp-8); margin: 0; padding: 0 var(--sp-12); font-size: var(--t-xs);
+               color: var(--ink-3); min-height: 22px; }
+.rail-ext { display: flex; align-items: center; gap: var(--sp-6); margin: 0; padding: 0 var(--sp-12); font-size: var(--t-xs);
+            color: var(--ink-3); min-height: 22px; min-width: 0; }
+.rail-ext .btn { flex: none; height: 28px; padding: 0 var(--sp-8); font-size: inherit; }
+.sheet.get-extension { max-width: min(520px, calc(100vw - 24px)); }
+.dlg-steps { margin: 0; padding-left: 20px; display: grid; gap: var(--sp-6); overflow-wrap: anywhere; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); flex: none; }
+.dot.on { background: var(--go); }
+.dot.busy { background: var(--accent); animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .35; } }
+
+/* ---------- the spend meter: the rail's meter, the ring, the pill ---------- */
+.meter-card { display: flex; flex-direction: column; gap: 2px; min-height: 104px; padding: var(--sp-10) var(--sp-12) var(--sp-12);
+              border-radius: var(--r-ctl); border: 1px solid var(--line-soft); background: var(--ground); color: var(--ink);
+              text-decoration: none; }
+.meter-card .amount { font-size: var(--t-sm); }
+.figure { font-weight: 650; border-radius: 4px; }
+.meter { display: block; height: 6px; border-radius: 99px; background: var(--sunken); overflow: hidden; margin: var(--sp-6) 0; }
+.meter > i { display: block; height: 100%; border-radius: 99px; background: var(--ink); width: var(--v, 0%);
+             transition: width 600ms var(--ease-out); }
+.meter.warn > i { background: var(--wait); }
+.ring { display: none; width: 46px; height: 46px; border-radius: 50%; place-items: center; text-decoration: none; color: var(--ink);
+        font-size: 10px; background: radial-gradient(closest-side, var(--raised) 78%, transparent 80% 100%),
+        conic-gradient(var(--ink) calc(var(--v, 0) * 1%), var(--sunken) 0); }
+.ring.warn { background: radial-gradient(closest-side, var(--raised) 78%, transparent 80% 100%),
+             conic-gradient(var(--wait) calc(var(--v, 0) * 1%), var(--sunken) 0); }
+.ring .figure { font-weight: 700; }
+.spendpill { height: 32px; min-width: 64px; padding: 0 var(--sp-12); border-radius: 99px; display: inline-flex; align-items: center;
+             justify-content: center; background: var(--ground); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink);
+             font-size: var(--t-sm); text-decoration: none; }
+.spendpill.warn { box-shadow: inset 0 0 0 1px var(--wait); }
+.fl { animation: flash-text 420ms var(--ease-out); }
+@keyframes flash-text { from { color: var(--accent); background: var(--accent-soft); } }
+
+/* ---------- the column: the banner and the page ---------- */
+.column { margin-left: var(--rail); min-height: 100vh; min-width: 0; }
+.top .topbar { display: none; }
+.top .building { margin: 0; padding: var(--sp-8) var(--sp-34) 0; font-size: var(--t-sm); color: var(--ink-2); }
+.top .new-version { display: flex; align-items: center; gap: var(--sp-12); padding: var(--sp-8) var(--sp-34);
+                    background: var(--raised); border-bottom: 1px solid var(--line-soft); }
+.frame main { padding: 0; }
+.view { max-width: 1320px; margin: 0 auto; padding-block: 30px 96px;
+        padding-left: var(--sp-34); padding-right: max(var(--sp-34), var(--inset-right)); }
+.view h1 { margin: 0; font-size: var(--t-2xl); line-height: 1.12; font-weight: 700; letter-spacing: -.025em; }
+
+/* the page change: the old page fades out, then the new one fades in and rises; never both on screen (§7.3) */
+.view.leaving { opacity: 0; transition: opacity var(--d-out) var(--ease-in); }
+.view.entering { animation: page-in var(--d-in) var(--ease-out) both; }
+@keyframes page-in { from { opacity: 0; transform: translateY(calc(var(--m) * 6px)); } }
+/* Moment 2 (issue 468): into a workspace from 12 px to the right, back out of one from 12 px to the left. */
+.view.entering.fwd { animation-name: page-in-fwd; }
+.view.entering.back { animation-name: page-in-back; }
+@keyframes page-in-fwd { from { opacity: 0; transform: translateX(calc(var(--m) * 12px)); } }
+@keyframes page-in-back { from { opacity: 0; transform: translateX(calc(var(--m) * -12px)); } }
+
+/* the theme: a cross-fade of the whole page, opacity only (§7.1 moment 14) */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 150ms; animation-timing-function: linear; }
+
+/* ---------- progress and loading (§4.15): the top bar, a page loading ---------- */
+/* a request waiting 150 ms, or a page's code loading: 3 px at the top of the page column, fixed, so it never moves the
+   page, over everything else in the frame (the rail and the phone's top bar are z-index 20, the tab bar 30) */
+.topprog { position: fixed; top: 0; left: var(--rail); right: 0; height: 3px; z-index: 35; overflow: hidden; pointer-events: none;
+           opacity: 0; transition: opacity 200ms linear 160ms; }
+.topprog.on { opacity: 1; transition: none; }
+.topprog > i { position: absolute; inset: 0 auto 0 0; width: 30%; border-radius: 0 3px 3px 0; background: var(--accent);
+               animation: kit-slide 1.1s var(--ease-out) infinite; }
+.topprog.off > i { animation: none; }
+/* it runs to the end in 160 ms, then fades in 200 ms */
+.topprog.ending > i { animation: none; width: 100%; transform: none; transition: width 160ms var(--ease-out); }
+/* a page loading: its heading at once, grey blocks, then the page fading in over 120 ms */
+/* the heading, and while the grey blocks show the spinner at 20 px and "Loading" right of it (issue 670); the heading
+   is the first thing in its row, so it stays where it is when they go */
+.page-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8) var(--sp-16); min-width: 0; }
+.page-head > h1 { margin: 0; min-width: 0; }
+.page-wait { display: inline-flex; align-items: center; gap: var(--sp-8); font-size: var(--t-sm); font-weight: 600; color: var(--ink-2); }
+@media (prefers-reduced-motion: no-preference) {
+  .page-wait .spin { width: 20px; height: 20px; }
+}
+.pageskel { display: grid; gap: var(--sp-14); margin-top: var(--sp-22); }
+.pageskel .blk { display: grid; gap: 28px; padding: var(--sp-14) 18px; border: 1px solid var(--line-soft); border-radius: var(--r-panel);
+                 background: var(--raised); }
+.page-in { animation: page-fade var(--d-fade) linear both; }
+@keyframes page-fade { from { opacity: 0; } }
+.page-said { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-12); margin: var(--sp-16) 0 0; color: var(--ink-2); }
+
+/* ---------- the tab bar and More: only on a phone ---------- */
+.tabbar { display: none; }
+.sheet { border: 1px solid var(--line); border-radius: var(--r-panel); padding: 0; background: var(--raised); color: var(--ink);
+         box-shadow: var(--shadow-pop); max-width: min(520px, calc(100vw - 32px)); }
+.sheet::backdrop { background: var(--scrim); }
+.sheet-body { padding: var(--sp-16) var(--sp-22); display: flex; flex-direction: column; gap: var(--sp-12); }
+.sheet-foot { display: flex; justify-content: flex-end; margin: 0; }
+.h-pane { margin: 0; font-size: var(--t-md); font-weight: 650; }
+.keys { display: grid; gap: var(--sp-8); margin: 0; }
+.keys > div { display: grid; grid-template-columns: 7.5em 1fr; gap: var(--sp-12); align-items: baseline; }
+.keys dt { display: flex; gap: var(--sp-4); }
+.keys dd { margin: 0; font-size: var(--t-sm); }
+kbd { display: inline-block; min-width: 22px; padding: 0 var(--sp-6); border: 1px solid var(--line-strong); border-radius: 6px;
+      font: 600 var(--t-xs)/20px var(--sans); text-align: center; background: var(--ground); color: var(--ink); }
+.more ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.more-item { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: var(--sp-12); width: 100%; min-height: 44px;
+             padding: 0 var(--sp-12); border-radius: var(--r-ctl); color: var(--ink); font-weight: 500; cursor: pointer; }
+.more-item:hover { background: var(--sunken); }
+.more-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.more-item[aria-current="page"] { color: var(--accent); font-weight: 600; }
+.more-tools { border-top: 1px solid var(--line-soft); padding-top: var(--sp-8); display: grid; gap: 2px; }
+.more-working { margin: 0; padding: 0 var(--sp-12); }
+
+/* ---------- 1099 px and narrower: the icon rail, 68 px, with the ring ---------- */
+@media (max-width: 1099px) {
+  :root { --rail: calc(68px + var(--inset-left)); }
+  .rail { padding: calc(var(--sp-16) + var(--inset-top)) var(--sp-10) calc(var(--sp-12) + var(--inset-bottom))
+                   calc(var(--sp-10) + var(--inset-left)); align-items: center; }
+  .rail-brand { flex-direction: column; padding-bottom: var(--sp-8); }
+  .brand { padding: var(--sp-4); }
+  .rail-add, .rail-search { width: 46px; justify-content: center; padding: 0; }
+  .rail .brand-word, .nav a .t, .rail-status .clip, .rail-add .t, .rail-search .t { position: absolute; width: 1px; height: 1px; overflow: hidden;
+                                                     clip-path: inset(50%); white-space: nowrap; }
+  .rail .sample-flag { font-size: 10px; padding: 1px var(--sp-4); }
+  .nav a { width: 46px; justify-content: center; padding: 0; }
+  .meter-card { display: none; }
+  .ring { display: grid; }
+  .rail-tools { flex-direction: column; padding: 0; }
+  .rail-status { padding: 0; justify-content: center; }
+  .rail-ext { display: none; }
+  .view { padding-left: var(--sp-22); padding-right: max(var(--sp-22), var(--inset-right)); }
+  .top .building, .top .new-version { padding-inline: var(--sp-22); }
+}
+
+/* ---------- 760 px and narrower: the top bar and the tab bar ---------- */
+@media (max-width: 760px) {
+  :root { --rail: 0px; --t-2xl: 1.625rem; --t-xl: 1.3125rem; }
+  .rail { display: none; }
+  .column { padding-top: calc(52px + var(--inset-top)); }
+  .top .topbar { display: flex; align-items: center; gap: var(--sp-8); position: fixed; inset: 0 0 auto 0; z-index: 20;
+                 height: calc(52px + var(--inset-top)); padding-top: var(--inset-top);
+                 padding-left: max(var(--sp-16), var(--inset-left));
+                 padding-right: max(var(--sp-12), var(--inset-right));
+                 background: var(--raised); border-bottom: 1px solid var(--line-soft); }
+  .topbar .brand { padding: 0 var(--sp-4); min-height: 40px; font-size: var(--t-md); }
+  .topbar .brand .logo { width: 22px; height: 22px; }
+  .spendpill { min-height: 40px; }
+  .top .building, .top .new-version { padding-inline: var(--sp-16); }
+  .tabbar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: fixed; inset: auto 0 0 0; z-index: 30;
+            background: var(--raised); border-top: 1px solid var(--line-soft);
+            padding: var(--sp-6) max(var(--sp-4), var(--inset-right)) calc(var(--sp-6) + var(--inset-bottom))
+                     max(var(--sp-4), var(--inset-left)); }
+  .tabbar a, .tabbar button { all: unset; box-sizing: border-box; cursor: pointer; display: grid; justify-items: center; gap: 2px;
+                              padding: var(--sp-6) 0 var(--sp-4); font-size: 11px; font-weight: 600; color: var(--ink-3);
+                              position: relative; min-height: 44px; min-width: 0; }
+  .tabbar span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tabbar [aria-current="page"] { color: var(--accent); }
+  .tabbar a:focus-visible, .tabbar button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--r-ctl); }
+  .view { padding-block: 20px 120px; padding-left: max(var(--sp-16), var(--inset-left));
+          padding-right: max(var(--sp-16), var(--inset-right)); }
+  .sheet { max-height: calc(100vh - var(--inset-top) - var(--inset-bottom) - 24px);
+           max-height: calc(100dvh - var(--inset-top) - var(--inset-bottom) - 24px); overflow-y: auto; overscroll-behavior: contain; }
+  .sheet.more { margin: auto auto calc(72px + var(--inset-bottom)) auto; width: calc(100vw - 24px - var(--inset-left) - var(--inset-right));
+                max-height: calc(100dvh - var(--inset-top) - var(--inset-bottom) - 84px); }
+  .topprog { top: calc(52px + var(--inset-top)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dot.busy { animation: none; }
+  .meter > i { transition-duration: 1ms; }
+  .fl { animation-duration: 120ms; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 120ms; }
+  /* still, the whole width, at full strength: half-tone fell under 3:1 against the ground (issue 670) */
+  .topprog > i { animation: none; width: 100%; }
+  .topprog.ending > i { transition-duration: 1ms; }
+  .topprog { transition-duration: 120ms; transition-delay: 0ms; }
+}

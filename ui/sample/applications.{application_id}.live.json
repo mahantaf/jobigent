@@ -1,0 +1,13 @@
+{
+  "state": "live",
+  "state_said": null,
+  "frame": 12,
+  "ends_at": "2026-11-23T20:10:00Z",
+  "reason": null,
+  "reason_said": null,
+  "viewport": {
+    "width": 1280,
+    "height": 900
+  },
+  "ask": false
+}

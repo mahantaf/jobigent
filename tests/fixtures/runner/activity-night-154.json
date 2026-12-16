@@ -1,0 +1,22 @@
+{
+ "worker": {"state": "idle", "running": [], "claimable": 0, "lane": "main"},
+ "fetch_worker": {"state": "idle", "running": [], "claimable": 0, "lane": "fetch"},
+ "parked_jobs": 4,
+ "batch": {"waiting": 0, "in_flight": 0, "sent_at": null},
+ "night": {
+  "on": true, "window": {"start": "00:10", "end": "09:00"},
+  "start": "2026-11-20T08:10:00Z", "ends": "2026-11-20T17:00:00Z", "next_start": "2026-11-21T08:10:00Z",
+  "budget": 35.0, "spent": 4.2516,
+  "triaged": {"apply": 2, "consider": 0, "skip": 0, "blocked": 0},
+  "tailored": 22, "reviewed": 22, "drafted": 0,
+  "parked": [
+   {"job_id": 901, "kind": "tailor_answer", "posting": {"id": 31, "title": "Software Engineer", "company": "Acme"}, "company": "Acme", "reason": "token_ceiling", "reason_said": "It reached its token limit."},
+   {"job_id": 902, "kind": "tailor_answer", "posting": {"id": 32, "title": "Software Engineer, Agents", "company": "Birch"}, "company": "Birch", "reason": "token_ceiling", "reason_said": "It reached its token limit."},
+   {"job_id": 903, "kind": "tailor_answer", "posting": {"id": 33, "title": "AI Engineer", "company": "Cedar"}, "company": "Cedar", "reason": "token_ceiling", "reason_said": "It reached its token limit."},
+   {"job_id": 904, "kind": "tailor_answer", "posting": {"id": 34, "title": "Backend Engineer", "company": "Dune"}, "company": "Dune", "reason": "token_ceiling", "reason_said": "It reached its token limit."}
+  ],
+  "failed": 0, "waiting": 0, "last_finished": "2026-11-20T11:40:12Z", "budget_reached_at": null,
+  "unreached": {"triage": 0, "tailor": 0, "review": 0},
+  "batches": {"rounds": 51, "median_minutes": 6.1, "half_price": 1.0, "unused": 0, "unused_cost": 0}
+ }
+}

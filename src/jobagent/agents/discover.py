@@ -1,0 +1,399 @@
+"""
+discover_company, stages 1 and 2 (an ATS probe on name-derived slugs, and a
+
+left out of the public code: the working candidate's own material
+"""
+
+import json
+import re
+import sqlite3
+import unicodedata
+from urllib.parse import unquote, urlsplit
+
+import httpx
+
+from jobagent import ats, db, jobs, llm
+from jobagent.agents import poll, triage
+from jobagent.ats import eightfold, names, sites, ycombinator
+from jobagent.jobs import NeedsInput
+
+
+def slug_candidates(name: str) -> list[str]:
+    """The name with accents folded (Zoë is zoe) and lowercased, then with every
+    non-alphanumeric removed, then with each run of them replaced by '-' and no
+    '-' at either end, without repeats (§2.2)."""
+    lower = unicodedata.normalize("NFKD", name).lower()   # ë becomes e plus a mark the first regex drops
+    out = []
+    for slug in (re.sub(r"[^a-z0-9]", "", lower), re.sub(r"[^a-z0-9]+", "-", lower).strip("-")):
+        if slug and slug not in out:
+            out.append(slug)
+    return out
+
+
+def _try(kind: str, slug: str, client: httpx.Client) -> tuple[list[dict], bool]:
+    """A probe: the board's postings ([] on any miss) and whether anything answered."""
+    try:
+        return ats.fetch_board(kind, slug, client=client)[0], True
+    except ats.BoardError as e:
+        return [], e.answered
+
+
+def probe(name: str, *, client: httpx.Client) -> tuple[tuple[str, str, list[dict]] | None, bool]:
+    """Stage 1: each slug on Greenhouse, then Lever, then Ashby. The first board
+    with at least one posting wins. Returns (hit or None, whether anything answered)."""
+    answered = False
+    for slug in slug_candidates(name):
+        for kind in ats.ADAPTERS:
+            postings, ok = _try(kind, slug, client)
+            answered |= ok
+            if postings:
+                return (kind, slug, postings), True
+    return None, answered
+
+
+def scan_careers(url: str, *, client: httpx.Client, yc: bool = True, unread: list | None = None) -> tuple[tuple[str, str, list[dict]] | None, bool, str]:
+    """Stage 2: probe the ATS boards a URL names, the URL itself first (a board
+    URL names its own board, §5), then the page it fetches: its URL after
+    redirects, then its text. Returns (hit or None, whether anything answered,
+    the page's URL after redirects, or the URL when the page wasn't fetched).
+    A page over PAGE_LIMIT or past the deadline is a miss (§2.2). A YC page is never fetched as a careers page, and a
+    YC board named is probed after every ATS board named with it, and not at all with `yc` False, when it is appended
+    to `unread` (issue 180)."""
+    tried, answered = [], False
+
+    def first_hit(boards: list[tuple[str, str]]) -> tuple[str, str, list[dict]] | None:
+        nonlocal answered
+        for kind, slug in sorted(boards, key=lambda b: b[0] == "ycombinator"):   # an ATS board wins (issue 180)
+            if kind == "ycombinator" and not yc:
+                if unread is not None and (kind, slug) not in unread:
+                    unread.append((kind, slug))
+                continue
+            if (kind, slug) not in tried:
+                tried.append((kind, slug))
+                postings, ok = _try(kind, slug, client)
+                answered |= ok
+                if postings:
+                    return kind, slug, postings
+        return None
+
+    hit = first_hit(ats.fingerprints(url))
+    if hit:
+        return hit, True, url
+    if ycombinator.is_yc(url):                       # only its jobs page and job pages are read (§2.3)
+        return None, answered, url
+    try:
+        response, body = ats.get(client, url, limit=ats.PAGE_LIMIT)
+    except (httpx.TooManyRedirects, ats.Overrun):   # a redirect, a slow or huge page: answers (§2.2)
+        return None, True, url
+    except Exception:                                # any other error, a malformed URL included, is a miss (§2.2)
+        return None, answered, url
+    final = str(response.url)
+    if response.status_code != 200:
+        return None, True, final
+    hit = first_hit(ats.fingerprints(final) + ats.fingerprints(body.decode(response.encoding, errors="replace")))
+    return hit, True, final
+
+
+def _triage(conn: sqlite3.Connection, *, placed: bool = False, **scope) -> list[dict]:
+    """triage_posting items from state (§2.1): placed, each at its posting's
+    place, which for a posting discovery wrote is the backlog by wave, and each company's held to its room for the
+    night (§2.4, Spend per company; issue 1028); else, your adding it, they inherit the job's priority."""
+    if placed and not llm.poll_triage():            # a discovery under poll_triage false enqueues none (issue 171)
+        return []
+    found = db.triage_payloads(conn, per_company=placed, **scope)   # a company's room for the night (issue 1028)
+    return jobs.placed(conn, "triage_posting", found) if placed else [{"kind": "triage_posting", "payload": p}
+                                                                       for p in found]
+
+
+def discover_company(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> dict:
+    name = payload["name"]
+    company = db.company_by_name(conn, name)
+    if company is None:
+        db.insert(conn, "company", {"name": name})
+        company = db.company_by_name(conn, name)
+    link = (payload.get("url") or "").strip()
+    if link and is_search_link(link):                # never to stage 1's probe (issue 373)
+        return add_search(conn, company, link)
+    if company["ats_slug"]:
+        return {"company_id": company["id"], "resolved": True, "already": True, **_gate(conn, company["id"]),
+                "enqueue": _triage(conn, company_id=company["id"], placed=True)}   # never lifts a board's backlog (§2.1)
+    page = payload.get("url") or company["careers_url"] or (
+        f"https://{company['domain']}" if company["domain"] else None)
+    if page is None and not slug_candidates(name):   # nothing to try, now or on a retry (§2.2)
+        db.update(conn, "company", company["id"], {"status": "needs_review"})
+        return {"company_id": company["id"], "resolved": False, "stages": [], "reason": "no_slug_candidates"}
+    stages, answered, hit, method, unread = [], False, None, None, []
+    stopped = db.yc_stopped(conn)
+    if stopped is not None and page and ycombinator.is_yc(page):   # its one board can't be read now (issue 180)
+        return {"company_id": company["id"], "resolved": False, "stages": [], "reason": "yc_stopped"}
+    if page and ycombinator.is_yc(page) and (until := db.yc_limited(conn)) is not None:
+        raise jobs.Defer(poll.YC_LIMITED, run_after=until)   # a 429's wait holds every YC read (§2.3)
+    with ats.client() as client:
+        try:
+            if page:
+                stages.append("careers_scan")
+                hit, ok, scanned = scan_careers(page, client=client, yc=stopped is None, unread=unread)
+                answered |= ok
+                method = "careers_scan"
+            if hit is None:
+                stages.append("api_probe")
+                hit, ok = probe(name, client=client)
+                answered |= ok
+                method = "api_probe"
+        except ycombinator.Limited as e:             # waits its Retry-After, then tries again (§2.3)
+            raise jobs.Defer(poll.YC_LIMITED, run_after=poll.later(conn, e.retry_after)) from e
+        except ycombinator.Blocked as e:             # never counted: YC refused, the board may be fine (§2.3)
+            return {"company_id": company["id"], "resolved": False, "stages": stages, "yc_stop": e.stop()}
+        read = None
+        if hit is not None and hit[0] == "ycombinator":   # its jobs' descriptions, as a poll reads them (§2.3)
+            read = poll.yc_jobs(conn, company, hit[2], client=client,
+                                deadline=ycombinator.clock() + poll.YC_SECONDS)
+    if hit is None and not answered:
+        raise RuntimeError(f"discovery of {name!r}: no request got an answer, so the attempt is not counted (§2.2)")
+    if hit is None:
+        previous = conn.execute(
+            """SELECT result FROM job WHERE kind = 'discover_company' AND state = 'done' AND id != ?
+                 AND json_extract(payload, '$.name') = ? COLLATE NOCASE
+               ORDER BY finished_at DESC, id DESC LIMIT 1""", (job_id, name)).fetchone()
+        earlier = json.loads(previous["result"]) if previous is not None else {}
+        if earlier.get("resolved") is False and not uncounted(earlier) and not unread:
+            db.update(conn, "company", company["id"], {"status": "needs_review"})
+        return {"company_id": company["id"], "resolved": False, "stages": stages,
+                **({"reason": "yc_stopped"} if unread else {})}
+    kind, slug, postings = hit
+    errors = []
+    if read is not None:                             # a job left unread is found by the next poll (§2.3)
+        postings, errors = read["ready"], read["errors"]
+    holder = db.company_by_slug(conn, kind, slug)
+    if holder is not None:                           # one board, one company (§1, §2.2)
+        db.update(conn, "company", company["id"], {"status": "needs_review"})
+        return {"company_id": company["id"], "resolved": False, "stages": stages,
+                "held_by": {"company_id": holder["id"], "name": holder["name"]}}
+    fields = {"ats": kind, "ats_slug": slug, "resolution_method": method, "resolved_at": db.now(conn),
+              "status": "active"}
+    if method == "careers_scan":                     # the page after redirects (§2.2)
+        fields |= {"careers_url": scanned, "domain": urlsplit(scanned).hostname}
+    with db.transaction(conn):
+        db.update(conn, "company", company["id"], fields)
+        found = db.add_postings(conn, company["id"], postings, source="discovery", marked=not llm.poll_triage())
+    stop = read["interrupted"].stop() if read and isinstance(read["interrupted"], ycombinator.Blocked) else None
+    return {"company_id": company["id"], "resolved": True, "stages": stages, "ats": kind, "slug": slug,
+            "new": len(found["new"]), **({"errors": errors} if errors else {}),
+            **({"yc_stop": stop} if stop is not None else {}), **_gate(conn, company["id"]),
+            "enqueue": _triage(conn, company_id=company["id"], placed=True)}
+
+
+def is_search_link(url: str) -> bool:
+    """A search platform's search link (§2.2): known from its URL (ats.platform_of), or a `/careers` page whose own
+    text names an Eightfold site (one fetch, as stage 2 fetches a page; a page that fails is none)."""
+    if ats.platform_of(url) is not None:
+        return True
+    if not eightfold.searchable(url):
+        return False
+    with ats.client() as client:
+        try:
+            response, body = ats.get(client, url, limit=ats.PAGE_LIMIT)
+        except Exception:                            # any error is a miss, as stage 2's (§2.2)
+            return False
+    return response.status_code == 200 and eightfold.site_domain(body.decode("utf-8", errors="replace")) is not None
+
+
+def add_search(conn: sqlite3.Connection, company: dict, link: str) -> dict:
+    """A search link added to a company (issues 373 and 390, §2.2, A search link): kept in `searches` as given, unless a
+    link for the same search is there already; `ats` its platform, `ats_slug` the site's host, `resolution_method` `manual`,
+    `status` `active`; then every search read at once as a poll reads them (poll.read_searches), with source
+    `discovery`, and gate 1 after. A company on another board, or a site another company holds with searches of its
+    own, is not changed; a site a company holds with no searches (one a job link made, named by the host) moves here,
+    its postings with it, and that company is left with no board, dormant."""
+    platform = ats.platform_of(link, "eightfold")    # an Eightfold site its page named (is_search_link)
+    kind, host = platform.NAME, platform.host_of(link)
+    stages = ["search_link"]
+    if company["ats_slug"] and (company["ats"], company["ats_slug"].lower()) != (kind, host.lower()):   # in any case (§5, issue 640)
+        return {"company_id": company["id"], "resolved": False, "stages": stages, "reason": "other_board",
+                "board": {"ats": company["ats"], "slug": company["ats_slug"]}}
+    holder = db.company_by_slug(conn, kind, host)
+    if holder is not None and holder["id"] != company["id"] and holder["searches"]:   # one board, one company (§1, §2.2)
+        db.update(conn, "company", company["id"], {"status": "needs_review"})
+        return {"company_id": company["id"], "resolved": False, "stages": stages,
+                "held_by": {"company_id": holder["id"], "name": holder["name"]}}
+    taken = holder if holder is not None and holder["id"] != company["id"] else None
+    searches = list(company["searches"])
+    added = all(platform.search_key(s) != platform.search_key(link) for s in searches)
+    if added:
+        searches.append(link)
+    with db.transaction(conn):
+        if taken is not None:                        # a company a job link made, with no search: its site and postings move here
+            conn.execute("UPDATE posting SET company_id = ? WHERE company_id = ?", (company["id"], taken["id"]))
+            db.update(conn, "company", taken["id"], {"ats": None, "ats_slug": None, "resolution_method": None,
+                                                     "resolved_at": None, "status": "dormant"})
+        db.update(conn, "company", company["id"], {
+            "ats": kind, "ats_slug": host, "resolution_method": "manual", "status": "active",
+            "resolved_at": company["resolved_at"] if company["ats"] == kind else db.now(conn),
+            "searches": searches})
+    company = db.get(conn, "company", company["id"])
+    with ats.client() as client:
+        read = poll.read_searches(conn, company, client=client, source="discovery", marked=not llm.poll_triage())
+    if read["unanswered"]:
+        raise RuntimeError(f"discovery of {company['name']!r}: no search got an answer, so it is read again (§2.2)")
+    return {"company_id": company["id"], "resolved": True, "stages": stages, "ats": kind, "slug": host,
+            "searches": len(searches), "added": added, "new": read["new"], "expired": read["expired"],
+            **({"took_from": {"company_id": taken["id"], "name": taken["name"]}} if taken is not None else {}),
+            "described": read["described"], "described_later": read["later"],
+            **({"errors": read["errors"]} if read["errors"] else {}),
+            **({"failed": [{"search": s, "error": str(e)} for s, e in read["failed"]]} if read["failed"] else {}),
+            **({"listed_nothing": [s for s, _ in read["nothing"]]} if read["nothing"] else {}),
+            **({f"{kind}_stop": read["stop"]} if read["stop"] else {}),
+            **_gate(conn, company["id"]), "enqueue": _triage(conn, company_id=company["id"], placed=True)}
+
+
+def uncounted(result: dict) -> bool:
+    """A zero-yield attempt that doesn't count toward needs_review: YC refused it, or a stop kept its YC board unread
+    (issue 180, §2.2)."""
+    return "yc_stop" in result or result.get("reason") == "yc_stopped"
+
+
+def _gate(conn: sqlite3.Connection, company_id: int) -> dict:
+    """Gate 1 from state over the company's marked postings gate 1 hasn't read (triage.gate_on_poll), whatever the
+    knob, as {"gate_1": counts} when policy.poll_triage is false or it read any; else {} (issue 171, §2.3)."""
+    counts = triage.gate_on_poll(conn, company_id=company_id)
+    return {"gate_1": counts} if not llm.poll_triage() or sum(counts.values()) else {}
+
+
+def _stored_url(conn: sqlite3.Connection, kind: str, slug: str, posting_id: str) -> tuple[str, str]:
+    """(slug, canonical url), the stored slug building the URL when a company holds this board (§5)."""
+    resolved = db.company_by_slug(conn, kind, slug)
+    if resolved is not None:
+        slug = resolved["ats_slug"]
+    return slug, ats.posting_url(kind, slug, posting_id)
+
+
+def known_posting(conn: sqlite3.Connection, url: str) -> dict | None:
+    """The posting a link names, read as ingest_url reads it, or None: POST /api/ingest
+    asks before enqueuing, so a posting already waiting can move up (§5)."""
+    found = ats.recognize(url)
+    if found is None or found[2] is None:
+        return None
+    return db.posting_by_url(conn, _stored_url(conn, *found)[1], nocase=True)
+
+
+def ingest_url(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> dict:
+    found = ats.recognize(payload["url"])
+    if found is None or found[2] is None:
+        raise NeedsInput("unsupported_url")
+    kind, slug, posting_id = found
+    slug, url = _stored_url(conn, kind, slug, posting_id)
+    known = db.posting_by_url(conn, url, nocase=True)   # slugs and Lever and Ashby ids match in any case (§5)
+    now = payload.get(jobs.TRIAGE_NOW) is True           # a one-click Add under add_triage now: your asking (issue 178)
+    held = payload.get(jobs.HOLD) is True                # an auto add while nothing runs tonight starts no triage (issue 214)
+    now = now or payload.get(jobs.TONIGHT_ASKED) is True  # a Tonight add is your asking too, its triage overnight (issue 1017)
+    if known is not None:                                # you started it: earlier failures don't count (§5); one you
+        mine = known["source"] == "manual"               # added yourself waits for you (Robin, Nov 8), but under now
+        items = [] if held else (_asked(conn, known["id"]) if now else []) if mine else _triage(conn, posting_id=known["id"], started=True)
+        return {"posting_id": known["id"], "created": False, "enqueue": _chained(payload, items)}
+    if kind == "ycombinator" and (stop := db.yc_stopped(conn)) is not None:
+        raise NeedsInput("yc_stopped", detail={"stop": stop})   # read once the next poll clears it (issue 180)
+    if kind == "ycombinator" and (until := db.yc_limited(conn)) is not None:
+        raise jobs.Defer(poll.YC_LIMITED, run_after=until)   # a 429's wait holds every YC read (§2.3)
+    with ats.client() as client:
+        try:
+            if kind in ats.PLATFORMS:                    # one job read on its own (§5, issues 373, 390)
+                postings, skipped = [search_job(conn, kind, slug, posting_id, client=client)], []
+            else:
+                postings, skipped = ats.fetch_board(kind, slug, client=client)
+            match = [p for p in postings if p["url"].lower() == url.lower()]    # written as the board lists it
+            if match and match[0]["jd"] is None:         # a YC job: its description is on its own page (§2.3)
+                match[0]["jd"], match[0]["jd_html"] = ycombinator.describe(match[0]["url"], client=client)
+        except ycombinator.Limited as e:                 # waits its Retry-After, then reads again (§2.3)
+            raise jobs.Defer(poll.YC_LIMITED, run_after=poll.later(conn, e.retry_after)) from e
+        except ycombinator.Blocked as e:                 # every YC read stops until the next poll (§2.3)
+            raise NeedsInput("yc_stopped", detail={"yc_stop": e.stop()}) from e
+        except ats.BoardError as e:
+            if e.status == 404:
+                raise NeedsInput("not_on_board") from e
+            raise                                        # any other error retries (§5)
+    if not match and any((s["url"] or "").lower() == url.lower() for s in skipped):
+        raise NeedsInput("unparseable")                # listed, but won't parse (§5)
+    if not match:
+        raise NeedsInput("not_on_board")
+    name = link_name(conn, payload, kind, slug)
+    with db.transaction(conn):
+        company = db.company_by_slug(conn, kind, slug)
+        if company is None:
+            company = db.company_by_name(conn, name)
+            if company is None:
+                db.insert(conn, "company", {"name": name})
+                company = db.company_by_name(conn, name)
+            if not company["ats_slug"]:
+                fields = {"ats": kind, "ats_slug": slug, "resolution_method": "manual", "resolved_at": db.now(conn)}
+                if company["status"] == "needs_review":     # resolved now, so polled; dormant stays (§5)
+                    fields["status"] = "active"
+                db.update(conn, "company", company["id"], fields)
+        (new_id,) = db.add_postings(conn, company["id"], match, source="manual")["new"]
+        blocked = triage.block_on_add(conn, new_id)  # the two hard stops once its text is fetched; nothing else runs
+    return {"posting_id": new_id, "created": True, "company_id": company["id"], "blocked": blocked,
+            "enqueue": _chained(payload, _asked(conn, new_id)) if now else []}
+
+
+COMPANY_FIELD = "company_name"                       # the answer a link parked unnamed asks for (issue 1002)
+
+
+def link_name(conn: sqlite3.Connection, payload: dict, kind: str, slug: str) -> str | None:
+    """The name a company made from this link takes, never a URL (§2.3, A company named from a link; issue 1002): the
+    name sent with the link or his answer to `company_unnamed`; None when a company already holds the board, so none is
+    made; a Greenhouse, Lever, Ashby or YC slug percent-decoded, as written; a search platform's site's own company or
+    the name its page gives (ats/names.py). A search platform's site that names none parks `company_unnamed`, asking
+    for `company_name`, the site in `detail.site`: a host is never a company's name. A name or answer that is not words
+    (a JSON number, a list) parks `company_unnamed` again, `detail.why` saying so (issue 1127). A site whose page no
+    answer reached raises its BoardError, so the link retries (names.site_name)."""
+    for given in (payload.get("company_name"), (payload.get("answers") or {}).get(COMPANY_FIELD)):
+        if given is None or given == "":
+            continue
+        if not isinstance(given, str):
+            raise NeedsInput("company_unnamed", field=COMPANY_FIELD, detail={
+                "site": slug, "why": f"The company's name must be words, not {type(given).__name__} {given!r}."})
+        if given.strip():
+            return given.strip()
+    if db.company_by_slug(conn, kind, slug) is not None:
+        return None
+    if kind not in ats.PLATFORMS:
+        return unquote(slug)                         # the slug as words; it stays as written (§2.3)
+    with ats.client() as client:
+        found = names.site_name(client, kind, slug)
+    if found is None:
+        raise NeedsInput("company_unnamed", field=COMPANY_FIELD, detail={"site": slug})
+    return found[0]
+
+
+def search_job(conn: sqlite3.Connection, kind: str, host: str, job_id: str, *, client) -> dict:
+    """A search platform's job link's posting, read on its own (§5, issues 373, 390, 391 and 392): an Eightfold job from
+
+left out of the public code: the working candidate's own material
+"""
+    try:
+        where = search_site(conn, kind, host, client=client)
+        return ats.PLATFORMS[kind].job(client, where, job_id)
+    except sites.NotASite as e:
+        raise NeedsInput("unsupported_url") from e
+
+
+def search_site(conn: sqlite3.Connection, kind: str, host: str, *, client):
+    """The platform's site at `host` as a read finds it, from the search links of the company holding it, else from
+    the site's own page (§2.3)."""
+    platform = ats.PLATFORMS[kind]
+    holder = db.company_by_slug(conn, kind, host)
+    link = next(iter(holder["searches"]), None) if holder is not None else None
+    return platform.site(client, link or platform.home(host))
+
+
+def _asked(conn: sqlite3.Connection, posting_id: int) -> list[dict]:
+    """The triage a link added under policy.add_triage now starts once it is read (issue 178): none for a posting a hard
+    stop blocked, already triaged or with a triage pending (db.asked_triage)."""
+    return [{"kind": "triage_posting", "payload": p} for p in db.asked_triage(conn, posting_id)]
+
+
+def _chained(payload: dict, items: list[dict]) -> list[dict]:
+    """A chain link's triage carries the chain on (§2.1, The chain); a Tonight link's starts the
+    night, which the worker reads from this job's payload.night (jobs.NIGHT)."""
+    if payload.get(db.CHAIN) is not True:
+        return items
+    return [{**item, "payload": {**item["payload"], db.CHAIN: True}} for item in items]

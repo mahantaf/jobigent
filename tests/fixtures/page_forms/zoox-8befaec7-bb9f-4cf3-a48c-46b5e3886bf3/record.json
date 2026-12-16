@@ -1,0 +1,6 @@
+{
+ "url": "https://jobs.lever.co/zoox/8befaec7-bb9f-4cf3-a48c-46b5e3886bf3/apply",
+ "recorded": "2026-11-13",
+ "how": "one GET of the apply page with the User-Agent jobagent/0.1, nothing typed or clicked",
+ "trimmed": "its 2 inline <style> blocks of fonts and theme (700 KB) emptied; nothing else changed"
+}

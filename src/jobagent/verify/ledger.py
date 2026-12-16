@@ -1,45 +1,7 @@
 """
 Is every résumé bullet still backed by claims.yaml? The deterministic layer
-of the tailor's verifier, and the candidate block's checks. Implements
-the design document, §2.6 (layer 1) and §2.4.
 
-tools/check_ledger.py wraps this module. Against the hand-written bullet bank:
-
-  1. every bullet ID in bullets.tex is backed by at least one project
-  2. every exemplar a project names exists in bullets.tex
-  3. no bullet contains a phrase its project forbids (never_say)
-  4. every number in a bullet appears in its project's page facts; facts
-     marked hold or interview count only for meta.held_bullets
-  5. every named technology in a bullet is in its project's tech list
-  6. no bullet that can reach a page is backed only by projects kept off it
-  7. with a candidate.md, no "Not in the inventory" term in it is in any
-     project's tech list (§2.4); a missing candidate.md fails
-  8. with a candidate.md, nothing triage's candidate block prints holds a held
-     fact's value or a roles[] never_say phrase: neither candidate.md's whole
-     text nor any field (id, employer, period, role, tech) of a page or
-     interview project nor the text of a page fact it prints, whose project's
-     own never_say phrases are checked there too. A held number matches in
-     any decimal form wherever it is checked, and a percent as %, percent or
-     per cent. In a printed fact a held bare number fails closed: it passes
-     only before a unit known to be unrelated (UNRELATED_UNITS). A fact
-     audience other than page, interview or hold raises, in any project, and
-     candidate.md may not hold the projects header the block prints after it
-
-check_generated holds text the model wrote to more than check_bullet does:
-the tailor's layer 1 (§2.6): held values anywhere in the ledger, durations,
-number words, names in any case. The wrappers keep calling check_bullet.
-
-Also (§1, §2.6, The form questions): a fact may carry `derived`, each
-{say, from, how}, a relative figure computed from two of its values, whose
-arithmetic is checked whenever the ledger is checked (derived_problems,
-check_derived) and which then counts as a number of that fact; a project may be
-`no_figures`, and then no bullet or generated text of it, nor any sentence naming
-it, holds a digit or a number word above two (figures); and `answer` is an
-audience, a project's or a fact's, usable in answers and letters
-(check_generated(..., answer=True)) and never on a page. A fact may name the facts
-it `supersedes` in its own project.
-
-Functions raise on missing input and never exit or print (§2.6).
+left out of the public code: the working candidate's own material
 """
 
 import os
@@ -47,15 +9,20 @@ import re
 
 
 GLOBAL_TERMS = {"LLM", "API", "ML", "AST", "UI"}       # generic, always allowed
-BULLET_ID = r"[A-Z]\d+[a-z]?"                         # a capital letter for the group, a number, a version letter (§2.6)
-BANK_MARK = "(?:\u2014|--)"                           # what follows a bullet's IDs in its comment line: a long dash or two hyphens
+BULLET_ID = r"[A-Z]\d+[a-z]?"                         # a capital letter, then a number: G, L, J, T, U today (§2.6)
+# The mark after a bank comment's IDs: the long dash, or "--" (the public release's bank, issue 747).
+BANK_MARK = r"(?:\u2014|--)"
+# Bank macros that are page lines, not bullets, read from their one-line \cvsub block: the thesis as its Education
+# line, which T1's and T2's version groups name (§2.6; issue 747 moved its special case here from load_bank's loop).
+PAGE_LINE_MACROS = ("eduLanternfishMSthesis",)
 
 
 def load_bank(path):
-    """bullet ID -> (macro name, plain text), from the '% ID -- ...' comment above each macro."""
-    lines = open(path).read().splitlines()
+    """bullet ID -> (macro, plain text), from the '% ID \u2014 ...' or '% ID -- ...' comment above each macro, and each
+    PAGE_LINE_MACROS line under its macro's name."""
+    src = open(path).read()
     out, pending = {}, []
-    for ln in lines:
+    for ln in src.splitlines():
         m = re.match(rf"%\s*((?:{BULLET_ID})(?:,\s*{BULLET_ID})*)\s+{BANK_MARK}", ln)
         if m:
             pending = [x.strip() for x in m.group(1).split(",")]
@@ -63,6 +30,10 @@ def load_bank(path):
         m = re.match(r"\\newcommand\{\\(\w+)\}\{(.*)\}\s*$", ln)
         if m and pending:
             out[pending.pop(0)] = (m.group(1), plain(m.group(2)))
+    for name in PAGE_LINE_MACROS:                       # a shared block used as an exemplar
+        m = re.search(rf"\\newcommand\{{\\{name}\}}\{{%\s*\n\s*\\cvsub\{{(.*)\}}\s*\n\}}", src)
+        if m:
+            out[name] = (name, plain(m.group(1)))
     return out
 
 
@@ -77,14 +48,14 @@ def plain(tex):
 def read_candidate(path):
     """candidate.md's text. A missing file raises FileNotFoundError: it is never skipped."""
     if not os.path.isfile(path):
-        raise FileNotFoundError(f"{path}: not found; the candidate check needs it (the design document, §2.4)")
+        raise FileNotFoundError(f"{path}: not found; the candidate check needs it (docs/architecture.md 2.4)")
     return open(path, encoding="utf-8").read()
 
 
 def not_in_inventory(path):
     """The terms on candidate.md's "Not in the inventory" line: split on commas
-    and slashes, a trailing "depth" dropped ("Kubernetes/Terraform depth" is
-    Kubernetes and Terraform). A missing file or line raises: it is never skipped."""
+    and slashes, a trailing "depth" dropped ("PyTorch/TensorFlow depth" is
+    PyTorch and TensorFlow). A missing file or line raises: it is never skipped."""
     m = re.search(r"\*\*Not in the inventory:\*\*(.*?)(?:\n\s*\n|\Z)", read_candidate(path), re.S)
     if not m:
         raise ValueError(f"{path}: no '**Not in the inventory:**' line")
@@ -101,7 +72,7 @@ def working_familiarity(path):
     return [t.strip() for t in " ".join(m.group(1).split()).rstrip(".").split(",") if t.strip()]
 
 
-# 2,480 / 99.5 / 8K / 30M; x100 too; not the 11 inside a name such as a11y, not "2025,". A K, M or B suffix is part of the number (§2.6).
+# left out of the public code: the working candidate's own material
 NUM = re.compile(r"(?:(?<![A-Za-z\d])|(?<=\bx))\d+(?:,\d{3})*(?:\.\d+)?(?:[KMBkmb]\b)?")
 
 
@@ -109,8 +80,8 @@ def _numbers(text):
     return {n.upper() for n in NUM.findall(text)}
 
 
-# A full date in a fact's text is when the candidate said it (a stamp such as "worded on" and an ISO date), never a
-# number the fact states: read as no number, so "eleven services" is never backed by a stamp's 11.
+# A full date in a fact's text is when Robin said it ("Robin's wording, 2026-11-12, for L3"), never a number the fact
+# states: read as no number, so "twelve engineers" is never backed by a stamp's 12 (Robin's bullet review, Nov 12).
 STAMP = re.compile(r"\b(?:19|20)\d\d-\d\d-\d\d\b")
 
 
@@ -120,7 +91,7 @@ def unstamped(text):
 
 
 def names(term, text):
-    """Does `text` name the technology `term` as a whole word, in any case? C isn't inside C++ or C#."""
+    """left out of the public code: the working candidate's own material"""
     return re.search(rf"(?<![\w.]){re.escape(term)}(?![\w+#])", text, re.I) is not None
 
 
@@ -133,7 +104,7 @@ def contains(phrase, text):
 APPROX = re.compile(r"^(?:~|≈|about\s+|approximately\s+|around\s+|roughly\s+)\s*", re.I)
 
 
-# What never reaches a page: answer facts back answers and letters only (§1).
+# What never reaches a page: answer facts back answers and letters only (issue 705, §1).
 OFF_PAGE = ("hold", "interview", "answer")
 
 
@@ -145,8 +116,8 @@ def fact_audience(fact, project):
 def held_values(projects, audiences=("hold",)):
     """The value of every held fact (its own audience, or its project's, is hold,
     or one of `audiences`), each part of a "5x; 500" value on its own, an
-    approximation mark dropped first, so "~35%" is "35%" and catches "about 35%"
-    (the design document, §2.4)."""
+    approximation mark dropped first, so "~40%" is "40%" and catches "about 40%"
+    (docs/architecture.md 2.4)."""
     return sorted({APPROX.sub("", v.strip()) for p in projects for f in p.get("facts", [])
                    if (f.get("audience") or p.get("audience")) in audiences and f.get("value")
                    for v in str(f["value"]).split(";") if v.strip()})
@@ -156,7 +127,7 @@ BLOCK_FIELDS = ("id", "employer", "period", "role", "tech")   # what triage.cand
 
 # Units a held bare number may stand before in a printed fact: none of them
 # can be a headcount, a team or any other held fact. Anything else fails, and
-# so does nothing at all (the design document, §2.4).
+# so does nothing at all (docs/architecture.md 2.4).
 UNRELATED_UNITS = ("%", "percent", "ms", "second", "minute", "hour", "day", "week", "month", "year", "x", "×")
 BARE = re.compile(r"\d+(?:\.\d+)?")
 PERCENT_TAIL = r"(?:\s?%|\s?per\s?cent\b)"        # 40%, 40 %, 40percent, 40 percent, 40 per cent
@@ -174,14 +145,14 @@ def _decimal(value):
 
 def number(value):
     """A held number in any decimal form, a whole word: 15 is also 15.0 and
-    15.00, never 15.5 or 2015 (the design document, §2.4)."""
+    15.00, never 15.5 or 2015 (docs/architecture.md 2.4)."""
     return rf"(?<![\w.]){_decimal(value)}(?![\w.]\d|\d)"
 
 
 def held_pattern(value):
     """A held value as whole words, in any case, each number in it in any
     decimal form and each percent as %, percent or per cent, with or without
-    a space (the design document, §2.4)."""
+    a space (docs/architecture.md 2.4)."""
     parts, at = [], 0
     for m in IN_VALUE.finditer(value):
         parts += ["\\s+".join(map(re.escape, re.split(r"\s+", value[at:m.start()]))),
@@ -198,32 +169,30 @@ def holds(value, text):
 
 
 FACT_AUDIENCES = ("page", "interview", "hold", "founding", "answer")   # founding: backs only meta.founding_bullets (§1);
-                                                                       # answer: answers and letters only
+                                                                       # answer: answers and letters only (issue 705)
 
 
 def check_audience(fact):
     """A fact audience other than page, interview, hold, founding or answer raises ValueError, as
-    the block does, in any project (the design document, §1, 2.4)."""
+    the block does, in any project (docs/architecture.md 1, 2.4)."""
     if "audience" in fact and fact["audience"] not in FACT_AUDIENCES:
         raise ValueError(f"fact {fact.get('id')!r} has audience {fact['audience']!r},"
                          " not page, interview, hold, founding or answer")
 
 
 def founding_bullets(ledger):
-    """meta.founding_bullets: the only bullets founding facts back, never rewritten, whose own words the omit list's
-    `allow: founding` rules let through (§2.6)."""
+    """left out of the public code: the working candidate's own material"""
     return set((ledger.get("meta") or {}).get("founding_bullets") or [])
 
 
 def founding_excluded(ledger):
-    """meta.founding_excludes: the bullets that never print on one page with a founding bullet; either prints
-    alone (§2.6)."""
+    """left out of the public code: the working candidate's own material"""
     return set((ledger.get("meta") or {}).get("founding_excludes") or [])
 
 
 def credential_lines(ledger, bank=None):
-    """meta.credential_lines: lines that list credentials, with no result to measure (a publications line, say), which
-    the review leaves out of impact's count and keeps in clarity's (§2.6). Given the bank, a line it
+    """meta.credential_lines: lines that list credentials, with no result to measure (G10, the publications line), which
+    the v2 review leaves out of impact's count and keeps in clarity's (§2.6, build 7.3). Given the bank, a line it
     doesn't hold raises ValueError."""
     lines = set((ledger.get("meta") or {}).get("credential_lines") or [])
     if bank is not None and (unknown := sorted(lines - set(bank))):
@@ -232,8 +201,8 @@ def credential_lines(ledger, bank=None):
 
 
 def two_achievements(ledger, bank=None):
-    """meta.two_achievements: the bullet pairs the candidate ruled two achievements, each widened to every version of each bullet
-    (a bullet sharing a `versions` group with it), so a pair naming one version covers the others too.
+    """meta.two_achievements: the bullet pairs Robin ruled two achievements, each widened to every version of each bullet
+    (a bullet sharing a `versions` group with it), so [L1b, L10] covers L1 with L10 too (issue 221, Robin, 2026-11-19).
     A set of frozensets of two bank IDs; the typed review never counts a repeat on one (§2.6, The review, typed). Given
     the bank, a pair naming a bullet it doesn't hold, or a pair of other than two bullets, raises ValueError."""
     listed = [list(pair) for pair in (ledger.get("meta") or {}).get("two_achievements") or []]
@@ -247,11 +216,10 @@ def two_achievements(ledger, bank=None):
 
 
 def entry_asked(items, phrases):
-    """The first of a posting's requirement items (each {text, ...}, the one list triage stored
-    and the review reads) whose text matches one of `phrases`, each a regular expression matched ignoring case, else
-    None: how a side-project entry is shown only to a posting that asks for its kind of work. Without a match the entry
-    never prints on a requirement first page. Precision first: a miss only leaves the entry off the page. Only the
-    requirement list counts, never the company's blurb, and no patterns open nothing (§2.6)."""
+    """Rule R2 (Robin, Nov 12): the first of a posting's requirement items (each {text, ...}, the one list triage stored
+
+left out of the public code: the working candidate's own material
+"""
     patterns = [re.compile(str(p), re.I) for p in phrases or [] if str(p).strip()]
     for item in items or []:
         text = item.get("text") if isinstance(item, dict) else str(item)
@@ -262,19 +230,18 @@ def entry_asked(items, phrases):
 
 def printed(fact, project):
     """Does triage's candidate block print this fact? Only a page project's,
-    and only one whose own audience is absent or page (the design document, §1, 2.4)."""
+    and only one whose own audience is absent or page (docs/architecture.md 1, 2.4)."""
     check_audience(fact)
     return (project.get("audience") == "page" and fact.get("audience", "page") == "page"
             and project.get("candidate_block", True) is not False   # a tailored-pages-only project never prints (§1),
-            and fact.get("candidate_block", True) is not False)     # nor a fact for pages only
+            and fact.get("candidate_block", True) is not False)     # nor a fact for pages only (JA23, batch screening)
 
 
 def fact_holds(value, text):
     """Does a printed fact's text hold the held value? A bare number, in any
-    decimal form, counts unless the token right after it, past one space or
-    hyphen, is an unrelated unit, compared ignoring case and a trailing s,
-    or "per cent": "15 minutes", "15%" and "15 per cent" pass, "15 servers", "15.0 servers",
-    "15-node cluster" and "cluster of 15" fail. Any other value as holds() reads it."""
+
+left out of the public code: the working candidate's own material
+"""
     if not BARE.fullmatch(value):
         return holds(value, text)
     for m in re.finditer(number(value), text):
@@ -292,8 +259,8 @@ def block_leaks(ledger, candidate_text):
     or a roles[] never_say phrase: candidate.md's whole text, each field of a
     page or interview project, and the text of every page fact the block
     prints, where its project's own never_say is checked too. Another
-    project's never_say is not: "sole maintainer" is true of one project and not of
-    another (the design document, §1, 2.4). Every fact's audience is checked
+    project's never_say is not: "first author" is true of one paper and not of
+    another (docs/architecture.md 1, 2.4). Every fact's audience is checked
     first, a hold project's included, so a misspelt one raises before any
     project is skipped."""
     projects = ledger.get("projects") or []
@@ -338,19 +305,25 @@ def all_tech(projects):
 
 def flat(text):
     """`text` for a never_say comparison: any run of whitespace or hyphens one
-    space, in any case, so "sole-maintainer" is "sole maintainer" (§2.6)."""
+    space, in any case, so "first-author" is "first author" (§2.6)."""
     return re.sub(r"[\s-]+", " ", text).casefold()
 
 
-ACRONYM = re.compile(r"[A-Z]{2,}")                   # a never_say phrase that is an acronym only (CTO, SLA)
+ACRONYM = re.compile(r"[A-Z]{2,}")                   # a never_say phrase that is an acronym only (CTO, PCI, AIMD)
 
 
 def said(phrase, text):
     """Does `text` say the never_say `phrase`, as flat() reads both? An acronym is a whole word only, its
-    plural included, so "CTO" is never inside "factory" and "CTOs" is said (§2.6)."""
+    plural included, so "CTO" is never inside "detector" and "CTOs" is said (§2.6)."""
     if ACRONYM.fullmatch(phrase):
         return re.search(rf"(?<![A-Za-z0-9]){phrase}s?(?![A-Za-z0-9])", text, re.I) is not None   # CTOs too
     return flat(phrase) in flat(text)
+
+
+def said_as_written(phrase, text):
+    """Is `phrase` in `text` in its own case, as a whole word: what waives a roles[] never_say phrase for an answer
+    fact. FO3's "co-founded" is waived; the title "Co-Founder" is not by FO4's "co-founder" (issue 846)."""
+    return re.search(rf"(?<![\w-]){re.escape(phrase)}(?![\w-])", str(text)) is not None
 
 
 def check_bullet(bid, text, backers, *, all_tech, held_bullet, waived=(), generated=False, founding_bullet=False,
@@ -362,9 +335,9 @@ def check_bullet(bid, text, backers, *, all_tech, held_bullet, waived=(), genera
     never_say phrases not to hold against it. generated: text the model wrote
     (check_generated), whose numbers a period never backs and whose technologies
     match in any case. answer: text of an answer or a letter, so answer facts count
-    too. A fact's derived figures count as its values (§2.6)."""
-    on_page = lambda f, p: fact_audience(f, p) == "page" or (
-        founding_bullet and f.get("audience") == "founding") or (answer and fact_audience(f, p) == "answer")
+    too (issue 705). A fact's derived figures count as its values (§2.6)."""
+    on_page = lambda f, p: in_force(f) and (fact_audience(f, p) == "page" or (
+        founding_bullet and f.get("audience") == "founding") or (answer and fact_audience(f, p) == "answer"))
     corpus = " ".join(
         " ".join(str(x) for x in (p.get("paper", ""), "" if generated else p.get("period", "")))
         + " " + " ".join(f"{unstamped(f.get('text', ''))} {f.get('value','')} {said_derived(f)}" for f in p.get("facts", [])
@@ -383,7 +356,7 @@ def check_bullet(bid, text, backers, *, all_tech, held_bullet, waived=(), genera
         if num.upper() not in known:
             fails.append(f"{bid}: number {num} not found in {[p['id'] for p in backers]} facts")
     # Blank out this project's own terms first, longest first, so an
-    # allowed "GPT-3.5" doesn't read as a foreign "GPT".
+    # left out of the public code: the working candidate's own material
     masked = text
     for t in sorted(tech, key=len, reverse=True):
         masked = tech_pattern(t).sub(" ", masked) if generated else re.sub(rf"(?<![\w.]){re.escape(t)}(?![\w])", " ", masked)
@@ -394,7 +367,7 @@ def check_bullet(bid, text, backers, *, all_tech, held_bullet, waived=(), genera
 
 
 # Tech names that are English words too, matched only as written (§2.6).
-ENGLISH_TECH = {"REST", "SOAP", "ReAct", "C", "black"}
+ENGLISH_TECH = {"REST", "WAVE", "axe", "black", "SOAP", "ReAct", "C"}
 # "Not in the inventory" terms that are English words too, matched only with their capital (§2.6).
 CAPITAL_ONLY = {"Go", "Rust", "Swift", "Spark"}
 # Inventory terms whose plural is an ordinary verb: "the tool uses" isn't "tool use" (§2.6).
@@ -403,8 +376,9 @@ NO_PLURAL = {"tool use"}
 
 def term_pattern(term, *, any_case=True, plural=True):
     """A named term as whole words: whitespace or hyphens between its words, its
-    dots optional (Next.js is nextjs), singular and plural the same unless
-    `plural` is False (§2.6)."""
+
+left out of the public code: the working candidate's own material
+"""
     words = re.split(r"[\s-]+", term.removesuffix("s") if plural and len(term) > 3 else term)
     body = r"[\s-]+".join(re.escape(w).replace(r"\.", r"\.?") for w in words)
     return re.compile(rf"(?<![\w.]){body}{'s?' if plural else ''}(?![\w+#])", re.I if any_case else 0)
@@ -419,7 +393,7 @@ NUMBER_WORD_VALUES = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "sev
                       "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16,
                       "seventeen": 17, "eighteen": 18, "nineteen": 19, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50,
                       "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90, "hundred": 100, "thousand": 1000}
-SCALE_WORDS = {"double": ("double", "doubled"), "doubled": ("double", "doubled"),   # either form backs the other
+SCALE_WORDS = {"double": ("double", "doubled"), "doubled": ("double", "doubled"),   # DT9 says "doubled", G1 "double"
                "triple": ("triple", "tripled"), "tripled": ("triple", "tripled"),
                "quadruple": ("quadruple", "quadrupled"), "quadrupled": ("quadruple", "quadrupled"),
                "half": ("half", "50%"), "halved": ("halved",), "dozens": ("dozens",), "hundreds": ("hundreds",), "thousands": ("thousands",),
@@ -438,18 +412,31 @@ SENTENCES = re.compile(r"(?<=[.!?:])\s+")
 NAME = re.compile(r"(?<![\w.+#/-])[A-Za-z][\w.+#/-]*")
 
 
+def employer_short(ledger):
+    """A role's employer -> its short form, as projects and pages name it ("Tidewater"), from `meta.employer_short`
+    (issue 747); none when the ledger gives none."""
+    return dict((ledger.get("meta") or {}).get("employer_short") or {})
+
+
+def in_force(fact):
+    """Is the fact in force? One marked `superseded` in claims.yaml (PL16, PL17, PL23, superseded by PL30) stays for
+    what it records and backs no page and no generated sentence (issue 1187, from #722's review)."""
+    return not fact.get("superseded")
+
+
 def page_fact(fact, project):
-    return (fact.get("audience") or project.get("audience", "page")) == "page"
+    return in_force(fact) and (fact.get("audience") or project.get("audience", "page")) == "page"
 
 
 def counts(fact, project, answer=False):
-    """Does the fact back the text? A page fact always; an answer fact in an answer or a letter."""
-    return page_fact(fact, project) or (answer and fact_audience(fact, project) == "answer")
+    """Does the fact back the text? A page fact always; an answer fact in an answer or a letter (issue 705); a
+    superseded fact never (issue 1187)."""
+    return page_fact(fact, project) or (answer and in_force(fact) and fact_audience(fact, project) == "answer")
 
 
 def digits(text):
     """`text` with its number words as digits, so a held value can't hide in
-    words: "fifteen services" is "15 services", "twenty-five" is "25" (§2.6)."""
+    words: "fifteen engineers" is "15 engineers", "twenty-five" is "25" (§2.6)."""
     value = lambda word: {"one": 1, **NUMBER_WORD_VALUES}[word.lower()]
     text = _TENS_UNITS.sub(lambda m: str(value(m[1]) + value(m[2])), text)
     return _DIGIT_WORD.sub(lambda m: str(value(m[1])), text)
@@ -457,7 +444,9 @@ def digits(text):
 
 def multiples(text):
     """`text` with "N times" before a comparison as Nx: "fifteen times faster" is
-    "15x faster", and a 15x fact backs it (§2.6)."""
+
+left out of the public code: the working candidate's own material
+"""
     return _TIMES.sub(lambda m: digits(m[1]) + "x", text)
 
 
@@ -476,25 +465,19 @@ def period_months(period):
     return (int(y2) - int(y1)) * 12 + int(m2 or 1) - int(m1 or 1)
 
 
-def employer_short(ledger):
-    """meta.employer_short: a role's employer -> the short form projects and pages name it by ("Example State
-    University" as "ESU"); empty when the ledger gives none."""
-    return dict((ledger.get("meta") or {}).get("employer_short") or {})
-
-
 def _role_periods(backers, ledger):
     """The period of each role at a tagged project's employer."""
-    employers = {p.get("employer") for p in backers}
+    employers, short = {p.get("employer") for p in backers}, employer_short(ledger)
     out = []
     for role in ledger.get("roles") or []:
-        if role.get("employer") in employers or employer_short(ledger).get(role.get("employer")) in employers:
+        if role.get("employer") in employers or short.get(role.get("employer")) in employers:
             out += [role.get("period"), *(r.get("period") for r in role.get("page_roles") or [])]
     return out
 
 
 def _backed_duration(count, unit, periods):
     """Is `count` `unit` the floor of one of `periods`, or a duration its text
-    states ("about eight months")?"""
+    states ("about nine months")?"""
     for period in periods:
         months = period_months(period)
         if months is not None and count == (months // 12 if unit == "year" else months):
@@ -515,11 +498,9 @@ INDUSTRY_YEARS = re.compile(r"\s+of\s+(industry|professional)\s+experience\b", r
 
 
 def industry_years(ledger) -> int | None:
-    """The candidate's whole years of industry experience over every `kind: work` role, each month once
-    (verify/record.py, which ships with the review and is not in this release: until it does this is None, and a
-    summary's "N years of industry experience" is held to a role's period like any other duration)."""
+    """His whole years of industry experience over every `kind: work` role, each month once (verify/record.py)."""
     try:
-        from jobagent.verify import record            # record reads the same ledger; imported on use
+        from jobagent.verify import record            # record reads the same ledger; imported on use, None without it
     except ImportError:
         return None
     try:
@@ -536,8 +517,8 @@ def _durations(bid, text, backers, ledger, *, summary, answer=False):
     """(`text` with every number before "years" or "months" blanked, the failures).
     Each must equal the floor of a tagged project's period or a duration that
     period's text or one of its page facts states ("six months", "two to three
-    months"); a summary sentence may also use the employer's role period, and state the candidate's whole years of industry
-    experience ("four years of industry experience"), counted over every work role.
+    months"); a summary sentence may also use the employer's role period, and state his whole years of industry
+    experience ("six years of industry experience"), counted over every work role, Saltmarsh's included (Robin, Nov 9).
     One that doesn't fails here and never reaches the plain number check. Whether it is attributed right is the
     judge's (§2.6)."""
     periods = [p.get("period") for p in backers] + (_role_periods(backers, ledger) if summary else [])
@@ -547,27 +528,28 @@ def _durations(bid, text, backers, ledger, *, summary, answer=False):
     def blank(m):
         unit = "year" if m[2].lower().startswith("year") else "month"
         if summary and unit == "year" and INDUSTRY_YEARS.match(text, m.end()) and _count(m[1]) == industry_years(ledger):
-            return " " + m[2]                         # the whole industry years, from the ledger's work roles
+            return " " + m[2]                         # his whole industry years, from the ledger's work roles
         if not (_backed_duration(_count(m[1]), unit, periods) or _stated_duration(_count(m[1]), unit, stated)):
             fails.append(f"{bid}: duration '{m[0]}' is not a period of {[p['id'] for p in backers]}")
         return " " + m[2]
     return DURATION.sub(blank, text), fails
 
 
-PRONOUN = re.compile(r"(?<![\w.])I(?![\w])")   # the first person in a fact's text
+PRONOUN = re.compile(r"(?<![\w.])I(?![\w])")   # the first person in a fact's text (issue 705)
 
 
 def known_names(backers, ledger, answer=False):
     """Lowercased text a name in generated text may come from: the tagged
-    projects' name (`name`, the one its résumé entry prints), tech, page
+    projects' name (`name`, the one its résumé entry prints, #142), tech, page
     facts, employer and paper, every role's employer with its short form, and
     every paper's venue (§2.6)."""
     parts = [" ".join(GLOBAL_TERMS)]
-    for p in backers:                                # the first-person facts' "I" is no name they hold
+    for p in backers:                                # the first-person facts' "I" is no name they hold (issue 705)
         parts += [str(p.get("name", "")), " ".join(p.get("tech") or []), PRONOUN.sub(" ", _page_text(p, answer)), str(p.get("employer", "")),
                   str(p.get("paper", ""))]
+    short = employer_short(ledger)
     for role in ledger.get("roles") or []:
-        parts += [str(role.get("employer", "")), employer_short(ledger).get(role.get("employer"), "")]
+        parts += [str(role.get("employer", "")), short.get(role.get("employer"), "")]
     for p in ledger.get("projects") or []:
         parts += VENUE.findall(str(p.get("paper", "")))
     return " ".join(parts).lower()
@@ -578,13 +560,15 @@ def _holds_word(word, known):
     return contains(word, known) or contains(word.removesuffix("s"), known) or contains(word + "s", known)
 
 
-SUMMARY_GENERIC = {"ai"}                             # in a summary, a field, never a tool, company or product
-SYMBOLS = ".+#/-"                                    # a symbol inside a token: Node.js, C++, C#, CI/CD, GPT-4
+SUMMARY_GENERIC = {"ai"}                             # in a summary, a field, never a tool, company or product (the first A/B run)
+SYMBOLS = ".+#/-"                                    # left out of the public code: the working candidate's own material
 
 
 def name_tokens(sentence):
     """Every token of one written sentence with a capital letter, a digit or a symbol inside it, at any position
-    (`PostgreSQL`, `GPT-4`, `Node.js`, `C++`), each once: what code finds for the name reader."""
+
+left out of the public code: the working candidate's own material
+"""
     out = []
     for m in NAME.finditer(sentence):
         token = m[0].rstrip(".,/-")
@@ -595,7 +579,7 @@ def name_tokens(sentence):
 
 def _resolves(token, known, capital_parts=False):
     """A token already resolves to a known name: `known` holds it whole, or every hyphen part of it (in a summary, every
-    capitalized part: "AI-native", "LLM-powered"); a one-letter token only as itself."""
+    capitalized part: "AI-native", "LLM-powered"; the first A/B run, Nov 9); a one-letter token only as itself."""
     if len(token) == 1:                              # "I" is never held as the plural "Is" (the word "is")
         return contains(token, known)
     parts = [part for part in token.split("-") if part]
@@ -605,7 +589,7 @@ def _resolves(token, known, capital_parts=False):
 
 
 class Reading:
-    """The name reader's answers for one draft: what each written sentence names, as the reader read
+    """The name reader's answers for one draft (#72, fix round 4): what each written sentence names, as the reader read
     its tokens, keyed by the sentence and the tokens code left. `fetch` takes {(sentence, tokens): None} and returns the
     names in each, the tokens labelled `name` with any other name the sentence holds; a Reading with no fetch is the one
     a caller with no reader gets, and FALLBACK_FETCH answers it (None outside the tests: every token left counts as a
@@ -637,7 +621,7 @@ class Reading:
 
 class Deferred(Reading):
     """A Reading that reads nothing and finds no name, for a caller that leaves the names to a job: the console's Revise
-    route, which makes no model call. The job reads them and decides."""
+    route, which makes no model call (#72, fix round 5; Robin, Nov 15). The job reads them and decides."""
 
     def collect(self):
         return self
@@ -650,7 +634,7 @@ class Deferred(Reading):
 
 
 def batched(reader, checks):
-    """`checks(reader)`'s result with every sentence it reads read in one call: once collecting, then for real."""
+    """`checks(reader)`'s result with every sentence it reads read in one call: once collecting, then for real (#72)."""
     gather = reader.collect()
     checks(gather)
     reader.read(gather.asked)
@@ -661,7 +645,7 @@ FALLBACK_FETCH = None                                # what a Reading with no fe
 
 
 def _unknown_names(text, known, reader, summary=False, capital_parts=False):
-    """Each name in `text` that `known` doesn't hold (§2.6: a model reads, code decides). Code finds,
+    """Each name in `text` that `known` doesn't hold (§2.6, #72 fix round 4: a model reads, code decides). Code finds,
     in each sentence, every token with a capital letter, a digit or a symbol inside it (name_tokens); one `known`
     already holds needs nothing more, and a sentence with none left asks nothing. The reader labels the tokens left,
     `name` or `word` as used there, and returns any other name the sentence holds (a lowercase library such as pandas);
@@ -708,15 +692,15 @@ def check_generated(bid, text, backers, *, ledger, inventory, waivable=(), summa
     anywhere in the ledger, durations (a summary sentence, `summary`, may also use
     the employer's role period), roles[] never_say, number words, `inventory`
     (candidate.md's not-in-the-inventory terms) and any name the tagged projects
-    can't account for, as the name reader reads them (`reader`, a Reading). name_check False leaves the names to
+    can't account for, as the name reader reads them (`reader`, a Reading; #72). name_check False leaves the names to
     the caller; known_extra is text whose names count as known besides the tagged projects' (a form answer's company and
     title, §2.6, The form questions).
 
-    Also: a ledger whose derived figures don't hold raises ValueError (check_derived); a derived figure counts
+    Since issue 705: a ledger whose derived figures don't hold raises ValueError (check_derived); a derived figure counts
     as a number of its fact; text citing a `no_figures` project, and any sentence naming one, holds no figure (figures).
     answer: the text is an answer or a cover letter, never a page, so answer facts back it too, their values aren't
-    kept off it, and a roles[] never_say phrase an answer fact of the tagged projects says is waived (a fact that
-    says "co-founded" lets an answer say it; the title stays banned)."""
+    kept off it, and a roles[] never_say phrase an answer fact of the tagged projects says, in its own case, is waived
+    (FO3's "co-founded"; the Co-Founder title stays banned, FO4's "co-founder" aside: said_as_written, issue 846)."""
     check_derived(ledger)
     waived = waived_phrases(backers, waivable)
     read = multiples(text)
@@ -733,7 +717,7 @@ def check_generated(bid, text, backers, *, ledger, inventory, waivable=(), summa
                         if answer and fact_audience(f, p) == "answer")
     for role in ledger.get("roles") or []:
         fails += [f"{bid}: contains forbidden phrase '{n}'" for n in role.get("never_say", [])
-                  if said(n, text) and not (answered and said(n, answered))]
+                  if said(n, text) and not (answered and said_as_written(n, answered))]
     corpus = " ".join(f"{p.get('paper', '')} {_page_text(p, answer)}" for p in backers)
     for word in sorted({m[0].lower() for m in NUMBER_WORD.finditer(checked)}):
         forms = [*SCALE_WORDS.get(word, (word,)), *([str(NUMBER_WORD_VALUES[word])] if word in NUMBER_WORD_VALUES else [])]
@@ -747,14 +731,17 @@ def check_generated(bid, text, backers, *, ledger, inventory, waivable=(), summa
     return fails
 
 
-# ── Derived figures, projects with no figures, the answer audience, superseded facts (§1, §2.6) ──
+# ── Issue 705: derived figures, projects with no figures, the answer audience, superseded facts (§1, §2.6) ──
 
 PROJECT_AUDIENCES = ("page", "interview", "hold", "answer")   # a project's; a fact's adds founding (FACT_AUDIENCES)
-DERIVED_HOW = ("ratio", "percent_change", "point_change", "share")
+DERIVED_HOW = ("ratio", "percent_change", "point_change", "share", "remaining")
 # How a derived figure is said: an optional about, over or nearly, the number, and the unit its `how` takes.
 DERIVED_SAY = re.compile(r"(?:(about|over|nearly)\s+)?(\d+(?:\.\d+)?)\s*(x|×|%|percentage points?|points?)", re.I)
-DERIVED_UNITS = {"ratio": ("x", "×"), "percent_change": ("%",), "share": ("%",),
+DERIVED_UNITS = {"ratio": ("x", "×"), "percent_change": ("%",), "share": ("%",), "remaining": ("%",),
                  "point_change": ("point", "points", "percentage point", "percentage points")}
+# left out of the public code: the working candidate's own material
+DERIVED_FRACTION = re.compile(r"(?:(about|over|nearly)\s+)?a\s+(half|third|quarter|fifth)", re.I)
+FRACTION_PERCENT = {"half": 50, "third": 100 / 3, "quarter": 25, "fifth": 20}
 FIGURE_VALUE = re.compile(r"(\d+(?:,\d{3})*(?:\.\d+)?)\s*([KMB])?", re.I)
 SCALE = {"K": 1e3, "M": 1e6, "B": 1e9}
 
@@ -765,7 +752,7 @@ def said_derived(fact):
 
 
 def figure_value(text):
-    """A recorded value as a number: "8K" is 8000, "30K+" 30000, "about 45%" 45, "2,480" 2480; None with no number."""
+    """left out of the public code: the working candidate's own material"""
     m = FIGURE_VALUE.search(str(text))
     if not m:
         return None
@@ -774,20 +761,26 @@ def figure_value(text):
 
 def derive(how, a, b):
     """The figure `how` makes of the two values, from a to b: b/a, the change in percent of a, the change in
-    points, or a's share of b in percent (§2.6)."""
+
+left out of the public code: the working candidate's own material
+"""
     return {"ratio": lambda: b / a, "percent_change": lambda: (b - a) / a * 100,
-            "point_change": lambda: b - a, "share": lambda: a / b * 100}[how]()
+            "point_change": lambda: b - a, "share": lambda: a / b * 100,
+            "remaining": lambda: (100 - a) * (100 - b) / 100}[how]()
 
 
-def derived_holds(qualifier, n, value, how):
-    """Does a figure said as `qualifier` `n` hold for the computed `value`? Fixed tolerances (§2.6): over N
+def derived_holds(qualifier, n, value, how, fraction=False):
+    """Does a figure said as `qualifier` `n` hold for the computed `value`? Fixed tolerances (§2.6, issue 705): over N
     needs the value at or above N, nearly N within a tenth of N below it, about N or a bare N a ratio rounded to the
-    nearest whole number and anything else within two points (about) or rounded (bare)."""
+    nearest whole number and anything else within two points (about) or rounded (bare). A fraction word (issue 984),
+    `fraction`: about or a bare one within a tenth of it either side, so 31% and 32% are about a third."""
     q = (qualifier or "").lower()
     if q == "over":
         return value >= n
     if q == "nearly":
         return n - n / 10 <= value <= n
+    if fraction:
+        return abs(value - n) <= n / 10
     if how == "ratio" or not q:
         return round(value) == n
     return abs(value - n) <= 2
@@ -795,7 +788,7 @@ def derived_holds(qualifier, n, value, how):
 
 def derived_problems(ledger):
     """Every derived figure of the ledger that doesn't hold, in ledger order, as a line each: a malformed entry, a
-    `how` outside ratio, percent_change, point_change and share, a `from` that isn't two of the fact's own values (its
+    `how` outside ratio, percent_change, point_change, share and remaining, a `from` that isn't two of the fact's own values (its
     `value` or its text), a `say` not in the form its `how` takes, or arithmetic that doesn't give it (§2.6)."""
     out = []
     for p in ledger.get("projects") or []:
@@ -823,6 +816,9 @@ def derived_problems(ledger):
                     out.append(f"{where}: derived '{say}' comes from {missing}, which the fact doesn't hold")
                     continue
                 m = DERIVED_SAY.fullmatch(say.strip())
+                word = DERIVED_FRACTION.fullmatch(say.strip()) if DERIVED_UNITS[how] == ("%",) else None
+                if word:
+                    m = (None, word[1], FRACTION_PERCENT[word[2].lower()], "%")
                 if not m or m[3].lower() not in DERIVED_UNITS[how]:
                     out.append(f"{where}: derived '{say}' isn't said as a {how} is"
                                f" ([about|over|nearly] N{DERIVED_UNITS[how][0] if how == 'ratio' else ' ' + DERIVED_UNITS[how][0]})")
@@ -832,13 +828,13 @@ def derived_problems(ledger):
                     out.append(f"{where}: derived '{say}': {src} can't be computed as a {how}")
                     continue
                 value = derive(how, a, b)
-                if not derived_holds(m[1], float(m[2]), value, how):
+                if not derived_holds(m[1], float(m[2]), value, how, fraction=bool(word)):
                     out.append(f"{where}: derived '{say}' doesn't hold: {how} of {src[0]} to {src[1]} is {value:.4g}")
     return out
 
 
 def check_derived(ledger):
-    """Refuse a ledger whose derived figures don't hold: ValueError naming each (§2.6)."""
+    """Refuse a ledger whose derived figures don't hold: ValueError naming each (§2.6, issue 705)."""
     if problems := derived_problems(ledger):
         raise ValueError("claims.yaml: " + "; ".join(problems))
 
@@ -849,7 +845,7 @@ def derived_figures(ledger):
             for f in p.get("facts") or [] for d in f.get("derived") or [] if isinstance(d, dict)]
 
 
-# A number word above two, a multiple, a fraction above a half or a scale word: a figure (§2.6, the no_figures ban).
+# A number word above two, a multiple, a fraction above a half or a scale word: a figure (§2.6, The Jobigent ban).
 # "one", "two", "a second", "twice", "double" and "half" count nothing, nor does "end-to-end" or "third-party".
 _ABOVE_TWO = [w for w, v in NUMBER_WORD_VALUES.items() if v > 2]
 _FRACTIONS = ["thirds?", "quarters?", "fourths?", "fifths?", "sixths?", "sevenths?", "eighths?", "ninths?", "tenths?"]
@@ -861,24 +857,43 @@ DIGIT = re.compile(r"\d+(?:[.,]\d+)*")
 
 def figures(text):
     """Every figure in `text` as a `no_figures` project reads one: each digit run, and each number word above two
-    (three and up, hundreds, a third, tripled, fivefold), in order (§2.6)."""
+    (three and up, hundreds, a third, tripled, fivefold), in order (§2.6, issue 705)."""
     found = [(m.start(), m[0]) for m in DIGIT.finditer(text)] + [(m.start(), m[0]) for m in FIGURE_WORD.finditer(text)]
     return [t for _, t in sorted(found)]
 
 
 def no_figures_projects(ledger):
-    """The projects marked `no_figures: true`."""
+    """The projects marked `no_figures: true` (job-agent, Robin, Nov 27)."""
     return [p for p in ledger.get("projects") or [] if p.get("no_figures") is True]
 
 
+def allowed_figures(bid, project):
+    """The derived figures bullet `bid` may say though `project` is `no_figures`: the `say` of every derived figure of
+
+left out of the public code: the working candidate's own material
+"""
+    facts = set(((project.get("figures_in") or {}).get(bid)) or [])
+    return [str(d["say"]) for f in project.get("facts") or [] if f.get("id") in facts
+            for d in f.get("derived") or [] if isinstance(d, dict) and d.get("say")]
+
+
+def without_allowed(bid, text, projects):
+    """`text` with each figure `bid` may say for `projects` taken out, so figures() reads only the rest (issue 984)."""
+    for say in sorted({s for p in projects for s in allowed_figures(bid, p)}, key=len, reverse=True):
+        text = re.sub(rf"(?<!\w){re.escape(say)}(?!\w)", " ", text, flags=re.I)
+    return text
+
+
 def figure_failures(bid, text, backers, ledger):
-    """The no_figures ban (§2.6): text citing a `no_figures` project holds no figure, and neither does any
-    sentence of any text that names one (its `name`), whatever it cites. Its failures, empty when it holds
-    none."""
+    """The Jobigent ban (§2.6, issue 705): text citing a `no_figures` project holds no figure, and neither does any
+
+left out of the public code: the working candidate's own material
+"""
     banned = no_figures_projects(ledger)
     if not banned:
         return []
     cited = [p for p in backers if p.get("no_figures") is True]
+    text = without_allowed(bid, text, banned)
     if cited:
         found = figures(text)
         return [f"{bid}: holds the figure '{found[0]}', and {cited[0]['id']} takes no figures (no_figures)"] if found else []
@@ -892,19 +907,19 @@ def figure_failures(bid, text, backers, ledger):
 
 
 def answer_facts(ledger):
-    """[(project id, fact id)] for every fact whose audience in force is answer, in ledger order."""
+    """[(project id, fact id)] for every fact whose audience in force is answer, in ledger order (issue 705)."""
     return [(p.get("id"), f.get("id")) for p in ledger.get("projects") or [] for f in p.get("facts") or []
             if fact_audience(f, p) == "answer"]
 
 
 def superseded(ledger):
-    """{fact id: the fact that supersedes it}, from each fact's `supersedes`."""
+    """{fact id: the fact that supersedes it}, from each fact's `supersedes` (PL30 over PL16, PL17, PL23; issue 705)."""
     return {old: f.get("id") for p in ledger.get("projects") or [] for f in p.get("facts") or []
             for old in f.get("supersedes") or []}
 
 
 def supersede_problems(ledger):
-    """A `supersedes` naming a fact its own project doesn't hold, or the fact itself."""
+    """A `supersedes` naming a fact its own project doesn't hold, or the fact itself (issue 705)."""
     out = []
     for p in ledger.get("projects") or []:
         ids = {f.get("id") for f in p.get("facts") or []}
@@ -915,15 +930,35 @@ def supersede_problems(ledger):
     return out
 
 
+def figures_in_problems(project):
+    """A `figures_in` on a project that isn't `no_figures`, or naming a bullet that isn't its exemplar, or a fact of
+    its own with no derived figure (issue 984)."""
+    allowed = project.get("figures_in")
+    if allowed is None:
+        return []
+    pid = project.get("id")
+    if not isinstance(allowed, dict):
+        return [f"{pid}: figures_in maps a bullet to the facts whose derived figures it may say"]
+    if project.get("no_figures") is not True:
+        return [f"{pid}: figures_in is only for a no_figures project"]
+    derived = {f.get("id") for f in project.get("facts") or [] if f.get("derived")}
+    out = [f"{pid}: figures_in names {bid}, which isn't its exemplar" for bid in allowed
+           if bid not in (project.get("exemplars") or [])]
+    out += [f"{pid}: figures_in gives {bid} fact {fid}, which isn't one of its facts with a derived figure"
+            for bid, fids in allowed.items() for fid in (fids if isinstance(fids, list) else [fids]) if fid not in derived]
+    return out
+
+
 def audience_problems(ledger):
-    """A project audience outside page, interview, hold and answer, a fact's outside those and founding, and a
-    `no_figures` that isn't true or false."""
+    """A project audience outside page, interview, hold and answer, a fact's outside those and founding, a
+    `no_figures` that isn't true or false (issue 705), and a `figures_in` that doesn't hold (issue 984)."""
     out = []
     for p in ledger.get("projects") or []:
         if p.get("audience") not in PROJECT_AUDIENCES:
             out.append(f"{p.get('id')}: audience {p.get('audience')!r}, not {', '.join(PROJECT_AUDIENCES)}")
         if "no_figures" in p and not isinstance(p["no_figures"], bool):
             out.append(f"{p.get('id')}: no_figures is true or false, not {p['no_figures']!r}")
+        out += figures_in_problems(p)
         for f in p.get("facts") or []:
             if "audience" in f and f["audience"] not in FACT_AUDIENCES:
                 out.append(f"{p.get('id')}: fact {f.get('id')} has audience {f['audience']!r}, not {', '.join(FACT_AUDIENCES)}")
@@ -941,11 +976,11 @@ def check_bank(ledger, bank, bank_label):
     backers = {}                                   # bullet -> [projects]
     fails = []
     try:
-        credential_lines(ledger, bank)             # every credential line is a bank bullet
+        credential_lines(ledger, bank)             # every credential line is a bank bullet (build 7.3)
     except ValueError as e:
         fails.append(str(e))
     try:
-        two_achievements(ledger, bank)             # every pair ruled two achievements names bank bullets
+        two_achievements(ledger, bank)             # every pair ruled two achievements names bank bullets (issue 221)
     except ValueError as e:
         fails.append(str(e))
     for p in projects:
@@ -970,7 +1005,7 @@ def check_bank(ledger, bank, bank_label):
 def check_candidate(ledger, candidate_path):
     """Checks 7 and 8: candidate.md against the ledger. A missing file raises.
     candidate.md may not hold the projects header: triage reads facts only
-    from after it (the design document, §2.4)."""
+    from after it (docs/architecture.md 2.4)."""
     fails = []
     text = read_candidate(candidate_path)
     if PROJECTS_HEADER in text:

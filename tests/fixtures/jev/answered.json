@@ -1,0 +1,9 @@
+{
+  "model": "typesafe-ai/jev-1.14.0",
+  "answers": {
+    "i2": {"type": "choice", "choice": "shown", "confidence": 0.91, "probabilities": {"shown": 0.91, "named": 0.07, "missing": 0.02}},
+    "i6": {"type": "choice", "choice": "named", "confidence": 0.64, "probabilities": {"shown": 0.21, "named": 0.64, "missing": 0.15}}
+  },
+  "usage": {"input_tokens": 2214, "output_tokens": 12},
+  "provider_metadata": {"gateway": {"routing": {"provider": "typesafe-ai"}, "cost": "0.0000929880", "generationId": "gen_test"}}
+}

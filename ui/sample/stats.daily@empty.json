@@ -1,0 +1,147 @@
+{
+  "days": 14,
+  "today": "2026-11-23",
+  "ceiling": 10.0,
+  "daily": [
+    {
+      "day": "2026-11-10",
+      "over": true,
+      "spent": 0.0,
+      "night": 0.0,
+      "steps": [],
+      "read": 0,
+      "tailored": 0,
+      "sent": 0
+    },
+    {
+      "day": "2026-11-11",
+      "over": true,
+      "spent": 0.0,
+      "night": 0.0,
+      "steps": [],
+      "read": 0,
+      "tailored": 0,
+      "sent": 0
+    },
+    {
+      "day": "2026-11-12",
+      "over": true,
+      "spent": 0.0,
+      "night": 0.0,
+      "steps": [],
+      "read": 0,
+      "tailored": 0,
+      "sent": 0
+    },
+    {
+      "day": "2026-11-13",
+      "over": true,
+      "spent": 0.0,
+      "night": 0.0,
+      "steps": [],
+      "read": 0,
+      "tailored": 0,
+      "sent": 0
+    },
+    {
+      "day": "2026-11-14",
+      "over": true,
+      "spent": 0.0,
+      "night": 0.0,
+      "steps": [],
+      "read": 0,
+      "tailored": 0,
+      "sent": 0
+    },
+    {
+      "day": "2026-11-15",
+      "over": true,
+      "spent": 0.0,
+      "night": 0.0,
+      "steps": [],
+      "read": 0,
+      "tailored": 0,
+      "sent": 0
+    },
+    {
+      "day": "2026-11-16",
+      "over": true,
+      "spent": 0.0,
+      "night": 0.0,
+      "steps": [],
+      "read": 0,
+      "tailored": 0,
+      "sent": 0
+    },
+    {
+      "day": "2026-11-17",
+      "over": true,
+      "spent": 0.0,
+      "night": 0.0,
+      "steps": [],
+      "read": 0,
+      "tailored": 0,
+      "sent": 0
+    },
+    {
+      "day": "2026-11-18",
+      "over": true,
+      "spent": 0.0,
+      "night": 0.0,
+      "steps": [],
+      "read": 0,
+      "tailored": 0,
+      "sent": 0
+    },
+    {
+      "day": "2026-11-19",
+      "over": true,
+      "spent": 0.0,
+      "night": 0.0,
+      "steps": [],
+      "read": 0,
+      "tailored": 0,
+      "sent": 0
+    },
+    {
+      "day": "2026-11-20",
+      "over": true,
+      "spent": 0.0,
+      "night": 0.0,
+      "steps": [],
+      "read": 0,
+      "tailored": 0,
+      "sent": 0
+    },
+    {
+      "day": "2026-11-21",
+      "over": true,
+      "spent": 0.0,
+      "night": 0.0,
+      "steps": [],
+      "read": 0,
+      "tailored": 0,
+      "sent": 0
+    },
+    {
+      "day": "2026-11-22",
+      "over": true,
+      "spent": 0.0,
+      "night": 0.0,
+      "steps": [],
+      "read": 0,
+      "tailored": 0,
+      "sent": 0
+    },
+    {
+      "day": "2026-11-23",
+      "over": false,
+      "spent": 0.0,
+      "night": 0.0,
+      "steps": [],
+      "read": 0,
+      "tailored": 0,
+      "sent": 0
+    }
+  ]
+}

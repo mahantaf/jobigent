@@ -1,0 +1,31 @@
+[
+  {
+    "kind": "empty_board",
+    "sev": "warn",
+    "title": "Tessellate's board has been empty for 3 nights",
+    "detail": "Its Greenhouse slug may be wrong: a wrong slug answers with no openings.",
+    "data": {
+      "company": "Tessellate",
+      "streak": 3
+    },
+    "next": {
+      "said": "Check the company's careers page, then add the company again with its link.",
+      "actions": [],
+      "retried": null
+    }
+  },
+  {
+    "kind": "failed_jobs",
+    "sev": "bad",
+    "title": "2 jobs failed today",
+    "detail": "Both were fetches; the next poll tries again.",
+    "data": {
+      "count": 2
+    },
+    "next": {
+      "said": "Tonight's run tries again; a third failure shows in Needs you.",
+      "actions": [],
+      "retried": null
+    }
+  }
+]

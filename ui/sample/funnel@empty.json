@@ -1,0 +1,84 @@
+{
+  "total": {
+    "added": 0,
+    "triaged": 0,
+    "tailored": 0,
+    "sent": 0,
+    "answered": 0,
+    "answers_per_50": null,
+    "days_to_send": null,
+    "outcomes": {
+      "pending": 0,
+      "screen": 0,
+      "onsite": 0,
+      "offer": 0,
+      "rejected": 0
+    },
+    "calls": {
+      "as_is": 0,
+      "review_fix": 0,
+      "own_change": 0,
+      "dropped": 0,
+      "none": 0
+    }
+  },
+  "headline": {
+    "consider": {
+      "tailored": 0,
+      "sent": 0,
+      "share": null
+    },
+    "changed": {
+      "called": 0,
+      "changed": 0,
+      "review_fix": 0,
+      "share": null,
+      "review_share": null,
+      "uncalled": 0
+    },
+    "answers": {
+      "sent": 0,
+      "answered": 0,
+      "per_50": null
+    }
+  },
+  "weeks": [],
+  "splits": {
+    "verdict": [],
+    "variant": [],
+    "source": [],
+    "site": []
+  },
+  "calls": {
+    "as_is": 0,
+    "review_fix": 0,
+    "own_change": 0,
+    "dropped": 0,
+    "none": 0,
+    "reasons": {
+      "role": 0,
+      "page": 0,
+      "closed": 0,
+      "other": 0
+    },
+    "reasons_said": {
+      "role": "The role, on a closer read",
+      "page": "The page isn't good enough",
+      "closed": "The posting closed",
+      "other": "Something else"
+    }
+  },
+  "calls_said": {
+    "as_is": "Sent as is",
+    "review_fix": "Sent after Revise with the review's fixes",
+    "own_change": "Sent after my own changes, no review fix",
+    "dropped": "Dropped"
+  },
+  "outcomes": {
+    "pending": 0,
+    "screen": 0,
+    "onsite": 0,
+    "offer": 0,
+    "rejected": 0
+  }
+}

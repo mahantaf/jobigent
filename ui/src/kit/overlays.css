@@ -1,0 +1,123 @@
+/* Implements docs/architecture.md §6 (Proof, the new interface: The kit, kit two; docs/console/kit.md). Kit two's
+   overlays, from the plan's §6.5, §7.1 (moments 9, 10, 11 and 15) and the prototype's css/app.css: Dialog anchored at
+   the top, a sheet of one fixed height on a phone; Drawer over a light scrim; Menu; Toast; the Estimate. Opacity and
+   transform only, but the Add dialog's eased body (§7.5); every distance is multiplied by --m, 0 under reduced
+   motion, so only the fades stay. */
+
+/* ---------- the scrim and the layer every dialog and drawer sits in ---------- */
+.ov-wrap { position: fixed; inset: 0; z-index: 60; }
+.ov-wrap.out { pointer-events: none; }
+.scrim { position: absolute; inset: 0; background: var(--scrim); animation: ov-fade-in var(--d-small) linear; }
+.ov-wrap.out > .scrim { animation: ov-fade-out 150ms linear forwards; }
+@keyframes ov-fade-in { from { opacity: 0; } }
+@keyframes ov-fade-out { to { opacity: 0; } }
+
+/* ---------- Dialog: anchored at the top, so it never moves when its content does ---------- */
+.dlg-wrap { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-items: start;
+            padding: min(12vh, 96px) 20px 20px; }
+.dialog { position: relative; inset: auto; margin: 0; padding: 0; min-width: 0; width: min(560px, 100%);
+          max-height: calc(100vh - min(12vh, 96px) - 20px); max-height: calc(100dvh - min(12vh, 96px) - 20px);
+          display: flex; flex-direction: column; background: var(--ground); color: var(--ink);
+          border: 1px solid var(--line); border-radius: var(--r-panel); box-shadow: var(--shadow-pop);
+          animation: dlg-in var(--d-small) var(--ease-out); }
+.dialog.wide { width: min(880px, 100%); }
+.dlg-wrap.out .dialog { animation: dlg-out 150ms var(--ease-in) forwards; }
+@keyframes dlg-in { from { opacity: 0; transform: translateY(calc(var(--m) * 10px)) scale(calc(1 - var(--m) * .025)); } }
+@keyframes dlg-out { to { opacity: 0; transform: translateY(calc(var(--m) * 6px)) scale(calc(1 - var(--m) * .015)); } }
+.dialog > .dlg-head { flex: none; display: flex; gap: var(--sp-12); align-items: flex-start; padding: 20px 22px 12px; }
+.dialog > .dlg-head h2 { margin: 0; flex: 1 1 auto; min-width: 0; font-size: var(--t-lg); font-weight: 700;
+                      letter-spacing: -.01em; text-wrap: balance; outline: none; }
+.dlg-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px 22px 20px;
+            display: flex; flex-direction: column; gap: var(--sp-14); }
+.dlg-body > * { flex: none; min-width: 0; max-width: 100%; }
+.dlg-line { margin: 0; color: var(--ink-2); }
+.dlg-error { flex: none; margin: 0; padding: var(--sp-10) 22px; color: var(--stop); font-size: var(--t-sm); font-weight: 600;
+             border-top: 1px solid var(--line-soft); }
+.dialog > .dlg-foot { flex: none; display: flex; gap: var(--sp-8); justify-content: flex-end; flex-wrap: wrap;
+                   padding: 14px 22px; border-top: 1px solid var(--line-soft); background: var(--raised);
+                   border-radius: 0 0 var(--r-panel) var(--r-panel); }
+/* the Add dialog's body: its height eases when the tab changes (moment 10) */
+.dlg-ease { overflow: hidden; }
+.dlg-ease.sized { transition: height 200ms var(--ease-out); }
+
+/* ---------- the Estimate ---------- */
+.estimate { display: flex; gap: var(--sp-14); align-items: center; padding: 12px 14px; border-radius: var(--r-ctl);
+            background: var(--raised); border: 1px solid var(--line-soft); min-height: 64px; }
+.est-cost { font-size: var(--t-xl); font-weight: 700; letter-spacing: -.02em; white-space: nowrap; }
+.est-words { display: flex; flex-direction: column; gap: 2px; font-size: var(--t-sm); color: var(--ink-2); }
+.est-today { color: var(--ink-2); }
+
+/* ---------- Drawer: a light scrim, so the list beside it stays readable ---------- */
+.drawer-wrap > .scrim.light { left: var(--rail, 0px); background: rgba(18, 25, 37, .18); }
+.drawer { position: absolute; inset: 0 0 0 auto; margin: 0; padding: 0; width: min(680px, 100%); height: 100%; max-height: none;
+          display: flex; flex-direction: column; background: var(--ground); color: var(--ink); border: 0;
+          border-left: 1px solid var(--line); box-shadow: var(--shadow-pop); animation: drawer-in var(--d-panel) var(--ease-out); }
+.drawer-wrap.out .drawer { animation: drawer-out 200ms var(--ease-in) forwards; }
+.drawer-wrap.out > .scrim { animation-duration: 200ms; }
+@keyframes drawer-in { from { transform: translateX(calc(var(--m) * 40px)); opacity: 0; } }
+@keyframes drawer-out { to { transform: translateX(calc(var(--m) * 40px)); opacity: 0; } }
+.drawer > .dlg-head { flex: none; display: flex; gap: var(--sp-12); align-items: flex-start;
+                   padding: calc(18px + var(--inset-top)) calc(22px + var(--inset-right)) 14px 22px;
+                   border-bottom: 1px solid var(--line-soft); background: var(--raised); }
+.drawer > .dlg-head h2 { margin: 0; font-size: var(--t-lg); font-weight: 700; letter-spacing: -.01em; outline: none;
+                         overflow-wrap: anywhere; }
+.drawer-sub { margin: 4px 0 0; color: var(--ink-2); font-size: var(--t-sm); }
+.drawer-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px 22px 40px;
+               display: flex; flex-direction: column; gap: 22px; }
+.drawer > .dlg-foot { flex: none; display: flex; gap: var(--sp-8); flex-wrap: wrap; padding: 12px 22px;
+                   padding-bottom: calc(12px + var(--inset-bottom)); border-top: 1px solid var(--line-soft);
+                   background: var(--raised); }
+
+/* ---------- Menu: fades and shrinks to 98% in 90 ms as it closes (moment 9) ---------- */
+.menu { position: fixed; z-index: 70; top: 0; left: 0; min-width: 220px; padding: 6px; background: var(--ground);
+        border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-pop);
+        transform-origin: top right; animation: menu-in 140ms var(--ease-out); }
+.menu.out { animation: menu-out 90ms var(--ease-in) forwards; pointer-events: none; }
+@keyframes menu-in { from { opacity: 0; transform: scale(calc(1 - var(--m) * .04)) translateY(calc(var(--m) * -4px)); } }
+@keyframes menu-out { to { opacity: 0; transform: scale(calc(1 - var(--m) * .02)); } }
+.menu [role=menuitem] { display: flex; width: 100%; align-items: center; gap: 10px; min-height: 34px; padding: 6px 10px;
+                        border: 0; background: none; border-radius: 7px; text-align: left; cursor: pointer;
+                        font: 550 var(--t-sm) var(--sans); color: var(--ink); }
+.menu [role=menuitem]:hover, .menu [role=menuitem]:focus-visible { background: var(--sunken); outline: 0; }
+.menu [role=menuitem]:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.menu [role=menuitem][aria-disabled="true"] { color: var(--ink-2); cursor: default; }
+.menu [role=menuitem].danger { color: var(--stop); }
+.menu hr { border: 0; border-top: 1px solid var(--line-soft); margin: 5px 4px; }
+
+/* ---------- Toast: one at a time, at the bottom center of the content (moment 15) ---------- */
+.toasts { position: fixed; z-index: 90; left: calc(var(--rail, 0px) + (100% - var(--rail, 0px)) / 2);
+          bottom: calc(24px + var(--inset-bottom)); transform: translateX(-50%); display: grid;
+          pointer-events: none; width: max-content; max-width: min(520px, calc(100% - var(--rail, 0px) - 32px)); }
+.toast { grid-area: 1 / 1; pointer-events: auto; position: relative; overflow: hidden; display: flex; gap: 12px;
+         align-items: center; padding: 11px 14px; border-radius: 10px; background: var(--ink); color: var(--ground);
+         font-size: var(--t-sm); font-weight: 550; box-shadow: var(--shadow-pop);
+         animation: toast-in var(--d-small) var(--ease-out); }
+.toast.swap { animation: ov-fade-in var(--d-fade) linear; }
+.toast.out { animation: ov-fade-out var(--d-fade) linear forwards; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(calc(var(--m) * 10px)); } }
+.toast button { all: unset; cursor: pointer; font-weight: 700; text-decoration: underline; text-underline-offset: 2px;
+                white-space: nowrap; min-height: 24px; }
+.toast button:focus-visible { outline: 2px solid var(--ground); outline-offset: 2px; border-radius: 2px; }
+.toast .drain { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--ground); opacity: .6;
+                transform-origin: left; animation: drain 7s linear forwards; }
+@keyframes drain { to { transform: scaleX(0); } }
+
+/* ---------- on a phone: a dialog is a sheet of one fixed height; the drawer takes the width ---------- */
+@media (max-width: 760px) {
+  .dlg-wrap { padding: 0; align-items: end; }
+  .dialog, .dialog.wide { width: 100%; height: min(86vh, 640px); height: min(86dvh, 640px); max-height: none;
+                          border-radius: var(--r-panel) var(--r-panel) 0 0; border-bottom: 0; }
+  @keyframes dlg-in { from { transform: translateY(calc(var(--m) * 40px)); opacity: 0; } }
+  .dialog > .dlg-foot { border-radius: 0; padding-bottom: calc(14px + var(--inset-bottom)); }
+  .dialog > .dlg-foot .btn { flex: 1; }
+  .drawer-wrap > .scrim.light { left: 0; background: var(--scrim); }
+  .drawer { width: 100%; border-left: 0; }
+  .menu [role=menuitem] { min-height: 40px; }
+  .toasts { left: calc(16px + var(--inset-left)); right: calc(16px + var(--inset-right)); transform: none; width: auto;
+            bottom: calc(64px + var(--inset-bottom)); max-width: none; }
+  .toast button { min-height: 40px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast .drain { animation: none; }
+}

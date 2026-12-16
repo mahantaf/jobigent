@@ -1,0 +1,272 @@
+{
+ "first": {
+  "iframes": [
+   {
+    "src": "https://job-boards.greenhouse.io/embed/job_app?for=datadog&validityToken=Z9QulVWgkewYduikmUKPM3dNsBe7nGLgzAUAA--aiPoesoldNKE7yxii8Dgr_nzjG4WGXRIUR-yBMnj2mJpY3U_QB-_rNf7p7FrO8AdP4TrGujWnxRr-BaBKK7-jtl0vM4PCVuHQafWFCLTiuWVgWmDFn3UrT5LHHSq8wcfhlx_VOSwLQeVm1B543AC3sLiAfontFNHSqOwr0tom6dbXoiCfUEfsP88lvBTvNkBuuKvbeK0OHjJ44OScgANSstkCQssVa5o725AdC7C9UaKHe6RGXp1pgORaGypzN7F1uqQ9Ic7AlcXq-yfM4zcgkqyTjHB-Q5iBcyeGpJkRyvCUXA%3D%3D&token=3851935",
+    "title": "Greenhouse Job Board",
+    "id": "grnhse_iframe"
+   }
+  ],
+  "scripts": [
+   "https://connect.facebook.net/signals/config/1102986351647239?v=2.9.438&r=stable&domain=careers.datadoghq.com&hme=4453c87d489b6902031c012cadd2731893cd69feb64fe8a61b339727247a7703&ex_m=118%2C242%2C171%2C27%2C82%2C83%2C162%2C78%2C77%2C11%2C181%2C102%2C20%2C153%2C141%2C46%2C85%2C90%2C149%2C176%2C183%2C8%2C4%2C5%2C7%2C6%2C3%2C103%2C115%2C161%2C72%2C185%2C110%2C184%2C211%2C263%2C37%2C84%2C283%2C282%2C281%2C14%2C25%2C28%2C40%2C62%2C117%2C68%2C10%2C73%2C111%2C112%2C113%2C119%2C144%2C38%2C36%2C146%2C147%2C148%2C143%2C142%2C172%2C86%2C175%2C173%2C174%2C57%2C69%2C67%2C137%2C19%2C179%2C52%2C333%2C334%2C335%2C332%2C32%2C17%2C31%2C18%2C33%2C34%2C35%2C55%2C163%2C87%2C126%2C22%2C24%2C51%2C47%2C49%2C48%2C95%2C104%2C108%2C124%2C160%2C164%2C53%2C125%2C29%2C26%2C133%2C79%2C43%2C166%2C165%2C167%2C157%2C155%2C30%2C42%2C66%2C123%2C178%2C80%2C21%2C128%2C93%2C76%2C23%2C97%2C98%2C130%2C96%2C151%2C150%2C154%2C109%2C177%2C180%2C41%2C349%2C371%2C256%2C238%2C70%2C239%2C237%2C374%2C365%2C59%2C257%2C121%2C145%2C92%2C135%2C61%2C54%2C56%2C127%2C134%2C140%2C139%2C65%2C74%2C168%2C88%2C89%2C129%2C44%2C39%2C60%2C63%2C114%2C182%2C1%2C138%2C16%2C136%2C12%2C2%2C64%2C105%2C15%2C75%2C71%2C132%2C101%2C100%2C187%2C188%2C106%2C107%2C9%2C116%2C186%2C58%2C158%2C99%2C91%2C81%2C131%2C120%2C169%2C50%2C159%2C0%2C94%2C152%2C156%2C170%2C45%2C122%2C13%2C189",
+   "https://connect.facebook.net/en_US/fbevents.js",
+   "https://snap.licdn.com/li.lms-analytics/insight.min.js",
+   "https://www.googletagmanager.com/gtag/js?id=G-QG3Z75MQ9B&cx=c&gtm=4e6b50",
+   "https://transcend-cdn.com/cm/dc241cd4-6477-4f2b-86c0-6bcb51869e28/airgap.js",
+   "https://www.googletagmanager.com/gtm.js?id=GTM-TFFFC58",
+   "https://boards.greenhouse.io/embed/job_board/js?for=datadog",
+   "https://careers.datadoghq.com/assets/scripts/main-C4WRBHHP.js",
+   "https://cdn.jsdelivr.net/npm/alpinejs@3.13.7/dist/cdn.min.js",
+   "https://transcend-cdn.com/cm/dc241cd4-6477-4f2b-86c0-6bcb51869e28/airgap.js"
+  ],
+  "buttons": [
+   {
+    "text": "Product",
+    "selector": "button.group/section.footer-section-header.tw-flex.tw-w-full.tw-items-center.tw-justify-between.tw-border-0.tw-border-b.tw-border-solid.tw-bg-transparent.tw-p-0.tw-pb-4.tw-text-left.tw-font-bold.tw-text-[18px].tw-leading-[22px].tw-cursor-pointer.tablet:tw-pb-1.5.tablet:tw-mb-2.tablet:tw-cursor-default.tablet:tw-border-b-white/50.tablet:tw-block.[@media(min-width:1200px)]:tw-pb-2.[@media(min-width:1200px)]:tw-mb-3.tw-text-white.tw-border-b-[#323232]",
+    "type": "button",
+    "in_form": false
+   },
+   {
+    "text": "OBSERVABILITY",
+    "selector": "button.group/category.footer-product-category.tw-flex.tw-w-full.tw-items-center.tw-justify-between.tw-border-0.tw-bg-transparent.tw-px-0.tw-py-4.tw-text-left.tw-font-bold.tw-text-[#969696].tw-text-[18px].tw-leading-[22px].tw-cursor-pointer.tablet:tw-block.tablet:tw-w-fit.tablet:tw-py-0.tablet:tw-mb-2.tablet:tw-cursor-default.tablet:tw-text-[16px].tablet:tw-leading-[20px].[@media(min-width:1200px)]:tw-mb-3",
+    "type": "button",
+    "in_form": false
+   },
+   {
+    "text": "SECURITY",
+    "selector": "button.group/category.footer-product-category.tw-flex.tw-w-full.tw-items-center.tw-justify-between.tw-border-0.tw-bg-transparent.tw-px-0.tw-py-4.tw-text-left.tw-font-bold.tw-text-[#969696].tw-text-[18px].tw-leading-[22px].tw-cursor-pointer.tablet:tw-block.tablet:tw-w-fit.tablet:tw-py-0.tablet:tw-mb-2.tablet:tw-cursor-default.tablet:tw-text-[16px].tablet:tw-leading-[20px].[@media(min-width:1200px)]:tw-mb-3",
+    "type": "button",
+    "in_form": false
+   },
+   {
+    "text": "DIGITAL EXPERIENCE",
+    "selector": "button.group/category.footer-product-category.tw-flex.tw-w-full.tw-items-center.tw-justify-between.tw-border-0.tw-bg-transparent.tw-px-0.tw-py-4.tw-text-left.tw-font-bold.tw-text-[#969696].tw-text-[18px].tw-leading-[22px].tw-cursor-pointer.tablet:tw-block.tablet:tw-w-fit.tablet:tw-py-0.tablet:tw-mb-2.tablet:tw-cursor-default.tablet:tw-text-[16px].tablet:tw-leading-[20px].[@media(min-width:1200px)]:tw-mb-3",
+    "type": "button",
+    "in_form": false
+   },
+   {
+    "text": "SOFTWARE DELIVERY",
+    "selector": "button.group/category.footer-product-category.tw-flex.tw-w-full.tw-items-center.tw-justify-between.tw-border-0.tw-bg-transparent.tw-px-0.tw-py-4.tw-text-left.tw-font-bold.tw-text-[#969696].tw-text-[18px].tw-leading-[22px].tw-cursor-pointer.tablet:tw-block.tablet:tw-w-fit.tablet:tw-py-0.tablet:tw-mb-2.tablet:tw-cursor-default.tablet:tw-text-[16px].tablet:tw-leading-[20px].[@media(min-width:1200px)]:tw-mb-3",
+    "type": "button",
+    "in_form": false
+   },
+   {
+    "text": "SERVICE MANAGEMENT",
+    "selector": "button.group/category.footer-product-category.tw-flex.tw-w-full.tw-items-center.tw-justify-between.tw-border-0.tw-bg-transparent.tw-px-0.tw-py-4.tw-text-left.tw-font-bold.tw-text-[#969696].tw-text-[18px].tw-leading-[22px].tw-cursor-pointer.tablet:tw-block.tablet:tw-w-fit.tablet:tw-py-0.tablet:tw-mb-2.tablet:tw-cursor-default.tablet:tw-text-[16px].tablet:tw-leading-[20px].[@media(min-width:1200px)]:tw-mb-3",
+    "type": "button",
+    "in_form": false
+   },
+   {
+    "text": "AI",
+    "selector": "button.group/category.footer-product-category.tw-flex.tw-w-full.tw-items-center.tw-justify-between.tw-border-0.tw-bg-transparent.tw-px-0.tw-py-4.tw-text-left.tw-font-bold.tw-text-[#969696].tw-text-[18px].tw-leading-[22px].tw-cursor-pointer.tablet:tw-block.tablet:tw-w-fit.tablet:tw-py-0.tablet:tw-mb-2.tablet:tw-cursor-default.tablet:tw-text-[16px].tablet:tw-leading-[20px].[@media(min-width:1200px)]:tw-mb-3",
+    "type": "button",
+    "in_form": false
+   },
+   {
+    "text": "PLATFORM CAPABILITIES",
+    "selector": "button.group/category.footer-product-category.tw-flex.tw-w-full.tw-items-center.tw-justify-between.tw-border-0.tw-bg-transparent.tw-px-0.tw-py-4.tw-text-left.tw-font-bold.tw-text-[#969696].tw-text-[18px].tw-leading-[22px].tw-cursor-pointer.tablet:tw-block.tablet:tw-w-fit.tablet:tw-py-0.tablet:tw-mb-2.tablet:tw-cursor-default.tablet:tw-text-[16px].tablet:tw-leading-[20px].[@media(min-width:1200px)]:tw-mb-3",
+    "type": "button",
+    "in_form": false
+   },
+   {
+    "text": "Resources",
+    "selector": "button.group/section.footer-section-header.tw-flex.tw-w-full.tw-items-center.tw-justify-between.tw-border-0.tw-border-b.tw-border-solid.tw-bg-transparent.tw-p-0.tw-pb-4.tw-text-left.tw-font-bold.tw-text-[18px].tw-leading-[22px].tw-cursor-pointer.tablet:tw-pb-1.5.tablet:tw-mb-2.tablet:tw-cursor-default.tablet:tw-border-b-white/50.tablet:tw-block.[@media(min-width:1200px)]:tw-pb-2.[@media(min-width:1200px)]:tw-mb-3.tw-text-white.tw-border-b-[#323232]",
+    "type": "button",
+    "in_form": false
+   },
+   {
+    "text": "Blog",
+    "selector": "button.group/section.footer-section-header.tw-flex.tw-w-full.tw-items-center.tw-justify-between.tw-border-0.tw-border-b.tw-border-solid.tw-bg-transparent.tw-p-0.tw-pb-4.tw-text-left.tw-font-bold.tw-text-[18px].tw-leading-[22px].tw-cursor-pointer.tablet:tw-pb-1.5.tablet:tw-mb-2.tablet:tw-cursor-default.tablet:tw-border-b-white/50.tablet:tw-block.[@media(min-width:1200px)]:tw-pb-2.[@media(min-width:1200px)]:tw-mb-3.tw-text-white.tw-border-b-[#323232]",
+    "type": "button",
+    "in_form": false
+   },
+   {
+    "text": "About",
+    "selector": "button.group/section.footer-section-header.tw-flex.tw-w-full.tw-items-center.tw-justify-between.tw-border-0.tw-border-b.tw-border-solid.tw-bg-transparent.tw-p-0.tw-pb-4.tw-text-left.tw-font-bold.tw-text-[18px].tw-leading-[22px].tw-cursor-pointer.tablet:tw-pb-1.5.tablet:tw-mb-2.tablet:tw-cursor-default.tablet:tw-border-b-white/50.tablet:tw-block.[@media(min-width:1200px)]:tw-pb-2.[@media(min-width:1200px)]:tw-mb-3.tw-text-white.tw-border-b-[#323232]",
+    "type": "button",
+    "in_form": false
+   },
+   {
+    "text": "English",
+    "selector": "button.tw-flex.tw-items-center.tw-text-white.tw-text-[13px].tw-leading-[18px].[&:lang(ja)]:tw-text-[11px].[&:lang(ko)]:tw-text-[11px].tablet:tw-text-[15px].tablet:tw-leading-[20px].tablet:[&:lang(ja)]:tw-text-[13px].tablet:[&:lang(ko)]:tw-text-[13px].tablet-md:tw-text-[17px].tablet-md:tw-leading-[22px].tablet-md:[&:lang(ja)]:tw-text-[14px].tablet-md:[&:lang(ko)]:tw-text-[14px].tw-rounded-sm.tablet:tw-rounded.tw-w-full.tw-h-[32px].tw-border.tw-border-[#616161].tw-justify-between.tw-px-2.tw-py-0.5.hover:tw-bg-[#323232]",
+    "type": "button",
+    "in_form": false
+   }
+  ],
+  "submit": [],
+  "file_inputs": [],
+  "requested_url": "https://job-boards.greenhouse.io/datadog/jobs/3851935",
+  "final_url": "https://careers.datadoghq.com/detail/3851935/?gh_jid=3851935",
+  "title": "Senior Software Engineer | Datadog Careers",
+  "form_selector": null,
+  "bot_checks": [],
+  "autofill_buttons": [],
+  "left_greenhouse": true
+ },
+ "iframes": [
+  {
+   "src": "https://content.googleapis.com/static/proxy.html?usegapi=1&jsh=m%3B%2F_%2Fscs%2Fabc-static%2F_%2Fjs%2Fk%3Dgapi.lb.en.etOqPKhAhvg.O%2Fd%3D1%2Frs%3DAHpOoo-l5JrVgGKVELwC844E6riBHX86-w%2Fm%3D__features__#parent=https%3A%2F%2Fjob-boards.greenhouse.io&rpctoken=674104627",
+   "title": "",
+   "id": "apiproxyc9d5da5a9b2d3a1f8a0747a928c50ad6e712f6b30.3896131027"
+  },
+  {
+   "src": "https://www.recaptcha.net/recaptcha/enterprise/anchor?ar=1&k=6LfmcbcpAAAAAChNTbhUShzUOAMj_wY9LQIvLFX0&co=aHR0cHM6Ly9qb2ItYm9hcmRzLmdyZWVuaG91c2UuaW86NDQz&hl=en&v=eiVW-J8HuKsDxSGNYMZ-9XFQ&size=invisible&anchor-ms=20000&execute-ms=30000&ovv=CADq00gF&cb=5wza8yklvl3v",
+   "title": "reCAPTCHA",
+   "id": ""
+  },
+  {
+   "src": "",
+   "title": "",
+   "id": ""
+  }
+ ],
+ "scripts": [
+  "https://apis.google.com/_/scs/abc-static/_/js/k=gapi.lb.en.etOqPKhAhvg.O/m=client,picker/rt=j/sv=1/d=1/ed=1/rs=AHpOoo-l5JrVgGKVELwC844E6riBHX86-w/cb=gapi.loaded_0?le=scs,fedcm_migration_mod",
+  "https://www.gstatic.com/recaptcha/releases/eiVW-J8HuKsDxSGNYMZ-9XFQ/recaptcha__en.js",
+  "https://www.recaptcha.net/recaptcha/enterprise.js?render=6LfmcbcpAAAAAChNTbhUShzUOAMj_wY9LQIvLFX0",
+  "https://www.dropbox.com/static/api/2/dropins.js",
+  "https://apis.google.com/js/api.js",
+  "https://accounts.google.com/gsi/client"
+ ],
+ "buttons": [
+  {
+   "text": "Toggle flyout",
+   "selector": "button.icon-button.icon-button--sm",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Select country",
+   "selector": "button.iti__selected-country",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "",
+   "selector": "button.iti__search-clear.iti__hide",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Attach",
+   "selector": "button.btn.btn--rounded",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Dropbox",
+   "selector": "button.btn.btn--rounded",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Enter manually",
+   "selector": "button.btn.btn--rounded",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Attach",
+   "selector": "button.btn.btn--rounded",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Dropbox",
+   "selector": "button.btn.btn--rounded",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Enter manually",
+   "selector": "button.btn.btn--rounded",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Toggle flyout",
+   "selector": "button.icon-button.icon-button--sm",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Toggle flyout",
+   "selector": "button.icon-button.icon-button--sm",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Toggle flyout",
+   "selector": "button.icon-button.icon-button--sm",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Toggle flyout",
+   "selector": "button.icon-button.icon-button--sm",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Toggle flyout",
+   "selector": "button.icon-button.icon-button--sm",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Toggle flyout",
+   "selector": "button.icon-button.icon-button--sm",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Toggle flyout",
+   "selector": "button.icon-button.icon-button--sm",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Toggle flyout",
+   "selector": "button.icon-button.icon-button--sm",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Submit application",
+   "selector": "button.btn.btn--rounded",
+   "type": "submit",
+   "in_form": true
+  }
+ ],
+ "submit": [
+  {
+   "text": "Submit application",
+   "selector": "button.btn.btn--rounded"
+  }
+ ],
+ "file_inputs": [
+  {
+   "id": "resume",
+   "name": "",
+   "accept": ".pdf,.doc,.docx,.txt,.rtf",
+   "in_form": true
+  },
+  {
+   "id": "cover_letter",
+   "name": "",
+   "accept": ".pdf,.doc,.docx,.txt,.rtf",
+   "in_form": true
+  }
+ ],
+ "requested_url": "https://job-boards.greenhouse.io/embed/job_app?for=datadog&token=3851935",
+ "final_url": "https://job-boards.greenhouse.io/embed/job_app?for=datadog&token=3851935",
+ "title": "Job Application for Senior Software Engineer at Datadog",
+ "form_selector": "form#application-form",
+ "bot_checks": [
+  "https://www.gstatic.com/recaptcha/releases/eiVW-J8HuKsDxSGNYMZ-9XFQ/recaptcha__en.js",
+  "https://www.recaptcha.net/recaptcha/enterprise.js?render=6LfmcbcpAAAAAChNTbhUShzUOAMj_wY9LQIvLFX0",
+  "https://www.recaptcha.net/recaptcha/enterprise/anchor?ar=1&k=6LfmcbcpAAAAAChNTbhUShzUOAMj_wY9LQIvLFX0&co=aHR0cHM6Ly9qb2ItYm9hcmRzLmdyZWVuaG91c2UuaW86NDQz&hl=en&v=eiVW-J8HuKsDxSGNYMZ-9XFQ&size=invisible&anchor-ms=20000&execute-ms=30000&ovv=CADq00gF&cb=5wza8yklvl3v"
+ ],
+ "autofill_buttons": [],
+ "left_greenhouse": false
+}

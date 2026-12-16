@@ -1,0 +1,14 @@
+/* Implements docs/architecture.md §6 (Proof, the new interface: The workspace, Review; docs/console/workspace.md, The
+   review's comments). The review's comments in a panel or a dialog (issue 998): the score beside the verdict, the
+   flags as tags that wrap, the fixes and gaps as short lists, every line wrapping inside its box. */
+
+.rc { display: grid; gap: var(--sp-10); min-width: 0; overflow-wrap: anywhere; }
+.rc-head { display: flex; align-items: center; gap: var(--sp-10); flex-wrap: wrap; }
+.rc-score { font-size: var(--t-lg); font-weight: 650; letter-spacing: -.01em; }
+.rc-line { margin: 0; }
+.rc-none { margin: 0; }
+.rc-flags { display: flex; flex-wrap: wrap; gap: var(--sp-6); min-width: 0; }
+.rc-flags .tag { max-width: 100%; height: auto; min-height: 18px; padding-block: 2px; white-space: normal; }
+.rc-h { margin: 0 0 var(--sp-6); font-size: var(--t-sm); font-weight: 650; }
+.rc-list { margin: 0; padding-left: 20px; display: grid; gap: var(--sp-8); }
+.rc-sub { display: block; font-size: var(--t-sm); }

@@ -1,0 +1,362 @@
+[
+  {
+    "kind": "empty_board",
+    "sev": "warn",
+    "title": "Northwind Labs's board has been empty for 3 nights",
+    "detail": "Its Greenhouse slug may be wrong: a wrong slug answers with no openings.",
+    "data": {
+      "company": "Northwind Labs",
+      "streak": 3
+    },
+    "next": {
+      "said": "Check the company's careers page, then add the company again with its link.",
+      "actions": [],
+      "retried": null
+    }
+  },
+  {
+    "kind": "empty_board",
+    "sev": "warn",
+    "title": "Halcyon Freight's board has been empty for 3 nights",
+    "detail": "Its Greenhouse slug may be wrong: a wrong slug answers with no openings.",
+    "data": {
+      "company": "Halcyon Freight",
+      "streak": 3
+    },
+    "next": {
+      "said": "Check the company's careers page, then add the company again with its link.",
+      "actions": [],
+      "retried": null
+    }
+  },
+  {
+    "kind": "empty_board",
+    "sev": "warn",
+    "title": "Quillon's board has been empty for 3 nights",
+    "detail": "Its Greenhouse slug may be wrong: a wrong slug answers with no openings.",
+    "data": {
+      "company": "Quillon",
+      "streak": 3
+    },
+    "next": {
+      "said": "Check the company's careers page, then add the company again with its link.",
+      "actions": [],
+      "retried": null
+    }
+  },
+  {
+    "kind": "empty_board",
+    "sev": "warn",
+    "title": "Larkspur Health's board has been empty for 3 nights",
+    "detail": "Its Greenhouse slug may be wrong: a wrong slug answers with no openings.",
+    "data": {
+      "company": "Larkspur Health",
+      "streak": 3
+    },
+    "next": {
+      "said": "Check the company's careers page, then add the company again with its link.",
+      "actions": [],
+      "retried": null
+    }
+  },
+  {
+    "kind": "empty_board",
+    "sev": "warn",
+    "title": "Brightwater's board has been empty for 3 nights",
+    "detail": "Its Greenhouse slug may be wrong: a wrong slug answers with no openings.",
+    "data": {
+      "company": "Brightwater",
+      "streak": 3
+    },
+    "next": {
+      "said": "Check the company's careers page, then add the company again with its link.",
+      "actions": [],
+      "retried": null
+    }
+  },
+  {
+    "kind": "empty_board",
+    "sev": "warn",
+    "title": "Tessellate's board has been empty for 3 nights",
+    "detail": "Its Greenhouse slug may be wrong: a wrong slug answers with no openings.",
+    "data": {
+      "company": "Tessellate",
+      "streak": 3
+    },
+    "next": {
+      "said": "Check the company's careers page, then add the company again with its link.",
+      "actions": [],
+      "retried": null
+    }
+  },
+  {
+    "kind": "empty_board",
+    "sev": "warn",
+    "title": "Ombra Systems's board has been empty for 3 nights",
+    "detail": "Its Greenhouse slug may be wrong: a wrong slug answers with no openings.",
+    "data": {
+      "company": "Ombra Systems",
+      "streak": 3
+    },
+    "next": {
+      "said": "Check the company's careers page, then add the company again with its link.",
+      "actions": [],
+      "retried": null
+    }
+  },
+  {
+    "kind": "empty_board",
+    "sev": "warn",
+    "title": "Fenwick Data's board has been empty for 3 nights",
+    "detail": "Its Greenhouse slug may be wrong: a wrong slug answers with no openings.",
+    "data": {
+      "company": "Fenwick Data",
+      "streak": 3
+    },
+    "next": {
+      "said": "Check the company's careers page, then add the company again with its link.",
+      "actions": [],
+      "retried": null
+    }
+  },
+  {
+    "kind": "empty_board",
+    "sev": "warn",
+    "title": "Northwind Labs's board has been empty for 3 nights",
+    "detail": "Its Greenhouse slug may be wrong: a wrong slug answers with no openings.",
+    "data": {
+      "company": "Northwind Labs",
+      "streak": 3
+    },
+    "next": {
+      "said": "Check the company's careers page, then add the company again with its link.",
+      "actions": [],
+      "retried": null
+    }
+  },
+  {
+    "kind": "empty_board",
+    "sev": "warn",
+    "title": "Halcyon Freight's board has been empty for 3 nights",
+    "detail": "Its Greenhouse slug may be wrong: a wrong slug answers with no openings.",
+    "data": {
+      "company": "Halcyon Freight",
+      "streak": 3
+    },
+    "next": {
+      "said": "Check the company's careers page, then add the company again with its link.",
+      "actions": [],
+      "retried": null
+    }
+  },
+  {
+    "kind": "empty_board",
+    "sev": "warn",
+    "title": "Quillon's board has been empty for 3 nights",
+    "detail": "Its Greenhouse slug may be wrong: a wrong slug answers with no openings.",
+    "data": {
+      "company": "Quillon",
+      "streak": 3
+    },
+    "next": {
+      "said": "Check the company's careers page, then add the company again with its link.",
+      "actions": [],
+      "retried": null
+    }
+  },
+  {
+    "kind": "empty_board",
+    "sev": "warn",
+    "title": "Larkspur Health's board has been empty for 3 nights",
+    "detail": "Its Greenhouse slug may be wrong: a wrong slug answers with no openings.",
+    "data": {
+      "company": "Larkspur Health",
+      "streak": 3
+    },
+    "next": {
+      "said": "Check the company's careers page, then add the company again with its link.",
+      "actions": [],
+      "retried": null
+    }
+  },
+  {
+    "kind": "empty_board",
+    "sev": "warn",
+    "title": "Brightwater's board has been empty for 3 nights",
+    "detail": "Its Greenhouse slug may be wrong: a wrong slug answers with no openings.",
+    "data": {
+      "company": "Brightwater",
+      "streak": 3
+    },
+    "next": {
+      "said": "Check the company's careers page, then add the company again with its link.",
+      "actions": [],
+      "retried": null
+    }
+  },
+  {
+    "kind": "empty_board",
+    "sev": "warn",
+    "title": "Tessellate's board has been empty for 3 nights",
+    "detail": "Its Greenhouse slug may be wrong: a wrong slug answers with no openings.",
+    "data": {
+      "company": "Tessellate",
+      "streak": 3
+    },
+    "next": {
+      "said": "Check the company's careers page, then add the company again with its link.",
+      "actions": [],
+      "retried": null
+    }
+  },
+  {
+    "kind": "empty_board",
+    "sev": "warn",
+    "title": "Ombra Systems's board has been empty for 3 nights",
+    "detail": "Its Greenhouse slug may be wrong: a wrong slug answers with no openings.",
+    "data": {
+      "company": "Ombra Systems",
+      "streak": 3
+    },
+    "next": {
+      "said": "Check the company's careers page, then add the company again with its link.",
+      "actions": [],
+      "retried": null
+    }
+  },
+  {
+    "kind": "empty_board",
+    "sev": "warn",
+    "title": "Fenwick Data's board has been empty for 3 nights",
+    "detail": "Its Greenhouse slug may be wrong: a wrong slug answers with no openings.",
+    "data": {
+      "company": "Fenwick Data",
+      "streak": 3
+    },
+    "next": {
+      "said": "Check the company's careers page, then add the company again with its link.",
+      "actions": [],
+      "retried": null
+    }
+  },
+  {
+    "kind": "empty_board",
+    "sev": "warn",
+    "title": "Northwind Labs's board has been empty for 3 nights",
+    "detail": "Its Greenhouse slug may be wrong: a wrong slug answers with no openings.",
+    "data": {
+      "company": "Northwind Labs",
+      "streak": 3
+    },
+    "next": {
+      "said": "Check the company's careers page, then add the company again with its link.",
+      "actions": [],
+      "retried": null
+    }
+  },
+  {
+    "kind": "empty_board",
+    "sev": "warn",
+    "title": "Halcyon Freight's board has been empty for 3 nights",
+    "detail": "Its Greenhouse slug may be wrong: a wrong slug answers with no openings.",
+    "data": {
+      "company": "Halcyon Freight",
+      "streak": 3
+    },
+    "next": {
+      "said": "Check the company's careers page, then add the company again with its link.",
+      "actions": [],
+      "retried": null
+    }
+  },
+  {
+    "kind": "empty_board",
+    "sev": "warn",
+    "title": "Quillon's board has been empty for 3 nights",
+    "detail": "Its Greenhouse slug may be wrong: a wrong slug answers with no openings.",
+    "data": {
+      "company": "Quillon",
+      "streak": 3
+    },
+    "next": {
+      "said": "Check the company's careers page, then add the company again with its link.",
+      "actions": [],
+      "retried": null
+    }
+  },
+  {
+    "kind": "empty_board",
+    "sev": "warn",
+    "title": "Larkspur Health's board has been empty for 3 nights",
+    "detail": "Its Greenhouse slug may be wrong: a wrong slug answers with no openings.",
+    "data": {
+      "company": "Larkspur Health",
+      "streak": 3
+    },
+    "next": {
+      "said": "Check the company's careers page, then add the company again with its link.",
+      "actions": [],
+      "retried": null
+    }
+  },
+  {
+    "kind": "empty_board",
+    "sev": "warn",
+    "title": "Brightwater's board has been empty for 3 nights",
+    "detail": "Its Greenhouse slug may be wrong: a wrong slug answers with no openings.",
+    "data": {
+      "company": "Brightwater",
+      "streak": 3
+    },
+    "next": {
+      "said": "Check the company's careers page, then add the company again with its link.",
+      "actions": [],
+      "retried": null
+    }
+  },
+  {
+    "kind": "empty_board",
+    "sev": "warn",
+    "title": "Tessellate's board has been empty for 3 nights",
+    "detail": "Its Greenhouse slug may be wrong: a wrong slug answers with no openings.",
+    "data": {
+      "company": "Tessellate",
+      "streak": 3
+    },
+    "next": {
+      "said": "Check the company's careers page, then add the company again with its link.",
+      "actions": [],
+      "retried": null
+    }
+  },
+  {
+    "kind": "empty_board",
+    "sev": "warn",
+    "title": "Ombra Systems's board has been empty for 3 nights",
+    "detail": "Its Greenhouse slug may be wrong: a wrong slug answers with no openings.",
+    "data": {
+      "company": "Ombra Systems",
+      "streak": 3
+    },
+    "next": {
+      "said": "Check the company's careers page, then add the company again with its link.",
+      "actions": [],
+      "retried": null
+    }
+  },
+  {
+    "kind": "empty_board",
+    "sev": "warn",
+    "title": "Fenwick Data's board has been empty for 3 nights",
+    "detail": "Its Greenhouse slug may be wrong: a wrong slug answers with no openings.",
+    "data": {
+      "company": "Fenwick Data",
+      "streak": 3
+    },
+    "next": {
+      "said": "Check the company's careers page, then add the company again with its link.",
+      "actions": [],
+      "retried": null
+    }
+  }
+]

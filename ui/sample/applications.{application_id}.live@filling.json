@@ -1,0 +1,13 @@
+{
+  "state": "filling",
+  "state_said": "Filling the form on the server.",
+  "frame": null,
+  "ends_at": null,
+  "reason": null,
+  "reason_said": null,
+  "viewport": {
+    "width": 1280,
+    "height": 900
+  },
+  "ask": false
+}

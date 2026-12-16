@@ -1,0 +1,8 @@
+{
+  "$refusal": {
+    "status": 409,
+    "body": {
+      "detail": "This posting has no triage waiting."
+    }
+  }
+}

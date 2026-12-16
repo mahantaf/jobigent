@@ -1,0 +1,49 @@
+/* Implements docs/architecture.md §6 (Proof, the new interface: Insights; docs/console/insights.md). Insights' layout,
+   from the prototype's Insights (docs/console/plan/prototype/js/v3.js): the tabs under the heading; on Funnel, the
+   funnel the width of the page, the four rates abreast from 761 px and two by two below it, and the week and breakdown
+   charts two abreast from 1024 px; on By kind of role, the four charts one under the other, each the width of the page,
+   so the grid behind them has room; the pile buttons in the grid, in the paid color, since each opens the Ask; every
+   table at its own height, its column names wrapping, so nothing scrolls inside it (issue 1075); and nothing wider
+   than the window at any width. */
+
+.in-page { max-width: 1240px; }
+.in-tabs { min-width: 0; }
+.in-tab { display: grid; gap: var(--sp-22); min-width: 0; }
+.in-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-16); align-items: start; min-width: 0; }
+@media (min-width: 1024px) {
+  .in-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+.in-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-16); min-width: 0; }
+.in-sec { display: grid; gap: var(--sp-14); min-width: 0; }
+.in-sec-hd { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-8) var(--sp-12); min-width: 0; }
+.in-sec-hd h2 { margin: 0; font-size: var(--t-lg); font-weight: 650; }
+.in-note { margin: 0; color: var(--ink-2); font-size: var(--t-sm); max-width: 80ch; overflow-wrap: anywhere; }
+.in-kinds-hd .in-note { flex: 1 1 260px; }
+.in-said { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); font-size: var(--t-sm); }
+
+.in-rates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-14); min-width: 0; }
+@media (min-width: 761px) {
+  .in-rates { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.in-rate { display: grid; gap: 2px; align-content: start; padding: var(--sp-14) var(--sp-16); border: 1px solid var(--line-soft);
+           border-radius: var(--r-panel); background: var(--raised); min-width: 0; }
+.in-rate-fig { font-size: var(--t-lg); font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; }
+.in-rate-name { font-size: var(--t-sm); font-weight: 600; overflow-wrap: anywhere; }
+.in-rate-said { font-size: var(--t-xs); color: var(--ink-2); overflow-wrap: anywhere; }
+
+.in-pile { font: inherit; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--paid);
+           background: var(--paid-soft); border: 1px dashed var(--paid-line); border-radius: 6px; padding: 1px 8px;
+           min-height: 24px; cursor: pointer; }
+.in-pile:hover { border-style: solid; border-color: var(--paid); }
+.in-pile:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.in-pile[aria-busy="true"] { cursor: progress; opacity: .7; }
+
+/* item 30 (issue 1075): a table open in a chart's panel takes its own height (ChartPanel's grow) and never scrolls
+   sideways while its words can wrap: column names and cells wrap between words, a number never breaks */
+.in-page .chart-table .tbl th { white-space: normal; vertical-align: bottom; overflow-wrap: normal; }
+.in-page .chart-table .tbl th, .in-page .chart-table .tbl td { padding-left: var(--sp-6); padding-right: var(--sp-6); }
+.in-rules { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; text-align: left; font-size: var(--t-xs);
+            color: var(--ink-2); }
+
+.in-skel { min-height: 240px; align-content: start; }
+.in-skel-box { height: 160px; width: 100%; }

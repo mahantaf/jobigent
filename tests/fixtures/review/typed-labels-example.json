@@ -1,0 +1,9 @@
+{
+  "source": "a test fixture, made up: never Robin's labels (build 7.6, typed-labels.json's format, §2.6)",
+  "items": {
+    "775-8025": {"775#2": "shown", "775#3": "named", "775#4": "missing"},
+    "1342-8026": {"1342#2": "shown", "1342#3": "missing"}
+  },
+  "verdicts": {"775-8025": "revise", "1342-8026": "park", "2568-C": "send"},
+  "core": {"775#2": false, "1342#2": true}
+}

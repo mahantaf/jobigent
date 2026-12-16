@@ -1,8 +1,8 @@
 """
-Greenhouse's application form, as the filler reads it. Implements the design document, §2.7.
+Greenhouse's application form, as the filler reads it. Implements docs/architecture.md §2.7 (step 9, part one).
 
 Where the form is (the job page, else the embed page), the field list from the Job Board API (`?questions=true`, no
-browser), and the fixed knowledge the recorded boards share:
+browser), and the fixed knowledge the ten recorded boards share (out/87-forms.md, tests/fixtures/greenhouse_forms):
 a field's DOM id is its API name, but for one alias, a few fields absent on load, and a few on the page the API never
 lists. Greenhouse's JSON never leaves this module: callers get canonical fields.
 """
@@ -17,8 +17,8 @@ JOB_PAGE = "https://job-boards.greenhouse.io/{slug}/jobs/{job_id}"
 EMBED_PAGE = "https://job-boards.greenhouse.io/embed/job_app?for={slug}&token={job_id}"
 FORM = "form#application-form"
 SUBMIT = "form#application-form button[type=submit]"     # never clicked by the filler (§2.7)
-# Autofill, never touched (§2.7): Greenhouse's "Autofill my application" button, outside the form
-# on some boards, and the file input behind it. The filler reaches only elements inside FORM.
+# Autofill, never touched (§2.7, the check of 156343a): Greenhouse's "Autofill my application" button, outside the form
+# on figma, sourcegraph91 and togetherai, and the file input behind it. The filler reaches only elements inside FORM.
 AUTOFILL = re.compile(r"autofill|mygreenhouse|apply with linkedin", re.I)
 
 ALIASES = {"location": "candidate-location"}             # the location autocomplete
@@ -84,8 +84,8 @@ def fields(job: dict) -> list[dict]:
     return out
 
 
-# A data compliance entry in words, never its type ("gdpr"): the demographic consent as Greenhouse's form words it
-# else what it is.
+# A data compliance entry in words, never its type ("gdpr"; #72): the demographic consent as Greenhouse's form words it
+# (MongoDB's recorded form), else what it is.
 DEMOGRAPHIC_CONSENT = ("By checking this box, I consent to {company} collecting, storing, and processing my responses to the "
                        "demographic data surveys above.")
 PRIVACY_CONSENT = "The data privacy consent (GDPR)."
@@ -94,13 +94,13 @@ CONSENT_FLAGS = ("requires_consent", "requires_processing_consent", "requires_re
 
 
 def asks_consent(entry: dict) -> bool:
-    """Does a data compliance entry put a consent on the form: one it requires, or the demographic one? One that
+    """Does a data compliance entry put a consent on the form: one it requires, or the demographic one (#72)? One that
     asks neither shows nothing to tick, as on the recorded forms that ask neither."""
     return any(entry.get(k) for k in CONSENT_FLAGS) or bool(entry.get("demographic_data_consent_applies"))
 
 
 def consent_label(entry: dict, company: str | None) -> str:
-    """A data compliance entry's label, in words."""
+    """A data compliance entry's label, in words (#72)."""
     if entry.get("demographic_data_consent_applies"):
         return DEMOGRAPHIC_CONSENT.format(company=company or "the company")
     return PRIVACY_CONSENT if asks_consent(entry) else PRIVACY_NOTICE
@@ -108,7 +108,7 @@ def consent_label(entry: dict, company: str | None) -> str:
 
 def descriptions(job: dict) -> dict[str, str]:
     """Each custom question's description as plain text, by its fields' names: where a question states its limit ("500
-    characters max") or its whole wording, as the form reader reads it."""
+    characters max") or its whole wording ("Why do you want to work at Anthropic?"), as the form reader reads it."""
     out = {}
     for group in ("questions", "location_questions"):
         for q in job.get(group) or []:

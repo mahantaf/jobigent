@@ -1,0 +1,454 @@
+{
+  "id": 301,
+  "posting_id": 1202,
+  "company": "Larkspur Health",
+  "title": "Platform Engineer, Developer Experience and Internal Tooling for the Clinical Data Group",
+  "variant": "A",
+  "submitted_at": null,
+  "outcome": "pending",
+  "has_page": true,
+  "posting": {
+    "id": 1202,
+    "company": "Larkspur Health",
+    "title": "Platform Engineer, Developer Experience and Internal Tooling for the Clinical Data Group",
+    "location": "Remote, United States",
+    "locations": [
+      "Remote, United States",
+      "Denver, CO"
+    ],
+    "url": "https://jobs.example.com/larkspur/1202",
+    "apply_url": null,
+    "state": "tailored",
+    "archived_at": null,
+    "verdict": "apply",
+    "fit": 78,
+    "reason": "Developer tooling and CI work, which your build cache and deploy tool show.",
+    "rationale": "The role owns build, test and deploy tooling. Two of its three asks are on the page.",
+    "role": "Internal developer tooling: CI, build and deploy, for a clinical data platform.",
+    "role_kind": "backend",
+    "flags": [
+      "no_sponsorship"
+    ],
+    "flags_said": [
+      "Says it does not sponsor visas"
+    ],
+    "jd_text": "Larkspur Health builds the records platform hospitals use to share clinical data.\n\nWhat you will do\n- Own the internal tools our engineers use to ship: build, test and deploy.\n- Work with the clinical data group to make their pipelines faster and safer.\n\nWhat you bring\n- Four or more years building backend services in Python or Go.\n- Experience with CI systems and developer tooling.\n- Clear writing and patient code review.\n\nLarkspur Health does not sponsor visas for this role."
+  },
+  "review": {
+    "engine": "typed",
+    "score": 81.2,
+    "verdict": "send",
+    "model": "sample-model",
+    "flags_said": [
+      "Says it does not sponsor visas"
+    ],
+    "scorecard": null,
+    "stored": {
+      "engine": "typed"
+    }
+  },
+  "fixes": {
+    "fixes": [],
+    "gaps": [],
+    "refused": null,
+    "refused_said": null,
+    "words_refused": null,
+    "revising": null
+  },
+  "form": {
+    "source": "page",
+    "source_said": "Read from its page",
+    "read_at": "2026-11-28 09:12:00",
+    "why": null,
+    "note": "The page shows a work sample upload under the questions; Proof doesn't fill uploads.",
+    "gone": false,
+    "counts": {
+      "flagged": 1,
+      "usual": 14,
+      "written": 4,
+      "cover_letter": 1,
+      "yours": 3,
+      "yours_at_submit": 1
+    },
+    "line": "1 flagged question, 14 usual fields the profile answers, 4 written questions, a cover letter, 3 questions for you, 1 consent at submit.",
+    "flags": [
+      {
+        "label": "Have you worked for Larkspur Health before?",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "required": true
+      }
+    ],
+    "drafted": [
+      {
+        "name": "cover_letter",
+        "label": "Cover letter",
+        "cover_letter": true,
+        "required": false,
+        "limit": "no limit stated, drafted to 250 to 300 words",
+        "characters_limit": false,
+        "sentences_limit": false,
+        "text": "I build the tools other engineers ship with, and Larkspur's work on faster, safer pipelines for the clinical data group is the kind of problem I like most. At Fernway I owned our build cache and cut the median CI run from eighteen minutes to six. I would bring the same care for the people waiting on a red build.",
+        "words": 60,
+        "characters": 313,
+        "sentences": 3,
+        "passed": true,
+        "failures": [],
+        "earlier": null,
+        "flagged": [],
+        "second_read": null,
+        "edit": null,
+        "edit_said": null,
+        "redraft_said": null
+      },
+      {
+        "name": "why_larkspur",
+        "label": "Why do you want to work at Larkspur Health?",
+        "cover_letter": false,
+        "required": true,
+        "limit": "at most 150 words",
+        "characters_limit": false,
+        "sentences_limit": false,
+        "text": "Your records platform sits where a slow deploy turns into a slow clinic, and I want my tooling work to matter that directly.",
+        "words": 23,
+        "characters": 124,
+        "sentences": 1,
+        "passed": true,
+        "failures": [],
+        "earlier": "I like developer tooling, and a records platform is a good place to do it well.",
+        "flagged": [],
+        "second_read": null,
+        "edit": {
+          "text": "Your records platform sits where a slow deploy becomes a slow clinic. I want my tooling work to matter that directly, and I want to learn the clinical side from the people who live in it.",
+          "at": "2026-11-28T17:40:00Z",
+          "words": 36,
+          "characters": 187
+        },
+        "edit_said": "Your edit is saved",
+        "redraft_said": "Redrafting replaces your edit with a new draft, and your edit is not kept."
+      },
+      {
+        "name": "hard_problem",
+        "label": "Tell us about a hard problem you solved.",
+        "cover_letter": false,
+        "required": false,
+        "limit": "1 to 3 sentences, at most 60 words",
+        "characters_limit": false,
+        "sentences_limit": true,
+        "text": "Our deploys failed one time in nine because two services raced on a shared lock. I traced it to a retry that held the lock past its lease. I rewrote the retry to release first. Failures dropped to one in two hundred.",
+        "words": 42,
+        "characters": 216,
+        "sentences": 4,
+        "passed": false,
+        "failures": [
+          "It runs to 4 sentences; the limit is 3."
+        ],
+        "earlier": null,
+        "flagged": [
+          {
+            "text": "Failures dropped to one in two hundred.",
+            "reasons": [
+              "a closing line that only restates the number"
+            ]
+          }
+        ],
+        "second_read": "A second read found nothing else to change.",
+        "edit": null,
+        "edit_said": null,
+        "redraft_said": null
+      },
+      {
+        "name": "team",
+        "label": "What do you look for in a team?",
+        "cover_letter": false,
+        "required": false,
+        "limit": "at most 150 words",
+        "characters_limit": false,
+        "sentences_limit": false,
+        "text": null,
+        "edit": null,
+        "edit_said": null,
+        "redraft_said": null
+      },
+      {
+        "name": "on_call",
+        "label": "How do you approach being on call?",
+        "his": true,
+        "cover_letter": false,
+        "required": false,
+        "limit": "at most 150 words, at most 600 characters",
+        "characters_limit": true,
+        "sentences_limit": false,
+        "text": "I keep runbooks next to the code they describe, and I fix the alert that woke me before I go back to sleep, even if the fix is only a better threshold.",
+        "words": 32,
+        "characters": 151,
+        "sentences": 1,
+        "passed": true,
+        "failures": [],
+        "earlier": null,
+        "flagged": [],
+        "second_read": null,
+        "edit": null,
+        "edit_said": null,
+        "redraft_said": null
+      },
+      {
+        "name": "start_date",
+        "label": "When could you start, and what would you want to work on first?",
+        "cover_letter": false,
+        "required": false,
+        "limit": "at most 120 words",
+        "characters_limit": false,
+        "sentences_limit": false,
+        "text": null,
+        "edit": null,
+        "edit_said": null,
+        "redraft_said": null
+      }
+    ],
+    "yours": [
+      {
+        "label": "Personal website or portfolio",
+        "options": [],
+        "required": false
+      },
+      {
+        "label": "Preferred first name",
+        "options": [],
+        "required": false
+      },
+      {
+        "label": "Did you use AI tools to write any part of this application?",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "required": true,
+        "note": "This question is aimed at AI tools, so it's yours to answer or leave blank."
+      }
+    ],
+    "at_submit": [
+      {
+        "label": "I agree to the processing of my data under the privacy notice.",
+        "options": [
+          "I agree"
+        ],
+        "required": true
+      }
+    ],
+    "earlier_page": false,
+    "drafted_at": "2026-11-28 09:14:00",
+    "model": "claude-opus-5-5",
+    "has_drafts": true,
+    "can_paste": true,
+    "pending": null,
+    "sent": false,
+    "link": null,
+    "suggestions": [
+      {
+        "label": "Personal website or portfolio",
+        "group": "yours",
+        "saved_answer": null,
+        "suggestion": {
+          "answer_id": 7,
+          "question": "Website",
+          "answer": "https://example.com/portfolio",
+          "wording": "Personal website or portfolio",
+          "said": "You answered \"Website\" to a close wording. Use it here too?"
+        }
+      },
+      {
+        "label": "Preferred first name",
+        "group": "yours",
+        "saved_answer": {
+          "answer_id": 3,
+          "answer": "Sam",
+          "said": "Answered from your saved answer."
+        },
+        "suggestion": null
+      },
+      {
+        "label": "What do you look for in a team?",
+        "group": "drafted",
+        "saved_answer": null,
+        "suggestion": {
+          "answer_id": 9,
+          "question": "What kind of team do you want to join?",
+          "answer": "A small team that reviews carefully and writes things down.",
+          "wording": "What do you look for in a team?",
+          "said": "You answered \"What kind of team do you want to join?\" to a close wording. Use it here too?"
+        }
+      },
+      {
+        "label": "How many years have you written Rust professionally?",
+        "group": "yours",
+        "saved_answer": null,
+        "suggestion": {
+          "answer_id": 12,
+          "question": "Years of Rust experience",
+          "answer": "3",
+          "wording": "How many years have you written Rust professionally?",
+          "said": "You answered \"Years of Rust experience\" to a close wording. Use it here too?"
+        }
+      }
+    ]
+  },
+  "form_page": null,
+  "fill": null,
+  "fill_job_id": 4807,
+  "cost": {
+    "total": 0.61,
+    "calls": 7,
+    "steps": [
+      {
+        "step": "tailor_resume",
+        "label": "Tailor",
+        "jobs": 1,
+        "calls": 4,
+        "cost": 0.43,
+        "prompts": [
+          {
+            "prompt": "tailor",
+            "label": "Write the page",
+            "calls": 3,
+            "cost": 0.38,
+            "thinking_share": 0.4
+          },
+          {
+            "prompt": "page_read",
+            "label": "Read the page",
+            "calls": 1,
+            "cost": 0.05,
+            "thinking_share": null
+          }
+        ],
+        "quoted": {
+          "jobs": 1,
+          "low": 0.35,
+          "high": 0.48,
+          "cost": 0.43
+        }
+      },
+      {
+        "step": "review_resume",
+        "label": "Review",
+        "jobs": 1,
+        "calls": 3,
+        "cost": 0.18,
+        "prompts": [
+          {
+            "prompt": "review_typed",
+            "label": "Review",
+            "calls": 3,
+            "cost": 0.18,
+            "thinking_share": 0.2
+          }
+        ]
+      }
+    ]
+  },
+  "submit": {
+    "waiting": null,
+    "pending": null,
+    "line": null,
+    "ask": null,
+    "confirmation": false,
+    "confirmation_page": null,
+    "left": [],
+    "screen": false,
+    "browser": null
+  },
+  "live": {
+    "state": "ended",
+    "state_said": null,
+    "frame": null,
+    "ends_at": null,
+    "reason": null,
+    "reason_said": null,
+    "viewport": null,
+    "ask": false
+  },
+  "revised": null,
+  "page": {
+    "sections": [
+      {
+        "section": "Experience",
+        "roles": [
+          {
+            "role": "Software Engineer, Fernway Systems",
+            "bullets": [
+              {
+                "key": "F1",
+                "text": "Built a build cache for a monorepo of 40 services that cut the median CI run from 22 to 9 minutes."
+              },
+              {
+                "key": "F2",
+                "text": "Wrote the deploy tool four teams use to ship, with one command to roll back a release."
+              },
+              {
+                "key": "F3",
+                "text": "Moved the test suite to run in parallel across 8 workers, so a pull request waits 6 minutes instead of 25."
+              }
+            ]
+          },
+          {
+            "role": "Backend Engineer, Tallow Labs",
+            "bullets": [
+              {
+                "key": "T1",
+                "text": "Designed an event pipeline in Python that handled 2 million records a day for the analytics team."
+              },
+              {
+                "key": "T2",
+                "text": null
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "section": "Projects",
+        "roles": [
+          {
+            "role": "Quillmark, an open source linter",
+            "bullets": [
+              {
+                "key": "Q1",
+                "text": "Wrote a linter for configuration files that 300 repositories run in their CI."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "jobs": [
+    {
+      "id": 4807,
+      "kind": "fill_application",
+      "kind_said": "form fill",
+      "kind_title_said": "Form fill",
+      "state": "needs_input"
+    }
+  ],
+  "step": "reviewed",
+  "step_said": "Reviewed",
+  "next_step": "fill",
+  "next_step_said": "Fill the form",
+  "previous": {
+    "application_id": 301,
+    "company": "Brightwater",
+    "title": "Backend Engineer, Billing"
+  },
+  "next": {
+    "application_id": 309,
+    "company": "Meridian Rail",
+    "title": "Software Engineer, Scheduling"
+  },
+  "built": {
+    "job_id": 11,
+    "kind": "tailor_resume"
+  }
+}

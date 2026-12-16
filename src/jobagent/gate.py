@@ -1,0 +1,486 @@
+"""The Jev gate's registry and Python's reading of its answers (issue 526). Implements docs/architecture.md §2.4 (Jev reads
+the queue) and §3 (Decisions: a prompt of blocks).
+
+`jev_gate.md`, among the prompts, is the registry: one block per category, each one noul question about one field of
+a posting's state, `{company, title, location}` or, for the second call, `{description}`, with the key lines Python
+reads (what a yes or a clear no skips, the gate 1 rule its reason is filed under, its label, where it comes from).
+Nothing else lists the categories, and nothing is generated from the file. A new category to filter is one block added to it, never a word list in Python (Robin, Nov 23, 1:14 PM).
+
+There is no model call here: `llm.decide` asks Jev, and this module reads what came back. `problems` is the guard a
+block's wording must pass before anything is asked; `read` decides from the answers; `score` sets Jev's decisions
+against Robin's blind labels (§2.4, The blind test of Jev; issue 530).
+
+Two calls a posting (issue 551, §2.4, Jev reads the description): the first asks every block about `{company, title,
+location}`, and the second, only when the first rejects nothing, asks the blocks that name `description` about the
+posting's description alone (`described`: cleaned as the other fields, cut by position past WHOLE characters). A block
+that reads the description decides by default, as a block of the title or the location does (Robin, Nov 24: "Enable by
+default"); `policy.jev_gate` may set one to `report`, where its answer is only kept, or raise its threshold (`adding`,
+issue 612).
+
+The regression set measured (issue 602, §2.4, On by default): `filler_problems` checks the long cases' assembly from
+Fable's filler, `regression_requests` builds what `cli jev-regression run` sends, `bars` reads Fable's first two bars
+from its values, and `report_rows` lists what bar 3 asks Robin to read from a jev-test file. No call here either."""
+
+import re
+
+from jobagent import ats, db, llm, roles
+
+PROMPT = "jev_gate"
+FLOOR = 0.90                                         # a yes skip fires at or above it, never under (§2.4)
+CLEAR_NO = 0.10                                      # a no skip, and an `unless`, at or under it (§2.4)
+FIELDS = ("company", "title", "location", "description")   # the state each block asks about (§2.4)
+FIRST = ("company", "title", "location")             # the first call's state; `description` is the second's (issue 551)
+DESCRIPTION = "description"
+WHOLE = 16_000                                       # a description this long or shorter is sent whole (issue 551)
+HEAD = 6_000                                         # past WHOLE: its first HEAD characters, CUT, then its last TAIL
+TAIL = 10_000
+CUT = " [...] "
+MODES = ("report", "add")                            # policy.jev_gate's modes for a description block; absent is add (issue 612)
+NOT_STATED = "not stated"                            # an empty location as the state says it: never outside the US
+KEYS = ("skip", "rule", "label", "python", "unless", "except_company", "helps", "group", "kind", "since", "weight")
+RULE_ORDER = ("citizenship", "outside_us", "short_term", "off_target", "not_engineering", "off_field")   # gate 1's (§2.4)
+OPENERS = ("Is", "Does", "Do", "Are")
+NEGATIONS = re.compile(r"\b(?:not|no|never|none|without|except|unless|neither|nor)\b|n't\b", re.I)
+EXAMPLES = re.compile(r'^Examples: (".+")\.$')
+QUOTED = re.compile(r'"([^"]+)"')
+MOST_WORDS = 30                                      # an instruction's words at most
+MOST_SENT = 1200                                     # a block's sent text, characters at most
+
+
+def categories() -> list[dict]:
+    """The registry's blocks, in the file's order (llm.decision_blocks)."""
+    return llm.decision_blocks(PROMPT)
+
+
+def state(posting: dict, company: str | None) -> dict:
+    """A posting's state as Jev reads it: the company, the title and the location as gate 1 reads them, invisible
+    characters removed and spacing collapsed, an empty location `not stated` (§2.4)."""
+    return {"company": clean(company), "title": clean(posting.get("title")),
+            "location": clean(posting.get("location")) or NOT_STATED}
+
+
+def clean(text: str | None) -> str:
+    """A field as Jev reads it: invisible characters removed and spacing collapsed to single spaces (§2.4)."""
+    return " ".join(ats.visible(text or "").split())
+
+
+def described(text: str | None) -> tuple[str, dict]:
+    """The description as the second call sends it (issue 551, §2.4, Jev reads the description), and its record
+    {cut, length}: cleaned as the other fields; WHOLE characters or fewer sent whole; longer, its first HEAD, then CUT,
+    then its last TAIL, the head's end moved back and the tail's start moved forward to the nearest space, so no word
+    is split. Position only: no word or heading chooses what is sent. `length` is the cleaned length."""
+    whole = clean(text)
+    if len(whole) <= WHOLE:
+        return whole, {"cut": False, "length": len(whole)}
+    head = whole[:HEAD]
+    if whole[HEAD] != " " and " " in head:          # the head back to its last space
+        head = head[:head.rindex(" ")]
+    start = len(whole) - TAIL
+    tail = whole[start:]
+    if whole[start - 1] != " " and " " in tail:      # the tail forward past its first space
+        tail = tail[tail.index(" ") + 1:]
+    return head.rstrip() + CUT + tail.lstrip(), {"cut": True, "length": len(whole)}
+
+
+def description_state(posting: dict) -> tuple[dict | None, dict]:
+    """The second call's state, `{description}`, and its record {read, cut, length}; (None, {read: false, ...}) when
+    the description is empty after cleaning, so no call is made and nothing is decided (issue 551)."""
+    text, said = described(posting.get("jd_text"))
+    return ({DESCRIPTION: text} if text else None), {"read": bool(text), **said}
+
+
+def calls(blocks: list[dict] | None = None) -> tuple[list[str], list[str]]:
+    """(the first call's block ids, the second's), in the file's order: a block whose instruction names `description`
+    is the second call's, every other block the first's (issue 551)."""
+    blocks = categories() if blocks is None else blocks
+    second = [b["id"] for b in blocks if field(b) == DESCRIPTION]
+    return [b["id"] for b in blocks if b["id"] not in second], second
+
+
+def adding(pol: dict | None = None, blocks: list[dict] | None = None) -> dict:
+    """{block id: its threshold} for each description block that decides (issues 551 and 612, §7 policy.jev_gate): every
+    one, by default at FLOOR (Robin, Nov 24: "Enable by default"), unless its entry sets `mode: report`, where its
+    answer is only kept; an entry's `threshold` raises it, never under FLOOR. A block that reads the title or the
+    location takes no entry and decides as before."""
+    pol = llm.policy() if pol is None else pol
+    entries = pol.get("jev_gate") or {}
+    blocks = categories() if blocks is None else blocks
+    out = {}
+    for b in blocks:
+        if field(b) != DESCRIPTION:
+            continue
+        entry = entries.get(b["id"]) if isinstance(entries, dict) else None
+        entry = entry if isinstance(entry, dict) else {}
+        if entry.get("mode", "add") != "add":         # report: only kept
+            continue
+        threshold = entry.get("threshold", FLOOR)
+        out[b["id"]] = max(threshold if type(threshold) in (int, float) else FLOOR, FLOOR)
+    return out
+
+
+def policy_errors(pol: dict) -> list[str]:
+    """policy.jev_gate's errors, in the start check's words (§7, issues 551 and 612): each entry names a block of
+    jev_gate.md that reads the description and is a mapping of `mode` (report or add, absent add) and `threshold` (a
+    number from 0.90 to 1, absent 0.90). There is no `hash`: a block decides until his profile sets it to report, a
+    reworded one too (issue 612)."""
+    entries = pol.get("jev_gate")
+    if not isinstance(entries, dict):
+        return []                                    # absent, or the wrong type, which knob_errors names
+    try:
+        blocks = {b["id"]: b for b in categories()}
+    except ValueError:
+        blocks = {}
+    out = []
+    for name, entry in entries.items():
+        said = f"jev_gate.{name}"
+        if name not in blocks or field(blocks[name]) != DESCRIPTION:
+            out.append(f"{said} (no block of {PROMPT}.md that reads the description)")
+        if not isinstance(entry, dict):
+            out.append(f"{said} (a mapping of mode and threshold)")
+            continue
+        out += [f"{said}.{k} (not mode or threshold)" for k in entry if k not in ("mode", "threshold")]
+        if entry.get("mode", "add") not in MODES:
+            out.append(f"{said}.mode ({entry.get('mode')!r}, not one of {', '.join(MODES)})")
+        threshold = entry.get("threshold", FLOOR)
+        if type(threshold) not in (int, float) or not FLOOR <= threshold <= 1:
+            out.append(f"{said}.threshold ({threshold!r}, not a number from {FLOOR:.2f} to 1)")
+    return out
+
+
+def field(block: dict) -> str | None:
+    """The one state field a block's instruction names in backticks, or None."""
+    named = [f for f in re.findall(r"`([^`]+)`", block["instructions"]) if f in FIELDS]
+    return named[0] if len(named) == 1 else None
+
+
+def examples(text: str) -> list[str] | None:
+    """The quoted examples on a criteria's last line, `Examples: "...", "...".`, or None when it has none."""
+    m = EXAMPLES.match(text.strip().splitlines()[-1])
+    return QUOTED.findall(m[1]) if m else None
+
+
+def problems(blocks: list[dict] | None = None) -> list[str]:
+    """Every way the registry breaks its grammar, as sentences; [] when it is sound (§2.4, The Jev gate's registry).
+    Nothing is asked while this is not empty."""
+    try:
+        blocks = categories() if blocks is None else blocks
+    except ValueError as e:
+        return [f"{PROMPT}.md: {e}"]
+    if not blocks:
+        return [f"{PROMPT}.md has no block"]
+    out, labels, ids = [], {}, {b["id"]: b for b in blocks}
+    last_rule = 0
+    for b in blocks:
+        name, meta, said = b["id"], b["meta"], f"block {b['id']!r}"
+        out += [f"{said}: unknown key {k!r}" for k in meta if k not in KEYS]
+        line = b["instructions"]
+        if "\n" in line or line.count("?") != 1 or not line.rstrip().endswith("?"):
+            out.append(f"{said}: the instruction is one line holding one question")
+        if line.split(" ", 1)[0] not in OPENERS:
+            out.append(f"{said}: the instruction opens with {', '.join(OPENERS)}")
+        if len(line.split()) > MOST_WORDS:
+            out.append(f"{said}: the instruction holds more than {MOST_WORDS} words")
+        if field(b) is None:
+            out.append(f"{said}: the instruction names exactly one of {', '.join(FIELDS)} in backticks")
+        if NEGATIONS.search(line) or re.search(r"\band\b", line, re.I):
+            out.append(f"{said}: the instruction holds a negation or an and")
+        sides = {side: examples(text) for side, text in b["criteria"].items()}
+        for side, found in sides.items():
+            if not found or len(found) < 2:
+                out.append(f"{said}: its {side} criteria ends with a line of two or more examples")
+        if sides["true"] and sides["false"] and set(sides["true"]) & set(sides["false"]):
+            out.append(f"{said}: an example is on both sides")
+        sent = line + b["criteria"]["true"] + b["criteria"]["false"]
+        if len(sent) > MOST_SENT:
+            out.append(f"{said}: its sent text is over {MOST_SENT} characters")
+        if "{" in sent or "}" in sent:
+            out.append(f"{said}: a brace in its sent text")
+        if not any(k in meta for k in ("skip", "helps", "group", "kind", "weight")):
+            out.append(f"{said}: it neither skips, helps, groups nor kinds")
+        if "skip" in meta:
+            if meta["skip"] not in ("yes", "no"):
+                out.append(f"{said}: skip is yes or no")
+            missing = [k for k in ("rule", "label", "python", "since") if k not in meta]
+            if missing:
+                out.append(f"{said}: a block that skips names its {', '.join(missing)}")
+            rule = meta.get("rule")
+            if rule is not None and rule not in RULE_ORDER:
+                out.append(f"{said}: rule {rule!r} is none of gate 1's ({', '.join(RULE_ORDER)})")
+            elif rule is not None:
+                if RULE_ORDER.index(rule) < last_rule:
+                    out.append(f"{said}: its rule comes before the rule of a block above it, out of gate 1's order")
+                last_rule = max(last_rule, RULE_ORDER.index(rule))
+            if "label" in meta:
+                if meta["label"] in labels:
+                    out.append(f"{said}: its label is block {labels[meta['label']]!r}'s too")
+                labels[meta["label"]] = name
+        else:
+            out += [f"{said}: only a block that skips has {k}" for k in ("unless", "except_company", "rule", "label")
+                    if k in meta]
+        if "unless" in meta and ids.get(meta["unless"], {}).get("meta", {}).get("helps") != name:
+            out.append(f"{said}: unless {meta['unless']!r} must name a block that helps it")
+        if "helps" in meta and ids.get(meta["helps"], {}).get("meta", {}).get("unless") != name:
+            out.append(f"{said}: helps {meta['helps']!r} must name a block whose unless names it")
+        if meta.get("group") not in (None, *roles.ROLE_GROUPS):
+            out.append(f"{said}: group {meta['group']!r} is none of roles.ROLE_GROUPS")
+        if meta.get("kind") not in (None, *roles.ROLE_KINDS):
+            out.append(f"{said}: kind {meta['kind']!r} is none of roles.ROLE_KINDS")
+    return out
+
+
+def read(answers: dict, posting_state: dict, threshold: float = FLOOR, blocks: list[dict] | None = None,
+         added: dict | None = None) -> dict | None:
+    """The first block, in the file's order, that rejects the posting from Jev's answers, or None (§2.4). A `skip: yes`
+    block fires at or above `threshold`, never under FLOOR; a `skip: no` block at or under CLEAR_NO; with `unless`, only
+    when that block's answer is at or under CLEAR_NO too; with `except_company`, never at a company it lists; never on
+    an empty field, so no location is never outside the US. A block that reads the description fires only when
+    `added` (`adding()`'s, read from the policy when None) holds it, at its threshold there (issue 551). A missing
+    answer decides nothing, and is never a 0 or a 1. {block, rule, label, value, unless_value, rationale}: the rationale
+    is gate 1's words for the rule with the label and Jev's values, `outside the US (Jev 0.97, 0.03)`."""
+    blocks = categories() if blocks is None else blocks
+    by_id = {b["id"]: b for b in blocks}
+    at = max(threshold, FLOOR)
+    company = (posting_state.get("company") or "").strip().casefold()
+    for b in blocks:
+        meta, value = b["meta"], answers.get(b["id"])
+        if "skip" not in meta or value is None:
+            continue
+        asked = posting_state.get(field(b) or "") or ""
+        if not asked.strip() or asked == NOT_STATED:
+            continue
+        here = at
+        if field(b) == DESCRIPTION:                  # on report only kept; with no entry it decides (issues 551, 612)
+            added = adding(blocks=blocks) if added is None else added
+            if b["id"] not in added:
+                continue
+            here = max(at, added[b["id"]])
+        if not (value >= here if meta["skip"] == "yes" else value <= CLEAR_NO):
+            continue
+        other = None
+        if "unless" in meta:
+            other = answers.get(meta["unless"])
+            if other is None or other > CLEAR_NO or meta["unless"] not in by_id:
+                continue
+        if company and company in {c.strip().casefold() for c in meta.get("except_company", "").split(",") if c.strip()}:
+            continue
+        values = f"{value:.2f}" + (f", {other:.2f}" if other is not None else "")
+        return {"block": b["id"], "rule": meta["rule"], "label": meta["label"], "value": value, "unless_value": other,
+                "rationale": f"{meta['label']} (Jev {values})"}
+    return None
+
+
+def reason(found: dict, posting_state: dict) -> str:
+    """A Jev skip's rationale as gate 1 files one (db.GATE_1_RATIONALES, so the console's counts read it under its
+    rule), then Jev's values (§2.4, Jev before triage; issue 528): `outside the US: London (Jev 0.98, 0.02)`,
+    `short-term role: Software Engineer Intern (Jev 0.95)`, `off-target title: senior or above (Jev 0.97)`,
+    `outside your field: QA or testing (Jev 0.99)`, `Skip: the title names no engineering or research work. (Jev 0.04)`.
+    A rule only Jev decides (db.JEV_ONLY_RULES) reads in its block's label, which starts with the rule's words, so the
+    facet still finds it: `requires US citizenship or permanent residency (Jev 0.97)` (issue 612)."""
+    values = f"{found['value']:.2f}" + (f", {found['unless_value']:.2f}" if found.get("unless_value") is not None else "")
+    words = db.GATE_1_RATIONALES[found["rule"]]
+    if found["rule"] in db.JEV_ONLY_RULES and found["label"].startswith(words):   # its block's own words (issue 612)
+        return f"{found['label']} (Jev {values})"
+    named = {"outside_us": posting_state.get("location"), "short_term": posting_state.get("title")}.get(found["rule"],
+                                                                                                       found["label"])
+    said = f"{words}{named}" if words.endswith(": ") else words
+    return f"{said} (Jev {values})"
+
+
+LABELS = ("keep", "never", "unsure")                 # Robin's blind answers (§2.4, The blind test of Jev; issue 530)
+
+
+def score(rows: list[dict], labels: dict) -> dict:
+    """Jev's decisions against Robin's blind labels (§2.4, The blind test of Jev; issue 530), no call: each row
+    `{posting_id, rejected, ...}`, `rejected` gate.read's or None, each label `keep`, `never` or `unsure` under the
+    posting's id as a string. {labelled, counts, wrong_rejects (Jev rejects, he'd keep: a role lost), misses (Jev
+    keeps, he'd never), agree_rejects, agree_keeps, unsure, unlabelled, blocks: {block: {right, wrong}}}."""
+    out = {"rows": len(rows), "labelled": 0, "counts": {k: 0 for k in LABELS}, "wrong_rejects": [], "misses": [],
+           "agree_rejects": 0, "agree_keeps": 0, "unsure": 0, "unlabelled": 0, "blocks": {}}
+    for row in rows:
+        label = labels.get(str(row["posting_id"]))
+        if label not in LABELS:
+            out["unlabelled"] += 1
+            continue
+        out["labelled"] += 1
+        out["counts"][label] += 1
+        found = row.get("rejected")
+        if label == "unsure":
+            out["unsure"] += 1
+            continue
+        if found is not None:
+            tally = out["blocks"].setdefault(found["block"], {"right": 0, "wrong": 0})
+            tally["right" if label == "never" else "wrong"] += 1
+        if found is not None and label == "keep":
+            out["wrong_rejects"].append(row)
+        elif found is None and label == "never":
+            out["misses"].append(row)
+        elif found is not None:
+            out["agree_rejects"] += 1
+        else:
+            out["agree_keeps"] += 1
+    return out
+
+
+# ------------------------------------------------- the regression set measured (issue 602, §2.4, On by default)
+
+REGRESSION = db.ROOT / "tests" / "fixtures" / "gate_regression.yaml"          # Fable's cases, block by block
+FILLER = db.ROOT / "tests" / "fixtures" / "gate_regression_filler.yaml"       # Fable's filler for the long ones
+EXCERPT = "excerpt"                                  # the item of a filler case's `order` the case's excerpt takes
+LENGTH_SLACK = 0.02                                  # check 2: the cleaned length within 2% of `length`
+AFTER_SLACK = 300                                    # check 3: the characters after the excerpt within 300 of `after`
+TO_READ = 40                                         # bar 3: the postings at FLOOR or above Robin reads, the first 40
+UNCLEAR_SHOWN = 20                                   # the first 20 of those between CLEAR_NO and FLOOR
+
+
+def load_fixture(path) -> dict:
+    """A regression or filler file, read as YAML."""
+    return llm.load_yaml(path.read_text(encoding="utf-8")) or {}
+
+
+def assemble(case: dict, parts: dict, excerpt: str) -> str:
+    """A filler case's text by the filler file's rule (issue 602): its `order`, the item `excerpt` replaced by the
+    case's excerpt and every other item by its part's text, joined by a blank line. Not yet cleaned or cut."""
+    return "\n\n".join(excerpt if item == EXCERPT else parts[item] for item in case["order"])
+
+
+def control(case: dict, parts: dict) -> str:
+    """The same filler with the excerpt left out: the control, which should read as a no (Fable's recommendation)."""
+    return "\n\n".join(parts[item] for item in case["order"] if item != EXCERPT)
+
+
+def filler_problems(regression: dict, filler: dict, blocks: list[str]) -> list[str]:
+    """Fable's checks 1 to 4 on the long cases' assembly (issue 602), one line each that fails, [] when all pass:
+    1, the files' structure (every part an id and a text, ids unique; every filler case a case with a `position` of a
+    measured block, and every such case a filler case; its `length` and `after` whole numbers, `cut` true or false, and
+    its `order` naming parts and `excerpt` once); 2, the cleaned length within 2% of `length`; 3, the characters after
+    the excerpt within 300 of `after`; 4, `described`'s `cut` as the case says, and the excerpt whole in the sent text
+    once. A failing line means the build is wrong, never that Jev missed."""
+    out = []
+    raw_parts = filler.get("parts") if isinstance(filler, dict) else None
+    raw_cases = filler.get("cases") if isinstance(filler, dict) else None
+    if not isinstance(raw_parts, list) or not isinstance(raw_cases, list):
+        return ["check 1: the filler file holds a list of parts and a list of cases"]
+    parts = {}
+    for p in raw_parts:
+        if not isinstance(p, dict) or not isinstance(p.get("id"), str) or not isinstance(p.get("text"), str) \
+                or not p["text"].strip():
+            out.append(f"check 1: part {p!r:.60} is not an id and a text")
+        elif p["id"] in parts or p["id"] == EXCERPT:
+            out.append(f"check 1: part {p['id']!r} repeats an id, or takes the name {EXCERPT!r}")
+        else:
+            parts[p["id"]] = p["text"]
+    positioned = {}
+    for block in blocks:
+        for c in regression.get(block) or []:
+            if isinstance(c, dict) and c.get("position"):
+                positioned[c.get("id")] = c
+    seen = set()
+    for c in raw_cases:
+        if not isinstance(c, dict) or not isinstance(c.get("id"), str):
+            out.append(f"check 1: filler case {c!r:.60} has no id")
+            continue
+        said = f"filler case {c['id']!r}"
+        if c["id"] in seen:
+            out.append(f"check 1: {said} is listed twice")
+            continue
+        seen.add(c["id"])
+        if c["id"] not in positioned:
+            out.append(f"check 1: {said} is no case with a position in {REGRESSION.name}")
+            continue
+        order = c.get("order")
+        if type(c.get("length")) is not int or type(c.get("after")) is not int or type(c.get("cut")) is not bool:
+            out.append(f"check 1: {said}: length and after are whole numbers, cut true or false")
+            continue
+        if not isinstance(order, list) or order.count(EXCERPT) != 1:
+            out.append(f"check 1: {said}: its order names {EXCERPT!r} once")
+            continue
+        if unknown := [i for i in order if i != EXCERPT and i not in parts]:
+            out.append(f"check 1: {said}: its order names {unknown[0]!r}, no part")
+            continue
+        excerpt = clean(positioned[c["id"]].get("excerpt"))
+        joined = assemble(c, parts, positioned[c["id"]]["excerpt"])
+        whole = clean(joined)
+        if abs(len(whole) - c["length"]) > LENGTH_SLACK * c["length"]:
+            out.append(f"check 2: {said}: cleaned length {len(whole):,}, not within 2% of {c['length']:,}")
+        at = whole.find(excerpt)
+        after = len(whole) - (at + len(excerpt)) if excerpt and at >= 0 else None
+        if after is None or abs(after - c["after"]) > AFTER_SLACK:
+            out.append(f"check 3: {said}: {after} characters after the excerpt, not within {AFTER_SLACK} of {c['after']:,}")
+        sent, record = described(joined)
+        if record["cut"] != c["cut"]:
+            out.append(f"check 4: {said}: described() cut {record['cut']}, the case says {c['cut']}")
+        if not excerpt or sent.count(excerpt) != 1:
+            out.append(f"check 4: {said}: the excerpt is in the sent text {sent.count(excerpt) if excerpt else 0} "
+                       f"times, not once whole")
+    out += [f"check 1: the case {i!r} has a position and no filler case" for i in positioned if i not in seen]
+    return out
+
+
+def regression_requests(regression: dict, filler: dict, blocks: list[str]) -> list[dict]:
+    """What `cli jev-regression run` sends (issue 602), in order: per block, each case alone as `{description}`,
+    `described` as the second call sends a posting's; then each case with a position embedded in its filler; then
+    each filler with the excerpt left out, the control. {block, id, kind (alone, embedded, control), expected,
+    state, sent: {cut, length}}. Assumes filler_problems found nothing."""
+    parts = {p["id"]: p["text"] for p in filler.get("parts") or []}
+    fills = {c["id"]: c for c in filler.get("cases") or []}
+    out = []
+    for block in blocks:
+        cases = [c for c in regression.get(block) or [] if isinstance(c, dict)]
+        for kind in ("alone", "embedded", "control"):
+            for c in cases:
+                if kind == "alone":
+                    text = c["excerpt"]
+                elif c["id"] not in fills:
+                    continue
+                else:
+                    text = (assemble(fills[c["id"]], parts, c["excerpt"]) if kind == "embedded"
+                            else control(fills[c["id"]], parts))
+                sent, record = described(text)
+                out.append({"block": block, "id": c["id"], "kind": kind,
+                            "expected": "no" if kind == "control" else c["expected"],
+                            "state": {DESCRIPTION: sent}, "sent": record})
+    return out
+
+
+def bars(results: list[dict], repeat: int) -> dict:
+    """Fable's first two bars on a run's results (issue 602, §2.4, On by default), per block: bar 1, every yes alone at
+    FLOOR or above and every no alone under it; bar 2, every embedded long case at FLOOR or above; each repeat's value
+    counted, so one low repeat fails a case. Each {result: passes, fails or incomplete, fails: [ids], missing: [ids]}:
+    incomplete when nothing fails and a case lacks a value (a stopped run). The control is no bar: its values are
+    returned beside bar 2, `{id: values}`, expected at CLEAR_NO or under."""
+    out = {}
+    for block in dict.fromkeys(r["block"] for r in results):
+        mine = [r for r in results if r["block"] == block]
+        got = {}
+        for name, kind in (("bar_1", "alone"), ("bar_2", "embedded")):
+            fails, missing = [], []
+            for r in (x for x in mine if x["kind"] == kind):
+                values = r.get("values") or []
+                if any((v < FLOOR) if r["expected"] == "yes" else (v >= FLOOR) for v in values):
+                    fails.append(r["id"])
+                elif len(values) < repeat:
+                    missing.append(r["id"])
+            got[name] = {"result": "fails" if fails else "incomplete" if missing else "passes",
+                         "fails": fails, "missing": missing}
+        got["control"] = {r["id"]: r.get("values") or [] for r in mine if r["kind"] == "control"}
+        out[block] = got
+    return out
+
+
+def report_rows(rows: list[dict], blocks: list[str]) -> dict:
+    """Bar 3's reading of a jev-test file (issue 602, §2.4, On by default), no call, per block that reads the
+    description: the rows whose description read is valued FLOOR or above, in the file's order, the first TO_READ (and
+    how many in all); those valued above CLEAR_NO and under FLOOR, the wordings Jev finds unclear, their count and first
+    UNCLEAR_SHOWN; and the rows with no description read, split into those the first call rejected (no `description`
+    record) and those whose description was empty (`read` false)."""
+    rejected = sum(1 for r in rows if "description" not in r)
+    empty = sum(1 for r in rows if "description" in r and not (r["description"] or {}).get("read"))
+    out = {"rows": len(rows), "first_rejected": rejected, "empty": empty, "blocks": {}}
+    for block in blocks:
+        read = [(r, r["answers"][block]) for r in rows if (r.get("description") or {}).get("read")
+                and isinstance((r.get("answers") or {}).get(block), (int, float))]
+        high = [(r, v) for r, v in read if v >= FLOOR]
+        unclear = [(r, v) for r, v in read if CLEAR_NO < v < FLOOR]
+        out["blocks"][block] = {"read": len(read), "high": len(high), "to_read": high[:TO_READ],
+                                "unclear": len(unclear), "unclear_shown": unclear[:UNCLEAR_SHOWN]}
+    return out

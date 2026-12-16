@@ -1,0 +1,62 @@
+{
+  "days": 30,
+  "steps": [
+    {
+      "step": "triage_posting",
+      "label": "Triage",
+      "postings": 612,
+      "cost": 12.85,
+      "median": 0.021
+    },
+    {
+      "step": "check_evidence",
+      "label": "Evidence check",
+      "postings": 188,
+      "cost": 2.82,
+      "median": 0.015
+    },
+    {
+      "step": "tailor_resume",
+      "label": "Tailor",
+      "postings": 24,
+      "cost": 9.96,
+      "median": 0.4,
+      "quoted": {
+        "jobs": 19,
+        "low": 6.27,
+        "high": 9.88,
+        "cost": 7.79
+      }
+    },
+    {
+      "step": "review_resume",
+      "label": "Review",
+      "postings": 22,
+      "cost": 3.96,
+      "median": 0.18,
+      "quoted": {
+        "jobs": 20,
+        "low": 3.0,
+        "high": 4.6,
+        "cost": 3.6
+      }
+    },
+    {
+      "step": "revise_resume",
+      "label": "Revise",
+      "postings": 5,
+      "cost": 1.05,
+      "median": 0.21
+    }
+  ],
+  "application": {
+    "postings": 22,
+    "median": 0.61
+  },
+  "credit": {
+    "amount": 175.0,
+    "since": "2026-11-01",
+    "spent": 43.4,
+    "left": 131.6
+  }
+}

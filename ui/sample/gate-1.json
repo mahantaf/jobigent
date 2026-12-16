@@ -1,0 +1,1270 @@
+{
+  "blocks": [
+    {
+      "id": 1901,
+      "company": "Arclight Defense",
+      "title": "Software Engineer, Mission Systems",
+      "location": "Huntsville, AL",
+      "url": "https://job-boards.greenhouse.io/arclightdefense/jobs/6901",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "hard stop: U.S. Person (\"must be a U.S. Person\")",
+      "triage_verdict": "blocked",
+      "state": "rejected",
+      "triage_at": "2026-11-24T08:40:00Z",
+      "gate_1_reason": "hard_stop",
+      "links": [
+        {
+          "id": 1901,
+          "url": "https://job-boards.greenhouse.io/arclightdefense/jobs/6901",
+          "location": "Huntsville, AL"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 1902,
+      "company": "Corvid Systems",
+      "title": "Backend Engineer, Federal",
+      "location": "Remote, US",
+      "url": "https://job-boards.greenhouse.io/corvidsystems/jobs/6902",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "hard stop: Permanent Resident (\"U.S. citizen or Permanent Resident\")",
+      "triage_verdict": "blocked",
+      "state": "rejected",
+      "triage_at": "2026-11-23T08:40:00Z",
+      "gate_1_reason": "hard_stop",
+      "links": [
+        {
+          "id": 1902,
+          "url": "https://job-boards.greenhouse.io/corvidsystems/jobs/6902",
+          "location": "Remote, US"
+        }
+      ],
+      "copies": [],
+      "by_hand_priority": 2
+    }
+  ],
+  "citizenship": [
+    {
+      "id": 1911,
+      "company": "Halberd Space",
+      "title": "Flight Software Engineer",
+      "location": "Denver, CO",
+      "url": "https://job-boards.greenhouse.io/halberdspace/jobs/6911",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "requires citizenship: the description asks for an active Secret clearance",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-14T08:40:00Z",
+      "gate_1_reason": "citizenship",
+      "links": [
+        {
+          "id": 1911,
+          "url": "https://job-boards.greenhouse.io/halberdspace/jobs/6911",
+          "location": "Denver, CO"
+        }
+      ],
+      "copies": []
+    }
+  ],
+  "outside_us": [
+    {
+      "id": 2000,
+      "company": "Tidewell",
+      "title": "Software Engineer",
+      "location": "London, UK",
+      "url": "https://job-boards.greenhouse.io/tidewell/jobs/7000",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: London, UK",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-25T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2000,
+          "url": "https://job-boards.greenhouse.io/tidewell/jobs/7000",
+          "location": "London, UK"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2001,
+      "company": "Ferrous Labs",
+      "title": "Backend Engineer",
+      "location": "Toronto, ON, Canada",
+      "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7001",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Toronto, ON, Canada",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-24T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2001,
+          "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7001",
+          "location": "Toronto, ON, Canada"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2002,
+      "company": "Pinecrest Data",
+      "title": "Platform Engineer",
+      "location": "Berlin, Germany",
+      "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7002",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Berlin, Germany",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-23T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2002,
+          "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7002",
+          "location": "Berlin, Germany"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2003,
+      "company": "Northgate",
+      "title": "Software Engineer",
+      "location": "Dublin, Ireland",
+      "url": "https://job-boards.greenhouse.io/northgate/jobs/7003",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Dublin, Ireland",
+      "triage_verdict": "skip",
+      "state": "discovered",
+      "triage_at": "2026-11-22T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2003,
+          "url": "https://job-boards.greenhouse.io/northgate/jobs/7003",
+          "location": "Dublin, Ireland"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2004,
+      "company": "Ostrander",
+      "title": "Backend Engineer",
+      "location": "Bangalore, India",
+      "url": "https://job-boards.greenhouse.io/ostrander/jobs/7004",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Bangalore, India",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-21T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2004,
+          "url": "https://job-boards.greenhouse.io/ostrander/jobs/7004",
+          "location": "Bangalore, India"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2005,
+      "company": "Tidewell",
+      "title": "Platform Engineer",
+      "location": "London, UK",
+      "url": "https://job-boards.greenhouse.io/tidewell/jobs/7005",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: London, UK",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-20T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2005,
+          "url": "https://job-boards.greenhouse.io/tidewell/jobs/7005",
+          "location": "London, UK"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2006,
+      "company": "Ferrous Labs",
+      "title": "Software Engineer",
+      "location": "Toronto, ON, Canada",
+      "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7006",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Toronto, ON, Canada",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-19T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2006,
+          "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7006",
+          "location": "Toronto, ON, Canada"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2007,
+      "company": "Pinecrest Data",
+      "title": "Backend Engineer",
+      "location": "Berlin, Germany",
+      "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7007",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Berlin, Germany",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-18T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2007,
+          "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7007",
+          "location": "Berlin, Germany"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2008,
+      "company": "Northgate",
+      "title": "Platform Engineer",
+      "location": "Dublin, Ireland",
+      "url": "https://job-boards.greenhouse.io/northgate/jobs/7008",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Dublin, Ireland",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-17T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2008,
+          "url": "https://job-boards.greenhouse.io/northgate/jobs/7008",
+          "location": "Dublin, Ireland"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2009,
+      "company": "Ostrander",
+      "title": "Software Engineer",
+      "location": "Bangalore, India",
+      "url": "https://job-boards.greenhouse.io/ostrander/jobs/7009",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Bangalore, India",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-16T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2009,
+          "url": "https://job-boards.greenhouse.io/ostrander/jobs/7009",
+          "location": "Bangalore, India"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2010,
+      "company": "Tidewell",
+      "title": "Backend Engineer",
+      "location": "London, UK",
+      "url": "https://job-boards.greenhouse.io/tidewell/jobs/7010",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: London, UK",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-15T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2010,
+          "url": "https://job-boards.greenhouse.io/tidewell/jobs/7010",
+          "location": "London, UK"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2011,
+      "company": "Ferrous Labs",
+      "title": "Platform Engineer",
+      "location": "Toronto, ON, Canada",
+      "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7011",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Toronto, ON, Canada",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-14T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2011,
+          "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7011",
+          "location": "Toronto, ON, Canada"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2012,
+      "company": "Pinecrest Data",
+      "title": "Software Engineer",
+      "location": "Berlin, Germany",
+      "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7012",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Berlin, Germany",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-13T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2012,
+          "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7012",
+          "location": "Berlin, Germany"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2013,
+      "company": "Northgate",
+      "title": "Backend Engineer",
+      "location": "Dublin, Ireland",
+      "url": "https://job-boards.greenhouse.io/northgate/jobs/7013",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Dublin, Ireland",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-12T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2013,
+          "url": "https://job-boards.greenhouse.io/northgate/jobs/7013",
+          "location": "Dublin, Ireland"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2014,
+      "company": "Ostrander",
+      "title": "Platform Engineer",
+      "location": "Bangalore, India",
+      "url": "https://job-boards.greenhouse.io/ostrander/jobs/7014",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Bangalore, India",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-11T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2014,
+          "url": "https://job-boards.greenhouse.io/ostrander/jobs/7014",
+          "location": "Bangalore, India"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2015,
+      "company": "Tidewell",
+      "title": "Software Engineer",
+      "location": "London, UK",
+      "url": "https://job-boards.greenhouse.io/tidewell/jobs/7015",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: London, UK",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-10T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2015,
+          "url": "https://job-boards.greenhouse.io/tidewell/jobs/7015",
+          "location": "London, UK"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2016,
+      "company": "Ferrous Labs",
+      "title": "Backend Engineer",
+      "location": "Toronto, ON, Canada",
+      "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7016",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Toronto, ON, Canada",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-09T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2016,
+          "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7016",
+          "location": "Toronto, ON, Canada"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2017,
+      "company": "Pinecrest Data",
+      "title": "Platform Engineer",
+      "location": "Berlin, Germany",
+      "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7017",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Berlin, Germany",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-08T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2017,
+          "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7017",
+          "location": "Berlin, Germany"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2018,
+      "company": "Northgate",
+      "title": "Software Engineer",
+      "location": "Dublin, Ireland",
+      "url": "https://job-boards.greenhouse.io/northgate/jobs/7018",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Dublin, Ireland",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-07T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2018,
+          "url": "https://job-boards.greenhouse.io/northgate/jobs/7018",
+          "location": "Dublin, Ireland"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2019,
+      "company": "Ostrander",
+      "title": "Backend Engineer",
+      "location": "Bangalore, India",
+      "url": "https://job-boards.greenhouse.io/ostrander/jobs/7019",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Bangalore, India",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-06T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2019,
+          "url": "https://job-boards.greenhouse.io/ostrander/jobs/7019",
+          "location": "Bangalore, India"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2020,
+      "company": "Tidewell",
+      "title": "Platform Engineer",
+      "location": "London, UK",
+      "url": "https://job-boards.greenhouse.io/tidewell/jobs/7020",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: London, UK",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-25T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2020,
+          "url": "https://job-boards.greenhouse.io/tidewell/jobs/7020",
+          "location": "London, UK"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2021,
+      "company": "Ferrous Labs",
+      "title": "Software Engineer",
+      "location": "Toronto, ON, Canada",
+      "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7021",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Toronto, ON, Canada",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-24T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2021,
+          "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7021",
+          "location": "Toronto, ON, Canada"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2022,
+      "company": "Pinecrest Data",
+      "title": "Backend Engineer",
+      "location": "Berlin, Germany",
+      "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7022",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Berlin, Germany",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-23T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2022,
+          "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7022",
+          "location": "Berlin, Germany"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2023,
+      "company": "Northgate",
+      "title": "Platform Engineer",
+      "location": "Dublin, Ireland",
+      "url": "https://job-boards.greenhouse.io/northgate/jobs/7023",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Dublin, Ireland",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-22T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2023,
+          "url": "https://job-boards.greenhouse.io/northgate/jobs/7023",
+          "location": "Dublin, Ireland"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2024,
+      "company": "Ostrander",
+      "title": "Software Engineer",
+      "location": "Bangalore, India",
+      "url": "https://job-boards.greenhouse.io/ostrander/jobs/7024",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Bangalore, India",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-21T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2024,
+          "url": "https://job-boards.greenhouse.io/ostrander/jobs/7024",
+          "location": "Bangalore, India"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2025,
+      "company": "Tidewell",
+      "title": "Backend Engineer",
+      "location": "London, UK",
+      "url": "https://job-boards.greenhouse.io/tidewell/jobs/7025",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: London, UK",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-20T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2025,
+          "url": "https://job-boards.greenhouse.io/tidewell/jobs/7025",
+          "location": "London, UK"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2026,
+      "company": "Ferrous Labs",
+      "title": "Platform Engineer",
+      "location": "Toronto, ON, Canada",
+      "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7026",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Toronto, ON, Canada",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-19T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2026,
+          "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7026",
+          "location": "Toronto, ON, Canada"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2027,
+      "company": "Pinecrest Data",
+      "title": "Software Engineer",
+      "location": "Berlin, Germany",
+      "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7027",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Berlin, Germany",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-18T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2027,
+          "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7027",
+          "location": "Berlin, Germany"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2028,
+      "company": "Northgate",
+      "title": "Backend Engineer",
+      "location": "Dublin, Ireland",
+      "url": "https://job-boards.greenhouse.io/northgate/jobs/7028",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Dublin, Ireland",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-17T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2028,
+          "url": "https://job-boards.greenhouse.io/northgate/jobs/7028",
+          "location": "Dublin, Ireland"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2029,
+      "company": "Ostrander",
+      "title": "Platform Engineer",
+      "location": "Bangalore, India",
+      "url": "https://job-boards.greenhouse.io/ostrander/jobs/7029",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Bangalore, India",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-16T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2029,
+          "url": "https://job-boards.greenhouse.io/ostrander/jobs/7029",
+          "location": "Bangalore, India"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2030,
+      "company": "Tidewell",
+      "title": "Software Engineer",
+      "location": "London, UK",
+      "url": "https://job-boards.greenhouse.io/tidewell/jobs/7030",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: London, UK",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-15T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2030,
+          "url": "https://job-boards.greenhouse.io/tidewell/jobs/7030",
+          "location": "London, UK"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2031,
+      "company": "Ferrous Labs",
+      "title": "Backend Engineer",
+      "location": "Toronto, ON, Canada",
+      "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7031",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Toronto, ON, Canada",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-14T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2031,
+          "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7031",
+          "location": "Toronto, ON, Canada"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2032,
+      "company": "Pinecrest Data",
+      "title": "Platform Engineer",
+      "location": "Berlin, Germany",
+      "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7032",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Berlin, Germany",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-13T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2032,
+          "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7032",
+          "location": "Berlin, Germany"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2033,
+      "company": "Northgate",
+      "title": "Software Engineer",
+      "location": "Dublin, Ireland",
+      "url": "https://job-boards.greenhouse.io/northgate/jobs/7033",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Dublin, Ireland",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-12T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2033,
+          "url": "https://job-boards.greenhouse.io/northgate/jobs/7033",
+          "location": "Dublin, Ireland"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2034,
+      "company": "Ostrander",
+      "title": "Backend Engineer",
+      "location": "Bangalore, India",
+      "url": "https://job-boards.greenhouse.io/ostrander/jobs/7034",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Bangalore, India",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-11T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2034,
+          "url": "https://job-boards.greenhouse.io/ostrander/jobs/7034",
+          "location": "Bangalore, India"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2035,
+      "company": "Tidewell",
+      "title": "Platform Engineer",
+      "location": "London, UK",
+      "url": "https://job-boards.greenhouse.io/tidewell/jobs/7035",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: London, UK",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-10T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2035,
+          "url": "https://job-boards.greenhouse.io/tidewell/jobs/7035",
+          "location": "London, UK"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2036,
+      "company": "Ferrous Labs",
+      "title": "Software Engineer",
+      "location": "Toronto, ON, Canada",
+      "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7036",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Toronto, ON, Canada",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-09T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2036,
+          "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7036",
+          "location": "Toronto, ON, Canada"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2037,
+      "company": "Pinecrest Data",
+      "title": "Backend Engineer",
+      "location": "Berlin, Germany",
+      "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7037",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Berlin, Germany",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-08T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2037,
+          "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7037",
+          "location": "Berlin, Germany"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2038,
+      "company": "Northgate",
+      "title": "Platform Engineer",
+      "location": "Dublin, Ireland",
+      "url": "https://job-boards.greenhouse.io/northgate/jobs/7038",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Dublin, Ireland",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-07T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2038,
+          "url": "https://job-boards.greenhouse.io/northgate/jobs/7038",
+          "location": "Dublin, Ireland"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2039,
+      "company": "Ostrander",
+      "title": "Software Engineer",
+      "location": "Bangalore, India",
+      "url": "https://job-boards.greenhouse.io/ostrander/jobs/7039",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Bangalore, India",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-06T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2039,
+          "url": "https://job-boards.greenhouse.io/ostrander/jobs/7039",
+          "location": "Bangalore, India"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2040,
+      "company": "Tidewell",
+      "title": "Backend Engineer",
+      "location": "London, UK",
+      "url": "https://job-boards.greenhouse.io/tidewell/jobs/7040",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: London, UK",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-25T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2040,
+          "url": "https://job-boards.greenhouse.io/tidewell/jobs/7040",
+          "location": "London, UK"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2041,
+      "company": "Ferrous Labs",
+      "title": "Platform Engineer",
+      "location": "Toronto, ON, Canada",
+      "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7041",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Toronto, ON, Canada",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-24T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2041,
+          "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7041",
+          "location": "Toronto, ON, Canada"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2042,
+      "company": "Pinecrest Data",
+      "title": "Software Engineer",
+      "location": "Berlin, Germany",
+      "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7042",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Berlin, Germany",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-23T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2042,
+          "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7042",
+          "location": "Berlin, Germany"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2043,
+      "company": "Northgate",
+      "title": "Backend Engineer",
+      "location": "Dublin, Ireland",
+      "url": "https://job-boards.greenhouse.io/northgate/jobs/7043",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Dublin, Ireland",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-22T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2043,
+          "url": "https://job-boards.greenhouse.io/northgate/jobs/7043",
+          "location": "Dublin, Ireland"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2044,
+      "company": "Ostrander",
+      "title": "Platform Engineer",
+      "location": "Bangalore, India",
+      "url": "https://job-boards.greenhouse.io/ostrander/jobs/7044",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Bangalore, India",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-21T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2044,
+          "url": "https://job-boards.greenhouse.io/ostrander/jobs/7044",
+          "location": "Bangalore, India"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2045,
+      "company": "Tidewell",
+      "title": "Software Engineer",
+      "location": "London, UK",
+      "url": "https://job-boards.greenhouse.io/tidewell/jobs/7045",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: London, UK",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-20T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2045,
+          "url": "https://job-boards.greenhouse.io/tidewell/jobs/7045",
+          "location": "London, UK"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2046,
+      "company": "Ferrous Labs",
+      "title": "Backend Engineer",
+      "location": "Toronto, ON, Canada",
+      "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7046",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Toronto, ON, Canada",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-19T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2046,
+          "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7046",
+          "location": "Toronto, ON, Canada"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2047,
+      "company": "Pinecrest Data",
+      "title": "Platform Engineer",
+      "location": "Berlin, Germany",
+      "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7047",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Berlin, Germany",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-18T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2047,
+          "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7047",
+          "location": "Berlin, Germany"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2048,
+      "company": "Northgate",
+      "title": "Software Engineer",
+      "location": "Dublin, Ireland",
+      "url": "https://job-boards.greenhouse.io/northgate/jobs/7048",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Dublin, Ireland",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-17T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2048,
+          "url": "https://job-boards.greenhouse.io/northgate/jobs/7048",
+          "location": "Dublin, Ireland"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2049,
+      "company": "Ostrander",
+      "title": "Backend Engineer",
+      "location": "Bangalore, India",
+      "url": "https://job-boards.greenhouse.io/ostrander/jobs/7049",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Bangalore, India",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-16T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2049,
+          "url": "https://job-boards.greenhouse.io/ostrander/jobs/7049",
+          "location": "Bangalore, India"
+        }
+      ],
+      "copies": []
+    }
+  ],
+  "short_term": [
+    {
+      "id": 1931,
+      "company": "Quillon",
+      "title": "Software Engineering Intern",
+      "location": "Remote, US",
+      "url": "https://job-boards.greenhouse.io/quillon/jobs/6931",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "short-term role: Intern",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-14T08:40:00Z",
+      "gate_1_reason": "short_term",
+      "links": [
+        {
+          "id": 1931,
+          "url": "https://job-boards.greenhouse.io/quillon/jobs/6931",
+          "location": "Remote, US"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 1932,
+      "company": "Kestrel Health",
+      "title": "Contract Backend Engineer (6 months)",
+      "location": "Boston, MA",
+      "url": "https://job-boards.greenhouse.io/kestrelhealth/jobs/6932",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "short-term role: Contract",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-13T08:40:00Z",
+      "gate_1_reason": "short_term",
+      "links": [
+        {
+          "id": 1932,
+          "url": "https://job-boards.greenhouse.io/kestrelhealth/jobs/6932",
+          "location": "Boston, MA"
+        }
+      ],
+      "copies": []
+    }
+  ],
+  "title": [
+    {
+      "id": 1941,
+      "company": "Lattice Works",
+      "title": "Principal Engineer, Payments",
+      "location": "Remote, US",
+      "url": "https://job-boards.greenhouse.io/latticeworks/jobs/6941",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "off-target title: Principal",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-24T08:40:00Z",
+      "gate_1_reason": "off_target",
+      "links": [
+        {
+          "id": 1941,
+          "url": "https://job-boards.greenhouse.io/latticeworks/jobs/6941",
+          "location": "Remote, US"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 1942,
+      "company": "Harbor Analytics",
+      "title": "Engineering Manager, Data",
+      "location": "Seattle, WA",
+      "url": "https://job-boards.greenhouse.io/harboranalytics/jobs/6942",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "off-target title: Manager",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-23T08:40:00Z",
+      "gate_1_reason": "off_target",
+      "links": [
+        {
+          "id": 1942,
+          "url": "https://job-boards.greenhouse.io/harboranalytics/jobs/6942",
+          "location": "Seattle, WA"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 1943,
+      "company": "Tidewell",
+      "title": "Account Executive",
+      "location": "Austin, TX",
+      "url": "https://job-boards.greenhouse.io/tidewell/jobs/6943",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "no engineering in the title: Account Executive",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-22T08:40:00Z",
+      "gate_1_reason": "not_engineering",
+      "links": [
+        {
+          "id": 1943,
+          "url": "https://job-boards.greenhouse.io/tidewell/jobs/6943",
+          "location": "Austin, TX"
+        }
+      ],
+      "copies": []
+    }
+  ],
+  "off_field": [
+    {
+      "id": 1951,
+      "company": "Ferrous Labs",
+      "title": "Hardware Engineer, Sensors",
+      "location": "San Jose, CA",
+      "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/6951",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside your field: Hardware",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-14T08:40:00Z",
+      "gate_1_reason": "off_field",
+      "links": [
+        {
+          "id": 1951,
+          "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/6951",
+          "location": "San Jose, CA"
+        }
+      ],
+      "copies": []
+    }
+  ],
+  "totals": {
+    "blocks": 2,
+    "citizenship": 1,
+    "outside_us": 212,
+    "short_term": 2,
+    "title": 3,
+    "off_field": 1
+  },
+  "next": {
+    "blocks": null,
+    "citizenship": null,
+    "outside_us": "2026-11-16T08:40:00Z|2049",
+    "short_term": null,
+    "title": null,
+    "off_field": null
+  }
+}

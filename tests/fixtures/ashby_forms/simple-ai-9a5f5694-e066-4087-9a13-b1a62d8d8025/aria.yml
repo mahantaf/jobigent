@@ -1,0 +1,15 @@
+- text: Resume*
+- button "Resume*"
+- button "Upload File":
+  - img
+  - text: Upload File
+- paragraph: or drag and drop here
+- text: Name*
+- textbox "Name*":
+  - /placeholder: Type here...
+- text: Email*
+- textbox "Email*":
+  - /placeholder: hello@example.com...
+- text: LinkedIn URL*
+- textbox "LinkedIn URL*":
+  - /placeholder: Type here...

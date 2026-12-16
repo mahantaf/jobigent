@@ -1,0 +1,34 @@
+{
+ "rows": [],
+ "total": 0,
+ "all": 27130,
+ "page": 1,
+ "size": 100,
+ "opened": null,
+ "counts": {
+  "verdict": {},
+  "decided_by": {},
+  "location_read": {},
+  "evidence_read": {},
+  "added_by": {
+   "poller": 2412,
+   "you": 6
+  },
+  "company": {},
+  "score_check": {},
+  "just_under": 0,
+  "skipped": 0
+ },
+ "triage_all": 0,
+ "gate_1_skips": 0,
+ "last_poll": {
+  "finished_at": "2026-11-25T09:12:00Z",
+  "polled": 31,
+  "new": 1240,
+  "gate_1": {
+   "blocked": 3,
+   "skipped": 815,
+   "passed": 422
+  }
+ }
+}

@@ -1,0 +1,167 @@
+/* Implements docs/architecture.md §6 (Proof, the new interface: Tonight; docs/console/tonight.md). Tonight's layout,
+   from the prototype's css/app.css: the list up to 940 px with the side column of 280 px beside it at 1280 px and
+   wider, one column below that, the side's panels two abreast from 761 px and one under the other on a phone; rows of
+   the token's height whose reason and title wrap to two lines before they are cut; a listed company's Priority tag in
+   the priority color, tokens.css's two tokens in both themes (issue 671), and the
+   only mark of it: its rows and cards look like any other (issue 669); and nothing wider than the window at any
+   width. Every lane's rows share one column grid, the actions column a fixed width of its own, so the track, the
+   state and the actions start at the same x in every lane and no button covers another cell; a row's cells sit at
+   its top, and every text in them wraps inside its column (issue 669). At 1280 px and wider the side column scrolls on its
+   own, kit/ownScroll.ts keeping it no taller than the window below its top (issue 998). */
+
+.tn-page { display: grid; gap: var(--sp-16); min-width: 0; }
+
+.tonight { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-34); align-items: start; min-width: 0; }
+@media (min-width: 1280px) {
+  .tonight { grid-template-columns: minmax(0, 940px) 280px; justify-content: space-between; }
+  .tn-side { position: sticky; top: 24px; overflow-y: auto; overscroll-behavior: contain; padding: 2px 4px 2px 2px;
+             margin: -2px -4px -2px -2px; }
+}
+.tn-main { display: grid; gap: var(--sp-34); min-width: 0; }
+.tn-side { display: grid; gap: var(--sp-14); font-size: var(--t-sm); align-content: start; min-width: 0; }
+@media (min-width: 761px) and (max-width: 1279px) {
+  .tn-side { grid-template-columns: 1fr 1fr; }
+}
+
+.tn-head { display: grid; gap: var(--sp-10); }
+.tn-date { margin: 0; font-size: var(--t-sm); font-weight: 600; color: var(--ink-3); }
+.tn-sum { margin: 0; font-size: var(--t-xl); line-height: 1.25; font-weight: 650; letter-spacing: -.01em; }
+.tn-sum .dim { color: var(--ink-3); font-weight: 600; }
+.tn-night { margin: 0; color: var(--ink-2); font-size: var(--t-sm); }
+.tn-skel-big { height: 26px; }
+
+.tn-said { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); font-size: var(--t-sm); }
+
+.tn-sec { display: grid; gap: var(--sp-12); min-width: 0; }
+.tn-sec-hd { display: flex; align-items: baseline; gap: var(--sp-12); flex-wrap: wrap; }
+.tn-sec-hd h2 { margin: 0; font-size: var(--t-lg); font-weight: 650; flex: 1 1 auto; }
+.tn-n { color: var(--ink-3); font-weight: 600; margin-left: var(--sp-4); }
+.tn-hint { color: var(--ink-3); font-size: var(--t-sm); }
+
+.tn-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line-soft); border-radius: var(--r-panel);
+           background: var(--raised); min-width: 0; overflow: hidden; }
+.tn-empty { padding: var(--sp-16) var(--sp-16); display: grid; gap: var(--sp-10); }
+.tn-empty h2 { margin: 0; font-size: var(--t-md); font-weight: 650; }
+.tn-empty p { margin: 0; color: var(--ink-2); }
+.tn-row { display: flex; flex-wrap: wrap; gap: var(--sp-8); }
+
+.tn-item, .tn-need { display: grid; align-items: start; gap: var(--sp-4) 18px; padding: 12px 18px; min-height: var(--row);
+                     box-sizing: border-box; border-top: 1px solid var(--line-soft); position: relative; min-width: 0; }
+.tn-list > :first-child { border-top: 0; }
+.tn-item { grid-template-columns: minmax(0, 1.5fr) 132px minmax(0, 1.2fr) var(--tn-acts-w); --tn-acts-w: 208px; }
+.tn-item:not([data-leaving]) { cursor: pointer; }                 /* a click on the row opens it (issue 859) */
+.tn-need { grid-template-columns: minmax(0, 1fr) auto; }
+.tag.prio { color: var(--priority); box-shadow: inset 0 0 0 1px var(--priority); background: var(--priority-weak); }
+.skel-item { display: grid; align-content: center; gap: var(--sp-8); }
+
+.tn-who { min-width: 0; display: grid; gap: 2px; }
+.tn-ti-line { display: flex; align-items: baseline; min-width: 0; }
+.tn-ti-line .tn-ti { min-width: 0; }
+.tn-ti-line .note-mark { font-size: var(--t-sm); }
+.tn-co { font-weight: 650; display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-4) var(--sp-8); min-width: 0;
+         overflow-wrap: anywhere; }
+.tn-co h3 { margin: 0; font-size: var(--t-md); font-weight: 650; }
+.tn-ti, .tn-reason { color: var(--ink-2); font-size: var(--t-sm); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2;
+                     -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; margin: 0; }
+.tn-trk { min-width: 0; }
+.tn-trk > .soft { font-size: var(--t-sm); }
+.tn-state { font-size: var(--t-sm); min-width: 0; display: grid; gap: var(--sp-4); overflow-wrap: anywhere; }
+.tn-state p { margin: 0; }
+.tn-state .tag { height: auto; min-height: 18px; white-space: normal; max-width: 100%; }
+.tn-marks { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-8); }
+.tn-review { margin: 0; }
+.tn-review .unit { font-size: var(--t-xs); color: var(--ink-3); font-weight: 600; }
+.tn-next { color: var(--ink-3); font-size: var(--t-xs); }
+.tn-acts { display: flex; gap: var(--sp-6); justify-content: flex-end; align-items: center; flex-wrap: wrap; }
+.tn-more { display: flex; }
+.soft { color: var(--ink-2); }
+
+.tn-panel { border: 1px solid var(--line-soft); border-radius: var(--r-panel); background: var(--raised); padding: var(--sp-14) var(--sp-16);
+            display: grid; gap: var(--sp-10); min-width: 0; }
+.tn-panel-hd { display: flex; align-items: center; gap: var(--sp-8); }
+.tn-panel-hd h3 { margin: 0; font-size: var(--t-sm); font-weight: 650; flex: 1 1 auto; }
+.tn-panel-bd { display: grid; gap: var(--sp-10); min-width: 0; }
+.tn-panel-bd p { margin: 0; overflow-wrap: anywhere; }
+.tn-link { justify-self: start; color: var(--accent-strong); font-size: var(--t-sm); }
+.tn-week { display: grid; gap: var(--sp-4); min-width: 0; }
+.tn-week-hd { display: flex; align-items: baseline; gap: var(--sp-8); }
+.tn-week-hd span { flex: 1 1 auto; min-width: 0; color: var(--ink-2); }
+.tn-week-hd b { font-variant-numeric: tabular-nums; }
+.tn-week-note { font-size: var(--t-xs); }
+.tn-week-skel { display: block; height: 52px; width: 100%; }
+.tn-hours { display: flex; flex-wrap: wrap; gap: var(--sp-8); }
+.tn-hours input { font: inherit; }
+
+.tn-lanes, .tn-watch { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-10); }
+.tn-lanes li { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: var(--sp-4) var(--sp-8); align-items: baseline; }
+.tn-lanes li > .pbar, .tn-lanes li > .segs { grid-column: 2; }
+.tn-lane-said { overflow-wrap: anywhere; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); }
+.dot.busy { background: var(--accent); }
+.dot.stop { background: var(--stop); }
+.dot.wait { background: var(--wait); }
+.tn-watch .fold summary { display: flex; align-items: center; gap: var(--sp-8); overflow-wrap: anywhere; }
+.tn-watch .fold-body p { margin: 0 0 var(--sp-6); color: var(--ink-2); }
+
+.tn-failed { border: 1px solid var(--line-soft); border-radius: var(--r-panel); padding: var(--sp-14) var(--sp-16);
+             display: flex; flex-wrap: wrap; gap: var(--sp-8); align-items: center; background: var(--raised); }
+.tn-failed p { margin: 0; }
+
+@media (max-width: 760px) {
+  .tn-side { grid-template-columns: minmax(0, 1fr); }
+  .tn-item { grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-8) 12px; padding: 14px; }
+  .tn-item .tn-trk { grid-column: 1; grid-row: 2; }
+  .tn-item .tn-state { grid-column: 1 / -1; }
+  .tn-item .tn-acts { grid-column: 1 / -1; justify-content: flex-start; }
+  .tn-need { grid-template-columns: minmax(0, 1fr); padding: 14px; }
+  .tn-need .tn-acts { justify-content: flex-start; }
+  .tn-hours input { font-size: 16px; min-height: 40px; }
+}
+
+/* Needs you's cards (issue 466): one a stopped thing, the title, the posting, what happened and what it cost, how often
+   a second run worked, what to do and its buttons, the way out first; a card that leaves is moved by the Web
+   Animations API (Cards.tsx), its box collapsing, so nothing here animates. Watch's buttons sit under what to do. */
+.tn-cards > .tn-card { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--sp-6);
+                       padding: 14px 18px; }
+.tn-card-hd { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-4) var(--sp-8); min-width: 0;
+              overflow-wrap: anywhere; }
+.tn-card-hd h3 { margin: 0; font-size: var(--t-md); font-weight: 650; }
+.tn-card p { margin: 0; overflow-wrap: anywhere; }
+.tn-happened, .tn-todo { font-size: var(--t-sm); }
+.tn-retried { font-size: var(--t-sm); }
+.tn-card .tn-acts { justify-content: flex-start; margin-top: var(--sp-4); }
+.tn-watch .tn-acts { justify-content: flex-start; }
+@media (max-width: 760px) {
+  .tn-cards > .tn-card { padding: 14px; }
+}
+.tn-changes { font-size: var(--t-sm); }
+
+/* Tonight's actions (issue 467): a card or row J and K reach shows where focus is; the row's menu sits after its
+   button; the Tailor question's version, a line in the dialog. A row that leaves or lands is moved by the Web
+   Animations API (Cards.leave, moves.arrive), so nothing here animates. */
+.tn-item:focus-visible, .tn-card:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tn-item:focus:not(:focus-visible), .tn-card:focus:not(:focus-visible) { outline: none; }
+.tn-version { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); font-weight: 600; }
+.tn-version select { max-width: 100%; }
+.tn-end { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-4); min-width: 0; }
+.tn-end > .tn-acts { flex: 0 1 auto; }
+@media (max-width: 760px) {
+  .tn-item .tn-end { grid-column: 1 / -1; justify-content: space-between; }
+  .tn-item .tn-end > .tn-acts { justify-content: flex-start; }
+}
+
+/* Issue 1091: a row's Job page under its title, wrapping inside its column; nothing drawn for a pasted posting. */
+.tn-links { display: flex; flex-wrap: wrap; gap: var(--sp-6); min-width: 0; margin-top: var(--sp-4); }
+.tn-links:empty { display: none; }
+/* Issue 1092: a page row's fit above its review. */
+.tn-fit { margin: 0; }
+/* Issue 1081: the sort and the filter over the lanes, and the words that match no row. */
+.tn-arrange { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8) var(--sp-12); font-size: var(--t-sm); min-width: 0; }
+.tn-arrange label { display: inline-flex; align-items: center; gap: var(--sp-8); color: var(--ink-2); font-weight: 600; min-width: 0; }
+.tn-arrange .input { width: auto; min-width: 0; }
+.tn-arrange input.input { flex: 1 1 220px; max-width: 320px; }
+.tn-nomatch { margin: 0; color: var(--ink-2); font-size: var(--t-sm); }
+@media (max-width: 760px) {
+  .tn-arrange label { flex: 1 1 100%; }
+  .tn-arrange .input, .tn-arrange input.input { flex: 1 1 auto; max-width: none; font-size: 16px; }
+}

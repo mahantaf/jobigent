@@ -1,0 +1,16 @@
+{
+  "on": true,
+  "start": "22:00",
+  "end": "07:00",
+  "budget": 10.0,
+  "saved": true,
+  "tonight": {
+    "start": "2026-11-24T06:00:00Z",
+    "end": "2026-11-24T15:00:00Z",
+    "waiting": 0,
+    "postings": 14,
+    "budget": 10.0,
+    "poller": 37,
+    "night_poller": true
+  }
+}

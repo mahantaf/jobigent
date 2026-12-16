@@ -1,0 +1,24 @@
+{
+  "fixes": [],
+  "gaps": [],
+  "refused": "no_usable_fix",
+  "refused_said": "no fix here can be acted on",
+  "words_refused": null,
+  "revising": null,
+  "rows": [],
+  "groups": [],
+  "ticked": [],
+  "remembered": false,
+  "projection": null,
+  "projection_said": null,
+  "waiting": null,
+  "gap_lines": [],
+  "change": "",
+  "change_refused": null,
+  "fixes_unasked": true,
+  "review_verdict": "send",
+  "asking_fixes": {
+    "job_id": 91,
+    "state": "running"
+  }
+}

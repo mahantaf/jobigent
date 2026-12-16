@@ -1,0 +1,204 @@
+{
+  "application_id": 302,
+  "job_id": 13,
+  "counts": {
+    "total": 3,
+    "added": 1,
+    "removed": 1,
+    "moved": 1,
+    "reworded": 0
+  },
+  "count_said": "3 changes to the page: 1 added, 1 removed, 1 moved.",
+  "scores": {
+    "current": {
+      "score": 81.2,
+      "verdict": "send",
+      "projected": false
+    },
+    "revised": {
+      "score": 84.0,
+      "verdict": null,
+      "projected": true,
+      "projection": null
+    }
+  },
+  "scores_said": "Current page 81.2, revised page 84.0 projected.",
+  "measured": null,
+  "notes": [
+    "Projected from the earlier page's review: code moved bullets, and no review has read this page yet. Review reads it."
+  ],
+  "changes": [
+    {
+      "mark": "moved",
+      "key": "F3",
+      "text": "Moved the test suite to run in parallel across 8 workers, so a pull request waits 6 minutes instead of 25.",
+      "section": "Experience",
+      "role": "Software Engineer, Fernway Systems",
+      "place": 1,
+      "from": {
+        "section": "Experience",
+        "role": "Software Engineer, Fernway Systems",
+        "place": 3
+      },
+      "to": {
+        "section": "Experience",
+        "role": "Software Engineer, Fernway Systems",
+        "place": 1
+      },
+      "said": "Moved from third to first under Software Engineer, Fernway Systems: 'Moved the test suite to...'."
+    },
+    {
+      "mark": "added",
+      "key": "F4",
+      "text": "Ran the weekly release for two years and kept every rollback under five minutes.",
+      "section": "Experience",
+      "role": "Software Engineer, Fernway Systems",
+      "place": 3,
+      "said": "Added under Software Engineer, Fernway Systems, third: 'Ran the weekly release for...'."
+    },
+    {
+      "mark": "removed",
+      "key": "F2",
+      "text": "Wrote the deploy tool four teams use to ship, with one command to roll back a release.",
+      "section": "Experience",
+      "role": "Software Engineer, Fernway Systems",
+      "place": 2,
+      "said": "Removed from Software Engineer, Fernway Systems, where it was second: 'Wrote the deploy tool four...'."
+    }
+  ],
+  "asked": [
+    {
+      "kind": "fix",
+      "action": "move",
+      "said": "Move 'Moved the test suite to...' to the top of its heading",
+      "serves": "Shows parallel CI work first, which the posting asks for.",
+      "status": "done",
+      "status_said": "Done",
+      "why": "Code made this change, with no model call."
+    },
+    {
+      "kind": "fix",
+      "action": "drop",
+      "said": "Drop 'Wrote the deploy tool four...'",
+      "serves": "Frees room for the release work the posting names.",
+      "status": "done",
+      "status_said": "Done",
+      "why": "Code made this change, with no model call."
+    },
+    {
+      "kind": "fix",
+      "action": "add",
+      "said": "Add 'Ran the weekly release for...'",
+      "serves": "Names release ownership, a must-have.",
+      "status": "done",
+      "status_said": "Done",
+      "why": "Code made this change, with no model call."
+    }
+  ],
+  "current": {
+    "sections": [
+      {
+        "section": "Experience",
+        "roles": [
+          {
+            "role": "Software Engineer, Fernway Systems",
+            "bullets": [
+              {
+                "key": "F1",
+                "text": "Built a build cache for a monorepo of 40 services that cut the median CI run from 22 to 9 minutes."
+              },
+              {
+                "key": "F2",
+                "text": "Wrote the deploy tool four teams use to ship, with one command to roll back a release."
+              },
+              {
+                "key": "F3",
+                "text": "Moved the test suite to run in parallel across 8 workers, so a pull request waits 6 minutes instead of 25."
+              }
+            ]
+          },
+          {
+            "role": "Backend Engineer, Tallow Labs",
+            "bullets": [
+              {
+                "key": "T1",
+                "text": "Designed an event pipeline in Python that handled 2 million records a day for the analytics team."
+              },
+              {
+                "key": "T2",
+                "text": null
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "section": "Projects",
+        "roles": [
+          {
+            "role": "Quillmark, an open source linter",
+            "bullets": [
+              {
+                "key": "Q1",
+                "text": "Wrote a linter for configuration files that 300 repositories run in their CI."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "revised": {
+    "sections": [
+      {
+        "section": "Experience",
+        "roles": [
+          {
+            "role": "Software Engineer, Fernway Systems",
+            "bullets": [
+              {
+                "key": "F3",
+                "text": "Moved the test suite to run in parallel across 8 workers, so a pull request waits 6 minutes instead of 25."
+              },
+              {
+                "key": "F1",
+                "text": "Built a build cache for a monorepo of 40 services that cut the median CI run from 22 to 9 minutes."
+              },
+              {
+                "key": "F4",
+                "text": "Ran the weekly release for two years and kept every rollback under five minutes."
+              }
+            ]
+          },
+          {
+            "role": "Backend Engineer, Tallow Labs",
+            "bullets": [
+              {
+                "key": "T1",
+                "text": "Designed an event pipeline in Python that handled 2 million records a day for the analytics team."
+              },
+              {
+                "key": "T2",
+                "text": null
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "section": "Projects",
+        "roles": [
+          {
+            "role": "Quillmark, an open source linter",
+            "bullets": [
+              {
+                "key": "Q1",
+                "text": "Wrote a linter for configuration files that 300 repositories run in their CI."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

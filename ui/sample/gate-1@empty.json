@@ -1,0 +1,24 @@
+{
+  "blocks": [],
+  "citizenship": [],
+  "outside_us": [],
+  "short_term": [],
+  "title": [],
+  "off_field": [],
+  "totals": {
+    "blocks": 0,
+    "citizenship": 0,
+    "outside_us": 0,
+    "short_term": 0,
+    "title": 0,
+    "off_field": 0
+  },
+  "next": {
+    "blocks": null,
+    "citizenship": null,
+    "outside_us": null,
+    "short_term": null,
+    "title": null,
+    "off_field": null
+  }
+}

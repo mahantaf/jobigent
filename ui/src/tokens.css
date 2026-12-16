@@ -1,0 +1,233 @@
+/* Implements docs/architecture.md §6 (Proof, the new interface: The tokens). The design system, from the plan's
+   tokens (docs/console/plan/prototype/css/tokens.css; DESIGN.md §6.2 to §6.4 and §7.2): every color in both themes,
+   the colors a button takes by what it does (issue 1075), the type scale, the spacing and the row height, the two
+   motion curves and `--m`, which multiplies every distance and is 0 under reduced motion. The system's theme holds
+   until he picks one; then `data-theme` on <html> decides. The two fonts are files beside this one (fonts/, with
+   their licenses), each variable and Latin only. */
+
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("./fonts/InstrumentSans-latin.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Newsreader";
+  src: url("./fonts/Newsreader-latin.woff2") format("woff2");
+  font-weight: 400 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* surfaces */
+  --ground: #E3E8EF;
+  --raised: #F6F8FA;
+  --sunken: #DCE2EA;
+  --page: #FFFFFF;
+  --page-ink: #1B1D22;
+  --page-rule: #9AA3AF;
+  /* ink */
+  --ink: #121925;
+  --ink-2: #414D5E;
+  --ink-3: #5A6678;
+  --line: #C5CDD9;
+  --line-soft: #CDD4DE;
+  --line-strong: #758193;
+  /* the blue pencil */
+  --accent: #2446D8;
+  --accent-strong: #1A36B4;
+  --accent-hover: #1A36B4;
+  --accent-ink: #FFFFFF;
+  --accent-soft: #D7DFFB;
+  /* meaning, apart from the accent */
+  --go: #0E6642;
+  --go-soft: #CDE8DA;
+  --wait: #834600;
+  --wait-soft: #F5E1BD;
+  --stop: #A82720;
+  --stop-soft: #F5D4D0;
+  --mark: #FFE566;
+  --mark-ink: #1B1D22;
+  /* what a button does (issue 1075): safe, an optional step that spends nothing; paid, a step that opens the Ask */
+  --safe: #0A5A61;
+  --safe-soft: #D3ECEE;
+  --safe-line: #3D8A91;
+  --paid: #6B4700;
+  --paid-soft: #FBE6A8;
+  --paid-line: #A07000;
+  --paid-fill: #E9AE2C;
+  --paid-fill-ink: #1B1D22;
+  /* chart series: identity only */
+  --s1: #2a78d6;
+  --s2: #eb6834;
+  --s3: #1baf7a;
+  /* a listed company's Priority tag, the one mark it has on every page (docs/console/README.md) */
+  --priority: #6d28d9;
+  --priority-weak: #f1ebfd;
+  --scrim: rgba(18, 25, 37, .42);
+  --shadow-pop: 0 1px 2px rgba(18, 25, 37, .10), 0 12px 32px -8px rgba(18, 25, 37, .28);
+  --shadow-page: 0 1px 1px rgba(18, 25, 37, .10), 0 10px 28px -12px rgba(18, 25, 37, .35);
+
+  /* type: Instrument Sans for the product, Newsreader for quoted prose; 12, 13, 15, 18, 24 and 34 px */
+  --sans: "Instrument Sans", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --serif: "Newsreader", "Iowan Old Style", Georgia, serif;
+  --t-xs: .75rem;
+  --t-sm: .8125rem;
+  --t-md: .9375rem;
+  --t-lg: 1.125rem;
+  --t-xl: 1.5rem;
+  --t-2xl: 2.125rem;
+
+  /* space: only these nine steps; rows in one list share a height */
+  --sp-4: 4px;
+  --sp-6: 6px;
+  --sp-8: 8px;
+  --sp-10: 10px;
+  --sp-12: 12px;
+  --sp-14: 14px;
+  --sp-16: 16px;
+  --sp-22: 22px;
+  --sp-34: 34px;
+  --row: 68px;
+
+  /* shape: paper is square, controls are soft, overlays softer */
+  --r-paper: 2px;
+  --r-ctl: 8px;
+  --r-panel: 14px;
+
+  /* motion: two curves only */
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --ease-in: cubic-bezier(.5, 0, .9, .4);
+  --d-press: 120ms;
+  --d-fade: 120ms;
+  --d-small: 200ms;
+  --d-collapse: 220ms;
+  --d-panel: 280ms;
+  --d-out: 90ms;
+  --d-in: 220ms;
+  --m: 1;
+
+  --rail: 236px;
+  color-scheme: light;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --m: 0;
+    --d-in: 120ms;
+    --d-small: 120ms;
+    --d-panel: 120ms;
+    --d-collapse: 1ms;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ground: #0F141C;
+    --raised: #171D28;
+    --sunken: #0A0E14;
+    --page: #F1EFE9;
+    --page-ink: #1B1D22;
+    --page-rule: #8C94A0;
+    --ink: #E7ECF3;
+    --ink-2: #B1BCCB;
+    --ink-3: #8D9AAD;
+    --line: #2D3848;
+    --line-soft: #232D3B;
+    --line-strong: #5C6A80;
+    --accent: #7F96FF;
+    --accent-hover: #96AAFF;
+    --accent-strong: #B4C2FF;
+    --accent-ink: #0B1020;
+    --accent-soft: #1F2B58;
+    --go: #62D4A2;
+    --go-soft: #123A2C;
+    --wait: #F0BA62;
+    --wait-soft: #3E2E0E;
+    --stop: #FF9087;
+    --stop-soft: #4A1C19;
+    --mark: #FFE566;
+    --mark-ink: #1B1D22;
+    --safe: #74D3D9;
+    --safe-soft: #10353A;
+    --safe-line: #3E9097;
+    --paid: #F4C657;
+    --paid-soft: #3B2D08;
+    --paid-line: #A9842C;
+    --paid-fill: #F2B630;
+    --paid-fill-ink: #1B1D22;
+    --s1: #3987e5;
+    --s2: #d95926;
+    --s3: #199e70;
+    --priority: #c4b5fd;
+    --priority-weak: #251d3d;
+    --scrim: rgba(0, 0, 0, .58);
+    --shadow-pop: 0 1px 2px rgba(0, 0, 0, .4), 0 14px 36px -8px rgba(0, 0, 0, .7);
+    --shadow-page: 0 1px 1px rgba(0, 0, 0, .5), 0 12px 30px -12px rgba(0, 0, 0, .8);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --ground: #0F141C;
+  --raised: #171D28;
+  --sunken: #0A0E14;
+  --page: #F1EFE9;
+  --page-ink: #1B1D22;
+  --page-rule: #8C94A0;
+  --ink: #E7ECF3;
+  --ink-2: #B1BCCB;
+  --ink-3: #8D9AAD;
+  --line: #2D3848;
+  --line-soft: #232D3B;
+  --line-strong: #5C6A80;
+  --accent: #7F96FF;
+  --accent-hover: #96AAFF;
+  --accent-strong: #B4C2FF;
+  --accent-ink: #0B1020;
+  --accent-soft: #1F2B58;
+  --go: #62D4A2;
+  --go-soft: #123A2C;
+  --wait: #F0BA62;
+  --wait-soft: #3E2E0E;
+  --stop: #FF9087;
+  --stop-soft: #4A1C19;
+  --mark: #FFE566;
+  --mark-ink: #1B1D22;
+  --safe: #74D3D9;
+  --safe-soft: #10353A;
+  --safe-line: #3E9097;
+  --paid: #F4C657;
+  --paid-soft: #3B2D08;
+  --paid-line: #A9842C;
+  --paid-fill: #F2B630;
+  --paid-fill-ink: #1B1D22;
+  --s1: #3987e5;
+  --s2: #d95926;
+  --s3: #199e70;
+  --priority: #c4b5fd;
+  --priority-weak: #251d3d;
+  --scrim: rgba(0, 0, 0, .58);
+  --shadow-pop: 0 1px 2px rgba(0, 0, 0, .4), 0 14px 36px -8px rgba(0, 0, 0, .7);
+  --shadow-page: 0 1px 1px rgba(0, 0, 0, .5), 0 12px 30px -12px rgba(0, 0, 0, .8);
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+/* the ground every page stands on */
+body {
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: var(--t-md);
+}
+
+a {
+  color: var(--accent);
+}

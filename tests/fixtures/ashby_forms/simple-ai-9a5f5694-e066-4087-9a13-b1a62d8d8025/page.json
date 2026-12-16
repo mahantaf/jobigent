@@ -1,0 +1,90 @@
+{
+ "iframes": [
+  {
+   "src": "https://www.recaptcha.net/recaptcha/enterprise/anchor?ar=1&k=6LezdY0tAAAAAEnollNLCAI0z1VDGwM7AzGrU4XZ&co=aHR0cHM6Ly9qb2JzLmFzaGJ5aHEuY29tOjQ0Mw..&hl=en&v=eiVW-J8HuKsDxSGNYMZ-9XFQ&size=invisible&anchor-ms=20000&execute-ms=30000&ovv=CADq00gF&cb=5zp1kclle1fo",
+   "title": "reCAPTCHA",
+   "id": ""
+  },
+  {
+   "src": "",
+   "title": "",
+   "id": ""
+  },
+  {
+   "src": "https://www.recaptcha.net/recaptcha/enterprise/bframe?hl=en&v=eiVW-J8HuKsDxSGNYMZ-9XFQ&k=6LezdY0tAAAAAEnollNLCAI0z1VDGwM7AzGrU4XZ&bft=0dAFcWeA5-ji0Mlb8FkpGV6wix5FCE2BJfj1sCy8zHtZ3BoZGUz-zR9OBUBgclN_UPJZ4_KGMqjhTB92tHtd1cts7idyy4J3m8XA",
+   "title": "recaptcha challenge expires in two minutes",
+   "id": ""
+  }
+ ],
+ "scripts": [
+  "https://www.gstatic.com/recaptcha/releases/eiVW-J8HuKsDxSGNYMZ-9XFQ/recaptcha__en.js",
+  "https://cdn.ashbyprd.com/frontend_non_user/a26b4828e498c1a44044e29f7a8a1fb50641cb66/assets/index-ZKnKHuS4.js",
+  "https://www.recaptcha.net/recaptcha/enterprise.js?render=6LezdY0tAAAAAEnollNLCAI0z1VDGwM7AzGrU4XZ&onload=onLoadReCaptcha"
+ ],
+ "buttons": [
+  {
+   "text": "Upload file",
+   "selector": "button._button_zyh3g_28._secondary_zyh3g_115._ctaButton_xd2v0_94",
+   "type": null,
+   "in_form": false
+  },
+  {
+   "text": "Upload File",
+   "selector": "button._button_zyh3g_28._secondary_zyh3g_115._button_10xk4_106.ashby-application-form-input-file-dropzone-upload",
+   "type": null,
+   "in_form": true
+  },
+  {
+   "text": "Submit Application",
+   "selector": "button._button_zyh3g_28._primary_zyh3g_97._greedy_zyh3g_221._submitButton_5yu8i_411.ashby-application-form-submit-button",
+   "type": null,
+   "in_form": false
+  }
+ ],
+ "submit": [],
+ "file_inputs": [
+  {
+   "id": "",
+   "name": "",
+   "accept": "application/pdf,.pdf,application/msword,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.docx,application/vnd.oasis.opendocument.text,.odt,application/rtf,.rtf,text/plain,.txt,text/markdown,.md",
+   "in_form": false
+  },
+  {
+   "id": "_systemfield_resume",
+   "name": "",
+   "accept": "application/pdf,.pdf,application/msword,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.docx,application/vnd.oasis.opendocument.text,.odt,application/rtf,.rtf,text/plain,.txt,text/markdown,.md,image/*,video/*,audio/*",
+   "in_form": true
+  }
+ ],
+ "requested_url": "https://jobs.ashbyhq.com/simple-ai/9a5f5694-e066-4087-9a13-b1a62d8d8025/application",
+ "final_url": "https://jobs.ashbyhq.com/simple-ai/9a5f5694-e066-4087-9a13-b1a62d8d8025/application",
+ "title": "Software Engineer @ Simple AI",
+ "form_selector": ".ashby-application-form-container",
+ "bot_checks": [
+  "https://www.gstatic.com/recaptcha/releases/eiVW-J8HuKsDxSGNYMZ-9XFQ/recaptcha__en.js",
+  "https://www.recaptcha.net/recaptcha/enterprise.js?render=6LezdY0tAAAAAEnollNLCAI0z1VDGwM7AzGrU4XZ&onload=onLoadReCaptcha",
+  "https://www.recaptcha.net/recaptcha/enterprise/anchor?ar=1&k=6LezdY0tAAAAAEnollNLCAI0z1VDGwM7AzGrU4XZ&co=aHR0cHM6Ly9qb2JzLmFzaGJ5aHEuY29tOjQ0Mw..&hl=en&v=eiVW-J8HuKsDxSGNYMZ-9XFQ&size=invisible&anchor-ms=20000&execute-ms=30000&ovv=CADq00gF&cb=5zp1kclle1fo",
+  "https://www.recaptcha.net/recaptcha/enterprise/bframe?hl=en&v=eiVW-J8HuKsDxSGNYMZ-9XFQ&k=6LezdY0tAAAAAEnollNLCAI0z1VDGwM7AzGrU4XZ&bft=0dAFcWeA5-ji0Mlb8FkpGV6wix5FCE2BJfj1sCy8zHtZ3BoZGUz-zR9OBUBgclN_UPJZ4_KGMqjhTB92tHtd1cts7idyy4J3m8XA"
+ ],
+ "autofill_buttons": [],
+ "requests": [
+  {
+   "url": "https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiOrganizationFromHostedJobsPageName",
+   "method": "POST",
+   "operation": "ApiOrganizationFromHostedJobsPageName",
+   "status": 200
+  },
+  {
+   "url": "https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiJobPosting",
+   "method": "POST",
+   "operation": "ApiJobPosting",
+   "status": 200
+  }
+ ],
+ "form_json_requests": [
+  {
+   "url": "https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiJobPosting",
+   "operation": "ApiJobPosting"
+  }
+ ]
+}

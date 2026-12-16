@@ -1,0 +1,30 @@
+/* Implements docs/architecture.md §6 (Proof, the new interface: The kit; docs/console/kit.md). The kit page's own
+   layout: one panel a component, its states in rows; kit two's list beside its drawer (issue 463); progress and
+   loading in a block of their own below, and the page as it loads (issue 464); the charts two a row, one on a phone,
+   and the box 358 px wide (issue 481). */
+
+.kit-page { display: grid; gap: var(--sp-22); max-width: 940px; }
+.kit-page > h1 { margin: 0; font-size: var(--t-xl); font-weight: 650; }
+.kit-sec { display: grid; gap: var(--sp-10); }
+.kit-sec > h2 { margin: 0; font-size: var(--t-md); font-weight: 650; }
+.kit-panel { display: grid; gap: var(--sp-14); padding: var(--sp-16); border: 1px solid var(--line-soft);
+             border-radius: var(--r-panel); background: var(--raised); min-width: 0; }
+.kit-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8) var(--sp-12); min-width: 0; }
+.kit-stack { display: grid; gap: var(--sp-14); }
+.kit-grid { display: grid; gap: var(--sp-14); max-width: 460px; justify-items: start; }
+.kit-grid > .field, .kit-grid > div { width: 100%; }
+.kit-narrow { max-width: 260px; min-width: 0; }
+.kit-note { margin: 0; color: var(--ink-2); font-size: var(--t-sm); }
+.kit-pane { margin: var(--sp-12) 0 0; }
+.kit-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-6); }
+.kit-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-12); min-width: 0; }
+.kit-h3 { margin: var(--sp-8) 0 0; font-size: var(--t-sm); font-weight: 650; color: var(--ink-2); }
+.kit-loading .page-load { display: grid; gap: var(--sp-22); max-width: 940px; }
+.kit-loading .page-head > h1 { font-size: var(--t-xl); font-weight: 650; }
+.kit-after { display: grid; gap: var(--sp-22); max-width: 940px; margin-top: var(--sp-22); }
+.kit-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-14); min-width: 0; }
+.kit-minis { align-content: start; gap: var(--sp-8); }
+.kit-358 { width: min(358px, 100%); padding: 0; border: 0; background: none; gap: var(--sp-22); }
+@media (max-width: 760px) {
+  .kit-charts { grid-template-columns: minmax(0, 1fr); }
+}

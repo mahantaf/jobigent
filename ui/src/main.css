@@ -1,0 +1,24 @@
+/* Implements docs/architecture.md §6. The one page's styles, in the system's own fonts and colors. */
+
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  line-height: 1.5;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  padding: 1.5rem;
+}
+
+.new-version {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 1.5rem;
+  background: Canvas;
+  border-bottom: 1px solid GrayText;
+}

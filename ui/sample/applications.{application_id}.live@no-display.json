@@ -1,0 +1,13 @@
+{
+  "state": "ended",
+  "state_said": null,
+  "frame": null,
+  "ends_at": null,
+  "reason": "no_display",
+  "reason_said": null,
+  "viewport": {
+    "width": 1280,
+    "height": 900
+  },
+  "ask": false
+}

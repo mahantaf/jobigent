@@ -1,0 +1,34 @@
+[
+ {
+  "number": 8,
+  "title": "Pin the ReAct reading in the summary years test",
+  "user": {
+   "login": "robin-vale"
+  },
+  "labels": [
+   {
+    "name": "build"
+   }
+  ],
+  "state": "open",
+  "created_at": "2026-11-12T03:14:40Z",
+  "html_url": "https://example.com/robin-vale/jobagent/issues/8",
+  "body": "**After launch.** From the re-review of #6 (bb5c4ae).\n\n`tests/test_skills_rows.py:359` checks `record.summary_years` on two sentences that say \"Two years\". Agentic workflows and React.js both hold 2 years, so the test passes even with `src/jobagent/verify/record.py:245` reverted to the old case-aside regex. The behaviour is right today, but the test doesn't pin it.\n\n**Fix:** assert on a sentence with a wrong figure, such as `summary_years([\"Three years of ReAct agents.\"], CLAIMS)`, and check that it names Agentic workflows and LLM agents, not React.js. Record the break (line 245 reverted) in t\n..."
+ },
+ {
+  "number": 7,
+  "title": "The runner: builds, reviews and updates started from GitHub",
+  "user": {
+   "login": "robin-vale"
+  },
+  "labels": [
+   {
+    "name": "build"
+   }
+  ],
+  "state": "open",
+  "created_at": "2026-11-12T02:12:41Z",
+  "html_url": "https://example.com/robin-vale/jobagent/issues/7",
+  "body": "**Next after the skills build (#2).** Today Robin starts every builder and reviewer by hand in tmux. This build makes the server do those kickoffs, so his part is merging pull requests and saying go on paid runs.\n\n## What the runner does\n\nA systemd user service on the server, `jobagent-runner`, that checks GitHub every minute through the REST API (GitHub can't reach the server, which is Tailscale-only):\n\n| Event | What the runner does |\n|---|---|\n| An open issue labeled `build` with no branch yet | Makes a feature worktree from `origin/dev` (`~/jobagent-work-<issue>`, branch `issue-<n>-<slug>`\n..."
+ }
+]

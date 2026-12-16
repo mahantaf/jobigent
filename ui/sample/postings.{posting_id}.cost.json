@@ -1,0 +1,44 @@
+{
+  "total": 0.034,
+  "calls": 2,
+  "steps": [
+    {
+      "step": "triage_posting",
+      "label": "Triage",
+      "jobs": 1,
+      "calls": 1,
+      "cost": 0.031,
+      "prompts": [
+        {
+          "prompt": "triage",
+          "label": "Read the posting",
+          "calls": 1,
+          "cost": 0.031,
+          "thinking_share": 0.3
+        }
+      ],
+      "quoted": {
+        "jobs": 1,
+        "low": 0.02,
+        "high": 0.04,
+        "cost": 0.031
+      }
+    },
+    {
+      "step": "check_evidence",
+      "label": "Evidence check",
+      "jobs": 1,
+      "calls": 1,
+      "cost": 0.003,
+      "prompts": [
+        {
+          "prompt": "evidence_check",
+          "label": "Check the evidence",
+          "calls": 1,
+          "cost": 0.003,
+          "thinking_share": null
+        }
+      ]
+    }
+  ]
+}

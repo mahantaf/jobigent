@@ -1,0 +1,19 @@
+/* Implements docs/architecture.md §6 (Proof, the new interface: Add; docs/console/add.md). The Add dialog's panes: a
+   column of fields, Company and Title side by side where there is room, "When the model reads it" with its line, and
+   the 409's list of matches. The dialog itself, its top anchor, its eased body and the phone's sheet, is the kit's. */
+
+.add-pane { display: flex; flex-direction: column; gap: var(--sp-14); padding-top: var(--sp-14); min-width: 0; }
+.add-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--sp-12); min-width: 0; }
+.add-when { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.add-label { font-size: var(--t-sm); font-weight: 600; color: var(--ink); }
+.add-when .hint { font-size: var(--t-sm); color: var(--ink-2); }
+.add-note { margin: 0; color: var(--ink-2); font-size: var(--t-sm); }
+.add-matches { display: flex; flex-direction: column; gap: var(--sp-8); align-items: flex-start; padding: 12px 14px;
+               border: 1px solid var(--line-soft); border-radius: var(--r-ctl); background: var(--raised); min-width: 0; }
+.add-matches ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-8);
+                  min-width: 0; max-width: 100%; }
+.add-matches li { display: flex; flex-wrap: wrap; gap: var(--sp-8); align-items: center; min-width: 0; }
+.add-matches .soft { color: var(--ink-2); font-size: var(--t-sm); }
+.linkish { all: unset; cursor: pointer; color: var(--accent-strong); text-decoration: underline;
+           text-underline-offset: 2px; font-weight: 600; overflow-wrap: anywhere; }
+.linkish:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }

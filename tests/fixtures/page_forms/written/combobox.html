@@ -1,0 +1,23 @@
+<!doctype html>
+<html><head><title>Apply</title></head>
+<body>
+<form id="application-form">
+  <label for="resume">Resume</label><input id="resume" type="file" name="resume">
+  <label for="email">Email</label><input id="email" type="email" name="email" required>
+  <label id="how-label">How did you hear about us?</label>
+  <div class="select"><input id="how" role="combobox" aria-labelledby="how-label" aria-controls="how-menu" aria-expanded="false" name="how">
+    <div id="how-menu" role="listbox" hidden></div></div>
+  <label for="why">Why do you want to work here? (300 words max)</label><textarea id="why" name="why" maxlength="2000"></textarea>
+  <label for="note">Anything else?</label><textarea id="note" name="note" maxlength="1000"></textarea>
+  <button type="submit">Submit application</button>
+</form>
+<script>
+  const box = document.getElementById('how'), menu = document.getElementById('how-menu');
+  box.addEventListener('click', () => {
+    menu.innerHTML = ['A friend', 'LinkedIn', 'A conference'].map(o => `<div role="option">${o}</div>`).join('');
+    menu.hidden = false; box.setAttribute('aria-expanded', 'true'); window.opened = (window.opened || 0) + 1;
+  });
+  box.addEventListener('blur', () => { menu.hidden = true; box.setAttribute('aria-expanded', 'false'); window.shut = (window.shut || 0) + 1; });
+  menu.addEventListener('click', e => { if (e.target.matches('[role=option]')) { box.value = e.target.textContent; window.picked = true; } });
+</script>
+</body></html>

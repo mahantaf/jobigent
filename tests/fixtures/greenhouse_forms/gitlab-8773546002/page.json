@@ -1,0 +1,201 @@
+{
+ "iframes": [
+  {
+   "src": "https://www.recaptcha.net/recaptcha/enterprise/anchor?ar=1&k=6LfmcbcpAAAAAChNTbhUShzUOAMj_wY9LQIvLFX0&co=aHR0cHM6Ly9qb2ItYm9hcmRzLmdyZWVuaG91c2UuaW86NDQz&hl=en&v=eiVW-J8HuKsDxSGNYMZ-9XFQ&size=invisible&anchor-ms=20000&execute-ms=30000&ovv=CADq00gF&cb=jzo51q62n9pl",
+   "title": "reCAPTCHA",
+   "id": ""
+  },
+  {
+   "src": "",
+   "title": "",
+   "id": ""
+  }
+ ],
+ "scripts": [
+  "https://www.gstatic.com/recaptcha/releases/eiVW-J8HuKsDxSGNYMZ-9XFQ/recaptcha__en.js",
+  "https://www.recaptcha.net/recaptcha/enterprise.js?render=6LfmcbcpAAAAAChNTbhUShzUOAMj_wY9LQIvLFX0"
+ ],
+ "buttons": [
+  {
+   "text": "Apply",
+   "selector": "button.btn.btn--pill",
+   "type": "button",
+   "in_form": false
+  },
+  {
+   "text": "Toggle flyout",
+   "selector": "button.icon-button.icon-button--sm",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Select country",
+   "selector": "button.iti__selected-country",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "",
+   "selector": "button.iti__search-clear.iti__hide",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Attach",
+   "selector": "button.btn.btn--pill",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Enter manually",
+   "selector": "button.btn.btn--pill",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Attach",
+   "selector": "button.btn.btn--pill",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Enter manually",
+   "selector": "button.btn.btn--pill",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Toggle flyout",
+   "selector": "button.icon-button.icon-button--sm",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Toggle flyout",
+   "selector": "button.icon-button.icon-button--sm",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Toggle flyout",
+   "selector": "button.icon-button.icon-button--sm",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Toggle flyout",
+   "selector": "button.icon-button.icon-button--sm",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Toggle flyout",
+   "selector": "button.icon-button.icon-button--sm",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Toggle flyout",
+   "selector": "button.icon-button.icon-button--sm",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Toggle flyout",
+   "selector": "button.icon-button.icon-button--sm",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Toggle flyout",
+   "selector": "button.icon-button.icon-button--sm",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Toggle flyout",
+   "selector": "button.icon-button.icon-button--sm",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Toggle flyout",
+   "selector": "button.icon-button.icon-button--sm",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Toggle flyout",
+   "selector": "button.icon-button.icon-button--sm",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Toggle flyout",
+   "selector": "button.icon-button.icon-button--sm",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Toggle flyout",
+   "selector": "button.icon-button.icon-button--sm",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Toggle flyout",
+   "selector": "button.icon-button.icon-button--sm",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Toggle flyout",
+   "selector": "button.icon-button.icon-button--sm",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Toggle flyout",
+   "selector": "button.icon-button.icon-button--sm",
+   "type": "button",
+   "in_form": true
+  },
+  {
+   "text": "Submit application",
+   "selector": "button.btn.btn--pill",
+   "type": "submit",
+   "in_form": true
+  }
+ ],
+ "submit": [
+  {
+   "text": "Submit application",
+   "selector": "button.btn.btn--pill"
+  }
+ ],
+ "file_inputs": [
+  {
+   "id": "resume",
+   "name": "",
+   "accept": ".pdf,.doc,.docx,.txt,.rtf",
+   "in_form": true
+  },
+  {
+   "id": "cover_letter",
+   "name": "",
+   "accept": ".pdf,.doc,.docx,.txt,.rtf",
+   "in_form": true
+  }
+ ],
+ "requested_url": "https://job-boards.greenhouse.io/gitlab/jobs/8773546002",
+ "final_url": "https://job-boards.greenhouse.io/gitlab/jobs/8773546002",
+ "title": "Job Application for Site Reliability Engineer, Infrastructure Platforms — UK (Intermediate to Senior Staff) at GitLab",
+ "form_selector": "form#application-form",
+ "bot_checks": [
+  "https://www.gstatic.com/recaptcha/releases/eiVW-J8HuKsDxSGNYMZ-9XFQ/recaptcha__en.js",
+  "https://www.recaptcha.net/recaptcha/enterprise.js?render=6LfmcbcpAAAAAChNTbhUShzUOAMj_wY9LQIvLFX0",
+  "https://www.recaptcha.net/recaptcha/enterprise/anchor?ar=1&k=6LfmcbcpAAAAAChNTbhUShzUOAMj_wY9LQIvLFX0&co=aHR0cHM6Ly9qb2ItYm9hcmRzLmdyZWVuaG91c2UuaW86NDQz&hl=en&v=eiVW-J8HuKsDxSGNYMZ-9XFQ&size=invisible&anchor-ms=20000&execute-ms=30000&ovv=CADq00gF&cb=jzo51q62n9pl"
+ ],
+ "autofill_buttons": [],
+ "left_greenhouse": false
+}

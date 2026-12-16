@@ -1,0 +1,45 @@
+{
+  "total": 0.61,
+  "calls": 7,
+  "steps": [
+    {
+      "step": "tailor_resume",
+      "label": "Tailor",
+      "jobs": 1,
+      "calls": 4,
+      "cost": 0.43,
+      "prompts": [
+        {
+          "prompt": "tailor",
+          "label": "Write the page",
+          "calls": 3,
+          "cost": 0.38,
+          "thinking_share": 0.4
+        },
+        {
+          "prompt": "page_read",
+          "label": "Read the page",
+          "calls": 1,
+          "cost": 0.05,
+          "thinking_share": null
+        }
+      ]
+    },
+    {
+      "step": "review_resume",
+      "label": "Review",
+      "jobs": 1,
+      "calls": 3,
+      "cost": 0.18,
+      "prompts": [
+        {
+          "prompt": "review_typed",
+          "label": "Review",
+          "calls": 3,
+          "cost": 0.18,
+          "thinking_share": 0.2
+        }
+      ]
+    }
+  ]
+}

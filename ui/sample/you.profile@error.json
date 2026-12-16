@@ -1,0 +1,8 @@
+{
+  "$refusal": {
+    "status": 503,
+    "body": {
+      "detail": "config/profile.yaml can't be read, so the profile can't be shown."
+    }
+  }
+}

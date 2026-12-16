@@ -1,0 +1,8 @@
+{
+  "$refusal": {
+    "status": 409,
+    "body": {
+      "detail": "Nightly is off. Turn it on, or choose Now."
+    }
+  }
+}

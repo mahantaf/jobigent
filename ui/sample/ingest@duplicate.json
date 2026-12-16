@@ -1,0 +1,45 @@
+{
+  "$refusal": {
+    "status": 409,
+    "body": {
+      "detail": {
+        "message": "A posting with this company and title is already in your postings.",
+        "postings": [
+          {
+            "id": 41,
+            "company": "Northwind Labs",
+            "title": "Software Engineer, Platform",
+            "state": "triaged",
+            "triage_verdict": "apply",
+            "url": "pasted:4f1c",
+            "added_by": "you",
+            "archived": false,
+            "pending": null
+          },
+          {
+            "id": 38,
+            "company": "Northwind Labs",
+            "title": "Software Engineer, Platform",
+            "state": "discovered",
+            "triage_verdict": null,
+            "url": "https://job-boards.greenhouse.io/northwind/jobs/7712",
+            "added_by": "poller",
+            "archived": false,
+            "pending": "queued"
+          },
+          {
+            "id": 12,
+            "company": "Northwind Labs",
+            "title": "Software Engineer, Platform",
+            "state": "triaged",
+            "triage_verdict": "consider",
+            "url": "https://job-boards.greenhouse.io/northwind/jobs/5530",
+            "added_by": "poller",
+            "archived": true,
+            "pending": null
+          }
+        ]
+      }
+    }
+  }
+}

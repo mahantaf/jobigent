@@ -1,0 +1,57 @@
+/* Implements docs/architecture.md §6 (Proof, the new interface: You; docs/console/you.md). The You page's layout: the
+   read-only note at the top, then its three parts one under the other, each item a row with its label, its value and
+   This is wrong at its end on a wide screen and under it on a phone; a note beside its item on the waiting colour; and
+   nothing wider than the window at any width, long values and links wrapping. */
+
+.you-page { display: grid; gap: var(--sp-22); min-width: 0; max-width: 1080px; }
+.you-page h1 { margin: 0; }
+.you-ro { margin: 0; padding: var(--sp-12) var(--sp-14); border: 1px solid var(--line-soft); border-radius: var(--r-panel);
+          background: var(--sunken); font-size: var(--t-sm); overflow-wrap: anywhere; }
+.you-part { display: grid; gap: var(--sp-12); min-width: 0; }
+.you-part-hd { display: grid; gap: var(--sp-4); }
+.you-part-hd h2 { margin: 0; font-size: var(--t-lg); font-weight: 650; }
+.you-part-hd p { margin: 0; font-size: var(--t-sm); }
+.you-said { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); font-size: var(--t-sm); }
+.you-empty { margin: 0; color: var(--ink-2); }
+
+.you-list { margin: 0; padding: 0; list-style: none; display: grid; min-width: 0; border: 1px solid var(--line-soft);
+            border-radius: var(--r-panel); background: var(--raised); }
+.you-item { display: grid; gap: var(--sp-6); padding: var(--sp-12) var(--sp-14); min-width: 0; overflow-wrap: anywhere; }
+.you-item + .you-item { border-top: 1px solid var(--line-soft); }
+.you-field { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 761px) {
+  .you-field { grid-template-columns: minmax(0, 14rem) minmax(0, 1fr) auto; align-items: start; column-gap: var(--sp-14); }
+}
+.you-label { font-weight: 600; font-size: var(--t-sm); }
+.you-unset { font-weight: 600; color: var(--wait); }
+.you-where { font-size: var(--t-sm); }
+
+.you-wrong { display: grid; gap: var(--sp-6); justify-items: start; min-width: 0; }
+@media (min-width: 761px) {
+  .you-field .you-wrong { justify-items: end; }
+}
+.you-notes { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--sp-4); min-width: 0; }
+.you-note { padding: var(--sp-6) var(--sp-10); border-radius: var(--r-ctl); background: var(--wait-soft); color: var(--ink);
+            font-size: var(--t-sm); overflow-wrap: anywhere; }
+.you-note-day { font-weight: 600; }
+
+.you-q { margin: 0; font-size: var(--t-md); font-weight: 650; }
+.you-a { margin: 0; white-space: pre-wrap; }
+.you-meta { margin: 0; font-size: var(--t-sm); }
+.you-wordings { margin: 0; padding-left: var(--sp-16); font-size: var(--t-sm); }
+
+.you-proj-sum { display: inline-flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-10); align-items: baseline; min-width: 0; }
+.you-proj-name { font-weight: 650; }
+.you-dl { margin: 0 0 var(--sp-10); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); font-size: var(--t-sm); }
+.you-dl dt { font-weight: 600; }
+.you-dl dd { margin: 0 0 var(--sp-6); overflow-wrap: anywhere; }
+@media (min-width: 761px) {
+  .you-dl { grid-template-columns: minmax(0, 16rem) minmax(0, 1fr); column-gap: var(--sp-14); }
+  .you-dl dd { margin: 0; }
+}
+.you-tags { display: inline-flex; flex-wrap: wrap; gap: var(--sp-4); }
+.you-facts-hd { margin: var(--sp-12) 0 var(--sp-6); font-size: var(--t-sm); font-weight: 650; }
+.you-facts { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--sp-10); }
+.you-fact { display: grid; gap: var(--sp-4); padding-left: var(--sp-10); border-left: 2px solid var(--line); min-width: 0; }
+.you-fact-text { margin: 0; overflow-wrap: anywhere; }
+.you-fact-id { font-variant-numeric: tabular-nums; color: var(--ink-2); font-size: var(--t-xs); }

@@ -1,16 +1,16 @@
 """
 The Eightfold career sites: a company's own search on its career site, read through the JSON API the search page
-itself calls, and each job's details call for its description. Implements the design document, §2.3 (Search boards
-and the Eightfold reader), with the search links of §2.2 and the link shapes of §5.
+itself calls, and each job's details call for its description. Implements docs/architecture.md §2.3 (Search boards
+and the Eightfold reader), with the search links of §2.2 and the link shapes of §5 (issue 373).
 
-A search link is the page the user filtered, `https://{host}/careers?{query}`, kept as given (company.searches, §1).
+A search link is the page Robin filtered, `https://{host}/careers?{query}`, kept as he gave it (company.searches, §1).
 Its filters become the API's query: every parameter but `pid` (the job the page had open), `start`, `num` and
 `domain`, each `filter_*` value split at its commas into one parameter per value, as the page sends them. Two APIs
 answer on these sites: PCSX (`/api/pcsx/search`, `/api/pcsx/position_details`) on most, and the older apply API
 (`/api/apply/v2/jobs`) on a site where PCSX answers 403. The site's `domain`, which both require, is the link's own
 `domain` parameter, else the one the site's page names. The JSON never leaves this module.
 
-One search platform of `ats.PLATFORMS`: its pace, its 429 handling and its nightly cap are the shared ones
+One search platform of `ats.PLATFORMS` (issue 390): its pace, its 429 handling and its nightly cap are the shared ones
 of ats/sites.py, each request waiting until GAP seconds after the last one to the same site left.
 """
 
@@ -119,7 +119,7 @@ def search_key(link: str) -> tuple:
 
 
 def filters(link: str) -> list[tuple[str, str]]:
-    """The search request's parameters from the link (§2.3): each as given but `pid`, `start`, `num` and `domain`, and
+    """The search request's parameters from his link (§2.3): each as given but `pid`, `start`, `num` and `domain`, and
     each `filter_*` value split at its commas, one parameter per value, as the search page sends them."""
     out = []
     for key, value in parse_qsl(_parts(link)[0].query, keep_blank_values=True):

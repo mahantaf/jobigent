@@ -1,0 +1,43 @@
+{
+  "days": 7,
+  "steps": [
+    {
+      "step": "triage_posting",
+      "label": "Triage",
+      "postings": 140,
+      "cost": 2.94,
+      "median": 0.021
+    },
+    {
+      "step": "tailor_resume",
+      "label": "Tailor",
+      "postings": 6,
+      "cost": 2.46,
+      "median": 0.41,
+      "quoted": {
+        "jobs": 5,
+        "low": 1.6,
+        "high": 2.6,
+        "cost": 2.05
+      }
+    },
+    {
+      "step": "review_resume",
+      "label": "Review",
+      "postings": 6,
+      "cost": 1.08,
+      "median": 0.18,
+      "quoted": {
+        "jobs": 6,
+        "low": 0.9,
+        "high": 1.38,
+        "cost": 1.08
+      }
+    }
+  ],
+  "application": {
+    "postings": 6,
+    "median": 0.63
+  },
+  "credit": null
+}

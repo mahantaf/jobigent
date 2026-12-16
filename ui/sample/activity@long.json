@@ -1,0 +1,1175 @@
+{
+  "worker": {
+    "state": "running",
+    "alive": true,
+    "claimable": 3,
+    "last_started_at": "2026-11-23T19:02:11Z",
+    "running": [
+      {
+        "id": 4812,
+        "kind": "tailor_resume",
+        "kind_said": "tailor",
+        "kind_title_said": "Tailor",
+        "posting": {
+          "id": 1207,
+          "title": "Software Engineer, Agents",
+          "company": "Northwind Labs"
+        },
+        "started_at": "2026-11-23T19:40:02Z",
+        "seconds": 74,
+        "cancel_requested_at": null,
+        "company": "Northwind Labs"
+      }
+    ],
+    "paused_until": null,
+    "lane": "main",
+    "log": "jobagent-worker-main.log"
+  },
+  "fetch_worker": {
+    "state": "idle",
+    "alive": true,
+    "claimable": 0,
+    "last_started_at": "2026-11-23T19:02:11Z",
+    "running": [],
+    "paused_until": null,
+    "lane": "fetch",
+    "log": "jobagent-worker-fetch.log"
+  },
+  "triage_workers": [
+    {
+      "state": "running",
+      "alive": true,
+      "claimable": 12,
+      "last_started_at": "2026-11-23T19:02:11Z",
+      "running": [
+        {
+          "id": 4815,
+          "kind": "triage_posting",
+          "kind_said": "triage",
+          "kind_title_said": "Triage",
+          "posting": {
+            "id": 1311,
+            "title": "Backend Engineer",
+            "company": "Halcyon Freight"
+          },
+          "started_at": "2026-11-23T19:41:00Z",
+          "seconds": 16,
+          "cancel_requested_at": null,
+          "company": "Halcyon Freight",
+          "by_hand_priority": 2
+        }
+      ],
+      "paused_until": null,
+      "lane": "triage",
+      "log": "jobagent-worker-triage.log",
+      "slot": "triage-1"
+    },
+    {
+      "state": "idle",
+      "alive": true,
+      "claimable": 12,
+      "last_started_at": "2026-11-23T19:02:11Z",
+      "running": [],
+      "paused_until": null,
+      "lane": "triage",
+      "log": "jobagent-worker-triage.log",
+      "slot": "triage-2"
+    }
+  ],
+  "backlog": {
+    "waiting": 212,
+    "scheduled": 40,
+    "deferred": 0,
+    "parked": 2,
+    "held": 0,
+    "unscheduled": 170,
+    "run_now": 12,
+    "next_budget": 40,
+    "resets_at": "2026-11-24T00:00:00Z"
+  },
+  "budget": {
+    "since": "2026-11-23T00:00:00Z",
+    "resets_at": "2026-11-24T00:00:00Z",
+    "spent": 3.27,
+    "ceiling": 10.0,
+    "overdraft": 0.0,
+    "calls": 118,
+    "per_posting": 0.021,
+    "fit": 61
+  },
+  "recent": [
+    {
+      "id": 4700,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1000,
+        "title": "Software Engineer 0",
+        "company": "Northwind Labs"
+      },
+      "started_at": "2026-11-23T19:30:00Z",
+      "finished_at": "2026-11-23T19:30:40Z",
+      "seconds": 10,
+      "company": "Northwind Labs",
+      "verdict": "apply"
+    },
+    {
+      "id": 4701,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1001,
+        "title": "Software Engineer 1",
+        "company": "Halcyon Freight"
+      },
+      "started_at": "2026-11-23T19:31:00Z",
+      "finished_at": "2026-11-23T19:31:40Z",
+      "seconds": 11,
+      "company": "Halcyon Freight",
+      "verdict": "consider"
+    },
+    {
+      "id": 4702,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1002,
+        "title": "Software Engineer 2",
+        "company": "Quillon"
+      },
+      "started_at": "2026-11-23T19:32:00Z",
+      "finished_at": "2026-11-23T19:32:40Z",
+      "seconds": 12,
+      "company": "Quillon",
+      "verdict": "skip"
+    },
+    {
+      "id": 4703,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1003,
+        "title": "Software Engineer 3",
+        "company": "Larkspur Health"
+      },
+      "started_at": "2026-11-23T19:33:00Z",
+      "finished_at": "2026-11-23T19:33:40Z",
+      "seconds": 13,
+      "company": "Larkspur Health",
+      "verdict": "apply"
+    },
+    {
+      "id": 4704,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1004,
+        "title": "Software Engineer 4",
+        "company": "Brightwater"
+      },
+      "started_at": "2026-11-23T19:34:00Z",
+      "finished_at": "2026-11-23T19:34:40Z",
+      "seconds": 14,
+      "company": "Brightwater",
+      "verdict": "consider"
+    },
+    {
+      "id": 4705,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1005,
+        "title": "Software Engineer 5",
+        "company": "Tessellate"
+      },
+      "started_at": "2026-11-23T19:35:00Z",
+      "finished_at": "2026-11-23T19:35:40Z",
+      "seconds": 15,
+      "company": "Tessellate",
+      "verdict": "skip"
+    },
+    {
+      "id": 4706,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1006,
+        "title": "Software Engineer 6",
+        "company": "Ombra Systems"
+      },
+      "started_at": "2026-11-23T19:36:00Z",
+      "finished_at": "2026-11-23T19:36:40Z",
+      "seconds": 16,
+      "company": "Ombra Systems",
+      "verdict": "apply"
+    },
+    {
+      "id": 4707,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1007,
+        "title": "Software Engineer 7",
+        "company": "Fenwick Data"
+      },
+      "started_at": "2026-11-23T19:37:00Z",
+      "finished_at": "2026-11-23T19:37:40Z",
+      "seconds": 17,
+      "company": "Fenwick Data",
+      "verdict": "consider"
+    },
+    {
+      "id": 4708,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1008,
+        "title": "Software Engineer 8",
+        "company": "Northwind Labs"
+      },
+      "started_at": "2026-11-23T19:38:00Z",
+      "finished_at": "2026-11-23T19:38:40Z",
+      "seconds": 18,
+      "company": "Northwind Labs",
+      "verdict": "skip"
+    },
+    {
+      "id": 4709,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1009,
+        "title": "Software Engineer 9",
+        "company": "Halcyon Freight"
+      },
+      "started_at": "2026-11-23T19:39:00Z",
+      "finished_at": "2026-11-23T19:39:40Z",
+      "seconds": 19,
+      "company": "Halcyon Freight",
+      "verdict": "apply"
+    },
+    {
+      "id": 4710,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1010,
+        "title": "Software Engineer 10",
+        "company": "Quillon"
+      },
+      "started_at": "2026-11-23T19:30:00Z",
+      "finished_at": "2026-11-23T19:30:40Z",
+      "seconds": 20,
+      "company": "Quillon",
+      "verdict": "consider"
+    },
+    {
+      "id": 4711,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1011,
+        "title": "Software Engineer 11",
+        "company": "Larkspur Health"
+      },
+      "started_at": "2026-11-23T19:31:00Z",
+      "finished_at": "2026-11-23T19:31:40Z",
+      "seconds": 21,
+      "company": "Larkspur Health",
+      "verdict": "skip"
+    },
+    {
+      "id": 4712,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1012,
+        "title": "Software Engineer 12",
+        "company": "Brightwater"
+      },
+      "started_at": "2026-11-23T19:32:00Z",
+      "finished_at": "2026-11-23T19:32:40Z",
+      "seconds": 22,
+      "company": "Brightwater",
+      "verdict": "apply"
+    },
+    {
+      "id": 4713,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1013,
+        "title": "Software Engineer 13",
+        "company": "Tessellate"
+      },
+      "started_at": "2026-11-23T19:33:00Z",
+      "finished_at": "2026-11-23T19:33:40Z",
+      "seconds": 23,
+      "company": "Tessellate",
+      "verdict": "consider"
+    },
+    {
+      "id": 4714,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1014,
+        "title": "Software Engineer 14",
+        "company": "Ombra Systems"
+      },
+      "started_at": "2026-11-23T19:34:00Z",
+      "finished_at": "2026-11-23T19:34:40Z",
+      "seconds": 24,
+      "company": "Ombra Systems",
+      "verdict": "skip"
+    },
+    {
+      "id": 4715,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1015,
+        "title": "Software Engineer 15",
+        "company": "Fenwick Data"
+      },
+      "started_at": "2026-11-23T19:35:00Z",
+      "finished_at": "2026-11-23T19:35:40Z",
+      "seconds": 25,
+      "company": "Fenwick Data",
+      "verdict": "apply"
+    },
+    {
+      "id": 4716,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1016,
+        "title": "Software Engineer 16",
+        "company": "Northwind Labs"
+      },
+      "started_at": "2026-11-23T19:36:00Z",
+      "finished_at": "2026-11-23T19:36:40Z",
+      "seconds": 26,
+      "company": "Northwind Labs",
+      "verdict": "consider"
+    },
+    {
+      "id": 4717,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1017,
+        "title": "Software Engineer 17",
+        "company": "Halcyon Freight"
+      },
+      "started_at": "2026-11-23T19:37:00Z",
+      "finished_at": "2026-11-23T19:37:40Z",
+      "seconds": 27,
+      "company": "Halcyon Freight",
+      "verdict": "skip"
+    },
+    {
+      "id": 4718,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1018,
+        "title": "Software Engineer 18",
+        "company": "Quillon"
+      },
+      "started_at": "2026-11-23T19:38:00Z",
+      "finished_at": "2026-11-23T19:38:40Z",
+      "seconds": 28,
+      "company": "Quillon",
+      "verdict": "apply"
+    },
+    {
+      "id": 4719,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1019,
+        "title": "Software Engineer 19",
+        "company": "Larkspur Health"
+      },
+      "started_at": "2026-11-23T19:39:00Z",
+      "finished_at": "2026-11-23T19:39:40Z",
+      "seconds": 29,
+      "company": "Larkspur Health",
+      "verdict": "consider"
+    },
+    {
+      "id": 4720,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1020,
+        "title": "Software Engineer 20",
+        "company": "Brightwater"
+      },
+      "started_at": "2026-11-23T19:30:00Z",
+      "finished_at": "2026-11-23T19:30:40Z",
+      "seconds": 10,
+      "company": "Brightwater",
+      "verdict": "skip"
+    },
+    {
+      "id": 4721,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1021,
+        "title": "Software Engineer 21",
+        "company": "Tessellate"
+      },
+      "started_at": "2026-11-23T19:31:00Z",
+      "finished_at": "2026-11-23T19:31:40Z",
+      "seconds": 11,
+      "company": "Tessellate",
+      "verdict": "apply"
+    },
+    {
+      "id": 4722,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1022,
+        "title": "Software Engineer 22",
+        "company": "Ombra Systems"
+      },
+      "started_at": "2026-11-23T19:32:00Z",
+      "finished_at": "2026-11-23T19:32:40Z",
+      "seconds": 12,
+      "company": "Ombra Systems",
+      "verdict": "consider"
+    },
+    {
+      "id": 4723,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1023,
+        "title": "Software Engineer 23",
+        "company": "Fenwick Data"
+      },
+      "started_at": "2026-11-23T19:33:00Z",
+      "finished_at": "2026-11-23T19:33:40Z",
+      "seconds": 13,
+      "company": "Fenwick Data",
+      "verdict": "skip"
+    },
+    {
+      "id": 4724,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1024,
+        "title": "Software Engineer 24",
+        "company": "Northwind Labs"
+      },
+      "started_at": "2026-11-23T19:34:00Z",
+      "finished_at": "2026-11-23T19:34:40Z",
+      "seconds": 14,
+      "company": "Northwind Labs",
+      "verdict": "apply"
+    },
+    {
+      "id": 4725,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1025,
+        "title": "Software Engineer 25",
+        "company": "Halcyon Freight"
+      },
+      "started_at": "2026-11-23T19:35:00Z",
+      "finished_at": "2026-11-23T19:35:40Z",
+      "seconds": 15,
+      "company": "Halcyon Freight",
+      "verdict": "consider"
+    },
+    {
+      "id": 4726,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1026,
+        "title": "Software Engineer 26",
+        "company": "Quillon"
+      },
+      "started_at": "2026-11-23T19:36:00Z",
+      "finished_at": "2026-11-23T19:36:40Z",
+      "seconds": 16,
+      "company": "Quillon",
+      "verdict": "skip"
+    },
+    {
+      "id": 4727,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1027,
+        "title": "Software Engineer 27",
+        "company": "Larkspur Health"
+      },
+      "started_at": "2026-11-23T19:37:00Z",
+      "finished_at": "2026-11-23T19:37:40Z",
+      "seconds": 17,
+      "company": "Larkspur Health",
+      "verdict": "apply"
+    },
+    {
+      "id": 4728,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1028,
+        "title": "Software Engineer 28",
+        "company": "Brightwater"
+      },
+      "started_at": "2026-11-23T19:38:00Z",
+      "finished_at": "2026-11-23T19:38:40Z",
+      "seconds": 18,
+      "company": "Brightwater",
+      "verdict": "consider"
+    },
+    {
+      "id": 4729,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1029,
+        "title": "Software Engineer 29",
+        "company": "Tessellate"
+      },
+      "started_at": "2026-11-23T19:39:00Z",
+      "finished_at": "2026-11-23T19:39:40Z",
+      "seconds": 19,
+      "company": "Tessellate",
+      "verdict": "skip"
+    },
+    {
+      "id": 4730,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1030,
+        "title": "Software Engineer 30",
+        "company": "Ombra Systems"
+      },
+      "started_at": "2026-11-23T19:30:00Z",
+      "finished_at": "2026-11-23T19:30:40Z",
+      "seconds": 20,
+      "company": "Ombra Systems",
+      "verdict": "apply"
+    },
+    {
+      "id": 4731,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1031,
+        "title": "Software Engineer 31",
+        "company": "Fenwick Data"
+      },
+      "started_at": "2026-11-23T19:31:00Z",
+      "finished_at": "2026-11-23T19:31:40Z",
+      "seconds": 21,
+      "company": "Fenwick Data",
+      "verdict": "consider"
+    },
+    {
+      "id": 4732,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1032,
+        "title": "Software Engineer 32",
+        "company": "Northwind Labs"
+      },
+      "started_at": "2026-11-23T19:32:00Z",
+      "finished_at": "2026-11-23T19:32:40Z",
+      "seconds": 22,
+      "company": "Northwind Labs",
+      "verdict": "skip"
+    },
+    {
+      "id": 4733,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1033,
+        "title": "Software Engineer 33",
+        "company": "Halcyon Freight"
+      },
+      "started_at": "2026-11-23T19:33:00Z",
+      "finished_at": "2026-11-23T19:33:40Z",
+      "seconds": 23,
+      "company": "Halcyon Freight",
+      "verdict": "apply"
+    },
+    {
+      "id": 4734,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1034,
+        "title": "Software Engineer 34",
+        "company": "Quillon"
+      },
+      "started_at": "2026-11-23T19:34:00Z",
+      "finished_at": "2026-11-23T19:34:40Z",
+      "seconds": 24,
+      "company": "Quillon",
+      "verdict": "consider"
+    },
+    {
+      "id": 4735,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1035,
+        "title": "Software Engineer 35",
+        "company": "Larkspur Health"
+      },
+      "started_at": "2026-11-23T19:35:00Z",
+      "finished_at": "2026-11-23T19:35:40Z",
+      "seconds": 25,
+      "company": "Larkspur Health",
+      "verdict": "skip"
+    },
+    {
+      "id": 4736,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1036,
+        "title": "Software Engineer 36",
+        "company": "Brightwater"
+      },
+      "started_at": "2026-11-23T19:36:00Z",
+      "finished_at": "2026-11-23T19:36:40Z",
+      "seconds": 26,
+      "company": "Brightwater",
+      "verdict": "apply"
+    },
+    {
+      "id": 4737,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1037,
+        "title": "Software Engineer 37",
+        "company": "Tessellate"
+      },
+      "started_at": "2026-11-23T19:37:00Z",
+      "finished_at": "2026-11-23T19:37:40Z",
+      "seconds": 27,
+      "company": "Tessellate",
+      "verdict": "consider"
+    },
+    {
+      "id": 4738,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1038,
+        "title": "Software Engineer 38",
+        "company": "Ombra Systems"
+      },
+      "started_at": "2026-11-23T19:38:00Z",
+      "finished_at": "2026-11-23T19:38:40Z",
+      "seconds": 28,
+      "company": "Ombra Systems",
+      "verdict": "skip"
+    },
+    {
+      "id": 4739,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1039,
+        "title": "Software Engineer 39",
+        "company": "Fenwick Data"
+      },
+      "started_at": "2026-11-23T19:39:00Z",
+      "finished_at": "2026-11-23T19:39:40Z",
+      "seconds": 29,
+      "company": "Fenwick Data",
+      "verdict": "apply"
+    },
+    {
+      "id": 4740,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1040,
+        "title": "Software Engineer 40",
+        "company": "Northwind Labs"
+      },
+      "started_at": "2026-11-23T19:30:00Z",
+      "finished_at": "2026-11-23T19:30:40Z",
+      "seconds": 10,
+      "company": "Northwind Labs",
+      "verdict": "consider"
+    },
+    {
+      "id": 4741,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1041,
+        "title": "Software Engineer 41",
+        "company": "Halcyon Freight"
+      },
+      "started_at": "2026-11-23T19:31:00Z",
+      "finished_at": "2026-11-23T19:31:40Z",
+      "seconds": 11,
+      "company": "Halcyon Freight",
+      "verdict": "skip"
+    },
+    {
+      "id": 4742,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1042,
+        "title": "Software Engineer 42",
+        "company": "Quillon"
+      },
+      "started_at": "2026-11-23T19:32:00Z",
+      "finished_at": "2026-11-23T19:32:40Z",
+      "seconds": 12,
+      "company": "Quillon",
+      "verdict": "apply"
+    },
+    {
+      "id": 4743,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1043,
+        "title": "Software Engineer 43",
+        "company": "Larkspur Health"
+      },
+      "started_at": "2026-11-23T19:33:00Z",
+      "finished_at": "2026-11-23T19:33:40Z",
+      "seconds": 13,
+      "company": "Larkspur Health",
+      "verdict": "consider"
+    },
+    {
+      "id": 4744,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1044,
+        "title": "Software Engineer 44",
+        "company": "Brightwater"
+      },
+      "started_at": "2026-11-23T19:34:00Z",
+      "finished_at": "2026-11-23T19:34:40Z",
+      "seconds": 14,
+      "company": "Brightwater",
+      "verdict": "skip"
+    },
+    {
+      "id": 4745,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1045,
+        "title": "Software Engineer 45",
+        "company": "Tessellate"
+      },
+      "started_at": "2026-11-23T19:35:00Z",
+      "finished_at": "2026-11-23T19:35:40Z",
+      "seconds": 15,
+      "company": "Tessellate",
+      "verdict": "apply"
+    },
+    {
+      "id": 4746,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1046,
+        "title": "Software Engineer 46",
+        "company": "Ombra Systems"
+      },
+      "started_at": "2026-11-23T19:36:00Z",
+      "finished_at": "2026-11-23T19:36:40Z",
+      "seconds": 16,
+      "company": "Ombra Systems",
+      "verdict": "consider"
+    },
+    {
+      "id": 4747,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1047,
+        "title": "Software Engineer 47",
+        "company": "Fenwick Data"
+      },
+      "started_at": "2026-11-23T19:37:00Z",
+      "finished_at": "2026-11-23T19:37:40Z",
+      "seconds": 17,
+      "company": "Fenwick Data",
+      "verdict": "skip"
+    },
+    {
+      "id": 4748,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1048,
+        "title": "Software Engineer 48",
+        "company": "Northwind Labs"
+      },
+      "started_at": "2026-11-23T19:38:00Z",
+      "finished_at": "2026-11-23T19:38:40Z",
+      "seconds": 18,
+      "company": "Northwind Labs",
+      "verdict": "apply"
+    },
+    {
+      "id": 4749,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1049,
+        "title": "Software Engineer 49",
+        "company": "Halcyon Freight"
+      },
+      "started_at": "2026-11-23T19:39:00Z",
+      "finished_at": "2026-11-23T19:39:40Z",
+      "seconds": 19,
+      "company": "Halcyon Freight",
+      "verdict": "consider"
+    },
+    {
+      "id": 4750,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1050,
+        "title": "Software Engineer 50",
+        "company": "Quillon"
+      },
+      "started_at": "2026-11-23T19:30:00Z",
+      "finished_at": "2026-11-23T19:30:40Z",
+      "seconds": 20,
+      "company": "Quillon",
+      "verdict": "skip"
+    },
+    {
+      "id": 4751,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1051,
+        "title": "Software Engineer 51",
+        "company": "Larkspur Health"
+      },
+      "started_at": "2026-11-23T19:31:00Z",
+      "finished_at": "2026-11-23T19:31:40Z",
+      "seconds": 21,
+      "company": "Larkspur Health",
+      "verdict": "apply"
+    },
+    {
+      "id": 4752,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1052,
+        "title": "Software Engineer 52",
+        "company": "Brightwater"
+      },
+      "started_at": "2026-11-23T19:32:00Z",
+      "finished_at": "2026-11-23T19:32:40Z",
+      "seconds": 22,
+      "company": "Brightwater",
+      "verdict": "consider"
+    },
+    {
+      "id": 4753,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1053,
+        "title": "Software Engineer 53",
+        "company": "Tessellate"
+      },
+      "started_at": "2026-11-23T19:33:00Z",
+      "finished_at": "2026-11-23T19:33:40Z",
+      "seconds": 23,
+      "company": "Tessellate",
+      "verdict": "skip"
+    },
+    {
+      "id": 4754,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1054,
+        "title": "Software Engineer 54",
+        "company": "Ombra Systems"
+      },
+      "started_at": "2026-11-23T19:34:00Z",
+      "finished_at": "2026-11-23T19:34:40Z",
+      "seconds": 24,
+      "company": "Ombra Systems",
+      "verdict": "apply"
+    },
+    {
+      "id": 4755,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1055,
+        "title": "Software Engineer 55",
+        "company": "Fenwick Data"
+      },
+      "started_at": "2026-11-23T19:35:00Z",
+      "finished_at": "2026-11-23T19:35:40Z",
+      "seconds": 25,
+      "company": "Fenwick Data",
+      "verdict": "consider"
+    },
+    {
+      "id": 4756,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1056,
+        "title": "Software Engineer 56",
+        "company": "Northwind Labs"
+      },
+      "started_at": "2026-11-23T19:36:00Z",
+      "finished_at": "2026-11-23T19:36:40Z",
+      "seconds": 26,
+      "company": "Northwind Labs",
+      "verdict": "skip"
+    },
+    {
+      "id": 4757,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1057,
+        "title": "Software Engineer 57",
+        "company": "Halcyon Freight"
+      },
+      "started_at": "2026-11-23T19:37:00Z",
+      "finished_at": "2026-11-23T19:37:40Z",
+      "seconds": 27,
+      "company": "Halcyon Freight",
+      "verdict": "apply"
+    },
+    {
+      "id": 4758,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1058,
+        "title": "Software Engineer 58",
+        "company": "Quillon"
+      },
+      "started_at": "2026-11-23T19:38:00Z",
+      "finished_at": "2026-11-23T19:38:40Z",
+      "seconds": 28,
+      "company": "Quillon",
+      "verdict": "consider"
+    },
+    {
+      "id": 4759,
+      "kind": "triage_posting",
+      "kind_said": "triage",
+      "kind_title_said": "Triage",
+      "state": "done",
+      "posting": {
+        "id": 1059,
+        "title": "Software Engineer 59",
+        "company": "Larkspur Health"
+      },
+      "started_at": "2026-11-23T19:39:00Z",
+      "finished_at": "2026-11-23T19:39:40Z",
+      "seconds": 29,
+      "company": "Larkspur Health",
+      "verdict": "skip"
+    }
+  ],
+  "parked_jobs": 1,
+  "poller": {
+    "paused": false
+  },
+  "night": {
+    "on": true,
+    "window": {
+      "start": "22:00",
+      "end": "07:00"
+    },
+    "night_poller": true,
+    "start": null,
+    "ends": null,
+    "next_start": "2026-11-24T06:00:00Z",
+    "budget": 6.0,
+    "spent": 0.0,
+    "triaged": {
+      "apply": 0,
+      "consider": 0,
+      "skip": 0,
+      "blocked": 0
+    },
+    "tailored": 0,
+    "reviewed": 0,
+    "drafted": 0,
+    "parked": [],
+    "failed": 0,
+    "waiting": 0,
+    "last_finished": "2026-11-23T14:58:40Z",
+    "budget_reached_at": null,
+    "unreached": {
+      "triage": 0,
+      "tailor": 0,
+      "review": 0
+    },
+    "batches": {
+      "rounds": 0,
+      "median_minutes": null,
+      "half_price": null,
+      "unused": 0,
+      "unused_cost": 0.0
+    },
+    "queued": false,
+    "poller": 0
+  },
+  "night_untaken": [],
+  "night_companies": [],
+  "batch": {
+    "waiting": 0,
+    "in_flight": 0,
+    "sent_at": null
+  },
+  "submit_window": null
+}

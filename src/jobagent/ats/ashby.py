@@ -1,6 +1,6 @@
 """
 Ashby adapter: the board response to the canonical shape
-{title, location, url, jd, remote}. Implements the design document, §2.3, and the application form read as data
+{title, location, url, jd, remote}. Implements docs/architecture.md §2.3, and the application form read as data
 (§2.7, The form reader): the call Ashby's own page makes, its JSON never leaving this module.
 """
 

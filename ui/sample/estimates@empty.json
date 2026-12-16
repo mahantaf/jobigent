@@ -1,0 +1,92 @@
+{
+  "triage_posting": {
+    "jobs": 0,
+    "cost": null,
+    "seconds": null,
+    "low": null,
+    "high": null,
+    "n": 0,
+    "noun_said": "triage",
+    "nouns_said": "triages"
+  },
+  "check_evidence": {
+    "jobs": 0,
+    "cost": null,
+    "seconds": null,
+    "low": null,
+    "high": null,
+    "n": 0,
+    "noun_said": "evidence check",
+    "nouns_said": "evidence checks"
+  },
+  "tailor_resume": {
+    "jobs": 0,
+    "cost": null,
+    "seconds": null,
+    "low": null,
+    "high": null,
+    "n": 0,
+    "noun_said": "tailor",
+    "nouns_said": "tailors"
+  },
+  "review_resume": {
+    "jobs": 0,
+    "cost": null,
+    "seconds": null,
+    "low": null,
+    "high": null,
+    "n": 0,
+    "noun_said": "review",
+    "nouns_said": "reviews"
+  },
+  "revise_resume": {
+    "jobs": 0,
+    "cost": null,
+    "seconds": null,
+    "low": null,
+    "high": null,
+    "n": 0,
+    "noun_said": "revision",
+    "nouns_said": "revisions"
+  },
+  "tailor_answer": {
+    "jobs": 0,
+    "cost": null,
+    "seconds": null,
+    "low": null,
+    "high": null,
+    "n": 0,
+    "noun_said": "answer",
+    "nouns_said": "answers"
+  },
+  "tailor_cover_letter": {
+    "jobs": 0,
+    "cost": null,
+    "seconds": null,
+    "low": null,
+    "high": null,
+    "n": 0,
+    "noun_said": "cover letter",
+    "nouns_said": "cover letters"
+  },
+  "fill_application": {
+    "jobs": 0,
+    "cost": null,
+    "seconds": null,
+    "low": null,
+    "high": null,
+    "n": 0,
+    "noun_said": "form fill",
+    "nouns_said": "form fills"
+  },
+  "review_fixes": {
+    "jobs": 0,
+    "cost": null,
+    "seconds": null,
+    "low": null,
+    "high": null,
+    "n": 0,
+    "noun_said": "fixes call",
+    "nouns_said": "fixes calls"
+  }
+}

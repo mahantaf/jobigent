@@ -1,0 +1,57 @@
+/* Implements docs/architecture.md §6 (Proof, the new interface: Postings, The posting drawer; docs/console/postings.md
+   and tonight.md). The posting drawer's own styles, moved from postings.css so the drawer looks the same over Tonight
+   (#/tonight/posting/:id, issue 892) as over Postings, Open full page and Go to job posting beside its heading, the page's buttons and its review's comments (issue 998); the requirement table's
+   cards on a phone (issue 931); Archive in the foot a rounded red button (issue 1091); Your CV's two links and
+   Form questions' list (issue 1092). */
+
+.ps-version { display: grid; gap: var(--sp-6); font-size: var(--t-sm); font-weight: 600; margin-top: var(--sp-10); }
+.pd-body { display: grid; gap: var(--sp-12); min-width: 0; }
+.pd-block { display: grid; gap: var(--sp-6); min-width: 0; }
+.pd-h { margin: 0; font-size: var(--t-sm); font-weight: 650; }
+.pd-line { margin: 0; font-size: var(--t-sm); overflow-wrap: anywhere; }
+.pd-meta { margin: 0; font-size: var(--t-sm); color: var(--ink-2); }
+.pd-archived { margin: 0; font-size: var(--t-sm); font-weight: 600; color: var(--wait); }
+.pd-warn { color: var(--wait); font-weight: 600; }
+.pd-where { display: grid; gap: var(--sp-8); min-width: 0; }
+.pd-verdict { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); font-size: var(--t-sm); }
+.pd-list { margin: 0; padding-left: 1.2em; display: grid; gap: var(--sp-4); font-size: var(--t-sm); overflow-wrap: anywhere; }
+.pd-parts { margin: var(--sp-4) 0 0; padding-left: 1.1em; display: grid; gap: 2px; font-size: var(--t-xs); }
+.pd-sub { display: block; font-size: var(--t-xs); color: var(--ink-2); }
+.pd-req-wrap { overflow-x: auto; }
+.pd-part-ev + .pd-part-ev { margin-top: var(--sp-6); }
+.pd-req-tbl, .pd-cost { width: 100%; font-size: var(--t-sm); }
+.pd-req-tbl td { vertical-align: top; overflow-wrap: anywhere; }
+.pd-req-tbl td:first-child { min-width: 12em; }
+.pd-cost .r, .pd-req-tbl .r { text-align: right; }
+.pd-jd { white-space: pre-wrap; padding: 14px 16px; background: var(--raised); border: 1px solid var(--line-soft);
+         border-radius: var(--r-ctl); max-height: 420px; overflow-y: auto; line-height: 1.55; overflow-wrap: anywhere; }
+.pd-foot { display: flex; flex-wrap: wrap; gap: var(--sp-8); }
+.pd-full, .pd-site { flex: none; white-space: nowrap; }
+/* Open full page and Go to job posting beside the heading, one under the other when the head is narrow (issue 998). */
+.pd-head-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-6); flex: 0 1 auto; min-width: 0; }
+.pd-site { text-decoration: none; }
+/* The page's buttons and its review's comments (issue 998). */
+.pd-page-acts { display: flex; flex-wrap: wrap; gap: var(--sp-8); }
+.pd-h4 { margin: var(--sp-6) 0 0; font-size: var(--t-xs); font-weight: 650; color: var(--ink-2); }
+/* The requirement table is the kit's cards on a phone, each requirement titled by its text, its status, evidence and
+   weight under it by their column's name, its parts kept beneath it (§17.7, issue 931). */
+.pd-req-tbl td.first { font-weight: 400; }
+.pd-mark { color: var(--wait); }
+@media (max-width: 760px) {
+  .tbl.cards.pd-req-tbl td.first { font-size: var(--t-sm); padding-right: 0; min-width: 0; }
+  .tbl.cards.pd-req-tbl .r { text-align: left; }
+}
+
+/* Issue 1091 (Robin's review of Dec 6, item 10): the foot's Archive a rounded red button, filled with each theme's stop
+   color, its words in accent-ink, each theme's text on a strong fill. */
+.btn.danger.pd-archive { border-radius: 999px; background: var(--stop); border-color: var(--stop); color: var(--accent-ink); }
+.btn.danger.pd-archive:hover:not(:disabled) { background: color-mix(in srgb, var(--stop) 88%, var(--ink)); border-color: var(--stop); }
+/* Issue 1092 (items 9 and 11): Your CV, opened or downloaded, and Form questions with their drafts. */
+.pd-cv-acts { display: flex; flex-wrap: wrap; gap: var(--sp-8); }
+.pd-qs { margin: 0; padding-left: 1.4em; display: grid; gap: var(--sp-10); font-size: var(--t-sm); }
+.pd-qs li { display: grid; gap: var(--sp-4); min-width: 0; }
+.pd-q { font-weight: 600; overflow-wrap: anywhere; }
+.pd-sub-in { font-weight: 400; color: var(--ink-2); font-size: var(--t-xs); }
+.pd-a { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.pd-block h3[tabindex="-1"]:focus { outline: none; }
+.pd-block h3[tabindex="-1"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Proof</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="theme-color" content="#F6F8FA" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#171D28" media="(prefers-color-scheme: dark)" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Proof" />
+    <link rel="apple-touch-icon" href="icons/icon-180.png" />
+    <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+    <script>
+      /* His theme before the first paint, so the launch screen and the status bar are in it (§6, The installable app). */
+      try {
+        var pick = localStorage.getItem("proof-theme");
+        if (pick === "light" || pick === "dark") {
+          document.documentElement.setAttribute("data-theme", pick);
+          var color = pick === "dark" ? "#171D28" : "#F6F8FA";
+          document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) { m.setAttribute("content", color); });
+        }
+      } catch (e) {}
+    </script>
+    <style>
+      /* The launch screen (§6, The installable app): the ground, the mark and the name, in the phone's theme, before
+         any script runs; frame/launch.ts fades it out over 180 ms. It never stays past 10 s, whatever happens. */
+      #boot { --b-ground: #E3E8EF; --b-page: #FFFFFF; --b-ink: #121925; --b-ink-3: #5A6678; --b-accent: #2446D8;
+              position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: var(--b-ground);
+              color: var(--b-ink); transition: opacity 180ms linear; animation: boot-out 180ms linear 10s forwards; }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) #boot { --b-ground: #0F141C; --b-page: #F1EFE9; --b-ink: #E7ECF3;
+                                                --b-ink-3: #8D9AAD; --b-accent: #7F96FF; }
+      }
+      :root[data-theme="dark"] #boot { --b-ground: #0F141C; --b-page: #F1EFE9; --b-ink: #E7ECF3; --b-ink-3: #8D9AAD;
+                                       --b-accent: #7F96FF; }
+      #boot.gone { opacity: 0; pointer-events: none; }
+      #boot .mark { display: grid; justify-items: center; gap: 14px;
+                    font: 700 1.25rem/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: -.01em; }
+      #boot svg { width: 72px; height: 72px; }
+      @keyframes boot-out { to { opacity: 0; visibility: hidden; } }
+    </style>
+  </head>
+  <body>
+    <div id="boot" aria-hidden="true"><div class="mark"><svg viewBox="0 0 28 28"><rect x="5" y="2.5" width="18" height="23" rx="1.5" style="fill:var(--b-page);stroke:var(--b-ink)" stroke-width="1.6"/><path d="M9 9h10M9 13h6" style="stroke:var(--b-ink-3)" stroke-width="1.6" stroke-linecap="round" fill="none"/><path d="m9.5 19 3 3 6.5-7" style="stroke:var(--b-accent)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg><span>Proof</span></div></div>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

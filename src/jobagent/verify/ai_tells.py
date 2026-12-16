@@ -1,14 +1,21 @@
 """
-The generated-text lint list of the design document, §4: the machine-prose
+The generated-text lint list of docs/architecture.md §4: the machine-prose
 vocabulary, as one regex, and check_ai_tells, layer 2 of the tailor's verifier
-(§2.6). Implements the design document, §4.
+(§2.6). Implements docs/architecture.md §4.
 
-It checks generated text only: the bank's comment lines never reach it.
+Step 8a moved the vocabulary here from tools/validate.py, so verify/pdf.py and
+check_ai_tells read one copy; step 8 added its inflections and check_ai_tells.
+It checks generated text only: the bank's heading lines keep their fixed dashes
+because they never reach it.
 """
 
+import functools
+import pathlib
 import re
 
-# Machine-prose vocabulary (the design document, §4), inflections
+from jobagent.yamlio import load_yaml
+
+# Machine-prose vocabulary (docs/architecture.md section 4), inflections
 # included. "orchestration" as in "Kubernetes orchestration" and "utilization"
 # as in "CPU utilization" are technical terms and are allowed; the verbs are
 # not. "state of the art" as a noun is a research term; the hyphenated
@@ -22,39 +29,69 @@ BANNED_VOCAB = re.compile(
     re.IGNORECASE,
 )
 
-# Stock phrases a form answer or cover letter fails on, matched in any case with
-# a hyphen read as a space; the answer checks read them (§2.6, The form questions).
+# Stock phrases a form answer or cover letter fails on (Robin, Nov 12, the form questions' part 6), matched in any case with
+# a hyphen read as a space; the answer checks in agents/tailor.py read them (§2.6, The form questions). From issue 707
+# jev_rules.md's stock_phrase block judges the same list, and verify/voice.py's report reads it beside Jev; the
+# writer's check fails on it until the rules reader's failures feed the writer (§4, His voice rules).
 STOCK_PHRASES = ("I am writing to express my interest", "I am excited to apply", "I am thrilled", "passionate about",
                  "perfect fit", "great fit", "dream job", "I have always been fascinated", "proven track record",
                  "team player", "detail-oriented", "hit the ground running", "results-driven", "self-starter",
                  "at your earliest convenience", "thank you for considering my application")
 
 
-CONTRACTED = {"i'm": "i am", "i've": "i have"}        # read in full before a stock phrase is matched
+CONTRACTED = {"i'm": "i am", "i've": "i have"}        # read in full before a stock phrase is matched (fix round 2)
 
-# The candidate's own sentences the stock phrase list never reads, each word for word: a sentence the candidate wrote
-# and wants kept as written, though it holds a stock phrase. Only the whole sentence, exactly as written, is exempt:
-# the phrase in any other sentence, or in a changed form of this one, still counts. Empty here: a caller passes the
-# candidate's own (§4).
-EXEMPT_SENTENCES = ()
+# left out of the public code: the working candidate's own material
+# left out of the public code: the working candidate's own material
+# `exempt_sentences` (issue 747). Only the whole sentence, exactly as written, is exempt: the phrase in any other
+# sentence, or in a changed form of this one, still counts. jev_rules.md's stock_phrase block skips the same sentences
+# (verify/voice.py; §4, His voice rules; issue 707).
+CHECKS_PATH = pathlib.Path(__file__).resolve().parents[3] / "config" / "resume-checks.yaml"
 EXEMPT_SPLIT = re.compile(r"(?<=[.!?])\s+")
 
 
-def exempt(sentence, exempt_sentences=EXEMPT_SENTENCES):
-    """Whether `sentence` is one of `exempt_sentences` word for word, the spaces around it aside."""
-    return sentence.strip() in exempt_sentences
+@functools.lru_cache(maxsize=None)
+def load_exempt(path=None):
+    """resume-checks.yaml's `exempt_sentences`, a tuple, read once. A missing file or key raises: never a default (rule 6)."""
+    path = pathlib.Path(path or CHECKS_PATH)
+    if not path.is_file():
+        raise FileNotFoundError(f"no such file: {path}")
+    listed = (load_yaml(path.read_text(encoding="utf-8")) or {}).get("exempt_sentences")
+    if listed is None:
+        raise ValueError(f"{path}: no exempt_sentences list")
+    return tuple(str(s) for s in listed)
 
 
-def stock_phrases(text, exempt_sentences=EXEMPT_SENTENCES):
+def exempt(sentence, exempt_sentences=None):
+    """Whether `sentence` is one of `exempt_sentences` (by default resume-checks.yaml's) word for word, the spaces around
+    it aside."""
+    listed = load_exempt() if exempt_sentences is None else exempt_sentences
+    return sentence.strip() in listed
+
+
+def stock_phrases(text, exempt_sentences=None):
     """Each stock phrase `text` holds, as STOCK_PHRASES writes it, hyphens, spacing and "I'm" and "I've" aside; a
-    sentence of `exempt_sentences`, word for word, is not read."""
-    if any(e in text for e in exempt_sentences):
-        text = " ".join(s for s in EXEMPT_SPLIT.split(text) if not exempt(s, exempt_sentences))
+    sentence of `exempt_sentences` (by default resume-checks.yaml's), word for word, is not read (issue 707)."""
+    listed = load_exempt() if exempt_sentences is None else tuple(exempt_sentences)
+    if any(e in text for e in listed):
+        text = " ".join(s for s in EXEMPT_SPLIT.split(text) if not exempt(s, listed))
     flat = lambda t: " " + " ".join(re.sub(r"[-’']", lambda m: " " if m[0] == "-" else "'", t).casefold().split()) + " "
     said = flat(re.sub(r"[^\w\s'’-]", " ", text))
     for short, full in CONTRACTED.items():
         said = said.replace(f" {short} ", f" {full} ")
     return [p for p in STOCK_PHRASES if flat(p) in said]
+
+
+EM_DASH, EN_DASH = "\u2014", "\u2013"           # written as escapes, so this file holds neither (rule 4, issue 747)
+# The word with any accent, "r\u00e9sum\u00e9" and its plural included: written "resume" in everything Robin sends
+# (rule 4's check, issue 1041, Robin, Dec 6). An e with its accent as a combining mark counts the same.
+ACCENTED_RESUME = re.compile(r"\br(?:[e\u00e9]\u0301?)sum(?:[e\u00e9]\u0301?)s?(?![\w\u0301])", re.I)
+RESUME_RULE = 'accented resume: write "resume"'
+
+
+def accented_resume(text):
+    """Every "resume" in `text` written with an accent, as (the word, its offset); the plain word is never one (§4)."""
+    return [(m[0], m.start()) for m in ACCENTED_RESUME.finditer(text) if not m[0].isascii()]
 
 
 MARKDOWN = re.compile(r"\*\*|\*|`")                  # leaked into text Python prints literally (§4)
@@ -87,8 +124,9 @@ def _hit(item, rule, token, offset):
 def _hard(item, *, ascii_only):
     """The hard failures in one item, each with its offset (§4)."""
     text, found = item["text"], []
-    for pattern, rule in (("\u2014", "em dash"), ("\u2013", "en dash in prose")):
+    for pattern, rule in ((EM_DASH, "em dash"), (EN_DASH, "en dash in prose")):
         found += [_hit(item, rule, m[0], m.start()) for m in re.finditer(pattern, text)]
+    found += [_hit(item, RESUME_RULE, word, at) for word, at in accented_resume(text)]
     if item.get("kind") == "bullet":
         found += [_hit(item, "semicolon in a bullet", ";", m.start()) for m in re.finditer(";", text)]
     found += [_hit(item, "banned vocabulary", m[0].lower(), m.start()) for m in BANNED_VOCAB.finditer(text)]
@@ -99,7 +137,7 @@ def _hard(item, *, ascii_only):
         found += [_hit(item, "control character", repr(ch), i) for i, ch in enumerate(text) if ord(ch) < 32 or ord(ch) == 127]
     if ascii_only:                                   # a résumé's own rule: settles mixed quotes (§2.6, §4)
         found += [_hit(item, "character outside plain ASCII and ×", ch, i) for i, ch in enumerate(text)
-                  if not (ch.isascii() or ch == "×" or ch in "\u2014\u2013")]
+                  if not (ch.isascii() or ch == "×" or ch in (EM_DASH, EN_DASH))]
     return found
 
 
@@ -112,7 +150,9 @@ def check_ai_tells(items, *, kind="resume"):
     """Layer 2 on `items`, each {where, text, kind}, kind "bullet", "summary" or
     "skills": {hard, warn, contraction_rate, constructions}. hard and warn
     hold {where, rule, token, offset}; only hard fails (§4). For a résumé,
-    generated text is plain ASCII plus ×."""
+    generated text is plain ASCII plus ×. The sentence-length σ check is
+    retired (issue 338): §4's voice check (verify/voice.py) reads a whole
+    written section instead."""
     hard, warn, constructions = [], [], []
     prose = [i for i in items if i.get("kind") != "skills"]
     for item in items:

@@ -1,0 +1,22 @@
+[
+ {
+  "id": 5868001680,
+  "user": {
+   "login": "robin-vale"
+  },
+  "state": "COMMENTED",
+  "commit_id": "b3e726b548b081c29c04289a6782615fc55b0181",
+  "submitted_at": "2026-11-12T02:20:17Z",
+  "body": "Independent review of #6 (head b3e726b) against #2. No code changed and no model called. All five versions were rendered from a `git archive` copy with Tectonic. `make check` passes on all five, and every PDF is two pages with page 1 standing alone. The touched tests (`test_skills_rows`, `test_bank_pass`, `test_tailor_plan`, `test_tailor`, `test_review_typed`, `test_architecture`) pass: 595 passed.\n\n**What checks out**\n- **Rows.** All 23 (version, row) pairs in #2's table print exactly in the rendered PDFs' text, compared by script. The Languages rows are byte-identical to `75f9ac9`, and no other row exists.\n- **Frozen exemplars.** `tests/fixtures/plan_replay/exemplars-75f9ac9/*.tex` are byte-identical to `git show 75f9ac9:config/latex/*.tex`. Each differs from today's file only in its `\\cvskill` lines.\n- **Tailor changes.**\n  - `tailor.render` returns the exemplar's raw row only when th\n..."
+ },
+ {
+  "id": 5868395478,
+  "user": {
+   "login": "robin-vale"
+  },
+  "state": "COMMENTED",
+  "commit_id": "bb5c4ae7a49cab3b2d62064dbf801afb0d13116c",
+  "submitted_at": "2026-11-12T03:13:54Z",
+  "body": "Independent review of the fix round, `bb5c4ae`, against `b3e726b` only, by the same rules as before. No code changed and no model called. The five versions were rendered from a `git archive` copy with Tectonic. `make check` passes on all five, every PDF is two pages, and each rebuilt PDF's text is identical to the committed one. The touched tests (`test_skills_rows`, `test_bank_pass`, `test_tailor_plan`, `test_tailor`, `test_review_typed`, `test_architecture`, `test_record*`) pass: 627 passed in 31.4 s (load 0.16 → 2.04).\n\n**What checks out**\n- **Finding 1.** Sharding, Replication, Database Sharding and Replication and Failover Design are now aliases of Distributed systems (4 years, intermediate). Scalability keeps only its own three aliases.\n- **Finding 2.** Human-in-the-loop design is 0.2. The test computes `round(2/12, 1)`, and the `max(0.5, …)` floor is gone.\n- **Finding 3.** ReAct:\n\n..."
+ }
+]

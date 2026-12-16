@@ -1,0 +1,166 @@
+/* Implements docs/architecture.md §6 (Proof, the new interface: Postings; docs/console/postings.md). Postings' layout,
+   from the prototype's css/app.css (the plan's §4.2 and §10): every column at 1280 px and wider; from 761 to 1279 px
+   Updated and Link fold away and Sort by stands for Updated's header; at 760 px and narrower each row is a card and the
+   chips fold into "Filters (2 on)". A row is two lines high; a role and a reason wrap to two lines before they are cut;
+   a ticked row keeps its color under the pointer; a listed company's row is marked only by its Priority tag, in the priority color of tokens.css; and nothing
+   is wider than the window at any width. The row's Job page, CV and Questions under its actions, beside them on a card
+   (issues 1091 and 1092), and the page's review under the fit (issue 1092). Issue 1081: every cell's text wraps inside
+   its own column, never into its neighbour's; Select all in the Tick header, and above the cards on a phone; an idle
+   sortable header's faint arrow. */
+
+.ps-page { display: grid; gap: var(--sp-12); min-width: 0; }
+
+.ps-lede { margin: 0; color: var(--ink-2); font-size: var(--t-sm); min-height: 1.4em; }
+.ps-tabs { margin-top: var(--sp-10); min-width: 0; }
+.ps-body { display: grid; gap: var(--sp-12); min-width: 0; margin-top: var(--sp-6); }
+.ps-said { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); font-size: var(--t-sm); }
+.ps-grow { flex: 1 1 auto; }
+.linkbtn { border: 0; padding: 0 var(--sp-4); background: none; color: var(--accent-strong); font: 600 var(--t-sm) var(--sans);
+           text-decoration: underline; text-underline-offset: 3px; cursor: pointer; min-height: 30px; }
+
+/* ---------- the toolbar ---------- */
+.ps-toolbar { display: grid; gap: var(--sp-10); min-width: 0; }
+.ps-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8) var(--sp-10); min-width: 0; }
+.ps-search { flex: 1 1 220px; max-width: 340px; min-width: 0; }
+.ps-views { flex-wrap: wrap; }
+.ps-bulk { display: flex; flex-wrap: wrap; gap: var(--sp-8); justify-content: flex-end; }
+.ps-more-body { display: grid; gap: var(--sp-10); padding: var(--sp-12) var(--sp-14); border: 1px solid var(--line-soft);
+                border-radius: var(--r-panel); background: var(--raised); min-width: 0; }
+.ps-more-body .chips { min-width: 0; }
+.ps-chips-wide { display: grid; gap: var(--sp-10); min-width: 0; }
+.ps-filters { display: none; }
+.ps-filters-body { display: grid; gap: var(--sp-10); padding-top: var(--sp-6); }
+.ps-sortby { display: none; align-items: center; gap: var(--sp-8); font-size: var(--t-sm); color: var(--ink-2); }
+.ps-sortby .input { width: auto; min-width: 200px; }
+
+/* ---------- the table ---------- */
+.ps-wrap { min-width: 0; }
+@media (min-width: 761px) {                          /* every column's share; Why takes what folds away */
+  .ps-tbl { table-layout: fixed; }
+  .ps-tbl th.c-tick { width: 3%; }
+  .ps-h-company { width: 10%; }
+  .ps-h-role { width: 14%; }
+  .ps-h-fit { width: 9%; }
+  .ps-h-why { width: 14%; }
+  .ps-h-verdict { width: 7%; }
+  .ps-h-state { width: 9%; }                          /* "discovered" on one line, a long state wrapped (issue 1081) */
+  .ps-h-added, .ps-h-updated { width: 6%; }
+  .ps-h-link { width: 6%; }
+  .ps-tbl th.ps-acts { width: 16%; }
+  .ps-fit .unit { display: none; }
+  .ps-fit { padding-right: var(--sp-4); }
+}
+@media (min-width: 761px) {
+  .ps-act-row { flex-wrap: wrap; }                    /* never past the table's edge (issue 1081) */
+}
+.ps-tbl th { vertical-align: bottom; }
+.ps-sort { border: 0; padding: 0; background: none; color: inherit; font: inherit; cursor: pointer; white-space: nowrap; }
+.ps-sort:hover { color: var(--ink); }
+.ps-row td { vertical-align: top; }
+.ps-row:hover { background: var(--ground); }
+.ps-row:not(.skel-row), .pr-row { cursor: pointer; }            /* a click on the row opens it (issue 859) */
+.ps-tbl tr.ticked, .ps-tbl tr.ticked:hover { background: var(--accent-soft); }
+.ps-row.opened { box-shadow: inset 3px 0 0 var(--accent); }
+.ps-row.dim .ps-co-name, .ps-row.dim .ps-title, .ps-row.dim .ps-why-text { color: var(--ink-2); }
+.ps-row .tag { margin-left: var(--sp-6); }
+.tag.prio { color: var(--priority); box-shadow: inset 0 0 0 1px var(--priority); background: var(--priority-weak); }
+.ps-co { font-weight: 650; overflow-wrap: anywhere; }
+.ps-card-fit { display: none; }
+.ps-check { display: block; font-size: var(--t-xs); color: var(--ink-2); }   /* the check's word after the fit (issue 931) */
+.ps-card-fit .ps-check { display: inline; margin-left: var(--sp-6); }
+.ps-role { min-width: 0; }
+.ps-title-line { display: flex; align-items: baseline; min-width: 0; }
+.ps-title-line .ps-title { min-width: 0; }
+.ps-title { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+            overflow-wrap: anywhere; }
+.ps-loc { display: block; font-size: var(--t-xs); color: var(--ink-2); white-space: nowrap; overflow: hidden;
+          text-overflow: ellipsis; max-width: 260px; }
+.ps-why { min-width: 0; }
+.ps-why-text { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+               color: var(--ink-2); overflow-wrap: anywhere; }
+.ps-state { color: var(--ink-2); overflow-wrap: break-word; }             /* wraps in its column (issue 1081) */
+.ps-date { color: var(--ink-2); white-space: nowrap; }
+.ps-fit, .ps-verdict { white-space: nowrap; }
+.ps-fit .ps-check { white-space: normal; overflow-wrap: anywhere; }
+.ps-verdict .pill { max-width: 100%; white-space: normal; height: auto; }
+.ps-review { display: block; font-size: var(--t-xs); color: var(--ink-2); white-space: normal; overflow-wrap: anywhere; }
+.ps-card-fit .ps-review { display: inline; margin-left: var(--sp-6); }
+.ps-link { white-space: nowrap; overflow: hidden; }
+.ps-sort-idle { color: var(--ink-3); }
+.ps-selall { display: none; align-items: center; gap: var(--sp-8); font-size: var(--t-sm); padding: var(--sp-8) var(--sp-14); }
+.ps-selall input { width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+.ps-link-one { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.ps-acts { text-align: right; white-space: nowrap; }
+.ps-act-row { display: inline-flex; align-items: center; justify-content: flex-end; gap: var(--sp-6); }
+.ps-act-links { display: flex; justify-content: flex-end; margin-top: var(--sp-6); }   /* Job page (issue 1091) */
+.ps-act-links:empty { display: none; }
+.ps-act-links .row-links { justify-content: flex-end; white-space: normal; }   /* with CV and Questions (issue 1092) */
+.ps-tbl .skel-row td { height: 93px; }                 /* a row with Job page under its actions (issue 1091) */
+.ps-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); font-size: var(--t-sm); color: var(--ink-2); }
+.ps-pageno { padding: 0 var(--sp-4); }
+.ps-size { width: auto; }
+
+/* ---------- 761 to 1279 px: Updated and Link fold into the drawer; Sort by holds Updated's order ---------- */
+@media (max-width: 1279px) {
+  .ps-fold { display: none; }
+  .ps-sortby { display: flex; }
+}
+
+/* ---------- a phone: cards, Sort by and the Filters fold ---------- */
+@media (max-width: 760px) {
+  .ps-search { max-width: none; flex-basis: 100%; }
+  .ps-bulk { justify-content: flex-start; }
+  .ps-chips-wide { display: none; }
+  .ps-filters { display: block; }
+  .ps-sortby .input { flex: 1 1 auto; min-width: 0; }
+
+  .ps-tbl thead { display: none; }
+  .ps-tbl, .ps-tbl tbody { display: block; }
+  .ps-tbl tr.ps-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4);
+                      padding: var(--sp-12) var(--sp-14); border-top: 1px solid var(--line-soft); }
+  .ps-tbl tbody tr:first-child { border-top: 0; }
+  .ps-tbl td { display: block; padding: 0; border: 0; max-width: none; min-width: 0; text-align: left; }
+  .ps-tbl td.c-tick { position: absolute; top: var(--sp-12); right: var(--sp-14); width: auto; }
+  .ps-co { padding-right: 44px !important; font-size: var(--t-md); display: flex !important; flex-wrap: wrap;
+           align-items: center; gap: var(--sp-4) var(--sp-6); }
+  .ps-row .tag { margin-left: 0; }
+  .ps-card-fit { display: inline-flex; margin-left: auto; }
+  .ps-fit, .ps-state, .ps-date, .ps-link { display: none !important; }
+  .ps-role { max-width: none; }
+  .ps-title { -webkit-line-clamp: 2; }
+  .ps-loc { max-width: none; }
+  .ps-why-text { -webkit-line-clamp: 1; line-clamp: 1; }
+  .ps-verdict { display: inline-block !important; }
+  .ps-acts { width: auto; text-align: left; }
+  .ps-act-row { display: flex; flex-wrap: wrap; justify-content: flex-start; }
+  .ps-tbl td.ps-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-6); }
+  .ps-act-links { justify-content: flex-start; margin-top: 0; }
+  .ps-act-links .row-links { justify-content: flex-start; }
+  .ps-row:has(.ps-verdict .pill) .ps-acts { margin-top: var(--sp-4); }
+  .ps-selall { display: flex; border-bottom: 1px solid var(--line-soft); }
+  .ps-tbl .skel-row td { padding: var(--sp-4) 0; }
+  .ps-foot { justify-content: flex-start; }
+}
+
+/* ---------- the posting's drawer (issue 479): a row's role opens it ---------- */
+a.ps-title { color: var(--ink); text-decoration: none; }
+a.ps-title:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- Stopped by rules (issue 479): gate 1's groups, folded, each row with Send to the model ---------- */
+.pr-body { gap: var(--sp-10); }
+.pr-group { min-width: 0; }
+.pr-group > summary { font-weight: 650; }
+.pr-line { margin: 0 0 var(--sp-8); font-size: var(--t-sm); color: var(--ink-2); display: flex; flex-wrap: wrap;
+           align-items: center; gap: var(--sp-8); }
+.pr-rows { list-style: none; margin: 0 0 var(--sp-8); padding: 0; }
+.pr-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--sp-6) var(--sp-12);
+          padding: var(--sp-10) 0; border-top: 1px solid var(--line-soft); min-width: 0; }
+.pr-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--sp-8); min-width: 0;
+           flex: 1 1 320px; }
+.pr-co { font-weight: 650; }
+.pr-title { color: var(--ink); overflow-wrap: anywhere; }
+.pr-loc { font-size: var(--t-xs); color: var(--ink-2); }
+.pr-why { flex-basis: 100%; font-size: var(--t-sm); color: var(--ink-2); overflow-wrap: anywhere; }
+.pr-side { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); font-size: var(--t-sm); }
+.pr-date { color: var(--ink-2); white-space: nowrap; }
+.pr-sent { font-weight: 600; color: var(--ink-2); }

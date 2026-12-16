@@ -1,0 +1,307 @@
+/* Implements docs/architecture.md §6 (Proof, the new interface: The workspace; docs/console/workspace.md). The
+   workspace's layout, from the prototype's css/app.css (the plan's §4.3): at 1280 px and wider the page column takes
+   1.3 parts to the pane's 1 and never under 640 px; from 1100 to 1279 px 58%; below 1100 px one column, the page the
+   pane's first tab at full width up to 900 px. The pane sticks and scrolls by itself when it is taller than the window,
+   kept no taller than the window below its top by kit/ownScroll.ts (issue 998).
+   The title takes two lines at most on a phone. The Review tab's rows (issue 469). Compare's list, marks and pages (issue 471): the
+   marks sit on the paper, so their colours are fixed, the same in both themes; One page, switch cross-fades in 160 ms. The Form tab's cards, the writer's marks (issue 713). Moment 3 (§7.1): the header and the pane slide 16 px and fade in over
+   200 ms, the paper only fades (--m is 0 under reduced motion, so only the fade is left). The text layer's rules are
+   pdf.js's own (pdf_viewer.css, 4.10.38), and only those (issue 449's decision). Nothing is wider than the window. */
+
+.ws { display: grid; gap: var(--sp-16); min-width: 0; }
+.ws-head { display: grid; gap: var(--sp-14); padding-bottom: var(--sp-16); border-bottom: 1px solid var(--line-soft); min-width: 0; }
+.ws-top { display: flex; gap: var(--sp-14); align-items: flex-start; flex-wrap: wrap; min-width: 0; }
+.ws-back { margin-left: calc(-1 * var(--sp-8)); }
+.ws-names { flex: 1 1 320px; min-width: 0; }
+.view .ws-title { font-size: var(--t-xl); line-height: 1.15; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.ws-sub { margin: var(--sp-4) 0 0; color: var(--ink-2); overflow-wrap: anywhere; }
+.ws-acts { margin-left: auto; display: flex; gap: var(--sp-8); align-items: center; flex-wrap: wrap; }
+
+.ws-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-22); align-items: start; min-width: 0; }
+.ws-page { display: grid; gap: var(--sp-10); min-width: 0; }
+.ws-pane { min-width: 0; display: grid; gap: var(--sp-16); align-content: start; }
+.ws-pane .tabs { display: grid; gap: var(--sp-16); min-width: 0; }
+.ws-pane .seg-root, .ws-pane .seg { justify-self: start; max-width: 100%; }
+@media (min-width: 1100px) {
+  .ws-body { grid-template-columns: minmax(0, 58fr) minmax(0, 42fr); gap: var(--sp-22); }
+  .ws-pane { position: sticky; top: var(--sp-16); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px);
+             overflow-y: auto; overscroll-behavior: contain; padding: 2px 4px 24px 2px; }
+}
+@media (min-width: 1280px) {
+  .ws-body { grid-template-columns: minmax(640px, 1.3fr) minmax(0, 1fr); gap: var(--sp-34); }
+}
+@media (max-width: 1099px) {
+  .ws-pane .seg-panel { max-width: 900px; }
+}
+
+.ws-swap-l { animation: ws-l 200ms var(--ease-out) both; }
+.ws-swap-r { animation: ws-r 200ms var(--ease-out) both; }
+.ws-swap-x { animation: ws-x 200ms linear both; }
+@keyframes ws-l { from { opacity: 0; transform: translateX(calc(var(--m) * -16px)); } }
+@keyframes ws-r { from { opacity: 0; transform: translateX(calc(var(--m) * 16px)); } }
+@keyframes ws-x { from { opacity: 0; } }
+
+/* ---- the page */
+.ws-paper { display: grid; gap: var(--sp-12); min-width: 0; }
+.ws-paper-hd { display: flex; align-items: center; gap: var(--sp-12); flex-wrap: wrap; justify-content: space-between; }
+.ws-paper-words { color: var(--ink-3); font-weight: 500; font-size: var(--t-sm); }
+.ws-sheets { display: grid; gap: var(--sp-16); min-width: 0; justify-items: start; }
+.ws-sheets[hidden] { display: none; }
+.ws-sheet { background: var(--page); border-radius: var(--r-paper); box-shadow: var(--shadow-page); overflow: hidden;
+            max-width: 100%; }
+.ws-sheet.drawn { width: auto; height: auto; }
+.ws-sheet-in { position: relative; }
+.ws-sheet-in canvas { display: block; }
+.skel-sheet { width: 100%; aspect-ratio: 8.5 / 11; background: var(--sunken); box-shadow: none; }
+.ws-full { outline-offset: 2px; display: grid; gap: var(--sp-16); justify-items: center; min-width: 0; }
+.ws-nopage { display: grid; gap: var(--sp-8); padding: var(--sp-22); border: 1px dashed var(--line); border-radius: var(--r-panel); }
+.ws-nopage p { margin: 0; }
+
+.ws-text { background: var(--page); color: var(--page-ink); border-radius: var(--r-paper); box-shadow: var(--shadow-page);
+           padding: 20px 18px; font-size: 1rem; line-height: 1.5; min-width: 0; overflow-wrap: anywhere; }
+.ws-text h3 { margin: 18px 0 6px; padding-bottom: 4px; border-bottom: 1px solid var(--page-rule); font: 600 .75rem/1.2 var(--sans);
+              letter-spacing: .06em; text-transform: uppercase; }
+.ws-text section:first-child h3 { margin-top: 0; }
+.ws-text .ws-role { margin: 10px 0 0; font-weight: 600; }
+.ws-text ul { margin: 0; padding-left: 20px; }
+.ws-text li { margin-top: 6px; }
+.ws-text li.gone { font-style: italic; }
+
+/* ---- the pane's tabs */
+.ws-tab-body { display: grid; gap: var(--sp-16); min-width: 0; }
+.ws-tab-body p { margin: 0; }
+.ws-version { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); font-weight: 600; }
+.ws-version select { max-width: 100%; }
+.ws-row { display: flex; gap: var(--sp-10); align-items: center; flex-wrap: wrap; }
+.ws-block { display: grid; gap: var(--sp-8); min-width: 0; }
+.ws-block .h-block { margin: 0; font-size: var(--t-sm); font-weight: 650; }
+.ws-flags { list-style: none; margin: 0; padding: 0; display: flex; gap: var(--sp-6); flex-wrap: wrap; }
+.ws-jd { white-space: pre-wrap; padding: 16px 18px; background: var(--raised); border: 1px solid var(--line-soft);
+         border-radius: var(--r-ctl); max-height: 460px; overflow-y: auto; line-height: 1.55; overflow-wrap: anywhere; }
+.ws-said { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); font-size: var(--t-sm); }
+.ws-said.stop { color: var(--stop); font-weight: 600; }
+
+/* ---- the Form tab's written questions and the writer's marks (issue 713) */
+.ws-q { display: grid; gap: var(--sp-8); padding: var(--sp-14) var(--sp-16); border: 1px solid var(--line-soft);
+        border-radius: var(--r-panel); min-width: 0; }
+.ws-q p { margin: 0; }
+.ws-q-hd { display: flex; align-items: center; gap: var(--sp-8); flex-wrap: wrap; justify-content: space-between; }
+.ws-q-hd h3 { margin: 0; font-size: var(--t-sm); font-weight: 650; overflow-wrap: anywhere; }
+.ws-q-label { font-weight: 600; overflow-wrap: anywhere; }
+.ws-yours { border-style: dashed; border-color: var(--line); }
+.ws-yc { border-color: var(--line); }
+.ws-answer { white-space: pre-wrap; font-family: var(--serif); line-height: 1.55; overflow-wrap: anywhere; padding: 10px 12px;
+             background: var(--raised); border: 1px solid var(--line-soft); border-radius: var(--r-ctl); }
+.ws-mark { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-6); font-size: var(--t-sm); }
+.ws-grounds { margin: 0; padding-left: 18px; display: grid; gap: var(--sp-4); color: var(--ink-2); overflow-wrap: anywhere; }
+.ws-grounds ul { margin: var(--sp-4) 0 0; padding-left: 18px; }
+.ws-box { display: grid; gap: var(--sp-8); }
+
+/* ---- the rest of the Form tab: Yours to do, his edits, the parked fill, the folded parts (issue 473) */
+.ws-list { margin: 0; padding-left: 18px; display: grid; gap: var(--sp-8); overflow-wrap: anywhere; }
+.ws-list li { display: grid; gap: var(--sp-4); min-width: 0; }
+.ws-warn { padding: var(--sp-10) var(--sp-12); border-radius: var(--r-ctl); background: var(--wait-soft); color: var(--ink); }
+.ws-warn mark { background: transparent; color: inherit; text-decoration: underline wavy var(--wait); }
+.ws-note { color: var(--ink-2); margin: 0; }
+.ws-offer { display: grid; gap: var(--sp-6); padding: var(--sp-10) var(--sp-12); border: 1px solid var(--line-soft);
+            border-radius: var(--r-ctl); min-width: 0; }
+.ws-offer p { margin: 0; overflow-wrap: anywhere; }
+.ws-refers { margin: 0; padding: var(--sp-8) var(--sp-12); border-left: 3px solid var(--line); color: var(--ink-2);
+             font-family: var(--serif); overflow-wrap: anywhere; }
+.ws-parked { display: grid; gap: var(--sp-10); min-width: 0; }
+.ws-parked p { margin: 0; }
+.ws-tick { display: inline-flex; align-items: center; gap: var(--sp-6); font-size: var(--t-sm); min-height: 32px; }
+[data-count][data-over] { color: var(--stop); font-weight: 600; }
+
+.ws-passes { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--sp-12); }
+.ws-pass-hd { font-weight: 600; }
+.ws-lines { margin: var(--sp-4) 0 0; padding-left: 18px; display: grid; gap: var(--sp-4); font-size: var(--t-sm); }
+.ws-lines ul { margin: var(--sp-4) 0 0; padding-left: 18px; }
+.ws-orig summary { cursor: pointer; }
+.ws-orig code { display: block; margin-top: var(--sp-4); padding: 6px 8px; background: var(--sunken); border-radius: 6px;
+                font-size: var(--t-xs); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink-2); }
+.ws-landed { font-weight: 600; }
+.ws-cost { width: 100%; border-collapse: collapse; font-size: var(--t-sm); }
+.ws-cost th, .ws-cost td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line-soft); font-weight: 400; }
+.ws-cost thead th { color: var(--ink-3); font-weight: 600; font-size: var(--t-xs); }
+.ws-cost tbody th { font-weight: 600; }
+.ws-cost .r { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ---- the Review tab (issue 469): the score and verdict, the requirements, the fixes; every row one column wide */
+.rv-head { display: grid; gap: var(--sp-6); min-width: 0; }
+.rv-score { font-size: var(--t-lg); font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.rv-one { overflow-wrap: anywhere; font-size: var(--t-sm); }
+.rv-reqs, .rv-fixes, .rv-factors { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--sp-8); min-width: 0; }
+.rv-req { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-8); align-items: start; }
+.rv-req .pill { white-space: nowrap; }
+.rv-req-text { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.rv-evidence { color: var(--ink-2); font-size: var(--t-sm); }
+.rv-fix { display: grid; gap: var(--sp-4); padding: var(--sp-10) var(--sp-12); border: 1px solid var(--line-soft);
+          border-radius: var(--r-ctl); min-width: 0; overflow-wrap: anywhere; }
+.rv-bullet summary { cursor: pointer; }
+.rv-factor { display: inline-flex; gap: var(--sp-8); justify-content: space-between; min-width: 0; flex-wrap: wrap; }
+.rv-factors > li > .rv-factor { padding-left: 17px; font-size: var(--t-sm); }
+.rv-factor .num { font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.rv-why { display: grid; gap: var(--sp-6); font-size: var(--t-sm); min-width: 0; overflow-wrap: anywhere; }
+.rv-why-rows { margin: 0; padding-left: 18px; display: grid; gap: var(--sp-6); }
+.rv-cell { display: block; }
+.ws-said-block { display: grid; gap: var(--sp-8); }
+.ws-built { margin: 0; display: grid; gap: var(--sp-8); overflow-wrap: anywhere; }   /* how a text was built (issue 1169) */
+.ws-built dd { margin: 0; }
+
+/* ---- the Revise tab (issue 470): each fix a row with its tick, one column wide */
+.rs-tick { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-8); align-items: start; cursor: pointer;
+           min-width: 0; overflow-wrap: anywhere; }
+.rs-tick input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); }
+
+/* ---- Compare (issue 471): the list, the marks on each page, and the two pages */
+.cmp-list { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--sp-8); min-width: 0; }
+.cmp-chg, .cmp-asked { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-8); align-items: start;
+                       padding: var(--sp-10) var(--sp-12); border: 1px solid var(--line-soft); border-radius: var(--r-ctl);
+                       min-width: 0; overflow-wrap: anywhere; }
+.cmp-chg { cursor: default; }
+.cmp-chg:hover, .cmp-chg.cmp-on { border-color: var(--accent); }
+.cmp-chg:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cmp-chg-body { display: grid; gap: var(--sp-4); min-width: 0; }
+.cmp-chg-body p { margin: 0; }
+.cmp-chg .pill, .cmp-asked .pill { white-space: nowrap; }
+.cmp-w { text-decoration-thickness: 2px; }
+ins.cmp-w { text-decoration: none; background: rgba(14, 102, 66, .16); box-shadow: inset 0 -2px 0 #0E6642; color: inherit; }
+del.cmp-w { text-decoration: line-through #A82720; text-decoration-thickness: 2px; color: inherit; }
+.cmp-legend { margin: 0; }
+
+.cmp-side { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; min-width: 0; align-items: start; }
+.cmp-fig { margin: 0; display: grid; gap: var(--sp-8); min-width: 0; align-content: start; }
+.cmp-cap { font-size: var(--t-sm); font-weight: 650; display: flex; gap: var(--sp-8); align-items: center; flex-wrap: wrap; }
+.cmp-one { display: grid; gap: var(--sp-10); min-width: 0; }
+.cmp-stage { display: grid; min-width: 0; }
+.cmp-layer-page { grid-area: 1 / 1; min-width: 0; transition: opacity 160ms linear; }
+.cmp-layer-page.off { opacity: 0; pointer-events: none; }
+.cmp-sheets { justify-items: stretch; }
+.cmp-sheet { position: relative; }
+.cmp-layer { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.cmp-box { position: absolute; border-radius: 2px; }
+.cmp-box.cmp-added { background: rgba(14, 102, 66, .16); box-shadow: inset 0 0 0 1px rgba(14, 102, 66, .55); }
+.cmp-box.cmp-removed { background: rgba(168, 39, 32, .12); box-shadow: inset 0 0 0 1px rgba(168, 39, 32, .5); }
+.cmp-box.cmp-removed::after { content: ""; position: absolute; left: 2px; right: 2px; top: 50%; border-top: 1.5px solid #A82720; }
+.cmp-box.cmp-moved { background: rgba(36, 70, 216, .12); box-shadow: inset 0 0 0 1px rgba(36, 70, 216, .55); }
+.cmp-box.cmp-reworded { box-shadow: inset 0 0 0 1px rgba(131, 70, 0, .45); }
+.cmp-box.cmp-on { outline: 2px solid #2446D8; outline-offset: 1px; }
+.cmp-wbox { position: absolute; }
+.cmp-w-revised { background: rgba(14, 102, 66, .22); box-shadow: inset 0 -2px 0 #0E6642; }
+.cmp-w-current { background: rgba(168, 39, 32, .14); box-shadow: inset 0 -1.5px 0 #A82720; }
+.cmp-w-current::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1.5px solid #A82720; }
+
+.cmp-text li.cmp-m { border-radius: 3px; padding: 1px 4px; margin-left: -4px; }
+.cmp-text li.cmp-added { background: rgba(14, 102, 66, .14); box-shadow: inset 3px 0 0 #0E6642; }
+.cmp-text li.cmp-removed { background: rgba(168, 39, 32, .10); box-shadow: inset 3px 0 0 #A82720;
+                           text-decoration: line-through #A82720; }
+.cmp-text li.cmp-moved { background: rgba(36, 70, 216, .10); box-shadow: inset 3px 0 0 #2446D8; }
+.cmp-text li.cmp-reworded { box-shadow: inset 3px 0 0 #834600; }
+.cmp-text li.cmp-on { outline: 2px solid #2446D8; outline-offset: 1px; }
+
+@media (max-width: 760px) {
+  .view .ws-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .ws-sub { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .ws-acts { margin-left: 0; width: 100%; }
+  .ws-acts .btn.filled { flex: 1; }
+}
+
+/* ---- pdf.js's text layer (pdf_viewer.css, 4.10.38): the text over the canvas, there to select and to find */
+.textLayer { position: absolute; text-align: initial; inset: 0; overflow: clip; opacity: 1; line-height: 1;
+             -webkit-text-size-adjust: none; text-size-adjust: none; forced-color-adjust: none; transform-origin: 0 0;
+             caret-color: CanvasText; z-index: 0; }
+.textLayer :is(span, br) { color: transparent; position: absolute; white-space: pre; cursor: text; transform-origin: 0% 0%; }
+.textLayer > :not(.markedContent), .textLayer .markedContent span:not(.markedContent) { z-index: 1; }
+.textLayer span.markedContent { top: 0; height: 0; }
+.textLayer ::selection { background: rgba(0 0 255 / .25); background: color-mix(in srgb, AccentColor, transparent 75%); }
+.textLayer br::selection { background: transparent; }
+.textLayer .endOfContent { display: block; position: absolute; inset: 100% 0 0; z-index: 0; cursor: default; user-select: none; }
+.hiddenCanvasElement { position: absolute; top: 0; left: 0; width: 0; height: 0; display: none; }
+
+/* ---- the fill bar (issue 472; the plan's §4.3, moment 6): always in the document, at no height while closed; it opens
+   and collapses by expanding over 220 ms (the one height change it makes), three fixed rows so every state is one
+   height at 1100 px and wider; blue while Proof works, amber when it is his turn, green once recorded; its steps change
+   color in 200 ms. Below 1100 px its text may wrap. Under reduced motion it opens at once (--m is 0). */
+.ws-bar-wrap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows calc(var(--m) * var(--d-collapse)) var(--ease-out); min-width: 0; }
+.ws-bar-wrap.open { grid-template-rows: 1fr; }
+.ws-bar-clip { min-height: 0; overflow: hidden; }
+.ws-bar { --bar-ink: var(--accent-strong); --bar-soft: var(--accent-soft); display: grid; gap: var(--sp-6);
+          padding: var(--sp-10) var(--sp-14); margin-top: var(--sp-12); border-radius: var(--r-panel);
+          background: var(--bar-soft); color: var(--ink); border-left: 4px solid var(--bar-ink);
+          transition: background-color var(--d-small) linear, border-color var(--d-small) linear; min-width: 0; }
+.ws-bar.yours { --bar-ink: var(--wait); --bar-soft: var(--wait-soft); }
+.ws-bar.done { --bar-ink: var(--go); --bar-soft: var(--go-soft); }
+.ws-bar p { margin: 0; }
+.ws-bar-row { min-width: 0; display: flex; align-items: center; gap: var(--sp-10); }
+.ws-bar-head { height: 32px; }
+.ws-bar-headline { flex: 1 1 auto; font-weight: 650; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-bar-acts { display: flex; gap: var(--sp-8); flex: none; }
+.ws-bar-steps { list-style: none; margin: 0; padding: 0; height: 20px; font-size: var(--t-xs); color: var(--ink-2); overflow: hidden; }
+.ws-bar-steps li { white-space: nowrap; transition: color var(--d-small) linear; }
+.ws-bar-steps li + li::before { content: "›"; margin-right: var(--sp-10); color: var(--ink-3); }
+.ws-bar-steps li.done { color: var(--ink); }
+.ws-bar-steps li.now { color: var(--bar-ink); font-weight: 650; }
+.ws-bar-detail { height: 40px; font-size: var(--t-sm); color: var(--ink-2); align-items: flex-start; }
+.ws-bar-detail p { flex: 1 1 auto; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 20px; }
+.ws-bar-detail .pbar { flex: 0 0 120px; margin-top: 7px; }
+@media (max-width: 1099px) {
+  .ws-bar-head, .ws-bar-steps, .ws-bar-detail { height: auto; flex-wrap: wrap; }
+  .ws-bar-headline { white-space: normal; }
+  .ws-bar-steps { gap: var(--sp-4) var(--sp-10); }
+}
+
+/* ---- Where the form is (issue 472) */
+.ws-where { display: grid; gap: var(--sp-10); min-width: 0; }
+.ws-where a { overflow-wrap: anywhere; }
+.ws-link-box { display: grid; gap: var(--sp-8); min-width: 0; }
+
+/* ---- the live view (issue 474; the plan's §4.11): centred, at most 1,280 px of page wide; full screen on a phone */
+.live-wrap { display: grid; place-items: center; padding: 20px; }
+.live-panel { position: relative; display: flex; flex-direction: column; width: min(1282px, 100%); min-width: 0;
+              height: calc(100vh - 40px); height: calc(100dvh - 40px); background: var(--ground); color: var(--ink);
+              border: 1px solid var(--line); border-radius: var(--r-panel); box-shadow: var(--shadow-pop); overflow: hidden;
+              animation: dlg-in var(--d-small) var(--ease-out); }
+.live-wrap.out .live-panel { animation: dlg-out 150ms var(--ease-in) forwards; }
+.live-head { flex: none; display: flex; gap: var(--sp-10); align-items: center; padding: 10px 14px;
+             border-bottom: 1px solid var(--line-soft); min-width: 0; }
+.live-head h2 { margin: 0; flex: 1 1 auto; min-width: 0; font-size: var(--t-md); font-weight: 700; outline: none;
+                overflow-wrap: anywhere; }
+.live-until { flex: none; color: var(--ink-2); font-size: var(--t-sm); }
+.live-stage { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; background: var(--sunken); }
+.live-img { display: block; width: 100%; height: auto; cursor: pointer; touch-action: manipulation; user-select: none;
+            -webkit-user-select: none; }
+.live-say { display: grid; gap: var(--sp-10); justify-items: start; padding: 18px; margin: 0; color: var(--ink-2); }
+.live-say p { margin: 0; }
+.live-bar { flex: none; display: flex; flex-wrap: wrap; gap: var(--sp-6); align-items: center; padding: 8px 10px;
+            border-top: 1px solid var(--line-soft); min-width: 0; }
+.live-bar .input { flex: 1 1 180px; min-width: 0; font-size: 16px; }
+.ws-left { margin: var(--sp-4) 0 0; padding-left: 1.2em; color: var(--ink-2); }
+.ws-confirmation { display: block; max-width: 100%; height: auto; border: 1px solid var(--line-soft); border-radius: var(--r-paper); }
+@media (max-width: 760px) {
+  .live-wrap { padding: 0; }
+  .live-panel { width: 100%; height: 100vh; height: 100dvh; border: 0; border-radius: 0;
+                padding: var(--inset-top) var(--inset-right) var(--inset-bottom) var(--inset-left); }
+}
+
+/* ---- the highlight (issue 475): on the page a found bullet's boxes, marked in --mark yellow, multiplied over the
+   print so the words stay as dark as on paper; in the pane the words of a marked requirement or fix in --mark with
+   --mark-ink, the same in both themes; a pinned row outlined in the accent. */
+.hl-sheets { display: grid; gap: var(--sp-16); min-width: 0; justify-items: start; }
+.hl-sheets .ws-sheet { position: relative; }
+/* The layer multiplies, not each box: the layer's z-index makes it a group of its own, and a box blending inside it
+   only met the layer's empty backdrop, so the yellow covered the words (issue 998). */
+.hl-layer { position: absolute; inset: 0; pointer-events: none; z-index: 2; mix-blend-mode: multiply; }
+.hl-box { position: absolute; border-radius: 2px; pointer-events: auto; cursor: pointer; }
+.hl-box.hl-on { background: var(--mark); }
+.hl-box.hl-pinned { box-shadow: 0 0 0 1.5px #8A6D00; }
+.hl-target { cursor: pointer; border-radius: var(--r-ctl); }
+.hl-target:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hl-target.hl-pinned { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hl-target.hl-on .hl-words { background: var(--mark); color: var(--mark-ink); box-decoration-break: clone;
+                             -webkit-box-decoration-break: clone; border-radius: 2px; }
+.ws-text li.hl-target { margin-left: -4px; padding: 1px 4px; }
+.ws-text li.hl-on { background: var(--mark); color: var(--mark-ink); }
+.hl-sheet { display: grid; gap: var(--sp-10); min-width: 0; }
+.hl-sheet p { margin: 0; overflow-wrap: anywhere; }
+.hl-quote { padding: var(--sp-8) var(--sp-12); border-left: 3px solid var(--mark); background: var(--raised); }

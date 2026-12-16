@@ -1,0 +1,8 @@
+{
+  "$refusal": {
+    "status": 409,
+    "body": {
+      "detail": "No revised page is waiting for this application, so there is nothing to compare."
+    }
+  }
+}

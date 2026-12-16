@@ -1,0 +1,121 @@
+{
+  "worker": {
+    "state": "idle",
+    "alive": true,
+    "claimable": 0,
+    "last_started_at": "2026-11-23T19:02:11Z",
+    "running": [],
+    "paused_until": null,
+    "lane": "main",
+    "log": "jobagent-worker-main.log"
+  },
+  "fetch_worker": {
+    "state": "idle",
+    "alive": true,
+    "claimable": 0,
+    "last_started_at": "2026-11-23T19:02:11Z",
+    "running": [],
+    "paused_until": null,
+    "lane": "fetch",
+    "log": "jobagent-worker-fetch.log"
+  },
+  "triage_workers": [
+    {
+      "state": "idle",
+      "alive": true,
+      "claimable": 0,
+      "last_started_at": "2026-11-23T19:02:11Z",
+      "running": [],
+      "paused_until": null,
+      "lane": "triage",
+      "log": "jobagent-worker-triage.log",
+      "slot": "triage-1"
+    },
+    {
+      "state": "idle",
+      "alive": true,
+      "claimable": 0,
+      "last_started_at": "2026-11-23T19:02:11Z",
+      "running": [],
+      "paused_until": null,
+      "lane": "triage",
+      "log": "jobagent-worker-triage.log",
+      "slot": "triage-2"
+    }
+  ],
+  "backlog": {
+    "waiting": 0,
+    "scheduled": 0,
+    "deferred": 0,
+    "parked": 0,
+    "held": 0,
+    "unscheduled": 0,
+    "run_now": 0,
+    "next_budget": null,
+    "resets_at": "2026-11-24T00:00:00Z"
+  },
+  "budget": {
+    "since": "2026-11-23T00:00:00Z",
+    "resets_at": "2026-11-24T00:00:00Z",
+    "spent": 0.0,
+    "ceiling": 10.0,
+    "overdraft": 0.0,
+    "calls": 0,
+    "per_posting": null,
+    "fit": null
+  },
+  "recent": [],
+  "parked_jobs": 0,
+  "poller": {
+    "paused": false
+  },
+  "night": {
+    "on": true,
+    "window": {
+      "start": "22:00",
+      "end": "07:00"
+    },
+    "night_poller": true,
+    "start": null,
+    "ends": null,
+    "next_start": "2026-11-24T06:00:00Z",
+    "budget": 6.0,
+    "spent": 0.0,
+    "triaged": {
+      "apply": 0,
+      "consider": 0,
+      "skip": 0,
+      "blocked": 0
+    },
+    "tailored": 0,
+    "reviewed": 0,
+    "drafted": 0,
+    "parked": [],
+    "failed": 0,
+    "waiting": 0,
+    "last_finished": "2026-11-23T14:58:40Z",
+    "budget_reached_at": null,
+    "unreached": {
+      "triage": 0,
+      "tailor": 0,
+      "review": 0
+    },
+    "batches": {
+      "rounds": 0,
+      "median_minutes": null,
+      "half_price": null,
+      "unused": 0,
+      "unused_cost": 0.0
+    },
+    "queued": false,
+    "poller": 0
+  },
+  "night_untaken": [],
+  "night_companies": [],
+  "batch": {
+    "waiting": 0,
+    "in_flight": 0,
+    "sent_at": null
+  },
+  "submit_window": null
+}

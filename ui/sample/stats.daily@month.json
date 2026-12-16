@@ -1,0 +1,867 @@
+{
+  "days": 30,
+  "today": "2026-11-23",
+  "ceiling": 10.0,
+  "daily": [
+    {
+      "day": "2026-10-25",
+      "over": true,
+      "spent": 1.09,
+      "night": 1.09,
+      "steps": [
+        {
+          "step": "triage_posting",
+          "label": "Triage",
+          "cost": 0.89
+        },
+        {
+          "step": "check_evidence",
+          "label": "Evidence check",
+          "cost": 0.2
+        }
+      ],
+      "read": 42,
+      "tailored": 0,
+      "sent": 1
+    },
+    {
+      "day": "2026-10-26",
+      "over": true,
+      "spent": 1.46,
+      "night": 1.05,
+      "steps": [
+        {
+          "step": "triage_posting",
+          "label": "Triage",
+          "cost": 0.71
+        },
+        {
+          "step": "check_evidence",
+          "label": "Evidence check",
+          "cost": 0.16
+        },
+        {
+          "step": "tailor_resume",
+          "label": "Tailor",
+          "cost": 0.41
+        },
+        {
+          "step": "review_resume",
+          "label": "Review",
+          "cost": 0.18
+        }
+      ],
+      "read": 33,
+      "tailored": 1,
+      "sent": 0
+    },
+    {
+      "day": "2026-10-27",
+      "over": true,
+      "spent": 2.33,
+      "night": 2.24,
+      "steps": [
+        {
+          "step": "triage_posting",
+          "label": "Triage",
+          "cost": 1.43
+        },
+        {
+          "step": "check_evidence",
+          "label": "Evidence check",
+          "cost": 0.31
+        },
+        {
+          "step": "tailor_resume",
+          "label": "Tailor",
+          "cost": 0.41
+        },
+        {
+          "step": "review_resume",
+          "label": "Review",
+          "cost": 0.18
+        }
+      ],
+      "read": 68,
+      "tailored": 1,
+      "sent": 1
+    },
+    {
+      "day": "2026-10-28",
+      "over": true,
+      "spent": 5.02,
+      "night": 2.18,
+      "steps": [
+        {
+          "step": "triage_posting",
+          "label": "Triage",
+          "cost": 2.18
+        },
+        {
+          "step": "check_evidence",
+          "label": "Evidence check",
+          "cost": 0.48
+        },
+        {
+          "step": "tailor_resume",
+          "label": "Tailor",
+          "cost": 1.64
+        },
+        {
+          "step": "review_resume",
+          "label": "Review",
+          "cost": 0.72
+        }
+      ],
+      "read": 103,
+      "tailored": 4,
+      "sent": 0
+    },
+    {
+      "day": "2026-10-29",
+      "over": true,
+      "spent": 3.27,
+      "night": 1.87,
+      "steps": [
+        {
+          "step": "triage_posting",
+          "label": "Triage",
+          "cost": 2.68
+        },
+        {
+          "step": "check_evidence",
+          "label": "Evidence check",
+          "cost": 0.59
+        }
+      ],
+      "read": 127,
+      "tailored": 0,
+      "sent": 0
+    },
+    {
+      "day": "2026-10-30",
+      "over": true,
+      "spent": 4.37,
+      "night": 0.52,
+      "steps": [
+        {
+          "step": "triage_posting",
+          "label": "Triage",
+          "cost": 1.65
+        },
+        {
+          "step": "check_evidence",
+          "label": "Evidence check",
+          "cost": 0.36
+        },
+        {
+          "step": "tailor_resume",
+          "label": "Tailor",
+          "cost": 1.64
+        },
+        {
+          "step": "review_resume",
+          "label": "Review",
+          "cost": 0.72
+        }
+      ],
+      "read": 78,
+      "tailored": 4,
+      "sent": 1
+    },
+    {
+      "day": "2026-10-31",
+      "over": true,
+      "spent": 3.96,
+      "night": 1.11,
+      "steps": [
+        {
+          "step": "triage_posting",
+          "label": "Triage",
+          "cost": 1.31
+        },
+        {
+          "step": "check_evidence",
+          "label": "Evidence check",
+          "cost": 0.29
+        },
+        {
+          "step": "tailor_resume",
+          "label": "Tailor",
+          "cost": 1.64
+        },
+        {
+          "step": "review_resume",
+          "label": "Review",
+          "cost": 0.72
+        }
+      ],
+      "read": 62,
+      "tailored": 4,
+      "sent": 0
+    },
+    {
+      "day": "2026-11-01",
+      "over": true,
+      "spent": 4.92,
+      "night": 2.41,
+      "steps": [
+        {
+          "step": "triage_posting",
+          "label": "Triage",
+          "cost": 2.58
+        },
+        {
+          "step": "check_evidence",
+          "label": "Evidence check",
+          "cost": 0.57
+        },
+        {
+          "step": "tailor_resume",
+          "label": "Tailor",
+          "cost": 1.23
+        },
+        {
+          "step": "review_resume",
+          "label": "Review",
+          "cost": 0.54
+        }
+      ],
+      "read": 122,
+      "tailored": 3,
+      "sent": 0
+    },
+    {
+      "day": "2026-11-02",
+      "over": true,
+      "spent": 2.55,
+      "night": 0.17,
+      "steps": [
+        {
+          "step": "triage_posting",
+          "label": "Triage",
+          "cost": 1.61
+        },
+        {
+          "step": "check_evidence",
+          "label": "Evidence check",
+          "cost": 0.35
+        },
+        {
+          "step": "tailor_resume",
+          "label": "Tailor",
+          "cost": 0.41
+        },
+        {
+          "step": "review_resume",
+          "label": "Review",
+          "cost": 0.18
+        }
+      ],
+      "read": 76,
+      "tailored": 1,
+      "sent": 1
+    },
+    {
+      "day": "2026-11-03",
+      "over": true,
+      "spent": 5.52,
+      "night": 1.11,
+      "steps": [
+        {
+          "step": "triage_posting",
+          "label": "Triage",
+          "cost": 3.07
+        },
+        {
+          "step": "check_evidence",
+          "label": "Evidence check",
+          "cost": 0.68
+        },
+        {
+          "step": "tailor_resume",
+          "label": "Tailor",
+          "cost": 1.23
+        },
+        {
+          "step": "review_resume",
+          "label": "Review",
+          "cost": 0.54
+        }
+      ],
+      "read": 146,
+      "tailored": 3,
+      "sent": 0
+    },
+    {
+      "day": "2026-11-04",
+      "over": true,
+      "spent": 5.59,
+      "night": 0.59,
+      "steps": [
+        {
+          "step": "triage_posting",
+          "label": "Triage",
+          "cost": 2.65
+        },
+        {
+          "step": "check_evidence",
+          "label": "Evidence check",
+          "cost": 0.58
+        },
+        {
+          "step": "tailor_resume",
+          "label": "Tailor",
+          "cost": 1.64
+        },
+        {
+          "step": "review_resume",
+          "label": "Review",
+          "cost": 0.72
+        }
+      ],
+      "read": 126,
+      "tailored": 4,
+      "sent": 0
+    },
+    {
+      "day": "2026-11-05",
+      "over": true,
+      "spent": 2.8,
+      "night": 0.39,
+      "steps": [
+        {
+          "step": "triage_posting",
+          "label": "Triage",
+          "cost": 1.81
+        },
+        {
+          "step": "check_evidence",
+          "label": "Evidence check",
+          "cost": 0.4
+        },
+        {
+          "step": "tailor_resume",
+          "label": "Tailor",
+          "cost": 0.41
+        },
+        {
+          "step": "review_resume",
+          "label": "Review",
+          "cost": 0.18
+        }
+      ],
+      "read": 86,
+      "tailored": 1,
+      "sent": 1
+    },
+    {
+      "day": "2026-11-06",
+      "over": true,
+      "spent": 3.24,
+      "night": 0.92,
+      "steps": [
+        {
+          "step": "triage_posting",
+          "label": "Triage",
+          "cost": 0.72
+        },
+        {
+          "step": "check_evidence",
+          "label": "Evidence check",
+          "cost": 0.16
+        },
+        {
+          "step": "tailor_resume",
+          "label": "Tailor",
+          "cost": 1.64
+        },
+        {
+          "step": "review_resume",
+          "label": "Review",
+          "cost": 0.72
+        }
+      ],
+      "read": 34,
+      "tailored": 4,
+      "sent": 1
+    },
+    {
+      "day": "2026-11-07",
+      "over": true,
+      "spent": 4.36,
+      "night": 0.79,
+      "steps": [
+        {
+          "step": "triage_posting",
+          "label": "Triage",
+          "cost": 2.12
+        },
+        {
+          "step": "check_evidence",
+          "label": "Evidence check",
+          "cost": 0.47
+        },
+        {
+          "step": "tailor_resume",
+          "label": "Tailor",
+          "cost": 1.23
+        },
+        {
+          "step": "review_resume",
+          "label": "Review",
+          "cost": 0.54
+        }
+      ],
+      "read": 100,
+      "tailored": 3,
+      "sent": 2
+    },
+    {
+      "day": "2026-11-08",
+      "over": true,
+      "spent": 1.22,
+      "night": 0.75,
+      "steps": [
+        {
+          "step": "triage_posting",
+          "label": "Triage",
+          "cost": 1.0
+        },
+        {
+          "step": "check_evidence",
+          "label": "Evidence check",
+          "cost": 0.22
+        }
+      ],
+      "read": 47,
+      "tailored": 0,
+      "sent": 0
+    },
+    {
+      "day": "2026-11-09",
+      "over": true,
+      "spent": 3.54,
+      "night": 1.91,
+      "steps": [
+        {
+          "step": "triage_posting",
+          "label": "Triage",
+          "cost": 0.97
+        },
+        {
+          "step": "check_evidence",
+          "label": "Evidence check",
+          "cost": 0.21
+        },
+        {
+          "step": "tailor_resume",
+          "label": "Tailor",
+          "cost": 1.64
+        },
+        {
+          "step": "review_resume",
+          "label": "Review",
+          "cost": 0.72
+        }
+      ],
+      "read": 46,
+      "tailored": 4,
+      "sent": 1
+    },
+    {
+      "day": "2026-11-10",
+      "over": true,
+      "spent": 5.1,
+      "night": 0.16,
+      "steps": [
+        {
+          "step": "triage_posting",
+          "label": "Triage",
+          "cost": 2.25
+        },
+        {
+          "step": "check_evidence",
+          "label": "Evidence check",
+          "cost": 0.49
+        },
+        {
+          "step": "tailor_resume",
+          "label": "Tailor",
+          "cost": 1.64
+        },
+        {
+          "step": "review_resume",
+          "label": "Review",
+          "cost": 0.72
+        }
+      ],
+      "read": 107,
+      "tailored": 4,
+      "sent": 1
+    },
+    {
+      "day": "2026-11-11",
+      "over": true,
+      "spent": 4.11,
+      "night": 1.76,
+      "steps": [
+        {
+          "step": "triage_posting",
+          "label": "Triage",
+          "cost": 1.92
+        },
+        {
+          "step": "check_evidence",
+          "label": "Evidence check",
+          "cost": 0.42
+        },
+        {
+          "step": "tailor_resume",
+          "label": "Tailor",
+          "cost": 1.23
+        },
+        {
+          "step": "review_resume",
+          "label": "Review",
+          "cost": 0.54
+        }
+      ],
+      "read": 91,
+      "tailored": 3,
+      "sent": 1
+    },
+    {
+      "day": "2026-11-12",
+      "over": true,
+      "spent": 5.74,
+      "night": 0.7,
+      "steps": [
+        {
+          "step": "triage_posting",
+          "label": "Triage",
+          "cost": 2.77
+        },
+        {
+          "step": "check_evidence",
+          "label": "Evidence check",
+          "cost": 0.61
+        },
+        {
+          "step": "tailor_resume",
+          "label": "Tailor",
+          "cost": 1.64
+        },
+        {
+          "step": "review_resume",
+          "label": "Review",
+          "cost": 0.72
+        }
+      ],
+      "read": 131,
+      "tailored": 4,
+      "sent": 2
+    },
+    {
+      "day": "2026-11-13",
+      "over": true,
+      "spent": 3.82,
+      "night": 0.27,
+      "steps": [
+        {
+          "step": "triage_posting",
+          "label": "Triage",
+          "cost": 3.13
+        },
+        {
+          "step": "check_evidence",
+          "label": "Evidence check",
+          "cost": 0.69
+        }
+      ],
+      "read": 149,
+      "tailored": 0,
+      "sent": 2
+    },
+    {
+      "day": "2026-11-14",
+      "over": true,
+      "spent": 2.43,
+      "night": 2.38,
+      "steps": [
+        {
+          "step": "triage_posting",
+          "label": "Triage",
+          "cost": 1.99
+        },
+        {
+          "step": "check_evidence",
+          "label": "Evidence check",
+          "cost": 0.44
+        }
+      ],
+      "read": 94,
+      "tailored": 0,
+      "sent": 1
+    },
+    {
+      "day": "2026-11-15",
+      "over": true,
+      "spent": 0.96,
+      "night": 0.96,
+      "steps": [
+        {
+          "step": "triage_posting",
+          "label": "Triage",
+          "cost": 0.79
+        },
+        {
+          "step": "check_evidence",
+          "label": "Evidence check",
+          "cost": 0.17
+        }
+      ],
+      "read": 37,
+      "tailored": 0,
+      "sent": 0
+    },
+    {
+      "day": "2026-11-16",
+      "over": true,
+      "spent": 2.77,
+      "night": 0.96,
+      "steps": [
+        {
+          "step": "triage_posting",
+          "label": "Triage",
+          "cost": 1.3
+        },
+        {
+          "step": "check_evidence",
+          "label": "Evidence check",
+          "cost": 0.29
+        },
+        {
+          "step": "tailor_resume",
+          "label": "Tailor",
+          "cost": 0.82
+        },
+        {
+          "step": "review_resume",
+          "label": "Review",
+          "cost": 0.36
+        }
+      ],
+      "read": 61,
+      "tailored": 2,
+      "sent": 0
+    },
+    {
+      "day": "2026-11-17",
+      "over": true,
+      "spent": 3.87,
+      "night": 0.86,
+      "steps": [
+        {
+          "step": "triage_posting",
+          "label": "Triage",
+          "cost": 3.17
+        },
+        {
+          "step": "check_evidence",
+          "label": "Evidence check",
+          "cost": 0.7
+        }
+      ],
+      "read": 150,
+      "tailored": 0,
+      "sent": 0
+    },
+    {
+      "day": "2026-11-18",
+      "over": true,
+      "spent": 4.19,
+      "night": 1.53,
+      "steps": [
+        {
+          "step": "triage_posting",
+          "label": "Triage",
+          "cost": 2.47
+        },
+        {
+          "step": "check_evidence",
+          "label": "Evidence check",
+          "cost": 0.54
+        },
+        {
+          "step": "tailor_resume",
+          "label": "Tailor",
+          "cost": 0.82
+        },
+        {
+          "step": "review_resume",
+          "label": "Review",
+          "cost": 0.36
+        }
+      ],
+      "read": 117,
+      "tailored": 2,
+      "sent": 0
+    },
+    {
+      "day": "2026-11-19",
+      "over": true,
+      "spent": 11.66,
+      "night": 0.15,
+      "steps": [
+        {
+          "step": "triage_posting",
+          "label": "Triage",
+          "cost": 4.1
+        },
+        {
+          "step": "check_evidence",
+          "label": "Evidence check",
+          "cost": 0.48
+        },
+        {
+          "step": "tailor_resume",
+          "label": "Tailor",
+          "cost": 4.92
+        },
+        {
+          "step": "review_resume",
+          "label": "Review",
+          "cost": 2.16
+        }
+      ],
+      "read": 195,
+      "tailored": 12,
+      "sent": 1
+    },
+    {
+      "day": "2026-11-20",
+      "over": true,
+      "spent": 5.82,
+      "night": 1.72,
+      "steps": [
+        {
+          "step": "triage_posting",
+          "label": "Triage",
+          "cost": 2.84
+        },
+        {
+          "step": "check_evidence",
+          "label": "Evidence check",
+          "cost": 0.62
+        },
+        {
+          "step": "tailor_resume",
+          "label": "Tailor",
+          "cost": 1.64
+        },
+        {
+          "step": "review_resume",
+          "label": "Review",
+          "cost": 0.72
+        }
+      ],
+      "read": 135,
+      "tailored": 4,
+      "sent": 0
+    },
+    {
+      "day": "2026-11-21",
+      "over": true,
+      "spent": 1.47,
+      "night": 1.47,
+      "steps": [
+        {
+          "step": "triage_posting",
+          "label": "Triage",
+          "cost": 0.72
+        },
+        {
+          "step": "check_evidence",
+          "label": "Evidence check",
+          "cost": 0.16
+        },
+        {
+          "step": "tailor_resume",
+          "label": "Tailor",
+          "cost": 0.41
+        },
+        {
+          "step": "review_resume",
+          "label": "Review",
+          "cost": 0.18
+        }
+      ],
+      "read": 34,
+      "tailored": 1,
+      "sent": 0
+    },
+    {
+      "day": "2026-11-22",
+      "over": true,
+      "spent": 5.22,
+      "night": 1.12,
+      "steps": [
+        {
+          "step": "triage_posting",
+          "label": "Triage",
+          "cost": 2.83
+        },
+        {
+          "step": "check_evidence",
+          "label": "Evidence check",
+          "cost": 0.62
+        },
+        {
+          "step": "tailor_resume",
+          "label": "Tailor",
+          "cost": 1.23
+        },
+        {
+          "step": "review_resume",
+          "label": "Review",
+          "cost": 0.54
+        }
+      ],
+      "read": 134,
+      "tailored": 3,
+      "sent": 0
+    },
+    {
+      "day": "2026-11-23",
+      "over": false,
+      "spent": 3.27,
+      "night": 0.0,
+      "steps": [
+        {
+          "step": "triage_posting",
+          "label": "Triage",
+          "cost": 1.48
+        },
+        {
+          "step": "check_evidence",
+          "label": "Evidence check",
+          "cost": 0.33
+        },
+        {
+          "step": "tailor_resume",
+          "label": "Tailor",
+          "cost": 1.04
+        },
+        {
+          "step": "review_resume",
+          "label": "Review",
+          "cost": 0.42
+        }
+      ],
+      "read": 61,
+      "tailored": 2,
+      "sent": 1
+    }
+  ]
+}

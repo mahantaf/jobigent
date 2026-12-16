@@ -1,0 +1,56 @@
+/* Implements docs/architecture.md §6 (Proof, the new interface: The installable app; docs/console/app.md). The
+   Settings page's "Install on your phone" card, in the tokens; nothing in it is wider than the window. */
+
+.set-install { display: flex; gap: var(--sp-16); align-items: flex-start; margin-top: var(--sp-22); max-width: 640px;
+               padding: var(--sp-16) 18px; border: 1px solid var(--line-soft); border-radius: var(--r-panel);
+               background: var(--raised); }
+.set-install img { flex: none; width: 60px; height: 60px; border-radius: 14px; }
+.set-install-text { min-width: 0; }
+.set-install h2 { margin: 0; font-size: var(--t-md); font-weight: 650; }
+.set-install p { margin: var(--sp-4) 0 0; color: var(--ink-2); }
+.set-install ol { margin: var(--sp-10) 0 0; padding-left: 1.3em; display: grid; gap: var(--sp-4); }
+
+/* Settings (issue 483; docs/console/settings.md): the groups as panels of rows, each row its name and line on the left
+   and its control and source on the right, stacked on a phone; nothing wider than the window. */
+.set-page { min-width: 0; }
+.set-lede { margin: var(--sp-4) 0 var(--sp-16); color: var(--ink-2); max-width: 72ch; }
+.set-body { display: grid; gap: var(--sp-22); min-width: 0; }
+.set-keys { display: flex; justify-content: flex-end; }
+.set-sec { min-width: 0; padding: var(--sp-16) 18px; border: 1px solid var(--line-soft); border-radius: var(--r-panel);
+           background: var(--raised); }
+.set-sec > h2, .set-sec summary h2 { margin: 0; font-size: var(--t-lg); font-weight: 650; display: inline; }
+.set-sec > .set-line { display: block; margin: var(--sp-4) 0 var(--sp-10); }
+.set-sub { margin-top: var(--sp-22); min-width: 0; }
+.set-sub h3 { margin: 0; font-size: var(--t-md); font-weight: 650; }
+.set-sub h4 { margin: var(--sp-16) 0 var(--sp-6); font-size: var(--t-sm); font-weight: 650; }
+.set-sub > .set-line { display: block; margin: var(--sp-4) 0 var(--sp-10); }
+.set-rows { display: grid; min-width: 0; }
+.set-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto); gap: var(--sp-6) var(--sp-16);
+           align-items: start; padding: var(--sp-10) 0; border-top: 1px solid var(--line-soft); min-width: 0; }
+.set-row:first-child { border-top: 0; }
+.set-row-text { display: grid; gap: var(--sp-4); min-width: 0; }
+.set-name { font-weight: 600; }
+.set-line { color: var(--ink-2); font-size: var(--t-sm); overflow-wrap: anywhere; }
+.set-key { font-size: 12px; color: var(--ink-2); overflow-wrap: anywhere; }
+.set-row-ctl { display: grid; gap: var(--sp-6); justify-items: end; min-width: 0; max-width: 100%; }
+.set-input, .set-select { width: 14rem; max-width: 100%; }
+.set-from { display: inline-flex; flex-wrap: wrap; gap: var(--sp-6); align-items: center; justify-content: flex-end;
+            font-size: var(--t-sm); color: var(--ink-2); min-width: 0; }
+.set-file { overflow-wrap: anywhere; }
+.set-value { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.set-refused { grid-column: 1 / -1; margin: 0; color: var(--stop); font-weight: 600; font-size: var(--t-sm); }
+.set-check, .set-said { margin: 0; padding: var(--sp-10) var(--sp-12); border-radius: var(--r-ctl);
+                         border: 1px solid var(--line-soft); font-weight: 600; }
+.set-check { color: var(--stop); }
+.set-cell { display: grid; gap: var(--sp-4); min-width: 0; }
+.set-cell .set-select, .set-cell .set-input { width: 100%; min-width: 7rem; }
+.set-cell .set-from { justify-content: flex-start; }
+.set-prompt { font-weight: 600; overflow-wrap: anywhere; }
+.set-total { margin: var(--sp-10) 0 0; }
+.set-skel { display: grid; gap: var(--sp-8); }
+@media (max-width: 760px) {
+  .set-row { grid-template-columns: minmax(0, 1fr); }
+  .set-row-ctl { justify-items: start; }
+  .set-from { justify-content: flex-start; }
+  .set-input, .set-select { width: 100%; font-size: 16px; }
+}

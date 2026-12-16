@@ -1,0 +1,48 @@
+/* Implements docs/architecture.md §6 (Proof, the new interface: Applications; docs/console/applications.md). The
+   Applications page's layout, from the prototype's css/app.css (the plan's §4.5, §17.6): its rows one line high, the
+   company, the role and the note cut with an ellipsis and whole on hover, every other cell whole; the detail's blocks
+   flush under their headings, a note's line breaks kept and its text exactly as typed. Nothing is wider than the window
+   at 1440, 1024 or 390 px. */
+
+.ap-lede { margin: 0; color: var(--ink-2); }
+.ap-said { margin: 0; }
+.ap-page .tn-sec-hd .n { color: var(--ink-2); font-weight: 500; }
+.ap-co { display: inline-flex; align-items: center; gap: var(--sp-8); min-width: 0; max-width: 100%; }
+.ap-co .clip { max-width: 22ch; }
+.ap-page td .clip { display: inline-block; vertical-align: bottom; max-width: 28ch; }
+.ap-page td .ap-note-cell { max-width: 26ch; }
+.ap-role { display: inline-flex; align-items: baseline; max-width: 100%; }
+.ap-out { display: inline-flex; align-items: center; gap: var(--sp-8); white-space: nowrap; }
+.ap-nowrap { white-space: nowrap; }
+
+.ap-detail { display: grid; gap: var(--sp-22); min-width: 0; }
+.ap-block { display: grid; gap: var(--sp-10); min-width: 0; }
+.ap-block h3 { margin: 0; font-size: var(--t-sm); font-weight: 650; }
+.ap-block p { margin: 0; }
+.ap-acts { display: flex; flex-wrap: wrap; gap: var(--sp-8); align-items: center; min-width: 0; }
+.ap-links, .ap-lines, .ap-notes { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-8); }
+.ap-links { display: flex; flex-wrap: wrap; gap: var(--sp-8) var(--sp-16); align-items: center; }
+.ap-text { width: 100%; min-height: 4.5em; resize: vertical; font: inherit; }
+.ap-error { color: var(--stop); font-size: var(--t-sm); }
+.ap-label { font-size: var(--t-sm); font-weight: 600; }
+.ap-note { display: grid; gap: var(--sp-6); padding-top: var(--sp-10); border-top: 1px solid var(--line-soft); min-width: 0; }
+.ap-note-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+.ap-note-foot { display: flex; flex-wrap: wrap; gap: var(--sp-8); align-items: center; font-size: var(--t-sm); }
+.ap-quote { white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--serif, inherit); }
+.ap-quote p { margin: 0 0 var(--sp-6); }
+
+/* Issue 999: the heading and its line never meet, at any width: the page's parts stand in a grid with their own gaps,
+   no negative margin pulling the line up under the heading. The find box, Sort by on a phone, and the pager. */
+.ap-page .page-load { display: grid; gap: var(--sp-8); min-width: 0; }
+.ap-page .page-load > [data-page] { display: grid; gap: var(--sp-22); min-width: 0; }
+.ap-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8) var(--sp-12); min-width: 0; }
+.ap-find { flex: 0 1 340px; min-width: 0; }
+.ap-find .input { width: 100%; }
+.ap-sortby { display: none; align-items: center; gap: var(--sp-8); font-size: var(--t-sm); color: var(--ink-2); }
+.ap-sortby .input { width: auto; }
+.ap-page .tn-sec { min-width: 0; }
+@media (max-width: 760px) {
+  .ap-find { flex: 1 1 100%; }
+  .ap-sortby { display: flex; flex: 1 1 100%; }
+  .ap-sortby .input { flex: 1 1 auto; min-width: 0; }
+}

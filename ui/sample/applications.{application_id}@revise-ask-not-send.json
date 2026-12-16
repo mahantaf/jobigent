@@ -1,0 +1,411 @@
+{
+  "id": 302,
+  "posting_id": 1202,
+  "company": "Larkspur Health",
+  "title": "Platform Engineer, Developer Experience and Internal Tooling for the Clinical Data Group",
+  "variant": "A",
+  "submitted_at": null,
+  "outcome": "pending",
+  "has_page": true,
+  "posting": {
+    "id": 1202,
+    "company": "Larkspur Health",
+    "title": "Platform Engineer, Developer Experience and Internal Tooling for the Clinical Data Group",
+    "location": "Remote, United States",
+    "locations": [
+      "Remote, United States",
+      "Denver, CO"
+    ],
+    "url": "https://jobs.example.com/larkspur/1202",
+    "apply_url": null,
+    "state": "tailored",
+    "archived_at": null,
+    "verdict": "apply",
+    "fit": 78,
+    "reason": "Developer tooling and CI work, which your build cache and deploy tool show.",
+    "rationale": "The role owns build, test and deploy tooling. Two of its three asks are on the page.",
+    "role": "Internal developer tooling: CI, build and deploy, for a clinical data platform.",
+    "role_kind": "backend",
+    "flags": [
+      "no_sponsorship"
+    ],
+    "flags_said": [
+      "Says it does not sponsor visas"
+    ],
+    "jd_text": "Larkspur Health builds the records platform hospitals use to share clinical data.\n\nWhat you will do\n- Own the internal tools our engineers use to ship: build, test and deploy.\n- Work with the clinical data group to make their pipelines faster and safer.\n\nWhat you bring\n- Four or more years building backend services in Python or Go.\n- Experience with CI systems and developer tooling.\n- Clear writing and patient code review.\n\nLarkspur Health does not sponsor visas for this role."
+  },
+  "review": {
+    "engine": "typed",
+    "score": 81.2,
+    "verdict": "revise",
+    "model": "sample-model",
+    "flags_said": [
+      "Says it does not sponsor visas"
+    ],
+    "scorecard": {
+      "score": 81.2,
+      "verdict": "send",
+      "borderline": "Two reviews of one page can differ by about 5 points.",
+      "unscored": null,
+      "held": null,
+      "engine": "v1",
+      "most": null,
+      "factors": [],
+      "penalties": "Penalties (0 errors, 0 doubts): -0",
+      "gates": [],
+      "uncertain": null,
+      "flags": [],
+      "reported": [],
+      "earlier_rules": false,
+      "penalty_detail": {
+        "lines": [
+          "No errors or doubts: no penalty."
+        ],
+        "cols": [],
+        "rows": [],
+        "note": null
+      },
+      "heading": "Required items",
+      "required": [
+        {
+          "requirement": "Four or more years building backend services in Python or Go.",
+          "where": "a bullet",
+          "evidence": "'Designed an event pipeline in Python that handled 2 million records a day'"
+        },
+        {
+          "requirement": "Experience with CI systems and developer tooling.",
+          "where": "a bullet",
+          "evidence": "'Built a build cache for a monorepo of 40 services'"
+        },
+        {
+          "requirement": "Clear writing and patient code review.",
+          "where": "summary or skills only",
+          "evidence": ""
+        }
+      ],
+      "preferred": [
+        {
+          "requirement": "Experience with clinical or health data.",
+          "where": "missing",
+          "evidence": ""
+        }
+      ],
+      "screening_note": "Requirements a recruiter can filter on, such as location, degree or years.",
+      "screening": [
+        {
+          "requirement": "Four or more years of experience",
+          "met": "Met",
+          "detail": "'Software Engineer, Fernway Systems, 2019 to 2024'"
+        },
+        {
+          "requirement": "Authorized to work in the United States",
+          "met": "Met",
+          "detail": "The posting asks it at the form; the page doesn't need to say it."
+        }
+      ],
+      "fixes": [
+        {
+          "do": "Swap",
+          "where": "Backend Engineer, Tallow Labs",
+          "out": "'Designed an event pipeline in Python...'",
+          "in": "'Added retries and a dead letter...'",
+          "bullet": "'Added retries and a dead letter...' in place of 'Designed an event pipeline in Python...'",
+          "full": [
+            {
+              "label": "Going out",
+              "text": "Designed an event pipeline in Python that handled 2 million records a day for the analytics team."
+            },
+            {
+              "label": "Coming in",
+              "text": "Added retries and a dead letter queue to the event pipeline, so no record was lost in 14 months."
+            }
+          ],
+          "why": "Proves reliability work the posting asks for, with a measured result.",
+          "effect": "not estimated"
+        },
+        {
+          "do": "Add",
+          "where": "Software Engineer, Fernway Systems",
+          "out": "",
+          "in": "'Moved the test suite to run...'",
+          "bullet": "'Moved the test suite to run...'",
+          "full": [
+            {
+              "label": "",
+              "text": "Moved the test suite to run in parallel across 8 workers, so a pull request waits 6 minutes instead of 25."
+            }
+          ],
+          "why": "Shows test tooling, which the posting lists first.",
+          "effect": "not estimated"
+        },
+        {
+          "do": "Drop",
+          "where": "Quillmark, an open source linter",
+          "out": "'Wrote a linter for configuration files...'",
+          "in": "",
+          "bullet": "'Wrote a linter for configuration files...'",
+          "full": [
+            {
+              "label": "",
+              "text": "Wrote a linter for configuration files that 300 repositories run in their CI."
+            }
+          ],
+          "why": "A shorter page; the linter is the oldest work on it.",
+          "effect": "not estimated"
+        },
+        {
+          "do": "Move",
+          "where": "Software Engineer, Fernway Systems",
+          "out": "'Wrote the deploy tool four teams...'",
+          "in": "",
+          "bullet": "'Wrote the deploy tool four teams...'",
+          "full": [
+            {
+              "label": "",
+              "text": "Wrote the deploy tool four teams use to ship, with one command to roll back a release."
+            }
+          ],
+          "why": "The deploy tool is the closest match to the role, so it reads first.",
+          "effect": "not estimated"
+        }
+      ],
+      "gaps": [],
+      "title": "Title, not scored: Platform Engineer (a close match)",
+      "checks": "Checks in code: no errors, 1 finding with no points.",
+      "checks_detail": {
+        "lines": [
+          "Title: the page's titles match the posting's level.",
+          "Years: the posting asks for 4; the page's dates show 5 years."
+        ],
+        "cols": [
+          [
+            "check",
+            "Check"
+          ],
+          [
+            "points",
+            "Points"
+          ],
+          [
+            "said",
+            "Found"
+          ]
+        ],
+        "rows": [
+          {
+            "check": "Requirement",
+            "points": "none",
+            "said": "'Clear writing and patient code review' is named in the skills only. No bullet proves it."
+          }
+        ],
+        "note": null
+      },
+      "rescored": null,
+      "parked_on": null,
+      "rollback": null,
+      "projected": "Projected before the revise: 82.6. This page's review gave 81.2.",
+      "must_haves": [],
+      "summary_copy": "1 summary sentence copying a bullet cost 3 points, which no revise takes back: no fix rewrites the summary, so the reachable score keeps them.",
+      "ruled_two": [
+        "'Built a build cache for...' and 'Moved the test suite to...' were listed as repeating one achievement: ruled two achievements by Robin, so not counted."
+      ],
+      "level": "Level read: the posting names no level, the page reads as mid",
+      "gut": ""
+    },
+    "stored": {
+      "engine": "typed"
+    }
+  },
+  "fixes": {
+    "fixes": [],
+    "gaps": [],
+    "refused": "no_usable_fix",
+    "refused_said": "no fix here can be acted on",
+    "words_refused": null,
+    "revising": null,
+    "rows": [],
+    "groups": [],
+    "ticked": [],
+    "remembered": false,
+    "projection": null,
+    "projection_said": null,
+    "waiting": null,
+    "gap_lines": [],
+    "change": "",
+    "change_refused": null,
+    "fixes_unasked": true,
+    "review_verdict": "revise",
+    "asking_fixes": null
+  },
+  "form": {
+    "source": null,
+    "source_said": null,
+    "read_at": null,
+    "why": null,
+    "note": null,
+    "gone": false,
+    "counts": {},
+    "line": "The form hasn't been read yet.",
+    "flags": [],
+    "drafted": [],
+    "yours": [],
+    "at_submit": [],
+    "earlier_page": false,
+    "drafted_at": null,
+    "model": null,
+    "has_drafts": false,
+    "can_paste": true,
+    "pending": null,
+    "sent": false,
+    "link": null,
+    "suggestions": []
+  },
+  "form_page": null,
+  "fill": null,
+  "fill_job_id": null,
+  "cost": {
+    "total": 0.61,
+    "calls": 7,
+    "steps": [
+      {
+        "step": "tailor_resume",
+        "label": "Tailor",
+        "jobs": 1,
+        "calls": 4,
+        "cost": 0.43,
+        "prompts": [
+          {
+            "prompt": "tailor",
+            "label": "Write the page",
+            "calls": 3,
+            "cost": 0.38,
+            "thinking_share": 0.4
+          },
+          {
+            "prompt": "page_read",
+            "label": "Read the page",
+            "calls": 1,
+            "cost": 0.05,
+            "thinking_share": null
+          }
+        ],
+        "quoted": {
+          "jobs": 1,
+          "low": 0.35,
+          "high": 0.48,
+          "cost": 0.43
+        }
+      },
+      {
+        "step": "review_resume",
+        "label": "Review",
+        "jobs": 1,
+        "calls": 3,
+        "cost": 0.18,
+        "prompts": [
+          {
+            "prompt": "review_typed",
+            "label": "Review",
+            "calls": 3,
+            "cost": 0.18,
+            "thinking_share": 0.2
+          }
+        ]
+      }
+    ]
+  },
+  "submit": {
+    "waiting": null,
+    "pending": null,
+    "line": null,
+    "ask": null,
+    "confirmation": false,
+    "confirmation_page": null,
+    "left": [],
+    "screen": false,
+    "browser": null
+  },
+  "live": {
+    "state": "ended",
+    "state_said": null,
+    "frame": null,
+    "ends_at": null,
+    "reason": null,
+    "reason_said": null,
+    "viewport": null,
+    "ask": false
+  },
+  "revised": null,
+  "page": {
+    "sections": [
+      {
+        "section": "Experience",
+        "roles": [
+          {
+            "role": "Software Engineer, Fernway Systems",
+            "bullets": [
+              {
+                "key": "F1",
+                "text": "Built a build cache for a monorepo of 40 services that cut the median CI run from 22 to 9 minutes."
+              },
+              {
+                "key": "F2",
+                "text": "Wrote the deploy tool four teams use to ship, with one command to roll back a release."
+              },
+              {
+                "key": "F3",
+                "text": "Moved the test suite to run in parallel across 8 workers, so a pull request waits 6 minutes instead of 25."
+              }
+            ]
+          },
+          {
+            "role": "Backend Engineer, Tallow Labs",
+            "bullets": [
+              {
+                "key": "T1",
+                "text": "Designed an event pipeline in Python that handled 2 million records a day for the analytics team."
+              },
+              {
+                "key": "T2",
+                "text": null
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "section": "Projects",
+        "roles": [
+          {
+            "role": "Quillmark, an open source linter",
+            "bullets": [
+              {
+                "key": "Q1",
+                "text": "Wrote a linter for configuration files that 300 repositories run in their CI."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "jobs": [],
+  "step": "reviewed",
+  "step_said": "Reviewed",
+  "next_step": "fill",
+  "next_step_said": "Fill the form",
+  "previous": {
+    "application_id": 301,
+    "company": "Brightwater",
+    "title": "Backend Engineer, Billing"
+  },
+  "next": {
+    "application_id": 309,
+    "company": "Meridian Rail",
+    "title": "Software Engineer, Scheduling"
+  },
+  "built": {
+    "job_id": 11,
+    "kind": "tailor_resume"
+  }
+}

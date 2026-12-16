@@ -1,0 +1,37 @@
+/* Implements docs/architecture.md §6 (Proof, the new interface: Search and jump; docs/console/add.md). Search and
+   jump: anchored at the top like a dialog, 640 px wide, the input first and the results in groups under it; on a phone
+   it takes the whole screen with the input at the top. It fades in and out; under reduced motion it doesn't move. */
+
+.pal-wrap { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-items: start;
+            padding: min(12vh, 96px) 20px 20px; }
+.palette { position: relative; width: min(640px, 100%); max-height: calc(100dvh - min(12vh, 96px) - 20px);
+           display: flex; flex-direction: column; background: var(--ground); color: var(--ink);
+           border: 1px solid var(--line); border-radius: var(--r-panel); box-shadow: var(--shadow-pop); overflow: hidden;
+           animation: dlg-in var(--d-small) var(--ease-out); }
+.pal-wrap.out .palette { animation: ov-fade-out 120ms linear forwards; }
+.pal-q { flex: none; display: flex; align-items: center; gap: var(--sp-10); padding: 12px 16px;
+         border-bottom: 1px solid var(--line-soft); }
+.pal-q .i { width: 18px; height: 18px; fill: none; stroke: var(--ink-2); stroke-width: 2; stroke-linecap: round; flex: none; }
+.pal-q input { flex: 1 1 auto; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink);
+               font: 500 var(--t-md) var(--sans); height: 32px; }
+.pal-q input::placeholder { color: var(--ink-3); }
+.pal-close { display: none; }
+.pal-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 6px; }
+.pal-grp { padding: 10px 10px 4px; font-size: var(--t-xs); font-weight: 700; color: var(--ink-2); letter-spacing: .02em; }
+.pal-opt { display: flex; align-items: center; gap: var(--sp-12); min-height: 36px; padding: 6px 10px; border-radius: 8px;
+           cursor: pointer; font-size: var(--t-sm); font-weight: 550; min-width: 0; }
+.pal-opt[aria-selected="true"] { background: var(--accent-soft); color: var(--ink); }
+.pal-note { margin-left: auto; flex: none; color: var(--ink-2); font-size: var(--t-xs); font-weight: 500; }
+/* the whole search's line, while it is out or after it failed (issue 999); empty, it takes no room */
+.pal-status { flex: none; margin: 0; padding: 6px 16px 0; color: var(--ink-2); font-size: var(--t-xs); }
+.pal-status:empty { display: none; }
+
+@media (max-width: 760px) {
+  .pal-wrap { padding: 0; }
+  .palette { width: 100%; height: 100%; max-height: none; border: 0; border-radius: 0; animation: ov-fade-in var(--d-fade) linear;
+             padding-top: var(--inset-top, 0px); padding-bottom: var(--inset-bottom, 0px); }
+  .pal-q input { font-size: 16px; }
+  .pal-close { display: inline-flex; }
+  .pal-esc { display: none; }
+  .pal-opt { min-height: 44px; }
+}

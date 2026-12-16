@@ -1,0 +1,53 @@
+/* Implements docs/architecture.md §6 (Proof, the new interface: The kit, Progress and loading;
+   docs/console/progress.md). The plan's §4.15 and §7.1 moments 16, 22 and 23, from the prototype's css/app.css: a
+   moving bar with no amount, a bar filled to its amount, segments, a table's 2 px edge bar, grey rows and grey lines.
+   Opacity and transform only, but a bar's width as it eases to its next amount (§7.5, meters). Under reduced motion a
+   moving bar is still and half-tone, and the grey lines stop pulsing (§7.2). The grey lines stand 1.3:1 from what is
+   under them (issue 670). */
+
+/* a moving bar: no amount, a short piece sliding across, for as long as it runs */
+.pbar { position: relative; height: 6px; max-width: 360px; border-radius: 99px; background: var(--sunken); overflow: hidden; }
+.pbar > i { position: absolute; inset: 0 auto 0 0; width: 30%; border-radius: 99px; background: var(--accent);
+            animation: kit-slide 1.2s var(--ease-out) infinite; }
+@keyframes kit-slide { from { transform: translateX(calc(var(--m) * -100%)); } to { transform: translateX(calc(var(--m) * 340%)); } }
+/* a bar with its amount: each step eases to the next in 400 ms */
+.pbar.det > i { position: static; display: block; height: 100%; animation: none; transition: width 400ms var(--ease-out); }
+
+/* segments: the passes before done, the one now in the accent, the rest still to come */
+.segs { display: inline-flex; gap: 3px; vertical-align: middle; }
+.segs > i { width: 22px; height: 5px; border-radius: 3px; background: var(--sunken); box-shadow: inset 0 0 0 1px var(--line-strong);
+            transition: background-color var(--d-small) linear, box-shadow var(--d-small) linear; }
+.segs > i.done { background: var(--ink-2); box-shadow: none; }
+.segs > i.now { background: var(--accent); box-shadow: none; }
+
+/* a job: its words over its bar; done, its result in the same place */
+.job { display: grid; gap: var(--sp-6); min-height: 46px; align-content: start; }
+.job-words { margin: 0; font-size: var(--t-sm); color: var(--ink-2); }
+.job-result { animation: kit-fadein var(--d-fade) linear both; }
+
+/* a table loading again: 2 px on its top edge, over the rows, so nothing moves */
+.tblwrap { position: relative; }
+.edgebar { position: absolute; inset: 0 0 auto 0; height: 2px; z-index: 2; overflow: hidden; background: var(--sunken);
+           pointer-events: none; }
+.edgebar > i { position: absolute; inset: 0 auto 0 0; width: 30%; background: var(--accent); animation: kit-slide 1.1s var(--ease-out) infinite; }
+
+/* grey lines: a table's first load and a page's blocks. Their grey is a fifth of the way from --line to --line-strong
+   and pulses no lower than .8, so it stands at least 1.3:1 from the ground or panel under it in both themes (issue 670;
+   --sunken was 1.2:1 on a panel in light and 1.1:1 in dark) */
+.skel { display: block; height: 14px; border-radius: 6px; background: color-mix(in srgb, var(--line-strong) 20%, var(--line));
+        animation: kit-skel 1.2s ease-in-out infinite; }
+@keyframes kit-skel { 50% { opacity: .8; } }
+.tbl .skel-row td { height: 43px; vertical-align: middle; }
+.tbl tbody.landing { animation: kit-fadein var(--d-fade) linear both; }
+
+@media (max-width: 760px) {
+  .tbl.cards .skel-row td { height: auto; padding: var(--sp-4) 0; }
+  .tbl.cards .skel-row td.first .skel { height: 18px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pbar:not(.det) > i, .edgebar > i { animation: none; width: 100%; opacity: .5; }
+  .pbar.det > i { transition-duration: 1ms; }
+  .segs > i { transition-duration: 1ms; }
+  .skel { animation: none; }
+}

@@ -1,0 +1,20 @@
+# The interest against the lead line's regression set (docs/architecture.md 2.6, The form questions: the letter's plan;
+# issue 743). Fable's interest column of Nov 29 (the design's section 1 and 4.10's table, his labels as they stand, Robin's
+# answer to question 11), one row a posting of work_regression.yaml that has a lead line: the line, and the interest
+# that interest_meets_work in jev_answerable.md must pass first for it among the three jev_interest.md ranks first, or
+# none where no interest meets the line. The why-this-company questions (t11, t35 and t39) have no lead line and no row
+# here: their interest is the company side's until the why answers' build (4.5) plans them.
+rows:
+- {posting: t01, line: Build evaluation harnesses, interest: agent-trust}
+- {posting: t03, line: Own meaningful features and services, interest: whole-system}
+- {posting: t04, line: Design and ship the shared AI infrastructure, interest: ai-layer}
+- {posting: t08, line: Build and improve agent-based software development workflows, interest: agent-harness}
+- {posting: t12, line: "Design, build, and deploy AI agents", interest: autonomy}
+- {posting: t13, line: Build and maintain large-scale systems, interest: none}
+- {posting: t15, line: "Design, build, and optimize integrations", interest: agent-trust}
+- {posting: t18, line: "Design, build and deploy integrations", interest: messy-integrations}
+- {posting: t24, line: Lead technical discussions, interest: hands-on-lead}
+- {posting: t27, line: Design the systems that make enterprise AI trustworthy, interest: human-in-the-loop}
+- {posting: t28, line: Conduct prompt testing and evaluation, interest: none}
+- {posting: t31, line: Deploy the evaluation frameworks, interest: agent-trust}
+- {posting: t36, line: Ship software to build out our suite of API products, interest: none}

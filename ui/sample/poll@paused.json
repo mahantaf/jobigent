@@ -1,0 +1,8 @@
+{
+  "$refusal": {
+    "status": 409,
+    "body": {
+      "detail": "The poller is paused."
+    }
+  }
+}

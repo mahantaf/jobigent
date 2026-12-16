@@ -1,16 +1,17 @@
 """
-Workday career sites, `*.myworkdayjobs.com`: the user's searches on a company's Workday site read through the JSON its
+Workday career sites, `*.myworkdayjobs.com`: Robin's searches on a company's Workday site read through the JSON its
 search page calls, `POST /wday/cxs/{tenant}/{site}/jobs`, page by page to its total, and a job's description from its
-details call, `GET /wday/cxs/{tenant}/{site}/job/{id}`. Implements the design document, §2.3 (Search boards, The
-Workday reader), with the search links of §2.2 and the link shapes of §5.
+details call, `GET /wday/cxs/{tenant}/{site}/job/{id}`. Implements docs/architecture.md §2.3 (Search boards, The
+Workday reader), with the search links of §2.2 and the link shapes of §5 (issue 394).
 
-A search link is the page the user filtered, `https://{tenant}.wd{N}.myworkdayjobs.com/[{locale}/]{site}?{filters}`, kept
-as given (company.searches, §1); a `/details/{id}` or `/job/../{id}` after the site names one job, which is no
-filter, so the link's search is still the whole site with its filters. As recorded in a browser, the page first asks `/approot`, whose `facets` lists the filters the site takes, and sends those of the link's
-query as `appliedFacets` (a filter the site doesn't list is left out), with `limit` 20 and `offset` from
+A search link is the page Robin filtered, `https://{tenant}.wd{N}.myworkdayjobs.com/[{locale}/]{site}?{filters}`, kept
+as he gave it (company.searches, §1); a `/details/{id}` or `/job/../{id}` after the site names one job, which is no
+filter, so the link's search is still the whole site with its filters. Recorded in Playwright from his three links on
+Nov 23, the page first asks `/approot`, whose `facets` lists the filters the site takes, and sends those of the link's
+query as `appliedFacets` (Visa's `categories`, which it doesn't list, is left out), with `limit` 20 and `offset` from
 0; the reader does the same. The site's slug is its host and its name, `{host}/{site}` lowercased: the site's name is
-read in any case, by its page and by its JSON. Every request goes over the stdlib's HTTP client (`Stdlib`): the bot check
-in front of every Workday site answered httpx's own connections with a 429 challenge and the stdlib's never. The JSON
+read in any case, by its page and by its JSON. Every request goes over the stdlib's HTTP client (`Stdlib`): Cloudflare,
+in front of every Workday site, answered httpx's own connections with a 429 challenge and the stdlib's never. The JSON
 never leaves this module; the pace is ats/sites.py's.
 """
 
@@ -151,7 +152,7 @@ def recognized(url: str) -> bool:
 
 def job_ref(url: str) -> tuple[str, str] | None:
     """(slug, job id) for a job link (§5): `/[{locale}/]{site}/details/{id}` or `/[{locale}/]{site}/job/{location}/{id}`,
-    the id the job's own segment (`Senior-Platform-Engineer_R001234`); None for anything else."""
+    the id the job's own segment (`Senior-Application-Engineer_R027730`); None for anything else."""
     found = _parts(url)
     if found is None or (job := _job(found[3])) is None:
         return None
@@ -182,7 +183,7 @@ def _query(link: str) -> list[tuple[str, str]]:
 
 
 def filters(link: str) -> tuple[str, dict[str, list[str]]]:
-    """The link as the search asks it (§2.3): (its `q`, the search words, and every other parameter by name, its values
+    """His link as the search asks it (§2.3): (its `q`, the search words, and every other parameter by name, its values
     in order, each once)."""
     text, asked = "", {}
     for key, value in _query(link):
@@ -232,7 +233,7 @@ def fetch(client: httpx.Client, url: str, params: list | None = None, **sent) ->
 
 def _facets(client: httpx.Client, where: Site) -> set[str] | None:
     """The filters the site takes, from `/approot`'s `facets`, asked once a read; None when it lists none, as
-    some sites don't, so every filter is sent, as the page sent them. A reply that isn't a 200 or isn't JSON
+    Broadcom's didn't on Nov 23, so every filter is sent, as the page sent them. A reply that isn't a 200 or isn't JSON
     fails the search."""
     if not where.asked:
         data = sites.as_json(*fetch(client, f"{where.api}/approot"), "approot")
@@ -283,7 +284,7 @@ def _described(value) -> str | None:
 
 def _one(job: dict, slug: str) -> dict:
     """A listed result in the canonical shape (§2.3): `location` its `locationsText` as the site gives it, the
-    description its jd when it carries one (none did when this was recorded), and `posted`, for the order descriptions are
+    description its jd when it carries one (no result did on Nov 23), and `posted`, for the order descriptions are
     fetched in."""
     ats.required(job, dict, "job")
     title = ats.required(job["title"], str, "title").strip()
@@ -309,8 +310,8 @@ def _page(client: httpx.Client, where: Site, text: str, kept: dict, offset: int)
 
 def search(client: httpx.Client, link: str, where: Site | None = None) -> dict:
     """Every result of one search, page after page from offset 0 (§2.3): {postings, errors, complete, pages, left_out}.
-    The reading ends once the first page's `total` results are read (the pages after it say 0, and past the end some
-    sites list earlier results again), at a page with no result, one shorter than a full page, or one
+    The reading ends once the first page's `total` results are read (the pages after it say 0, and past the end Visa's
+    and Zillow's sites list earlier results again), at a page with no result, one shorter than a full page, or one
     adding no result not already read; `complete` is False only when MAX_PAGES ended it. A page that fails raises
     BoardError, Stopped on a second 429; a result that won't parse is listed in errors, still on the site."""
     where = where or site(client, link)

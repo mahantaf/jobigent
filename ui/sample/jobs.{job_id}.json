@@ -1,0 +1,60 @@
+{
+  "id": 11,
+  "kind": "tailor_resume",
+  "state": "done",
+  "shown": {
+    "passes": [
+      {
+        "headline": "Pass 1: 1 check failed, so pass 2 tried again.",
+        "failures": [
+          {
+            "said": "Too long for one page, by about 2 lines. The next pass can use shorter versions of two bullets.",
+            "original": "[pdf] page count == 1 (got 2): over by about 2 lines"
+          }
+        ],
+        "warnings": [
+          {
+            "said": "Only 4 of the posting's own phrases are on the page; the aim is 5. A warning only.",
+            "original": "phrases: only 4 claimed from the posting, fewer than 5"
+          }
+        ],
+        "fallbacks": [],
+        "applied": [],
+        "change": null,
+        "change_refused": null,
+        "restored": null,
+        "page_read": [],
+        "review": null
+      },
+      {
+        "headline": "Pass 2: every check passed.",
+        "failures": [],
+        "warnings": [
+          {
+            "said": "Only 4 of the posting's own phrases are on the page; the aim is 5. A warning only.",
+            "original": "phrases: only 4 claimed from the posting, fewer than 5"
+          }
+        ],
+        "fallbacks": [],
+        "applied": [],
+        "change": null,
+        "change_refused": null,
+        "restored": null,
+        "page_read": [
+          "A first-time reader took 9 points from the page and had 4 questions, saved for interview prep.",
+          {
+            "said": "1 possible misread, on approved text, so a note and not a failure:",
+            "items": [
+              "'Built a build cache for...' reads as a cache for builds of the whole company."
+            ]
+          }
+        ],
+        "review": null
+      }
+    ],
+    "landed": "Pass 2's page landed.",
+    "changes": null,
+    "scorecard": null,
+    "revised": null
+  }
+}

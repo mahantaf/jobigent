@@ -1,0 +1,542 @@
+{
+  "total": {
+    "added": 2614,
+    "triaged": 1873,
+    "tailored": 36,
+    "sent": 9,
+    "answered": 4,
+    "answers_per_50": 22.2,
+    "days_to_send": 3.5,
+    "outcomes": {
+      "pending": 5,
+      "screen": 2,
+      "onsite": 1,
+      "offer": 0,
+      "rejected": 1
+    },
+    "calls": {
+      "as_is": 3,
+      "review_fix": 2,
+      "own_change": 1,
+      "dropped": 2,
+      "none": 30
+    }
+  },
+  "headline": {
+    "consider": {
+      "tailored": 8,
+      "sent": 2,
+      "share": 0.25
+    },
+    "changed": {
+      "called": 6,
+      "changed": 3,
+      "review_fix": 2,
+      "share": 0.5,
+      "review_share": 0.3333,
+      "uncalled": 3
+    },
+    "answers": {
+      "sent": 9,
+      "answered": 4,
+      "per_50": 22.2
+    }
+  },
+  "weeks": [
+    {
+      "week": "2026-11-23",
+      "added": 212,
+      "triaged": 168,
+      "tailored": 7,
+      "sent": 2,
+      "answered": 1,
+      "days_to_send": 2.0
+    },
+    {
+      "week": "2026-11-16",
+      "added": 398,
+      "triaged": 341,
+      "tailored": 12,
+      "sent": 4,
+      "answered": 2,
+      "days_to_send": 3.5
+    },
+    {
+      "week": "2026-11-09",
+      "added": 540,
+      "triaged": 402,
+      "tailored": 9,
+      "sent": 2,
+      "answered": 1,
+      "days_to_send": 4.5
+    },
+    {
+      "week": "2026-11-02",
+      "added": 611,
+      "triaged": 455,
+      "tailored": 6,
+      "sent": 1,
+      "answered": 0,
+      "days_to_send": 6.0
+    },
+    {
+      "week": "2026-10-19",
+      "added": 853,
+      "triaged": 507,
+      "tailored": 2,
+      "sent": 0,
+      "answered": 0,
+      "days_to_send": null
+    }
+  ],
+  "splits": {
+    "verdict": [
+      {
+        "key": "untriaged",
+        "added": 741,
+        "triaged": 0,
+        "tailored": 0,
+        "sent": 0,
+        "answered": 0,
+        "answers_per_50": null,
+        "days_to_send": null,
+        "outcomes": {
+          "pending": 0,
+          "screen": 0,
+          "onsite": 0,
+          "offer": 0,
+          "rejected": 0
+        },
+        "calls": {
+          "as_is": 0,
+          "review_fix": 0,
+          "own_change": 0,
+          "dropped": 0,
+          "none": 0
+        }
+      },
+      {
+        "key": "skip",
+        "added": 1612,
+        "triaged": 1612,
+        "tailored": 1,
+        "sent": 0,
+        "answered": 0,
+        "answers_per_50": null,
+        "days_to_send": null,
+        "outcomes": {
+          "pending": 0,
+          "screen": 0,
+          "onsite": 0,
+          "offer": 0,
+          "rejected": 0
+        },
+        "calls": {
+          "as_is": 0,
+          "review_fix": 0,
+          "own_change": 0,
+          "dropped": 1,
+          "none": 0
+        }
+      },
+      {
+        "key": "apply",
+        "added": 188,
+        "triaged": 188,
+        "tailored": 27,
+        "sent": 7,
+        "answered": 3,
+        "answers_per_50": 21.4,
+        "days_to_send": 3.0,
+        "outcomes": {
+          "pending": 4,
+          "screen": 2,
+          "onsite": 1,
+          "offer": 0,
+          "rejected": 0
+        },
+        "calls": {
+          "as_is": 3,
+          "review_fix": 2,
+          "own_change": 1,
+          "dropped": 1,
+          "none": 20
+        }
+      },
+      {
+        "key": "consider",
+        "added": 61,
+        "triaged": 61,
+        "tailored": 8,
+        "sent": 2,
+        "answered": 1,
+        "answers_per_50": 25.0,
+        "days_to_send": 5.0,
+        "outcomes": {
+          "pending": 1,
+          "screen": 0,
+          "onsite": 0,
+          "offer": 0,
+          "rejected": 1
+        },
+        "calls": {
+          "as_is": 0,
+          "review_fix": 0,
+          "own_change": 0,
+          "dropped": 0,
+          "none": 10
+        }
+      },
+      {
+        "key": "blocked",
+        "added": 12,
+        "triaged": 12,
+        "tailored": 0,
+        "sent": 0,
+        "answered": 0,
+        "answers_per_50": null,
+        "days_to_send": null,
+        "outcomes": {
+          "pending": 0,
+          "screen": 0,
+          "onsite": 0,
+          "offer": 0,
+          "rejected": 0
+        },
+        "calls": {
+          "as_is": 0,
+          "review_fix": 0,
+          "own_change": 0,
+          "dropped": 0,
+          "none": 0
+        }
+      }
+    ],
+    "variant": [
+      {
+        "key": "none",
+        "added": 2311,
+        "triaged": 1570,
+        "tailored": 0,
+        "sent": 0,
+        "answered": 0,
+        "answers_per_50": null,
+        "days_to_send": null,
+        "outcomes": {
+          "pending": 0,
+          "screen": 0,
+          "onsite": 0,
+          "offer": 0,
+          "rejected": 0
+        },
+        "calls": {
+          "as_is": 0,
+          "review_fix": 0,
+          "own_change": 0,
+          "dropped": 0,
+          "none": 0
+        }
+      },
+      {
+        "key": "B",
+        "added": 142,
+        "triaged": 142,
+        "tailored": 14,
+        "sent": 4,
+        "answered": 2,
+        "answers_per_50": 25.0,
+        "days_to_send": 3.0,
+        "outcomes": {
+          "pending": 2,
+          "screen": 1,
+          "onsite": 1,
+          "offer": 0,
+          "rejected": 0
+        },
+        "calls": {
+          "as_is": 2,
+          "review_fix": 1,
+          "own_change": 0,
+          "dropped": 1,
+          "none": 10
+        }
+      },
+      {
+        "key": "C",
+        "added": 96,
+        "triaged": 96,
+        "tailored": 12,
+        "sent": 3,
+        "answered": 1,
+        "answers_per_50": 16.7,
+        "days_to_send": 3.5,
+        "outcomes": {
+          "pending": 2,
+          "screen": 1,
+          "onsite": 0,
+          "offer": 0,
+          "rejected": 0
+        },
+        "calls": {
+          "as_is": 1,
+          "review_fix": 1,
+          "own_change": 1,
+          "dropped": 0,
+          "none": 9
+        }
+      },
+      {
+        "key": "A",
+        "added": 48,
+        "triaged": 48,
+        "tailored": 7,
+        "sent": 2,
+        "answered": 1,
+        "answers_per_50": 25.0,
+        "days_to_send": 4.0,
+        "outcomes": {
+          "pending": 1,
+          "screen": 0,
+          "onsite": 0,
+          "offer": 0,
+          "rejected": 1
+        },
+        "calls": {
+          "as_is": 0,
+          "review_fix": 0,
+          "own_change": 0,
+          "dropped": 1,
+          "none": 6
+        }
+      },
+      {
+        "key": "E",
+        "added": 17,
+        "triaged": 17,
+        "tailored": 3,
+        "sent": 0,
+        "answered": 0,
+        "answers_per_50": null,
+        "days_to_send": null,
+        "outcomes": {
+          "pending": 0,
+          "screen": 0,
+          "onsite": 0,
+          "offer": 0,
+          "rejected": 0
+        },
+        "calls": {
+          "as_is": 0,
+          "review_fix": 0,
+          "own_change": 0,
+          "dropped": 0,
+          "none": 3
+        }
+      }
+    ],
+    "source": [
+      {
+        "key": "poll",
+        "added": 2431,
+        "triaged": 1702,
+        "tailored": 30,
+        "sent": 7,
+        "answered": 3,
+        "answers_per_50": 21.4,
+        "days_to_send": 3.5,
+        "outcomes": {
+          "pending": 4,
+          "screen": 2,
+          "onsite": 1,
+          "offer": 0,
+          "rejected": 0
+        },
+        "calls": {
+          "as_is": 3,
+          "review_fix": 1,
+          "own_change": 1,
+          "dropped": 2,
+          "none": 23
+        }
+      },
+      {
+        "key": "discovery",
+        "added": 164,
+        "triaged": 152,
+        "tailored": 2,
+        "sent": 0,
+        "answered": 0,
+        "answers_per_50": null,
+        "days_to_send": null,
+        "outcomes": {
+          "pending": 0,
+          "screen": 0,
+          "onsite": 0,
+          "offer": 0,
+          "rejected": 0
+        },
+        "calls": {
+          "as_is": 0,
+          "review_fix": 0,
+          "own_change": 0,
+          "dropped": 0,
+          "none": 2
+        }
+      },
+      {
+        "key": "manual",
+        "added": 19,
+        "triaged": 19,
+        "tailored": 4,
+        "sent": 2,
+        "answered": 1,
+        "answers_per_50": 25.0,
+        "days_to_send": 2.5,
+        "outcomes": {
+          "pending": 1,
+          "screen": 0,
+          "onsite": 0,
+          "offer": 0,
+          "rejected": 1
+        },
+        "calls": {
+          "as_is": 0,
+          "review_fix": 1,
+          "own_change": 0,
+          "dropped": 0,
+          "none": 5
+        }
+      }
+    ],
+    "site": [
+      {
+        "key": "greenhouse",
+        "added": 1388,
+        "triaged": 1001,
+        "tailored": 22,
+        "sent": 6,
+        "answered": 3,
+        "answers_per_50": 25.0,
+        "days_to_send": 3.0,
+        "outcomes": {
+          "pending": 3,
+          "screen": 2,
+          "onsite": 1,
+          "offer": 0,
+          "rejected": 0
+        },
+        "calls": {
+          "as_is": 2,
+          "review_fix": 2,
+          "own_change": 1,
+          "dropped": 1,
+          "none": 16
+        }
+      },
+      {
+        "key": "ashby",
+        "added": 702,
+        "triaged": 512,
+        "tailored": 9,
+        "sent": 2,
+        "answered": 1,
+        "answers_per_50": 25.0,
+        "days_to_send": 4.0,
+        "outcomes": {
+          "pending": 1,
+          "screen": 0,
+          "onsite": 0,
+          "offer": 0,
+          "rejected": 1
+        },
+        "calls": {
+          "as_is": 1,
+          "review_fix": 0,
+          "own_change": 0,
+          "dropped": 1,
+          "none": 7
+        }
+      },
+      {
+        "key": "lever",
+        "added": 311,
+        "triaged": 230,
+        "tailored": 4,
+        "sent": 1,
+        "answered": 0,
+        "answers_per_50": 0.0,
+        "days_to_send": 5.0,
+        "outcomes": {
+          "pending": 1,
+          "screen": 0,
+          "onsite": 0,
+          "offer": 0,
+          "rejected": 0
+        },
+        "calls": {
+          "as_is": 0,
+          "review_fix": 0,
+          "own_change": 0,
+          "dropped": 0,
+          "none": 5
+        }
+      },
+      {
+        "key": "workday",
+        "added": 213,
+        "triaged": 130,
+        "tailored": 1,
+        "sent": 0,
+        "answered": 0,
+        "answers_per_50": null,
+        "days_to_send": null,
+        "outcomes": {
+          "pending": 0,
+          "screen": 0,
+          "onsite": 0,
+          "offer": 0,
+          "rejected": 0
+        },
+        "calls": {
+          "as_is": 0,
+          "review_fix": 0,
+          "own_change": 0,
+          "dropped": 0,
+          "none": 2
+        }
+      }
+    ]
+  },
+  "calls": {
+    "as_is": 3,
+    "review_fix": 2,
+    "own_change": 1,
+    "dropped": 2,
+    "none": 30,
+    "reasons": {
+      "role": 1,
+      "page": 0,
+      "closed": 1,
+      "other": 0
+    },
+    "reasons_said": {
+      "role": "The role, on a closer read",
+      "page": "The page isn't good enough",
+      "closed": "The posting closed",
+      "other": "Something else"
+    }
+  },
+  "calls_said": {
+    "as_is": "Sent as is",
+    "review_fix": "Sent after Revise with the review's fixes",
+    "own_change": "Sent after my own changes, no review fix",
+    "dropped": "Dropped"
+  },
+  "outcomes": {
+    "pending": 5,
+    "screen": 2,
+    "onsite": 1,
+    "offer": 0,
+    "rejected": 1
+  }
+}

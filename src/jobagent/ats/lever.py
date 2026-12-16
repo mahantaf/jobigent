@@ -1,6 +1,6 @@
 """
 Lever adapter: the board response to the canonical shape
-{title, location, url, jd, remote}. Implements the design document, §2.3.
+{title, location, url, jd, remote}. Implements docs/architecture.md §2.3.
 """
 
 from jobagent import ats

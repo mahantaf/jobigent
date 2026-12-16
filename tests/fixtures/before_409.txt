@@ -1,0 +1,46 @@
+# Issue 409: db.queue_details as it was before the issue, one lookup per row, kept so
+# tests/test_tonight_409.py can show the queue answers byte for byte as before. Run over db's own names. And the last
+# job's window as it read each payload twice.
+
+_LAST_JOB = """SELECT posting_id, at AS job_at, kind AS job_kind, state AS job_state FROM (
+      SELECT CAST(json_extract(payload, '$.posting_id') AS INTEGER) AS posting_id, kind, state,
+             COALESCE(finished_at, started_at) AS at,
+             ROW_NUMBER() OVER (PARTITION BY json_extract(payload, '$.posting_id')
+                                ORDER BY COALESCE(finished_at, started_at) DESC, id DESC) AS n
+      FROM job WHERE started_at IS NOT NULL AND state NOT IN ('queued', 'held')
+        AND json_extract(payload, '$.posting_id') IS NOT NULL) WHERE n = 1"""
+
+def queue_details(conn: sqlite3.Connection, rows: list[dict]) -> list[dict]:
+    """Queue rows with each one's application, review, projected page and job lookups (§2.5, §5): run for the rows
+    given and no others, so a page of the queue costs its own rows' lookups (issue 521)."""
+    for item in rows:
+        pid, refused = item["id"], item.pop("place_refused")
+        latest = conn.execute("""SELECT id, resume_path, review_score, review_verdict, review FROM application
+                                 WHERE posting_id = ? ORDER BY id DESC LIMIT 1""", (pid,)).fetchone()
+        item["resume_path"] = latest["resume_path"] if latest else None
+        item["application_id"] = latest["id"] if latest else None
+        item["review_score"] = latest["review_score"] if latest else None
+        item["review_verdict"] = latest["review_verdict"] if latest else None
+        stored = json.loads(latest["review"]) if latest and isinstance(latest["review"], str) else (latest["review"] if latest else None)
+        item["review_borderline"] = scorecard.borderline(item["review_score"], (stored or {}).get("computed"))   # §2.6, UI 2; a v2 page's own tag
+        item["review_must_haves"] = scorecard.must_have_lines((stored or {}).get("computed") or {})   # why the core rule parked it (0157)
+        item["review_unscored"] = scorecard.unscored((stored or {}).get("computed"))   # a question that answered none of its items
+        item["review_projected"] = (projected_page(conn, pid, latest["resume_path"])   # a structural Revise's page, unreviewed (#96)
+                                    if latest and item["review_score"] is None else None)
+        review = latest_job(conn, "review_resume", pid)
+        item["review_job_state"] = review["state"] if review else None
+        item["review_job_overnight"] = bool(review) and review["state"] == "queued" and bool(   # waits for the night: Review stays live (#96)
+            conn.execute("SELECT overnight FROM job WHERE id = ?", (review["id"],)).fetchone()[0])
+        item["review_job_asking"] = bool(review) and bool(   # Revise's Ask for fixes, no review: "Asking for fixes" (issue 284)
+            conn.execute("SELECT IFNULL(json_extract(payload, '$.fixes_only'), 0) FROM job WHERE id = ?", (review["id"],)).fetchone()[0])
+        revise = latest_job(conn, "revise_resume", pid)
+        item["revise_job_id"] = revise["id"] if revise else None
+        item["revise_job_state"] = revise["state"] if revise else None
+        item["revise_waiting"] = bool(revise) and revise["state"] == "needs_input" and revise_is_waiting(get(conn, "job", revise["id"]))
+        tailor = latest_tailor(conn, pid)
+        item["tailor_job_id"] = tailor["id"] if tailor else None
+        item["tailor_job_state"] = tailor["state"] if tailor else None
+        item["tailor_warning"] = conn.execute("SELECT json_extract(result, '$.unexpected_stop') FROM job WHERE id = ?",
+                                              (tailor["id"],)).fetchone()[0] if tailor else None
+        item["place_refused"] = refused              # last, where the row has always carried it
+    return rows

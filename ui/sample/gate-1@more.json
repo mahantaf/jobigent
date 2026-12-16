@@ -1,0 +1,1056 @@
+{
+  "rows": [
+    {
+      "id": 2100,
+      "company": "Tidewell",
+      "title": "Software Engineer",
+      "location": "London, UK",
+      "url": "https://job-boards.greenhouse.io/tidewell/jobs/7100",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: London, UK",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-25T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2100,
+          "url": "https://job-boards.greenhouse.io/tidewell/jobs/7100",
+          "location": "London, UK"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2101,
+      "company": "Ferrous Labs",
+      "title": "Software Engineer",
+      "location": "Toronto, ON, Canada",
+      "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7101",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Toronto, ON, Canada",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-24T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2101,
+          "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7101",
+          "location": "Toronto, ON, Canada"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2102,
+      "company": "Pinecrest Data",
+      "title": "Software Engineer",
+      "location": "Berlin, Germany",
+      "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7102",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Berlin, Germany",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-23T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2102,
+          "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7102",
+          "location": "Berlin, Germany"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2103,
+      "company": "Northgate",
+      "title": "Software Engineer",
+      "location": "Dublin, Ireland",
+      "url": "https://job-boards.greenhouse.io/northgate/jobs/7103",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Dublin, Ireland",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-22T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2103,
+          "url": "https://job-boards.greenhouse.io/northgate/jobs/7103",
+          "location": "Dublin, Ireland"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2104,
+      "company": "Ostrander",
+      "title": "Software Engineer",
+      "location": "Bangalore, India",
+      "url": "https://job-boards.greenhouse.io/ostrander/jobs/7104",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Bangalore, India",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-21T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2104,
+          "url": "https://job-boards.greenhouse.io/ostrander/jobs/7104",
+          "location": "Bangalore, India"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2105,
+      "company": "Tidewell",
+      "title": "Software Engineer",
+      "location": "London, UK",
+      "url": "https://job-boards.greenhouse.io/tidewell/jobs/7105",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: London, UK",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-20T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2105,
+          "url": "https://job-boards.greenhouse.io/tidewell/jobs/7105",
+          "location": "London, UK"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2106,
+      "company": "Ferrous Labs",
+      "title": "Software Engineer",
+      "location": "Toronto, ON, Canada",
+      "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7106",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Toronto, ON, Canada",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-19T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2106,
+          "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7106",
+          "location": "Toronto, ON, Canada"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2107,
+      "company": "Pinecrest Data",
+      "title": "Software Engineer",
+      "location": "Berlin, Germany",
+      "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7107",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Berlin, Germany",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-18T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2107,
+          "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7107",
+          "location": "Berlin, Germany"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2108,
+      "company": "Northgate",
+      "title": "Software Engineer",
+      "location": "Dublin, Ireland",
+      "url": "https://job-boards.greenhouse.io/northgate/jobs/7108",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Dublin, Ireland",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-17T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2108,
+          "url": "https://job-boards.greenhouse.io/northgate/jobs/7108",
+          "location": "Dublin, Ireland"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2109,
+      "company": "Ostrander",
+      "title": "Software Engineer",
+      "location": "Bangalore, India",
+      "url": "https://job-boards.greenhouse.io/ostrander/jobs/7109",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Bangalore, India",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-16T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2109,
+          "url": "https://job-boards.greenhouse.io/ostrander/jobs/7109",
+          "location": "Bangalore, India"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2110,
+      "company": "Tidewell",
+      "title": "Software Engineer",
+      "location": "London, UK",
+      "url": "https://job-boards.greenhouse.io/tidewell/jobs/7110",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: London, UK",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-15T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2110,
+          "url": "https://job-boards.greenhouse.io/tidewell/jobs/7110",
+          "location": "London, UK"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2111,
+      "company": "Ferrous Labs",
+      "title": "Software Engineer",
+      "location": "Toronto, ON, Canada",
+      "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7111",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Toronto, ON, Canada",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-14T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2111,
+          "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7111",
+          "location": "Toronto, ON, Canada"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2112,
+      "company": "Pinecrest Data",
+      "title": "Software Engineer",
+      "location": "Berlin, Germany",
+      "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7112",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Berlin, Germany",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-13T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2112,
+          "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7112",
+          "location": "Berlin, Germany"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2113,
+      "company": "Northgate",
+      "title": "Software Engineer",
+      "location": "Dublin, Ireland",
+      "url": "https://job-boards.greenhouse.io/northgate/jobs/7113",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Dublin, Ireland",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-12T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2113,
+          "url": "https://job-boards.greenhouse.io/northgate/jobs/7113",
+          "location": "Dublin, Ireland"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2114,
+      "company": "Ostrander",
+      "title": "Software Engineer",
+      "location": "Bangalore, India",
+      "url": "https://job-boards.greenhouse.io/ostrander/jobs/7114",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Bangalore, India",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-11T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2114,
+          "url": "https://job-boards.greenhouse.io/ostrander/jobs/7114",
+          "location": "Bangalore, India"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2115,
+      "company": "Tidewell",
+      "title": "Software Engineer",
+      "location": "London, UK",
+      "url": "https://job-boards.greenhouse.io/tidewell/jobs/7115",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: London, UK",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-10T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2115,
+          "url": "https://job-boards.greenhouse.io/tidewell/jobs/7115",
+          "location": "London, UK"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2116,
+      "company": "Ferrous Labs",
+      "title": "Software Engineer",
+      "location": "Toronto, ON, Canada",
+      "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7116",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Toronto, ON, Canada",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-09T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2116,
+          "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7116",
+          "location": "Toronto, ON, Canada"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2117,
+      "company": "Pinecrest Data",
+      "title": "Software Engineer",
+      "location": "Berlin, Germany",
+      "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7117",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Berlin, Germany",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-08T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2117,
+          "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7117",
+          "location": "Berlin, Germany"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2118,
+      "company": "Northgate",
+      "title": "Software Engineer",
+      "location": "Dublin, Ireland",
+      "url": "https://job-boards.greenhouse.io/northgate/jobs/7118",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Dublin, Ireland",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-07T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2118,
+          "url": "https://job-boards.greenhouse.io/northgate/jobs/7118",
+          "location": "Dublin, Ireland"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2119,
+      "company": "Ostrander",
+      "title": "Software Engineer",
+      "location": "Bangalore, India",
+      "url": "https://job-boards.greenhouse.io/ostrander/jobs/7119",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Bangalore, India",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-06T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2119,
+          "url": "https://job-boards.greenhouse.io/ostrander/jobs/7119",
+          "location": "Bangalore, India"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2120,
+      "company": "Tidewell",
+      "title": "Software Engineer",
+      "location": "London, UK",
+      "url": "https://job-boards.greenhouse.io/tidewell/jobs/7120",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: London, UK",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-25T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2120,
+          "url": "https://job-boards.greenhouse.io/tidewell/jobs/7120",
+          "location": "London, UK"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2121,
+      "company": "Ferrous Labs",
+      "title": "Software Engineer",
+      "location": "Toronto, ON, Canada",
+      "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7121",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Toronto, ON, Canada",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-24T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2121,
+          "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7121",
+          "location": "Toronto, ON, Canada"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2122,
+      "company": "Pinecrest Data",
+      "title": "Software Engineer",
+      "location": "Berlin, Germany",
+      "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7122",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Berlin, Germany",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-23T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2122,
+          "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7122",
+          "location": "Berlin, Germany"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2123,
+      "company": "Northgate",
+      "title": "Software Engineer",
+      "location": "Dublin, Ireland",
+      "url": "https://job-boards.greenhouse.io/northgate/jobs/7123",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Dublin, Ireland",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-22T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2123,
+          "url": "https://job-boards.greenhouse.io/northgate/jobs/7123",
+          "location": "Dublin, Ireland"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2124,
+      "company": "Ostrander",
+      "title": "Software Engineer",
+      "location": "Bangalore, India",
+      "url": "https://job-boards.greenhouse.io/ostrander/jobs/7124",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Bangalore, India",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-21T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2124,
+          "url": "https://job-boards.greenhouse.io/ostrander/jobs/7124",
+          "location": "Bangalore, India"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2125,
+      "company": "Tidewell",
+      "title": "Software Engineer",
+      "location": "London, UK",
+      "url": "https://job-boards.greenhouse.io/tidewell/jobs/7125",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: London, UK",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-20T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2125,
+          "url": "https://job-boards.greenhouse.io/tidewell/jobs/7125",
+          "location": "London, UK"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2126,
+      "company": "Ferrous Labs",
+      "title": "Software Engineer",
+      "location": "Toronto, ON, Canada",
+      "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7126",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Toronto, ON, Canada",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-19T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2126,
+          "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7126",
+          "location": "Toronto, ON, Canada"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2127,
+      "company": "Pinecrest Data",
+      "title": "Software Engineer",
+      "location": "Berlin, Germany",
+      "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7127",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Berlin, Germany",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-18T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2127,
+          "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7127",
+          "location": "Berlin, Germany"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2128,
+      "company": "Northgate",
+      "title": "Software Engineer",
+      "location": "Dublin, Ireland",
+      "url": "https://job-boards.greenhouse.io/northgate/jobs/7128",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Dublin, Ireland",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-17T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2128,
+          "url": "https://job-boards.greenhouse.io/northgate/jobs/7128",
+          "location": "Dublin, Ireland"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2129,
+      "company": "Ostrander",
+      "title": "Software Engineer",
+      "location": "Bangalore, India",
+      "url": "https://job-boards.greenhouse.io/ostrander/jobs/7129",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Bangalore, India",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-16T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2129,
+          "url": "https://job-boards.greenhouse.io/ostrander/jobs/7129",
+          "location": "Bangalore, India"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2130,
+      "company": "Tidewell",
+      "title": "Software Engineer",
+      "location": "London, UK",
+      "url": "https://job-boards.greenhouse.io/tidewell/jobs/7130",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: London, UK",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-15T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2130,
+          "url": "https://job-boards.greenhouse.io/tidewell/jobs/7130",
+          "location": "London, UK"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2131,
+      "company": "Ferrous Labs",
+      "title": "Software Engineer",
+      "location": "Toronto, ON, Canada",
+      "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7131",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Toronto, ON, Canada",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-14T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2131,
+          "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7131",
+          "location": "Toronto, ON, Canada"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2132,
+      "company": "Pinecrest Data",
+      "title": "Software Engineer",
+      "location": "Berlin, Germany",
+      "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7132",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Berlin, Germany",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-13T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2132,
+          "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7132",
+          "location": "Berlin, Germany"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2133,
+      "company": "Northgate",
+      "title": "Software Engineer",
+      "location": "Dublin, Ireland",
+      "url": "https://job-boards.greenhouse.io/northgate/jobs/7133",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Dublin, Ireland",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-12T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2133,
+          "url": "https://job-boards.greenhouse.io/northgate/jobs/7133",
+          "location": "Dublin, Ireland"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2134,
+      "company": "Ostrander",
+      "title": "Software Engineer",
+      "location": "Bangalore, India",
+      "url": "https://job-boards.greenhouse.io/ostrander/jobs/7134",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Bangalore, India",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-11T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2134,
+          "url": "https://job-boards.greenhouse.io/ostrander/jobs/7134",
+          "location": "Bangalore, India"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2135,
+      "company": "Tidewell",
+      "title": "Software Engineer",
+      "location": "London, UK",
+      "url": "https://job-boards.greenhouse.io/tidewell/jobs/7135",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: London, UK",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-10T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2135,
+          "url": "https://job-boards.greenhouse.io/tidewell/jobs/7135",
+          "location": "London, UK"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2136,
+      "company": "Ferrous Labs",
+      "title": "Software Engineer",
+      "location": "Toronto, ON, Canada",
+      "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7136",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Toronto, ON, Canada",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-09T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2136,
+          "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7136",
+          "location": "Toronto, ON, Canada"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2137,
+      "company": "Pinecrest Data",
+      "title": "Software Engineer",
+      "location": "Berlin, Germany",
+      "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7137",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Berlin, Germany",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-08T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2137,
+          "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7137",
+          "location": "Berlin, Germany"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2138,
+      "company": "Northgate",
+      "title": "Software Engineer",
+      "location": "Dublin, Ireland",
+      "url": "https://job-boards.greenhouse.io/northgate/jobs/7138",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Dublin, Ireland",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-07T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2138,
+          "url": "https://job-boards.greenhouse.io/northgate/jobs/7138",
+          "location": "Dublin, Ireland"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2139,
+      "company": "Ostrander",
+      "title": "Software Engineer",
+      "location": "Bangalore, India",
+      "url": "https://job-boards.greenhouse.io/ostrander/jobs/7139",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Bangalore, India",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-06T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2139,
+          "url": "https://job-boards.greenhouse.io/ostrander/jobs/7139",
+          "location": "Bangalore, India"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2140,
+      "company": "Tidewell",
+      "title": "Software Engineer",
+      "location": "London, UK",
+      "url": "https://job-boards.greenhouse.io/tidewell/jobs/7140",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: London, UK",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-25T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2140,
+          "url": "https://job-boards.greenhouse.io/tidewell/jobs/7140",
+          "location": "London, UK"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2141,
+      "company": "Ferrous Labs",
+      "title": "Software Engineer",
+      "location": "Toronto, ON, Canada",
+      "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7141",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Toronto, ON, Canada",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-24T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2141,
+          "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7141",
+          "location": "Toronto, ON, Canada"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2142,
+      "company": "Pinecrest Data",
+      "title": "Software Engineer",
+      "location": "Berlin, Germany",
+      "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7142",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Berlin, Germany",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-23T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2142,
+          "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7142",
+          "location": "Berlin, Germany"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2143,
+      "company": "Northgate",
+      "title": "Software Engineer",
+      "location": "Dublin, Ireland",
+      "url": "https://job-boards.greenhouse.io/northgate/jobs/7143",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Dublin, Ireland",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-22T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2143,
+          "url": "https://job-boards.greenhouse.io/northgate/jobs/7143",
+          "location": "Dublin, Ireland"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2144,
+      "company": "Ostrander",
+      "title": "Software Engineer",
+      "location": "Bangalore, India",
+      "url": "https://job-boards.greenhouse.io/ostrander/jobs/7144",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Bangalore, India",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-21T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2144,
+          "url": "https://job-boards.greenhouse.io/ostrander/jobs/7144",
+          "location": "Bangalore, India"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2145,
+      "company": "Tidewell",
+      "title": "Software Engineer",
+      "location": "London, UK",
+      "url": "https://job-boards.greenhouse.io/tidewell/jobs/7145",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: London, UK",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-20T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2145,
+          "url": "https://job-boards.greenhouse.io/tidewell/jobs/7145",
+          "location": "London, UK"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2146,
+      "company": "Ferrous Labs",
+      "title": "Software Engineer",
+      "location": "Toronto, ON, Canada",
+      "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7146",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Toronto, ON, Canada",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-19T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2146,
+          "url": "https://job-boards.greenhouse.io/ferrouslabs/jobs/7146",
+          "location": "Toronto, ON, Canada"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2147,
+      "company": "Pinecrest Data",
+      "title": "Software Engineer",
+      "location": "Berlin, Germany",
+      "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7147",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Berlin, Germany",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-18T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2147,
+          "url": "https://job-boards.greenhouse.io/pinecrestdata/jobs/7147",
+          "location": "Berlin, Germany"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2148,
+      "company": "Northgate",
+      "title": "Software Engineer",
+      "location": "Dublin, Ireland",
+      "url": "https://job-boards.greenhouse.io/northgate/jobs/7148",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Dublin, Ireland",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-17T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2148,
+          "url": "https://job-boards.greenhouse.io/northgate/jobs/7148",
+          "location": "Dublin, Ireland"
+        }
+      ],
+      "copies": []
+    },
+    {
+      "id": 2149,
+      "company": "Ostrander",
+      "title": "Software Engineer",
+      "location": "Bangalore, India",
+      "url": "https://job-boards.greenhouse.io/ostrander/jobs/7149",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "triage_rationale": "outside the US: Bangalore, India",
+      "triage_verdict": "skip",
+      "state": "rejected",
+      "triage_at": "2026-11-16T08:40:00Z",
+      "gate_1_reason": "outside_us",
+      "links": [
+        {
+          "id": 2149,
+          "url": "https://job-boards.greenhouse.io/ostrander/jobs/7149",
+          "location": "Bangalore, India"
+        }
+      ],
+      "copies": []
+    }
+  ],
+  "total": 212,
+  "next": "2026-11-16T08:40:00Z|2149"
+}

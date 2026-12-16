@@ -1,0 +1,47 @@
+{
+  "postings": 3,
+  "gate_1": 3,
+  "model": 0,
+  "posting_ids": [
+    5201,
+    5202,
+    5203
+  ],
+  "estimate": {
+    "jobs": 30,
+    "cost": 0.021,
+    "seconds": 40.0,
+    "low": 0.017,
+    "high": 0.027,
+    "n": 30,
+    "noun_said": "triage",
+    "nouns_said": "triages"
+  },
+  "groups": [
+    {
+      "key": "yours",
+      "label": "Added by you",
+      "postings": 0
+    },
+    {
+      "key": "other",
+      "label": "Other",
+      "postings": 3
+    },
+    {
+      "key": "research",
+      "label": "Research",
+      "postings": 0
+    },
+    {
+      "key": "qa",
+      "label": "Testing and QA",
+      "postings": 0
+    },
+    {
+      "key": "senior",
+      "label": "Senior",
+      "postings": 0
+    }
+  ]
+}

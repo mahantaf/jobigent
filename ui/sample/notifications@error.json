@@ -1,0 +1,8 @@
+{
+  "$refusal": {
+    "status": 500,
+    "body": {
+      "detail": "The job log couldn't be read."
+    }
+  }
+}

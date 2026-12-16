@@ -1,0 +1,15 @@
+User-Agent: *
+Allow: /
+Disallow: /api/
+Disallow: /?
+Disallow: /.php$
+Disallow: /cgi-bin/
+Disallow: /tmp/
+Disallow: /cache/
+Disallow: /search
+Disallow: /login
+Disallow: /dashboard
+Llms-txt: https://www.fivetran.com/llms.txt
+Llms-txt: https://fivetran.com/llms.txt
+
+Sitemap: https://www.fivetran.com/sitemap.xml

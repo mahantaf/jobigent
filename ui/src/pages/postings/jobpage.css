@@ -1,0 +1,6 @@
+/* Implements docs/architecture.md §6 (Proof, the new interface: Postings and Tonight's rows; docs/console/postings.md,
+   docs/console/tonight.md). The row's Job page (issue 1091): the kit's small outlined button on a link, never
+   underlined, its words on one line. */
+
+a.btn.row-job-page { text-decoration: none; white-space: nowrap; flex: none; }
+a.btn.row-job-page:hover { text-decoration: none; }

@@ -1,0 +1,10 @@
+[
+ {
+  "id": 6812489021,
+  "user": {
+   "login": "robin-vale"
+  },
+  "created_at": "2026-11-12T02:21:32Z",
+  "body": "## Fix round 1, from Robin's architect chat\n\nDo all of this on `skills-rows`, push, and add a \"Fix round 1\" section to the description. Run no command that calls a model.\n\n### The review's five findings\n\n1. **Sharding and replication.** Move \"Sharding\", \"Replication\" and \"Database Sharding and Replication\" from \"Scalability and horizontal scaling\" (6 years) to **Distributed systems** (4 years, intermediate), which matches the four years the facts hold. \"Failover Design\" maps there too (your question 2).\n2. **Human-in-the-loop design.** Set its years from JobAgent's own dates to one decimal (two months, so 0.2), not rounded to the half year, and drop the `max(0.5, …)` floor from the test. My instruction to round to the half year was wrong for a span this short.\n3. **ReAct.** Add an exact-case exception in `record.tech_name` so \"ReAct\" never resolves to React.js, and map it as an exact-cas\n..."
+ }
+]

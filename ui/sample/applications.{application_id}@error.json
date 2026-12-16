@@ -1,0 +1,8 @@
+{
+  "$refusal": {
+    "status": 404,
+    "body": {
+      "detail": "No such application."
+    }
+  }
+}

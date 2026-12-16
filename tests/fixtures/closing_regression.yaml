@@ -1,0 +1,30 @@
+# The closing against the lead's regression set (docs/architecture.md 2.6, The form questions: the letter's plan; issue
+# 743). Fable's closing column of Nov 29 (the design's section 1 and 4.10's table, his labels as they stand, Robin's
+# answer to question 11), one row a letter of work_regression.yaml: the lead line, the lead topic whose jev_topic.md
+# option is closing_meets_work's `work`, and the closing that must pass first in the order bridge, bring, both-sides,
+# or none. The why answers (t04, t11, t15, t35 and t39) are not asked: they take no closing. A topic in `when_off` is
+# the one used while the topic it stands for is off in config/topics.yaml (the table's brackets).
+rows:
+- {posting: t01, line: Build evaluation harnesses, topic: jobigent-calibration, closing: bridge}
+- {posting: t03, line: Own meaningful features and services, topic: kubernetes-move, closing: bridge}
+- {posting: t08, line: Build and improve agent-based software development workflows, topic: jobigent-build, closing: bring}
+- posting: t12
+  line: Design, build, and deploy AI agents
+  topic: jobigent
+  when_off: {jobigent: jobigent-build}
+  closing: bring
+- {posting: t13, line: Build and maintain large-scale systems, topic: reliability, closing: bridge}
+- posting: t18
+  line: Design, build and deploy integrations
+  topic: integrations
+  when_off: {integrations: poller}
+  closing: bridge
+- {posting: t24, line: Lead technical discussions, topic: microservices, closing: bridge}
+- {posting: t27, line: Design the systems that make enterprise AI trustworthy, topic: jobigent-grounding, closing: bridge}
+- {posting: t28, line: Conduct prompt testing and evaluation, topic: jobigent-calibration, closing: bridge}
+- {posting: t31, line: Deploy the evaluation frameworks, topic: jobigent-calibration, closing: bridge}
+- posting: t36
+  line: Ship software to build out our suite of API products
+  topic: integrations
+  when_off: {integrations: reliability}
+  closing: bridge

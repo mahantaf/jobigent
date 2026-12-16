@@ -1,0 +1,66 @@
+{
+ "kind": "mindset",
+ "label": "mindset-check1",
+ "source": "/tmp/jobagent-mindset-check.db",
+ "source_user_version": 51,
+ "seed": 20261202,
+ "columns": {
+  "opus-medium": {
+   "reads": "two",
+   "mindset_from": null,
+   "letter_mindset": {
+    "model": "claude-opus-5-5",
+    "effort": "medium"
+   },
+   "letter_judgment": {
+    "model": "claude-opus-5-5",
+    "effort": "medium"
+   }
+  },
+  "opus-one-call": {
+   "reads": "one",
+   "mindset_from": null,
+   "letter_mindset_judgment": {
+    "model": "claude-opus-5-5",
+    "effort": "medium"
+   }
+  }
+ },
+ "prompt_hashes": {
+  "letter_mindset": "251f9917ab09",
+  "letter_judgment": "04e49be09f66",
+  "letter_mindset_judgment": "ec04eebeb690"
+ },
+ "ledger_hash": "0d93210c0a6d578f",
+ "estimate": {
+  "expected": 0.5425,
+  "at_most": 1.93,
+  "cap": 0.6,
+  "stop_at": 0.6,
+  "columns": {
+   "opus-medium": {
+    "expected": 0.337,
+    "worst": 1.1122
+   },
+   "opus-one-call": {
+    "expected": 0.2055,
+    "worst": 0.8086
+   }
+  }
+ },
+ "postings": [
+  36774
+ ],
+ "results": [
+  {
+   "posting_id": 36774,
+   "cost": 0.271612,
+   "failed": {
+    "opus-medium": "max_tokens",
+    "opus-one-call": "max_tokens"
+   }
+  }
+ ],
+ "created_at": "2026-12-04T05:09:59Z",
+ "spent": 0.6088056
+}

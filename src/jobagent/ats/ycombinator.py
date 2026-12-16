@@ -1,6 +1,6 @@
 """
 The ycombinator board: a YC company's own jobs page on ycombinator.com, read as its board, and each job's own page for
-its description. Implements the design document, §2.3 (The ycombinator board), with its links in §2.2 and §5.
+its description. Implements docs/architecture.md §2.3 (The ycombinator board), with its links in §2.2 and §5.
 
 YC's pages carry their data as JSON in the page's `data-page` attribute; that JSON never leaves this module. Every
 request to ycombinator.com, from the whole process, waits for the pace (one every GAP seconds), and only the two
@@ -119,7 +119,7 @@ def fetch(client: httpx.Client, url: str) -> bytes:
         response, body = ats.get(client, url, limit=ats.PAGE_LIMIT)
     except ats.Overrun as e:
         raise ats.BoardError(str(e), answered=True) from e
-    except Refused as e:                             # a redirect to a page of neither kind: this page fails, no other
+    except Refused as e:                             # a redirect to a page of neither kind: this page fails, no other (issue 280)
         raise ats.BoardError(str(e), answered=True) from e
     except httpx.TooManyRedirects as e:
         raise ats.BoardError(f"{type(e).__name__}: {e}", answered=True) from e
@@ -173,7 +173,7 @@ MARKS = re.compile(r"\*\*|__|^#{1,6}[ \t]+", re.M)   # Markdown's bold and headi
 
 def text(description: str) -> str:
     """A YC description, Markdown with HTML entities and now and then a tag, as plain text: the HTML read as §2.3
-    reads any, then the bold and heading marks dropped, so a phrase with a bold word in it reads whole."""
+    reads any, then the bold and heading marks dropped, so `**U.S.** Person` reads whole."""
     return ats.clean(MARKS.sub("", ats.html_to_text(description)))
 
 
@@ -231,7 +231,7 @@ def listings(slug: str, *, client: httpx.Client) -> tuple[list[dict], list[dict]
 
 def board(slug: str, *, client: httpx.Client) -> tuple[list[dict], list[dict], dict]:
     """listings, and the company block the same page carries (about), with no other request (§2.3; §2.6, The form
-    questions: company research)."""
+    questions: company research, issue 710)."""
     body = fetch(client, BOARD.format(slug=slug))
     try:
         postings, errors = parse(body, slug)
@@ -250,7 +250,7 @@ ABOUT = {"site": "website", "one_liner": "one_liner", "description": "long_descr
 def about(props: dict) -> dict:
     """The company block of a jobs page's data in canonical keys, {site, one_liner, description}, each a non-blank
     string or left out; {} for a page with none. YC's hiring text and team size are never kept: they describe the
-    workplace, which this block never speaks for (§2.6)."""
+    workplace, which this block never speaks for (§2.6, issue 710)."""
     company = props.get("company")
     if not isinstance(company, dict):
         return {}

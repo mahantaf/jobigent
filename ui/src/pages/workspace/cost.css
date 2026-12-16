@@ -1,0 +1,18 @@
+/* Implements docs/architecture.md §6 (Proof, the new interface: The workspace, History; Postings, The posting drawer).
+   The cost table History and the posting drawer share (CostTable.tsx, issue 931): each step a fold to its prompts, and
+   on a phone each step a card titled by its name, its cost and quote under it by their column's name (§17.7). */
+
+.cost-tbl th[scope="row"] { vertical-align: top; }
+.cost-step > summary { min-height: 0; padding: 0; font-weight: 600; }
+.cost-prompts { margin: var(--sp-4) 0 0; padding-left: 17px; display: grid; gap: 2px; font-size: var(--t-xs);
+                font-weight: 400; color: var(--ink-2); list-style: none; overflow-wrap: anywhere; }
+
+@media (max-width: 760px) {
+  table.cost-tbl thead { display: none; }
+  table.cost-tbl, table.cost-tbl tbody, table.cost-tbl tr, table.cost-tbl th, table.cost-tbl td { display: block; width: auto; }
+  table.cost-tbl tr { padding: var(--sp-10) 0; border-top: 1px solid var(--line-soft); }
+  table.cost-tbl tbody tr:first-child { border-top: 0; }
+  table.cost-tbl th, table.cost-tbl td { padding: 2px 0; border: 0; text-align: left; background: none; }
+  table.cost-tbl .r { text-align: left; }
+  table.cost-tbl td[data-l]::before { content: attr(data-l) ": "; color: var(--ink-2); font-size: var(--t-xs); font-weight: 600; }
+}

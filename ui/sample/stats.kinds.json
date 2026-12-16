@@ -1,0 +1,460 @@
+{
+  "source": "all",
+  "groups": [
+    {
+      "key": "other",
+      "label": "Other"
+    },
+    {
+      "key": "research",
+      "label": "Research"
+    },
+    {
+      "key": "qa",
+      "label": "Testing and QA"
+    },
+    {
+      "key": "senior",
+      "label": "Senior"
+    }
+  ],
+  "verdicts": [
+    "apply",
+    "consider",
+    "skip"
+  ],
+  "rules": [
+    {
+      "key": "citizenship",
+      "label": "citizenship or permanent residency"
+    },
+    {
+      "key": "outside_us",
+      "label": "outside the US"
+    },
+    {
+      "key": "short_term",
+      "label": "short-term or contract"
+    },
+    {
+      "key": "off_target",
+      "label": "off-target title"
+    },
+    {
+      "key": "not_engineering",
+      "label": "no engineering work"
+    },
+    {
+      "key": "off_field",
+      "label": "outside your field"
+    }
+  ],
+  "kinds": [
+    {
+      "key": "research",
+      "label": "Research",
+      "postings": 48,
+      "untriaged": {
+        "other": 0,
+        "research": 12,
+        "qa": 0,
+        "senior": 3
+      },
+      "triaged": {
+        "apply": 1,
+        "consider": 4,
+        "skip": 22
+      },
+      "gate_1": {
+        "citizenship": 0,
+        "outside_us": 2,
+        "short_term": 0,
+        "off_target": 0,
+        "not_engineering": 0,
+        "off_field": 1
+      },
+      "fields": [
+        {
+          "key": "data",
+          "label": "Data",
+          "postings": 1
+        }
+      ],
+      "blocked": 0,
+      "tailored": 1,
+      "sent": 0
+    },
+    {
+      "key": "ai",
+      "label": "AI and LLM",
+      "postings": 185,
+      "untriaged": {
+        "other": 41,
+        "research": 0,
+        "qa": 0,
+        "senior": 18
+      },
+      "triaged": {
+        "apply": 9,
+        "consider": 3,
+        "skip": 11
+      },
+      "gate_1": {
+        "citizenship": 0,
+        "outside_us": 30,
+        "short_term": 12,
+        "off_target": 40,
+        "not_engineering": 0,
+        "off_field": 14
+      },
+      "fields": [
+        {
+          "key": "data",
+          "label": "Data",
+          "postings": 9
+        },
+        {
+          "key": "cloud",
+          "label": "Cloud",
+          "postings": 5
+        }
+      ],
+      "blocked": 4,
+      "tailored": 9,
+      "sent": 3
+    },
+    {
+      "key": "quant",
+      "label": "Quant and trading",
+      "postings": 44,
+      "untriaged": {
+        "other": 6,
+        "research": 0,
+        "qa": 0,
+        "senior": 2
+      },
+      "triaged": {
+        "apply": 0,
+        "consider": 0,
+        "skip": 2
+      },
+      "gate_1": {
+        "citizenship": 0,
+        "outside_us": 8,
+        "short_term": 0,
+        "off_target": 23,
+        "not_engineering": 0,
+        "off_field": 0
+      },
+      "fields": [],
+      "blocked": 0,
+      "tailored": 0,
+      "sent": 0
+    },
+    {
+      "key": "qa",
+      "label": "Testing and QA",
+      "postings": 28,
+      "untriaged": {
+        "other": 0,
+        "research": 0,
+        "qa": 9,
+        "senior": 1
+      },
+      "triaged": {
+        "apply": 0,
+        "consider": 0,
+        "skip": 1
+      },
+      "gate_1": {
+        "citizenship": 0,
+        "outside_us": 0,
+        "short_term": 0,
+        "off_target": 0,
+        "not_engineering": 0,
+        "off_field": 14
+      },
+      "fields": [
+        {
+          "key": "hardware",
+          "label": "Hardware and other engineering",
+          "postings": 14
+        }
+      ],
+      "blocked": 0,
+      "tailored": 0,
+      "sent": 0
+    },
+    {
+      "key": "backend",
+      "label": "Backend",
+      "postings": 582,
+      "untriaged": {
+        "other": 88,
+        "research": 0,
+        "qa": 0,
+        "senior": 40
+      },
+      "triaged": {
+        "apply": 7,
+        "consider": 4,
+        "skip": 19
+      },
+      "gate_1": {
+        "citizenship": 3,
+        "outside_us": 120,
+        "short_term": 40,
+        "off_target": 180,
+        "not_engineering": 0,
+        "off_field": 67
+      },
+      "fields": [
+        {
+          "key": "data",
+          "label": "Data",
+          "postings": 30
+        },
+        {
+          "key": "infrastructure",
+          "label": "Infrastructure",
+          "postings": 37
+        }
+      ],
+      "blocked": 11,
+      "tailored": 8,
+      "sent": 3
+    },
+    {
+      "key": "full_stack",
+      "label": "Full stack",
+      "postings": 182,
+      "untriaged": {
+        "other": 36,
+        "research": 0,
+        "qa": 0,
+        "senior": 9
+      },
+      "triaged": {
+        "apply": 3,
+        "consider": 1,
+        "skip": 8
+      },
+      "gate_1": {
+        "citizenship": 0,
+        "outside_us": 60,
+        "short_term": 25,
+        "off_target": 35,
+        "not_engineering": 0,
+        "off_field": 0
+      },
+      "fields": [],
+      "blocked": 2,
+      "tailored": 4,
+      "sent": 0
+    },
+    {
+      "key": "frontend",
+      "label": "Frontend",
+      "postings": 120,
+      "untriaged": {
+        "other": 19,
+        "research": 0,
+        "qa": 0,
+        "senior": 4
+      },
+      "triaged": {
+        "apply": 0,
+        "consider": 0,
+        "skip": 6
+      },
+      "gate_1": {
+        "citizenship": 0,
+        "outside_us": 40,
+        "short_term": 0,
+        "off_target": 30,
+        "not_engineering": 0,
+        "off_field": 18
+      },
+      "fields": [
+        {
+          "key": "mobile",
+          "label": "Mobile",
+          "postings": 18
+        }
+      ],
+      "blocked": 0,
+      "tailored": 0,
+      "sent": 0
+    },
+    {
+      "key": "product",
+      "label": "Product engineering",
+      "postings": 66,
+      "untriaged": {
+        "other": 14,
+        "research": 0,
+        "qa": 0,
+        "senior": 3
+      },
+      "triaged": {
+        "apply": 2,
+        "consider": 1,
+        "skip": 2
+      },
+      "gate_1": {
+        "citizenship": 0,
+        "outside_us": 20,
+        "short_term": 0,
+        "off_target": 20,
+        "not_engineering": 0,
+        "off_field": 0
+      },
+      "fields": [],
+      "blocked": 1,
+      "tailored": 3,
+      "sent": 1
+    },
+    {
+      "key": "general",
+      "label": "Software, unqualified",
+      "postings": 838,
+      "untriaged": {
+        "other": 122,
+        "research": 0,
+        "qa": 0,
+        "senior": 51
+      },
+      "triaged": {
+        "apply": 6,
+        "consider": 2,
+        "skip": 21
+      },
+      "gate_1": {
+        "citizenship": 2,
+        "outside_us": 300,
+        "short_term": 90,
+        "off_target": 150,
+        "not_engineering": 0,
+        "off_field": 60
+      },
+      "fields": [
+        {
+          "key": "security",
+          "label": "Security",
+          "postings": 60
+        }
+      ],
+      "blocked": 31,
+      "tailored": 12,
+      "sent": 2
+    },
+    {
+      "key": "other",
+      "label": "Other",
+      "postings": 7049,
+      "untriaged": {
+        "other": 30,
+        "research": 0,
+        "qa": 0,
+        "senior": 8
+      },
+      "triaged": {
+        "apply": 0,
+        "consider": 2,
+        "skip": 5
+      },
+      "gate_1": {
+        "citizenship": 0,
+        "outside_us": 800,
+        "short_term": 300,
+        "off_target": 900,
+        "not_engineering": 4100,
+        "off_field": 889
+      },
+      "fields": [
+        {
+          "key": "sales",
+          "label": "Sales and solutions",
+          "postings": 500
+        },
+        {
+          "key": "support",
+          "label": "Support and IT",
+          "postings": 389
+        }
+      ],
+      "blocked": 12,
+      "tailored": 0,
+      "sent": 0
+    }
+  ],
+  "total": {
+    "key": "all",
+    "label": "All kinds",
+    "postings": 9142,
+    "untriaged": {
+      "other": 356,
+      "research": 12,
+      "qa": 9,
+      "senior": 139
+    },
+    "triaged": {
+      "apply": 28,
+      "consider": 17,
+      "skip": 97
+    },
+    "gate_1": {
+      "citizenship": 5,
+      "outside_us": 1380,
+      "short_term": 467,
+      "off_target": 1378,
+      "not_engineering": 4100,
+      "off_field": 1063
+    },
+    "fields": [
+      {
+        "key": "data",
+        "label": "Data",
+        "postings": 40
+      },
+      {
+        "key": "cloud",
+        "label": "Cloud",
+        "postings": 5
+      },
+      {
+        "key": "hardware",
+        "label": "Hardware and other engineering",
+        "postings": 14
+      },
+      {
+        "key": "infrastructure",
+        "label": "Infrastructure",
+        "postings": 37
+      },
+      {
+        "key": "mobile",
+        "label": "Mobile",
+        "postings": 18
+      },
+      {
+        "key": "security",
+        "label": "Security",
+        "postings": 60
+      },
+      {
+        "key": "sales",
+        "label": "Sales and solutions",
+        "postings": 500
+      },
+      {
+        "key": "support",
+        "label": "Support and IT",
+        "postings": 389
+      }
+    ],
+    "blocked": 61,
+    "tailored": 37,
+    "sent": 9
+  }
+}

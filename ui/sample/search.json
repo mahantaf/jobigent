@@ -1,0 +1,19 @@
+{
+  "q": "quillon",
+  "companies": [
+    {"id": 31, "name": "Quillon", "postings": 4, "applications": 1}
+  ],
+  "applications": [
+    {"id": 2, "posting_id": 102, "company": "Quillon", "title": "Software Engineer", "submitted_at": "2026-10-28T19:00:00Z",
+     "submit_mode": "manual", "outcome": "screen", "review_score": 81.5, "matched": "name"}
+  ],
+  "postings": [
+    {"id": 1403, "company": "Quillon", "title": "Platform Engineer", "location": "Remote, US", "verdict": null,
+     "state": "discovered", "archived": false, "matched": "name"},
+    {"id": 1388, "company": "Quillon", "title": "Data Engineer", "location": "Toronto, Canada", "verdict": "skip",
+     "state": "rejected", "archived": true, "matched": "name"},
+    {"id": 1412, "company": "Marlow and Finch", "title": "Research Engineer, Language Models", "location": null,
+     "verdict": "consider", "state": "triaged", "archived": false, "matched": "text"}
+  ],
+  "more": {"companies": false, "applications": false, "postings": false}
+}

@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
 """
-check_ledger.py: is every résumé bullet still backed by claims.yaml?
+check_ledger.py — is every résumé bullet still backed by claims.yaml?
 
-    python3 tools/check_ledger.py --ledger examples/candidate/claims.yaml --bank examples/candidate/bullets.tex
-    python3 tools/check_ledger.py ... --candidate examples/candidate/candidate.md
-    python3 tools/check_ledger.py ... --tech-report
+    python3 check_ledger.py                  # claims.yaml + bullets.tex here
+    python3 check_ledger.py --ledger path/claims.yaml --bank path/bullets.tex
+    python3 check_ledger.py ... --candidate path/candidate.md
+    python3 check_ledger.py ... --tech-report
 
-A command-line wrapper around jobagent.verify.ledger (the design document,
-§2.6, layer 1, and §2.4), which lists the checks and holds them. It imports
-jobagent, so run it in the project's venv.
+A command-line wrapper around jobagent.verify.ledger (docs/architecture.md
+§2.6, layer 1, and §2.4), which lists the checks and holds them since step
+8a. It imports jobagent, so run it in the project's venv.
 
-It also reports: every derived figure with the fact it comes from, whose
-arithmetic check_bank holds; the projects marked no_figures, whose bullets hold
-no figure; the facts whose audience is answer, for answers and letters and
-never a page; and each fact a later one supersedes.
+It also reports the keys of issue 705 (docs/architecture.md §1, §2.6): every
+derived figure with the fact it comes from, whose arithmetic check_bank holds;
+the projects marked no_figures, whose bullets hold no figure; the facts whose
+audience is answer, for answers and letters and never a page; and each fact a
+later one supersedes.
 
 With --tech-report it also lists every tech entry that none of its project's
 facts names as a whole word, ignoring case. A report, not yet a check: it

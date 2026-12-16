@@ -1,0 +1,16 @@
+{
+  "$refusal": {
+    "status": 409,
+    "body": {
+      "detail": {
+        "message": "Adding it starts a triage, a model call, of a posting the poller found.",
+        "confirm": "triage_posting",
+        "posting": {
+          "id": 38,
+          "title": "Software Engineer, Platform",
+          "company": "Northwind Labs"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "headline": {
+    "needs": 0,
+    "ready": 0,
+    "night_said": "Last night: 12 postings triaged (2 apply, 3 consider, 7 skip); 0 pages tailored. $0.31 of $6.00 spent."
+  },
+  "needs": [],
+  "ready": [],
+  "almost": [],
+  "moving": [],
+  "to_tailor": [],
+  "to_look": [],
+  "to_look_count": 0,
+  "working": [
+    {
+      "worker": "main",
+      "lane": "main",
+      "state": "idle",
+      "claimable": 0,
+      "said": "Main lane: idle for 40 minutes; nothing to run.",
+      "job_id": null,
+      "seconds": null,
+      "idle_since": "2026-11-24T01:00:00Z"
+    },
+    {
+      "worker": "fetch",
+      "lane": "fetch",
+      "state": "idle",
+      "claimable": 0,
+      "said": "Fetch lane: idle for 40 minutes; nothing to run.",
+      "job_id": null,
+      "seconds": null,
+      "idle_since": "2026-11-24T01:00:00Z"
+    },
+    {
+      "worker": "triage-1",
+      "lane": "triage",
+      "state": "idle",
+      "claimable": 0,
+      "said": "Triage slot 1: idle for 40 minutes; nothing to run.",
+      "job_id": null,
+      "seconds": null,
+      "idle_since": "2026-11-24T01:00:00Z"
+    },
+    {
+      "worker": "triage-2",
+      "lane": "triage",
+      "state": "idle",
+      "claimable": 0,
+      "said": "Triage slot 2: idle for 40 minutes; nothing to run.",
+      "job_id": null,
+      "seconds": null,
+      "idle_since": "2026-11-24T01:00:00Z"
+    }
+  ],
+  "backlog": {
+    "waiting": 0,
+    "median": 0.021,
+    "cost": 0.0,
+    "budget": 6.0,
+    "nights": 0
+  },
+  "tonight": {
+    "on": true,
+    "start": "22:00",
+    "end": "07:00",
+    "budget": 6.0,
+    "saved": true,
+    "tonight": {
+      "start": "2026-11-25T06:00:00Z",
+      "end": "2026-11-25T15:00:00Z",
+      "waiting": 0,
+      "postings": 0,
+      "budget": 6.0,
+      "poller": 0,
+      "night_poller": true
+    }
+  },
+  "watch": []
+}
