@@ -100,3 +100,45 @@ One module makes every model call. For each call it:
 - replays a recorded reply when running under test.
 
 Decision calls, the yes-or-no and pick-one questions, go to a small decision model through the same module. It returns a choice with a probability for each option. A threshold in code turns that into an action. A failed call decides nothing.
+
+## Design principles of the code
+
+**Facts are immutable.** Prose may be rewritten freely. Claims may not change. The check is code first and a model second.
+
+**The model never returns a score.** A model asked for a number anchors on it and bends its other answers to match. Prompts ask for extraction: what the role is, which requirements are met and by which fact. Python computes every score from the extracted fields. In this repository: `agents/triage.py`, `scoring` and `decide`.
+
+**Every model call is logged.** Each call writes a row with the prompt, its hash, the model and the token counts. Every row a call produces names the model and prompt hash that made it. This cannot be rebuilt later, and tuning a prompt without it is guesswork. In this repository: `llm.py`, `call` and `log_call`.
+
+**A small decision model for yes-or-no checks.** Questions that need no generated text go to a small model that returns a choice and its probabilities, at a small fraction of the cost of a general model call. Each new use starts in report mode and is measured against hand labels before it decides anything.
+
+**Prompts are files.** One Markdown file per task, never inline strings. The working system has 57; two are here. They are revised often and need to diff like code. One module loads them.
+
+**No framework.** Model calls go through one small module on the vendor SDK. Agent loops are plain Python. A framework's abstractions would sit exactly where this design keeps its guarantees: hashed prompts, a log row and a token ceiling for every call, hard caps on every loop, and replay in tests.
+
+**The job queue is a table.** SQLite in WAL mode, one file. Agents are functions: a payload dict in, a result dict out. They queue their successors by returning them. A worker drains the table in three lanes: fetching, triage, and everything else. There is no broker and no ORM. In this repository: `jobs.py`, 300 lines.
+
+**Tests replay recorded replies.** Model and job-board responses are recorded once and replayed. The working system's suite has several thousand test functions, and none of them touches the network or a model API. This repository carries 232 tests of its own, written against the example data.
+
+**Every loop has a cap.** Discovery stops at 6 iterations, an application at 40 actions, the tailor at 3 revision passes. Each job kind has a token ceiling and each day a cost ceiling. A loop that hits its cap parks and asks. It does not retry.
+
+**The design document binds the code.** One architecture document describes the system. A conformance test fails when the code and the document disagree. A design change lands in the document before it lands in code.
+
+## Stack
+
+| Layer | Choice | Instead of |
+|---|---|---|
+| Language | Python 3.11+, standard library first | |
+| Datastore and queue | SQLite, raw SQL, WAL mode | Postgres, an ORM, Celery, Redis |
+| API | FastAPI on uvicorn | |
+| Model calls | the Anthropic SDK, from one module | LangChain, LangGraph, LlamaIndex, agent SDKs |
+| Decision calls | a small decision model over an AI gateway, plain HTTP | a second general model call per check |
+| Model replies | one pydantic schema per prompt | |
+| HTTP | httpx | |
+| Browser | Playwright, launched per job and torn down | a browser agent |
+| PDF | Tectonic to compile, pypdf to read | a full TeX distribution, poppler |
+| Console | React and TypeScript, built by Vite to static files | a Node server at run time |
+| Extension | plain JavaScript, Manifest V3, no build step | |
+| Scheduling | systemd user units or launchd agents | cron |
+| Tests | pytest, offline | live calls in tests |
+
+The table is the working system's. This repository needs three packages to run, httpx, PyYAML and pydantic, and the Anthropic SDK only for a live call. No Docker.
