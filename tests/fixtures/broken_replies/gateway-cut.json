@@ -1,0 +1,25 @@
+{
+ "name": "gateway-cut",
+ "api": "gateway",
+ "about": "a reply cut at max_tokens, finish_reason length",
+ "got": {
+  "model": "{model}",
+  "status": 200,
+  "body": {
+   "model": "{model}",
+   "choices": [
+    {
+     "message": {
+      "content": "{cut}"
+     },
+     "finish_reason": "length"
+    }
+   ],
+   "usage": {
+    "prompt_tokens": 3000,
+    "completion_tokens": 1500
+   }
+  }
+ },
+ "expect": "max_tokens"
+}

@@ -1,28 +1,44 @@
-# The policy block of an invented candidate's profile. Every knob the code reads is here, and none has a
-# default in code: a missing one stops the worker before it starts.
+# The policy block of an invented candidate's profile, holding what the offline demo's path reads:
+# `python -m jobagent.cli run --recorded` polls the example boards, then runs triage and the evidence check
+# on recorded replies. None of these knobs has a default in code; the working system's worker checks
+# a longer list before it starts (docs/architecture.md, section 7).
 #
-# The working system's profile also holds the candidate's contact details and standard form answers. Those
-# belong to the form filler, which is not published yet, so this file holds policy alone.
+# The recorded replies under examples/replies are keyed to each prompt's model name here: change it and
+# the recordings no longer match. Jev, the small decision model before triage, is off, since none of
+# its replies is recorded here.
 
 policy:
   empty_streak_alarm: 3        # days a board may return nothing before it is an alarm
   yoe_flag_threshold: 6        # "N+ years" above this is flagged on the posting; it never rejects one
   evidence_check: true         # false: triage's reading stands and the second call is never made
+  jev_before_triage: false
+  poll_triage: true            # a poll queues triage for what it stores
+
+  # Places at a company, which the pick after each triage reads.
+  reapply_cooldown_days: 30    # days before a company applied to is picked again
+  second_must_differ_by_variant: false   # true: a company's second pick must use another resume layout
+  max_applications_per_company: 3        # postings of one company that may be picked
 
   # One model, one reply limit and one effort a prompt. A prompt with no effort entry sends none.
-  # The model name is an example: use any model your key can call. The recorded replies under
-  # examples/replies are keyed to this name, so changing it means the recordings no longer match.
   models:
-    triage: claude-sonnet-5-5
     evidence_check: claude-sonnet-5-5
+    triage: claude-sonnet-5-5
   max_tokens:
-    triage: 6000
     evidence_check: 3000
+    triage: 6000
   effort: {}
   cache_ttl:
     triage: 1h                 # the candidate block is the same for every posting in a run
 
   # The most tokens one job may spend, input and output together. A job that would pass it parks and asks.
   token_ceiling:
-    triage_posting: 60000
     check_evidence: 40000
+    triage_posting: 60000
+
+  # The day's spend in dollars that no call may pass, and how far past it a click in the console may go.
+  daily_cost_ceiling: 10
+  console_overdraft: 3
+
+  # Dollars per million tokens, for the cost each call's row records. Example figures, not a price list.
+  prices:
+    claude-sonnet-5-5: {cache_read: 0.30, cache_write: 3.75, input: 3.00, output: 15.00}

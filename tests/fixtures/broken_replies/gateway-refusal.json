@@ -1,0 +1,26 @@
+{
+ "name": "gateway-refusal",
+ "api": "gateway",
+ "about": "a refusal: message.refusal and no content",
+ "got": {
+  "model": "{model}",
+  "status": 200,
+  "body": {
+   "model": "{model}",
+   "choices": [
+    {
+     "message": {
+      "content": null,
+      "refusal": "I can't help with that request."
+     },
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "prompt_tokens": 3000,
+    "completion_tokens": 10
+   }
+  }
+ },
+ "expect": "refusal"
+}

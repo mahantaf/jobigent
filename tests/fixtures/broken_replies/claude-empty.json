@@ -1,0 +1,13 @@
+{
+ "name": "claude-empty",
+ "api": "claude",
+ "about": "an empty content: no text block",
+ "got": {
+  "model": "{model}",
+  "text": "",
+  "stop_reason": "end_turn",
+  "tokens_in": 3000,
+  "tokens_out": 0
+ },
+ "expect": "InvalidReply"
+}

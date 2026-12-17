@@ -17,6 +17,12 @@ also writes each reply as the recording replay reads in tests.
 
 `backlog-hold`, `backlog-hold-failed` and `backlog-release` print a count (§2.1).
 
+`run --recorded` (issue 1319, §3, The offline demo) polls the example candidate's boards from examples/boards and takes
+every posting through gate 1, triage and the evidence check on the hand-written replies in examples/replies, in its own
+database, var/jobigent.db, with no network and no key, and prints what happened. `rekey-recordings` renames each of those
+replies whose key an edit to a prompt, the example ledger or a board changed, found by its `for` line; `--check` renames
+nothing.
+
 `regate` (issue 189, §2.4) reads today's gate 1 over the stored postings still waiting untriaged, with no model call;
 `--dry-run` writes nothing.
 
@@ -101,6 +107,7 @@ import socket
 import sqlite3
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import Callable, TextIO
@@ -353,6 +360,198 @@ def eval_cmd(prompt: str, cases: str | Path, *, model: str | None = None, record
         llm.RECORD_DIR = previous
         if own:
             conn.close()
+
+
+# ---------------------------------------------------------------- the offline demo (issue 1319)
+#
+# `run --recorded`: the pipeline's front half on the example candidate, with no network and no key. The example
+# boards (examples/boards/<ats>/<slug>.json) answer the board readers through an httpx.MockTransport, every other
+# address a 404 as a wrong slug gets; the model replies come from examples/replies through llm.REPLAY_DIR, each found by
+# the hash of the whole filled prompt, as every test's are (§3); the policy, the candidate block and the ledger are
+# examples/candidate's. A poll is enqueued and the table drained in this process, the poll, triage and the evidence
+# check alone, then each posting printed with its verdict, fit, state and reason. Nothing reads config/ or data/.
+
+EXAMPLES = db.ROOT / "examples"
+DEMO_DB = db.ROOT / "var" / "jobigent.db"            # the demo's own database, never the pipeline's
+DEMO_KINDS = ("poll_all", "triage_posting", "check_evidence")
+
+
+def board_transport(folder: Path):
+    """An httpx transport answering each board address `folder` holds a file for, `<ats>/<slug>.json`, with that
+    file, and every other address with a 404, which is what a wrong slug gets from a real board."""
+    import httpx
+    bodies = {ats.ADAPTERS[d.name].BOARD.format(slug=f.stem): f.read_bytes()
+              for d in sorted(Path(folder).iterdir()) if d.is_dir() and d.name in ats.ADAPTERS
+              for f in sorted(d.glob("*.json"))}
+
+    def answer(request):
+        body = bodies.get(str(request.url))
+        if body is None:
+            return httpx.Response(404, json={"status": 404})
+        return httpx.Response(200, content=body, headers={"content-type": "application/json"})
+    return httpx.MockTransport(answer)
+
+
+@contextlib.contextmanager
+def recorded(examples: Path = EXAMPLES):
+    """While inside: boards from examples/boards, replies from examples/replies, the example candidate's policy,
+    candidate block, ledger and seed list, and neither key in the environment; everything put back after."""
+    from jobagent.agents import poll
+    candidate = Path(examples) / "candidate"
+    real_client = ats.client
+    patches = [(llm, "PROFILE_PATH", candidate / "profile.yaml"), (llm, "REPLAY_DIR", Path(examples) / "replies"),
+               (llm, "RECORD_DIR", None), (llm, "KEEP_DIR", None),
+               (triage, "CANDIDATE_PATH", candidate / "candidate.md"), (triage, "CLAIMS_PATH", candidate / "claims.yaml"),
+               (triage, "FROZEN_BLOCK", None), (poll, "SEED_PATH", candidate / "companies.txt"),
+               (ats, "client", lambda transport=None: real_client(transport=board_transport(Path(examples) / "boards")))]
+    kept = [(module, name, getattr(module, name)) for module, name, _ in patches]
+    keys = {name: os.environ.pop(name) for name in (llm.KEY_ENV, llm.GATEWAY_KEY_ENV) if name in os.environ}
+    try:
+        for module, name, value in patches:
+            setattr(module, name, value)
+        yield
+    finally:
+        for module, name, value in kept:
+            setattr(module, name, value)
+        os.environ.update(keys)
+
+
+def resolve_seeded(conn: sqlite3.Connection, seed: Path) -> None:
+    """The seed list's companies stored, each board read from its careers address with no request (ats.recognize),
+    so the first poll reads all four, the misspelt slug's 404 included, instead of leaving them to discovery (§2.2)."""
+    db.seed_companies(conn, seed)
+    with db.transaction(conn):
+        for row in conn.execute("SELECT id, careers_url FROM company WHERE ats_slug IS NULL AND careers_url IS NOT NULL"
+                                ).fetchall():
+            found = ats.recognize(row["careers_url"])
+            if found and found[0] in ats.ADAPTERS and found[2] is None:
+                db.update(conn, "company", row["id"], {"ats": found[0], "ats_slug": found[1], "status": "active"})
+
+
+def drain(conn: sqlite3.Connection, before: Callable[[dict], None] | None = None) -> int:
+    """Run the queued poll, triages and checks in this process, in the claim's order, until none is left; any other
+    kind a job enqueues stays queued. `before`, given each claimed job before it runs (rekey_recordings).
+    How many ran."""
+    ran = 0
+    kinds = ", ".join("?" * len(DEMO_KINDS))
+    while True:
+        row = conn.execute(f"SELECT id FROM job WHERE state = 'queued' AND kind IN ({kinds}) ORDER BY {jobs.CLAIM_ORDER}"
+                           " LIMIT 1", DEMO_KINDS).fetchone()
+        if row is None:
+            return ran
+        job = jobs.claim_job(conn, row["id"])
+        if before is not None:
+            before(job)
+        jobs.run_job(conn, job)
+        ran += 1
+
+
+def posting_lines(conn: sqlite3.Connection) -> list[str]:
+    """Every posting, best fit first: id, verdict, fit, state, company and title, then the one line why and its
+    flags, as the first release printed them."""
+    rows = conn.execute("SELECT p.*, c.name AS company FROM posting p LEFT JOIN company c ON c.id = p.company_id"
+                        " ORDER BY p.triage_score IS NULL, p.triage_score DESC, p.id").fetchall()
+    lines = []
+    for r in rows:
+        p = db.get(conn, "posting", r["id"])
+        fit = "  -" if p["triage_score"] is None else f"{p['triage_score']:3d}"
+        lines.append(f"{p['id']:>3}  {p['triage_verdict'] or '-':8}  {fit}  {p['state']:10}  "
+                     f"{r['company'] or '-'}: {p['title']}")
+        lines.append(f"     {triage.verdict_line(p) or 'not triaged yet'}")
+        if p["triage_flags"]:
+            lines.append(f"     flags: {', '.join(map(str, p['triage_flags']))}")
+    return lines or ["no postings stored"]
+
+
+def rekey_recordings(examples: Path = EXAMPLES, *, check: bool = False) -> tuple[list, list]:
+    """`cli rekey-recordings` (issue 1319): the demo run on a scratch database, and each recording it misses renamed
+    to the name now wanted from the one of that prompt whose `for` line names the posting being judged; under `check`
+    nothing renamed. (renamed, missing): each (old name, new name, posting address), and each (prompt, posting address)
+    no recording is for."""
+    current = {"url": None}
+    renamed, missing = [], []
+    real = llm.recording_path
+
+    def wanted(root, prompt_name, model, filled, *rest):
+        path = real(root, prompt_name, model, filled, *rest)
+        if path.is_file():
+            return path
+        for other in sorted(path.parent.glob("*.json")):
+            if json.loads(other.read_text(encoding="utf-8")).get("for") == current["url"]:
+                renamed.append((other.name, path.name, current["url"]))
+                if check:
+                    return other                     # read under its old name, so the run goes on
+                other.rename(path)
+                return path
+        missing.append((prompt_name, current["url"]))
+        return path
+
+    def before(job: dict):
+        posting_id = job["payload"].get("posting_id") if isinstance(job["payload"], dict) else None
+        current["url"] = db.get(conn, "posting", posting_id)["url"] if posting_id else None
+
+    llm.recording_path = wanted
+    try:
+        with tempfile.TemporaryDirectory() as scratch, recorded(examples):
+            conn = db.connect(Path(scratch) / "rekey.db")
+            try:
+                db.migrate(conn)
+                resolve_seeded(conn, Path(examples) / "candidate" / "companies.txt")
+                jobs.enqueue_poll(conn)
+                drain(conn, before)
+            finally:
+                conn.close()
+    finally:
+        llm.recording_path = real
+    return renamed, missing
+
+
+def rekey_cmd(check: bool = False, *, examples: Path = EXAMPLES, out: TextIO | None = None) -> int:
+    """Print each rename (or, with --check, each that would be made) and each call no recording answers; 1 when one
+    is missing, or under --check when any would be renamed."""
+    out = out or sys.stdout
+    renamed, missing = rekey_recordings(examples, check=check)
+    for old, new, url in renamed:
+        print(f"{'would rename' if check else 'renamed'} {old} to {new}  ({url})", file=out)
+    for prompt_name, url in missing:
+        print(f"no {prompt_name} recording is for {url}", file=out)
+    if not renamed and not missing:
+        print("every recording is named for the prompt it answers", file=out)
+    return 1 if missing or (check and renamed) else 0
+
+
+def run_recorded(path: str | Path | None = None, *, examples: Path = EXAMPLES, out: TextIO | None = None) -> int:
+    """`cli run --recorded` (issue 1319): the example candidate's boards polled and every posting taken through
+    triage on recorded replies, in a database of its own, then what happened printed. 1 when a job did not end done."""
+    out = out or sys.stdout
+    path = Path(DEMO_DB if path is None else path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with recorded(examples):
+        conn = db.connect(path)
+        try:
+            db.migrate(conn)
+            resolve_seeded(conn, Path(examples) / "candidate" / "companies.txt")
+            job_id, _ = jobs.enqueue_poll(conn)
+            ran = drain(conn)
+            polled = db.get(conn, "job", job_id)["result"] or {}
+            lines = [f"ran {ran} jobs",
+                     f"poll: {polled.get('polled', 0)} boards, {polled.get('new', 0)} new postings stored, "
+                     f"{len(polled.get('errors', []))} entries that would not parse, "
+                     f"{len(polled.get('empty', []))} empty or failed"]
+            lines += [f"  {e.get('name') or '-'} ({e.get('ats')}/{e.get('slug')}): {e.get('error') or 'no postings'},"
+                      f" day {e.get('empty_streak')}" for e in polled.get("empty", [])]
+            ends = conn.execute("SELECT state, count(*) AS n FROM job GROUP BY state ORDER BY state").fetchall()
+            calls = conn.execute("SELECT count(*), COALESCE(SUM(tokens_in), 0), COALESCE(SUM(tokens_out), 0)"
+                                 " FROM llm_call").fetchone()
+            lines.append("jobs: " + ", ".join(f"{r['n']} {r['state']}" for r in ends))
+            lines.append(f"model calls logged: {calls[0]} ({calls[1]} tokens in, {calls[2]} out)")
+            unfinished = conn.execute("SELECT id, kind, state, error FROM job WHERE state != 'done' ORDER BY id").fetchall()
+            lines += [f"  job {j['id']} ({j['kind']}) is {j['state']}: "
+                      f"{((j['error'] or '').strip().splitlines() or [''])[-1]}" for j in unfinished]
+            print("\n".join(lines) + "\n\n" + "\n".join(posting_lines(conn)), file=out)
+        finally:
+            conn.close()
+    return 1 if unfinished else 0
 
 
 def poll_cmd(*, path: str | Path | None = None, out: TextIO | None = None) -> int:
@@ -973,7 +1172,8 @@ def _bench_cmd(args: argparse.Namespace, *, confirm: Callable[[str], str], out: 
                                  prompts=args.prompts,
                                  only=tuple(i.strip() for i in (args.only or "").split(",") if i.strip()),
                                  writers=tuple(i.strip() for i in (args.writers or "").split(",") if i.strip()),
-                                 answers=args.answers, saved=args.saved)
+                                 answers=args.answers, saved=args.saved, resume=args.resume,
+                                 rehearse=args.rehearse)
     if args.command == "bench-mindset-key":
         return bench.bench_mindset_key(label=args.label, column=args.column, marks=args.marks, out=out)
     if args.command == "bench-mindset-recheck":
@@ -4037,6 +4237,14 @@ def main(argv: list[str] | None = None) -> int:
     ev.add_argument("cases", help="JSONL: one object of the prompt's fields per line")
     ev.add_argument("--model", help="instead of policy.models[prompt]")
     ev.add_argument("--record", metavar="DIR", help="also write each reply as a recording under DIR/<prompt>/")
+    rn_ = commands.add_parser("run", help="the offline demo: the example boards polled and triaged on recorded replies, "
+                              "no network, no key (issue 1319)")
+    rn_.add_argument("--recorded", action="store_true", required=True,
+                     help="boards from examples/boards, model replies from examples/replies; the only mode")
+    rn_.add_argument("--db", default=None, help="the demo's database (default var/jobigent.db), made if missing")
+    rk = commands.add_parser("rekey-recordings", help="rename the offline demo's recordings for today's prompts, "
+                             "example ledger and boards; nothing else changes (issue 1319)")
+    rk.add_argument("--check", action="store_true", help="rename nothing; exit 1 if anything would be renamed or is missing")
     commands.add_parser("poll", help="enqueue a poll_all, unless one is queued or running (§2.1)")
     commands.add_parser("discover", help="enqueue discover_company for every unresolved company (§2.2)")
     install = commands.add_parser("install-schedule", help="write and load the LaunchAgents, or on Linux this checkout's systemd user units (§8)")
@@ -4224,7 +4432,8 @@ def main(argv: list[str] | None = None) -> int:
     bw = commands.add_parser("bench-whole", help="Test 0b and rounds 5a, 5b and 5c of the whole-text writer on a database "
                                                  "copy, "
                                                  "estimated first; nothing sent without --go and --cap (§2.6, The whole-text "
-                                                 "writer; docs/writer/DESIGN.md §14)")
+                                                 "writer; docs/writer/DESIGN.md §14); the first item that breaks "
+                                                 "stops the run, and --resume <label> continues it")
     bw.add_argument("--db", required=True, help="the database to read, a sqlite3 .backup copy, never either checkout's own; "
                                                 "opened read-only, read once")
     bw.add_argument("--test", choices=("0b", "5a", "5b", "5c"),          # bench.WHOLE_TESTS; bench loads late
@@ -4239,7 +4448,16 @@ def main(argv: list[str] | None = None) -> int:
     bw.add_argument("--from", dest="saved", help="with --answers, the saved round's label, out/bench/<label>/ (default "
                                                  "the folder the answers file is in)")
     bw.add_argument("--label", help="the run's folder, out/bench/<label>/ (default whole-<test>-<date>-<time>)")
-    bw.add_argument("--go", action="store_true", help="send the calls the estimate names; only with --cap")
+    bw.add_argument("--resume", help="a run's label, out/bench/<label>/: continue it in its folder from each item's first "
+                                     "unfinished step, the steps it kept never sent again and its clean items untouched; "
+                                     "its own test, prompts and items, estimated and capped for what is left (issue 1297)")
+    bw.add_argument("--go", action="store_true", help="send the calls the estimate names; only with --cap, and only "
+                                                      "once a --rehearse of the same command passed on this commit and "
+                                                      "copy within 24 hours (issue 1300)")
+    bw.add_argument("--rehearse", action="store_true",
+                    help="run the whole command free: every reply built from its schema, nothing sent, through the same "
+                         "checks, mends, records, pages and resume as --go, refused where --go would be, each step's "
+                         "calls printed with their max_tokens; a pass lets the same --go run (issue 1300)")
     bw.add_argument("--cap", type=float, help="dollars: refuse a run expected above it, and start no call or batch that "
                                               "could take the run's spend past it")
     bw.add_argument("--batch", action="store_true", help="send the Claude calls through the bench's own batches, at the "
@@ -4449,6 +4667,10 @@ def dispatch(args: argparse.Namespace) -> int:
         return refresh_pages_cmd(apply=args.apply, path=args.db)
     if args.command == "redraft-answers":
         return redraft_answers_cmd(yes=args.yes, cap=args.cap, path=args.db)
+    if args.command == "run":
+        return run_recorded(args.db)
+    if args.command == "rekey-recordings":
+        return rekey_cmd(args.check)
     if args.command == "poll":
         return poll_cmd()
     if args.command == "discover":

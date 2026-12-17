@@ -1,0 +1,25 @@
+{
+ "name": "gateway-empty",
+ "api": "gateway",
+ "about": "an empty content",
+ "got": {
+  "model": "{model}",
+  "status": 200,
+  "body": {
+   "model": "{model}",
+   "choices": [
+    {
+     "message": {
+      "content": ""
+     },
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "prompt_tokens": 3000,
+    "completion_tokens": 0
+   }
+  }
+ },
+ "expect": "InvalidReply"
+}

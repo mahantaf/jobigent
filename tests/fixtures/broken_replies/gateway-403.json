@@ -1,0 +1,16 @@
+{
+ "name": "gateway-403",
+ "api": "gateway",
+ "about": "a 403 from the gateway",
+ "got": {
+  "model": "{model}",
+  "status": 403,
+  "body": {
+   "error": {
+    "type": "forbidden",
+    "message": "The key may not use this model"
+   }
+  }
+ },
+ "expect": "DecideError"
+}

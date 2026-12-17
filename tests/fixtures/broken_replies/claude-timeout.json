@@ -1,0 +1,13 @@
+{
+ "name": "claude-timeout",
+ "api": "claude",
+ "about": "a request that timed out, after the SDK's retries",
+ "got": {
+  "model": "{model}",
+  "error": {
+   "kind": "timeout",
+   "detail": "Request timed out."
+  }
+ },
+ "expect": "APITimeoutError"
+}

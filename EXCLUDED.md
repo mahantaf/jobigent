@@ -46,6 +46,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/... (a name holding his details, 135)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 136)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 137)`: named after his work or a company he applied to
+- `tests/... (a name holding his details, 138)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 14)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 15)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 16)`: named after his work or a company he applied to
@@ -489,8 +490,12 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_bench_select.py`: holds his own text
 - `tests/test_bench_whole.py`: holds his own text
 - `tests/test_bench_whole_answers.py`: holds his own text
+- `tests/test_bench_whole_breaks.py`: holds his own text
 - `tests/test_bench_whole_lost.py`: holds his own text
 - `tests/test_bench_whole_prompts.py`: fails on the example data (tests/test_bench_whole_prompts.py)
+- `tests/test_bench_whole_rehearse.py`: holds his own text
+- `tests/test_bench_whole_rehearse_cap.py`: fails on the example data (tests/test_bench_whole_rehearse_cap.py)
+- `tests/test_bench_whole_resume.py`: holds his own text
 - `tests/test_bench_whole_round5c.py`: holds his own text
 - `tests/test_bench_write_run.py`: fails on the example data (tests/test_bench_write_run.py)
 - `tests/test_brief.py`: fails on the example data (tests/test_brief.py)
@@ -605,6 +610,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_ledger_owned.py`: holds his own text
 - `tests/test_live_view.py`: holds his own text
 - `tests/test_llm.py`: holds his own text
+- `tests/test_llm_breaks.py`: holds his own text
 - `tests/test_llm_outside.py`: holds his own text
 - `tests/test_llm_outside_zdr.py`: holds his own text
 - `tests/test_llm_reviewer.py`: holds his own text
@@ -673,6 +679,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_progress_457.py`: fails on the example data (tests/test_progress_457.py)
 - `tests/test_projection.py`: holds his own text
 - `tests/test_public_export.py`: holds his own text
+- `tests/test_public_export_demo.py`: fails on the example data (tests/test_public_export_demo.py)
 - `tests/test_public_port_747.py`: holds his own text
 - `tests/test_publications_research_558.py`: holds his own text
 - `tests/test_questions_709.py`: holds his own text
@@ -691,6 +698,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_refresh_retired_filled_1093.py`: holds his own text
 - `tests/test_refusal_said_872.py`: fails on the example data (tests/test_refusal_said_872.py)
 - `tests/test_rejudge_floor.py`: fails on the example data (tests/test_rejudge_floor.py)
+- `tests/test_reply_fixture.py`: fails on the example data (tests/test_reply_fixture.py)
 - `tests/test_requirement_eval.py`: holds his own text
 - `tests/test_research_710.py`: holds his own text
 - `tests/test_resume_spelling_1041.py`: holds his own text
@@ -767,10 +775,10 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_settings.py`: holds his own text
 - `tests/test_settings_contract_483.py`: fails on the example data (tests/test_settings_contract_483.py)
 - `tests/test_settings_db.py`: fails on the example data (tests/test_settings_db.py)
-- `tests/test_settings_outside.py`: fails on the example data (tests/test_settings_outside.py::test_the_models_row_lists_read_outside_with_the_other_prompts)
+- `tests/test_settings_outside.py`: fails on the example data (tests/test_settings_outside.py::test_the_knob_is_listed_under_everything_else_off_when_absent)
 - `tests/test_settings_outside_zdr.py`: fails on the example data (tests/test_settings_outside_zdr.py::test_the_knob_is_listed_under_everything_else_true_when_absent)
 - `tests/test_settings_own_db.py`: fails on the example data (tests/test_settings_own_db.py)
-- `tests/test_setup_timers_stay_on.py`: fails on the example data (tests/test_setup_timers_stay_on.py::test_live_install_schedule_is_followed_by_no_timer_command[a)
+- `tests/test_setup_timers_stay_on.py`: fails on the example data (tests/test_setup_timers_stay_on.py::test_the_script_names_no_timer_to_turn_off)
 - `tests/test_shopify_420.py`: fails on the example data (tests/test_shopify_420.py)
 - `tests/test_skills_rows.py`: holds his own text
 - `tests/test_skip_blocked_nowhere.py`: fails on the example data (tests/test_skip_blocked_nowhere.py)
@@ -877,7 +885,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tools/replay_selection.py`: replays the runner's merges into dev
 - `tools/selection_report.py`: reports the runner's merges into dev
 - `tools/test_times.py`: reads the server's test times
-- `ui/... (a name holding his details, 138)`: named after his work or a company he applied to
+- `ui/... (a name holding his details, 139)`: named after his work or a company he applied to
 - `ui/sample/activity.json`: holds his own text
 - `ui/sample/activity@off.json`: holds his own text
 - `ui/sample/activity@paused.json`: holds his own text

@@ -1,0 +1,13 @@
+{
+ "name": "gateway-timeout",
+ "api": "gateway",
+ "about": "a request that timed out: no reply from the gateway",
+ "got": {
+  "model": "{model}",
+  "error": {
+   "kind": "timeout",
+   "detail": "timed out"
+  }
+ },
+ "expect": "DecideError"
+}

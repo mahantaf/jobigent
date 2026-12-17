@@ -1,0 +1,19 @@
+{
+ "name": "claude-refusal",
+ "api": "claude",
+ "about": "a refusal, stop_reason refusal",
+ "got": {
+  "model": "{model}",
+  "text": "",
+  "stop_reason": "refusal",
+  "tokens_in": 3000,
+  "tokens_out": 12,
+  "stop_details": {
+   "type": "refusal",
+   "category": "cyber",
+   "explanation": null
+  },
+  "thinking_blocks": []
+ },
+ "expect": "refusal"
+}

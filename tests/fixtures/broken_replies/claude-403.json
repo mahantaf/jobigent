@@ -1,0 +1,19 @@
+{
+ "name": "claude-403",
+ "api": "claude",
+ "about": "a 403 from the API",
+ "got": {
+  "model": "{model}",
+  "error": {
+   "status": 403,
+   "body": {
+    "type": "error",
+    "error": {
+     "type": "permission_error",
+     "message": "Your API key does not have permission to use the specified resource."
+    }
+   }
+  }
+ },
+ "expect": "PermissionDeniedError"
+}

@@ -1,0 +1,13 @@
+{
+ "name": "claude-trailing",
+ "api": "claude",
+ "about": "JSON with text after it (Dec 14: two letters lost to it)",
+ "got": {
+  "model": "{model}",
+  "text": "{reply}\n\nI kept the plan short, as the prompt asks.",
+  "stop_reason": "end_turn",
+  "tokens_in": 3000,
+  "tokens_out": 500
+ },
+ "expect": "parsed"
+}

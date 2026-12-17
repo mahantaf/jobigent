@@ -1,0 +1,13 @@
+{
+ "name": "claude-fence",
+ "api": "claude",
+ "about": "JSON in a ```json code fence",
+ "got": {
+  "model": "{model}",
+  "text": "```json\n{reply}\n```",
+  "stop_reason": "end_turn",
+  "tokens_in": 3000,
+  "tokens_out": 500
+ },
+ "expect": "parsed"
+}

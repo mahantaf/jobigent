@@ -1,0 +1,13 @@
+{
+ "name": "claude-cut",
+ "api": "claude",
+ "about": "a reply cut at max_tokens, stop_reason max_tokens (Dec 13: Opus at 6000)",
+ "got": {
+  "model": "{model}",
+  "text": "{cut}",
+  "stop_reason": "max_tokens",
+  "tokens_in": 3000,
+  "tokens_out": 6000
+ },
+ "expect": "max_tokens"
+}

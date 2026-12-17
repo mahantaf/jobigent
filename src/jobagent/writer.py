@@ -622,6 +622,42 @@ def resolve_ids(reply: dict, known: dict) -> dict:
     return out
 
 
+PLAN_LISTS = (("rests_on", "ids"), ("lead", "work"), ("also", "work"))   # the plan's id lists (issue 1314)
+LETTER_LISTS = (("wants", "ids"), ("shows", "ids"), ("brings", "ids"))  # and a letter's
+MUST_HOLD = ("rests_on.ids",)                       # a list the drop may not leave empty: that still fails the reply
+UNKNOWN_ID = "no id of his material that is on"
+
+
+def dropped_ids(reply: dict, known: dict, wording: str) -> list[dict]:
+    """The ids a plan list names that are no id of his material that is on (`known`), each {list, id, reason}: dropped
+    from their list before the reply is used, never a failure (issue 1314; Dec 16, `wants:product` in a letter's
+    `rests_on.ids`). Only the text's brackets bind a sentence to his material, and they are not read here. A list the
+    drop would leave empty where it must hold one (`MUST_HOLD`, a draft's `rests_on.ids`) is left whole, for
+    `shape_problems` to fail as before. `job` is an id of `rests_on.ids`, as before."""
+    out = []
+    for part, key in PLAN_LISTS + (LETTER_LISTS if wording == LETTER else ()):
+        holder = reply.get(part)
+        named = holder.get(key) if isinstance(holder, dict) else None
+        if not isinstance(named, list):
+            continue
+        where = f"{part}.{key}"
+        bad = list(dict.fromkeys(i for i in named if i not in known and not (part == "rests_on" and i == JOB)))
+        if not bad or (where in MUST_HOLD and not [i for i in named if i not in bad]):
+            continue
+        out += [{"list": where, "id": i, "reason": UNKNOWN_ID} for i in bad]
+    return out
+
+
+def without_dropped(reply: dict, dropped: list[dict]) -> dict:
+    """The reply with each of `dropped_ids`' ids taken out of its list; nothing else changes."""
+    out = dict(reply)
+    for where in dict.fromkeys(d["list"] for d in dropped):
+        part, key = where.split(".", 1)
+        gone = {d["id"] for d in dropped if d["list"] == where}
+        out[part] = {**out[part], key: [i for i in out[part][key] if i not in gone]}
+    return out
+
+
 def shape_problems(reply: dict, *, text: dict, known: dict, posting: str, form: list[dict], first: bool,
                    choice: bool = True) -> list[str]:
     """Python's checks of pass 1's reply, its shape alone (issue 1165, build item 3; §4, What Python checks on the reply),
@@ -654,10 +690,11 @@ def shape_problems(reply: dict, *, text: dict, known: dict, posting: str, form: 
     if wording == LETTER:
         lists.update({f"{k}.ids": (reply.get(k) or {}).get("ids") or [] for k in ("wants", "shows", "brings")})
     lists["the text's brackets"] = [i for b in cited(body) for i in b if i != JOB]
+    dropped = {(d["list"], d["id"]) for d in dropped_ids(reply, known, wording)}   # dropped, not failed (issue 1314)
     for where, named in lists.items():
-        out += [f"{where} names {i!r}, which is no id of his material that is on: an id is written with its kind, as "
+        out += [f"{where} names {i!r}, which is {UNKNOWN_ID}: an id is written with its kind, as "
                 f"the material shows it (topic:payments, project:Gannet, interest:whole-system, jobigent:why)"
-                for i in named if i not in known]
+                for i in named if i not in known and (where, i) not in dropped]
     quote = (reply.get("tie") or {}).get("quote") or ""
     if quote.strip() and not mindset.quote_found(quote, posting):
         out.append(f"tie.quote ({_said(quote)}) is not words of the posting as they stand")
@@ -721,8 +758,10 @@ def write(conn, field_or_letter: dict, *, material: dict, posting: dict, notes, 
     1273), a reply that fails then keeping the first draft.
 
     Returns {key, prompt, wording, effort, reply, model, prompt_hash, llm_call_id, at, tries, calls, problems, failure,
-    text, sentences, outside_ids, projects, division, missing}: `text` with its brackets removed, `division` the one this call made on
-    a form's first call, `missing` what the run had to send empty (the sheet, while config/topics.yaml holds none)."""
+    text, sentences, outside_ids, projects, division, missing, dropped_ids}: `text` with its brackets removed, `division` the one this call made on
+    a form's first call, `missing` what the run had to send empty (the sheet, while config/topics.yaml holds none),
+    `dropped_ids` the unknown ids taken out of the last reply's plan lists (`dropped_ids`, issue 1314), its `reply`
+    without them."""
     text = field_or_letter
     wording = wording_of(text)
     first = division is None
@@ -732,7 +771,8 @@ def write(conn, field_or_letter: dict, *, material: dict, posting: dict, notes, 
     record = {"key": text["key"], "prompt": WRITE_PROMPT, "wording": wording,
               "effort": (llm.policy().get("effort") or {}).get(WRITE_PROMPT), "reply": None, "tries": 0, "calls": [],
               "problems": [], "failure": None, "text": None, "sentences": [], "outside_ids": [], "projects": [],
-              "division": None, "missing": [NO_SHEET] if wording == LETTER and not fields.get("sheet") else []}
+              "division": None, "missing": [NO_SHEET] if wording == LETTER and not fields.get("sheet") else [],
+              "dropped_ids": []}
     known = material.get("ids") or {}
     choice = asks_choice(wording)
     for _ in range(tries):
@@ -750,7 +790,9 @@ def write(conn, field_or_letter: dict, *, material: dict, posting: dict, notes, 
         else:
             record["calls"] += [r[0] for r in conn.execute("SELECT id FROM llm_call WHERE id > ?", (before,))]
             reply = resolve_ids(got.fields, known)
-            record.update(reply=reply, model=got.model, prompt_hash=got.prompt_hash, llm_call_id=got.llm_call_id,
+            dropped = dropped_ids(reply, known, wording)   # a plan list's unknown id: dropped and kept (issue 1314)
+            reply = without_dropped(reply, dropped)
+            record.update(reply=reply, dropped_ids=dropped, model=got.model, prompt_hash=got.prompt_hash, llm_call_id=got.llm_call_id,
                           at=_stamp())
             _keep_trailing(record, got)
             problems, reason = shape_problems(reply, text=text, known=known, posting=fields["posting"], form=form,
@@ -779,7 +821,8 @@ def draft(field: dict, record: dict, mended: dict | None = None) -> dict:
     failures, the flags still standing that fail the text (§7.3), `passed` when there are none; `flags`, every flag still
     standing with its reason, a long sentence or a length with its count, shown and failing nothing; `his`, how many of
     its sentences are his word for word; `waits`, an open mark that is not optional; and `mend`, its passes, calls and
-    fallbacks; `jev`, Jev's reading (`jev_record`), whose flags stand on `flags` with the words the card shows. Without
+    fallbacks; `jev`, Jev's reading (`jev_record`), whose flags stand on `flags` with the words the card shows.
+    `dropped_ids`, the unknown ids pass 1 took out of the plan's lists, each with its list and reason (issue 1314). Without
     it, only the shape has been checked."""
     from jobagent.agents import tailor
     reply = record.get("reply") or {}
@@ -791,7 +834,8 @@ def draft(field: dict, record: dict, mended: dict | None = None) -> dict:
     base = {"label": field["label"], "group": field["group"], "limit": field.get("limit"), "plan": plan,
             "first_text": reply.get("text") or None, "drafted_by": by, "pass": record.get("tries", 0),
             "outcome": reply.get("outcome") if not record.get("failure") else None, "mark": None,
-            "missing": list(record.get("missing") or []), "voice": None}
+            "missing": list(record.get("missing") or []), "dropped_ids": list(record.get("dropped_ids") or []),
+            "voice": None}
     if record.get("failure") or reply.get("outcome") == "his":
         failed = bool(record.get("failure"))
         return {**base, "text": None, "body": "", "words": 0, "characters": 0, "sentences": 0, "projects": [],
@@ -1243,7 +1287,7 @@ def applied(runs: list[dict], flags: list[dict], reply: dict, asked: dict, ctx: 
 
 
 def mend(text: str, flags: list[dict], *, conn, asked: dict, ctx: dict, job_id: int | None = None,
-         jev: dict | None = None, notes: list[dict] | None = None) -> dict:
+         jev: dict | None = None, notes: list[dict] | None = None, passes: tuple[int, int] = (1, MENDS)) -> dict:
     """The mend pass on one text (DESIGN.md §6, §7.3; issue 1166): at most MENDS passes (rule 8), each one call of
     mend_text.md given the flags that go to it, its reply applied as `applied` holds it, then every check of §7.1 run
     again. `text` is the text with its brackets, `flags` its `check` flags. Before each pass the room under the job's
@@ -1257,10 +1301,12 @@ def mend(text: str, flags: list[dict], *, conn, asked: dict, ctx: dict, job_id: 
     draft (`read`, issue 1273), their flags (`note_flags`) already among `flags`: after each pass a note stands while
     its sentence stands word for word, and a sentence the pass changed or cut clears it. Whether a note of facts still
     stands after the last pass is the last review's (`after_last_review`, run by the caller).
-    Every note goes to the mend pass, and the pass may leave a style note alone (mend_text.md)."""
+    Every note goes to the mend pass, and the pass may leave a style note alone (mend_text.md). `passes`, the numbers of
+    the passes this call makes, (first, last), never past MENDS: a bench runs and keeps one pass a call, (n, n), the
+    next given the last one's body and flags (issue 1297)."""
     record = {"before": text, "passes": 0, "calls": [], "fallbacks": [], "problems": [], "stopped": None}
     body, checked = text, None
-    for n in range(1, MENDS + 1):
+    for n in range(passes[0], min(passes[1], MENDS) + 1):
         todo = [f for f in flags if f["mend"]]
         if not todo:
             break

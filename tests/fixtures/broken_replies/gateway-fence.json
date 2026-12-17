@@ -1,0 +1,25 @@
+{
+ "name": "gateway-fence",
+ "api": "gateway",
+ "about": "JSON in a ```json code fence",
+ "got": {
+  "model": "{model}",
+  "status": 200,
+  "body": {
+   "model": "{model}",
+   "choices": [
+    {
+     "message": {
+      "content": "```json\n{reply}\n```"
+     },
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "prompt_tokens": 3000,
+    "completion_tokens": 500
+   }
+  }
+ },
+ "expect": "parsed"
+}

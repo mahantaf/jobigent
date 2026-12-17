@@ -1,0 +1,19 @@
+{
+ "name": "claude-500",
+ "api": "claude",
+ "about": "a 500 from the API, after the SDK's retries",
+ "got": {
+  "model": "{model}",
+  "error": {
+   "status": 500,
+   "body": {
+    "type": "error",
+    "error": {
+     "type": "api_error",
+     "message": "Internal server error"
+    }
+   }
+  }
+ },
+ "expect": "InternalServerError"
+}

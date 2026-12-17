@@ -7,8 +7,7 @@ Robin Vale is invented. So are Northwind Freight Systems, Tidewater Labs and Lan
 | `claims.yaml` | The fact ledger: roles, projects, facts with their numbers, allowed technologies, banned phrases, audiences. |
 | `bullets.tex` | The bullet bank: one LaTeX macro per approved bullet, each with an ID the ledger cites. |
 | `candidate.md` | The short candidate block a screening prompt reads. It lists what is not in the inventory. |
-| `targets.yaml` | Gate 1's word lists: which titles, locations and phrases are passed over before any model is asked. One person's choices, so they live here and not in code. |
-| `profile.yaml` | The policy block: the model, reply limit and token ceiling for each prompt, and the thresholds for flags and alarms. No knob has a default in code. |
+| `profile.yaml` | The policy block the offline demo reads: the model, reply limit and token ceiling for each prompt, the thresholds for flags and alarms, and the places at a company. No knob has a default in code. |
 | `companies.txt` | The seed list: one invented company a line, with its board's address. |
 
 Run the checks from the repository root:
@@ -20,4 +19,6 @@ python tools/check_clarity.py --ledger examples/candidate/claims.yaml --bank exa
 
 Both print a clean result. To see a failure, change a number in a bullet, name a technology the project does not list, or write "led" where the ledger says "built".
 
-To use your own record, copy the folder, replace every fact and every list with yours, keep the shape, and point `JOBAGENT_CONFIG` at the copy. The ledger is the only place a fact may come from. The recorded replies under `examples/replies` answer this candidate only, so a run on your own folder needs a model key.
+Gate 1's word lists, which titles, locations and phrases are passed over before any model is asked, are the working system's own, in `src/jobagent/agents/triage.py` and `src/jobagent/roles.py`.
+
+The ledger is the only place a fact may come from. The recorded replies under `examples/replies` answer this candidate only: change a fact here and the offline demo stops at the call whose input changed, naming the recording it wanted, until `python -m jobagent.cli rekey-recordings` renames it.

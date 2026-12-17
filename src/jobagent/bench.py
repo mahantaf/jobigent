@@ -14,6 +14,7 @@ before it sends anything. Only you run it; tests use recordings.
 
 import contextlib
 import datetime as dt
+import functools
 import hashlib
 import json
 import math
@@ -25,6 +26,7 @@ import string
 import subprocess
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Callable, TextIO
 
 from jobagent import db, jobs, llm, mindset, worker, writer
@@ -88,15 +90,17 @@ def _place_refusal(path: str | Path) -> str | None:
     return None
 
 
-def _refusal(pol: dict, label: str, root: Path, pairs: list[tuple[str | None, str | None]], path: str | Path) -> str | None:
+def _refusal(pol: dict, label: str, root: Path, pairs: list[tuple[str | None, str | None]], path: str | Path,
+             existing: bool = False) -> str | None:
     """Why a run can't start, before anything is read: where it is and what it would read,
-    a bad label, one already used, a bad model or effort (§2.6)."""
+    a bad label, one already used, a bad model or effort (§2.6). `existing`, a resume's own label, which must be used."""
     if refused := _place_refusal(path):
         return refused
     if not LABEL.fullmatch(label):
         return f"label {label!r}: letters, digits, dots, dashes and underscores only"
-    if (root / label).exists():
-        return f"{root / label} already exists: choose another label"
+    if (root / label).exists() != existing:
+        return (f"{root / label} does not exist: nothing to resume" if existing
+                else f"{root / label} already exists: choose another label")
     for model, effort in pairs:
         if model is not None:
             try:
@@ -610,8 +614,34 @@ def _job_stop(reason: str | None) -> str | None:
 
 
 def _run_spent(scratch: sqlite3.Connection) -> float:
-    """What a run has spent so far: every row of its scratch database, a timeout's most included."""
-    return scratch.execute("SELECT COALESCE(SUM(COALESCE(cost, timeout_cost, 0)), 0) FROM llm_call").fetchone()[0]
+    """What a run has spent so far: every row of its scratch database, a timeout's most included; under a rehearsal,
+    whose rows carry no cost, what its calls would have cost (llm.rehearsed, issue 1300)."""
+    return scratch.execute("SELECT COALESCE(SUM(COALESCE(cost, timeout_cost, 0)), 0) FROM llm_call").fetchone()[0] \
+        + llm.rehearsed()
+
+
+REPLIES_DIR = "replies"                              # each reply of a paid run kept raw, out/bench/<label>/replies/ (issue 1300)
+
+
+def scratch_db(folder: Path) -> sqlite3.Connection:
+    """A run's scratch database, and replies/ beside it (issue 1300): from here every reply the run gets, a reply that
+    broke it included, is kept raw in replies/<prompt>/ (llm.KEEP_DIR) until the bench returns (`keeps_replies`), so
+    tools/reply_fixture.py can make a test of it."""
+    llm.KEEP_DIR = Path(folder) / REPLIES_DIR
+    return db.connect(Path(folder) / "scratch.db")
+
+
+def keeps_replies(fn):
+    """A bench that opens its scratch database through `scratch_db`: llm.KEEP_DIR as it was once it returns."""
+    @functools.wraps(fn)
+    def wrapped(*args, **kwargs):
+        previous = llm.KEEP_DIR
+        try:
+            return fn(*args, **kwargs)
+        finally:
+            llm.KEEP_DIR = previous
+    wrapped.__kwdefaults__ = fn.__kwdefaults__       # the same dict: a test that sets a default sets the bench's
+    return wrapped
 
 
 def _report_md(folder: Path, text: str, run: dict) -> None:
@@ -897,6 +927,7 @@ def tailor_cases(postings: list[dict], corpus: tailor.Corpus, route: bool, plann
             for p in postings]
 
 
+@keeps_replies
 def bench_tailor(posting_ids: list[int], *, model: str, effort: str, label: str, path: str | Path, judge_model: str | None = None,
                  judge_effort: str | None = None, route: bool = False, rewrites: bool | None = None, mode: str | None = None,
                  cap: float | None = None, review_pages: bool = False, select: str | None = None,
@@ -1007,7 +1038,7 @@ def bench_tailor(posting_ids: list[int], *, model: str, effort: str, label: str,
                **({"review_engine": "typed"} if review_pages else {}),
                "models": {prompt: model, **({"entailment_judge": judge_model} if judge_model else {})},
                "effort": {prompt: effort, **({"entailment_judge": judge_effort} if judge_effort else {})}}
-    scratch = db.connect(folder / "scratch.db")      # its own new file: the one it migrates
+    scratch = scratch_db(folder)      # its own new file: the one it migrates
     llm.connection_failures, llm.rate_limited = 0, False
     try:
         db.migrate(scratch)
@@ -1221,6 +1252,7 @@ def gap(repeats: list[dict]) -> float | None:
     return round(max(scores) - min(scores), 1) if len(scores) > 1 else None
 
 
+@keeps_replies
 def bench_review(*, model: str | None, effort: str | None, repeat: int, label: str, path: str | Path, runs: list[str | Path] = (),
                  posting_ids: list[int] | None = None, cases: str | Path | None = None, root: str | Path = BENCH_DIR,
                  engine: str = "v1", cap: float | None = None, ask: Callable[[], bool] = lambda: False, out: TextIO,
@@ -1276,7 +1308,7 @@ def bench_review(*, model: str | None, effort: str | None, repeat: int, label: s
            "prompt_hashes": _prompt_hashes("recruiter_review", "posting_requirements"),
            "schema_hashes": schema_hashes("recruiter_review", "posting_requirements"), "requirements": {}, "pages": [],
            "first_run": first}
-    scratch = db.connect(folder / "scratch.db")
+    scratch = scratch_db(folder)
     llm.connection_failures = 0
     try:
         db.migrate(scratch)
@@ -1484,6 +1516,7 @@ def review_once_typed(conn: sqlite3.Connection, page: dict, items: list[dict], l
     return {**outcome, "calls": calls, "cost": cost, "seconds": round(time.monotonic() - started, 1)}
 
 
+@keeps_replies
 def bench_review_typed(*, repeat: int, label: str, path: str | Path, runs: list[str | Path], posting_ids: list[int] | None,
                        cap: float | None, root: str | Path, ask: Callable[[], bool], out: TextIO, first_run_all: bool = False) -> int:
     """bench-review --engine typed (§2.6, issue 195): each landed page of the --from runs reviewed `repeat` times by live's
@@ -1569,7 +1602,7 @@ def bench_review_typed(*, repeat: int, label: str, path: str | Path, runs: list[
            "prompt_hashes": _prompt_hashes(*prompts, replies=TYPED_REPLY_MODELS),
            "schema_hashes": schema_hashes(*prompts, replies=TYPED_REPLY_MODELS), "requirements": {}, "lists": {}, "pages": [],
            "first_run": first}
-    scratch = db.connect(folder / "scratch.db")
+    scratch = scratch_db(folder)
     llm.connection_failures = 0
     stop = None
     try:
@@ -1648,6 +1681,7 @@ def suite_lines(summary: dict) -> list[str]:
     return _table(rows) + [f"pooled run SD {fmt(summary['pooled_sd'])}; {summary['said']}"]
 
 
+@keeps_replies
 def review_suite_run(*, engine: str, runs: int, label: str, path: str | Path, suite: str | Path = SUITE, model: str | None = None,
                      effort: str | None = None, root: str | Path = BENCH_DIR, ask: Callable[[], bool] = lambda: False, out: TextIO,
                      bank_from: str | None = None, fresh_bank: bool = False, cap: float | None = None, pages: int | None = None,
@@ -1720,7 +1754,7 @@ def review_suite_run(*, engine: str, runs: int, label: str, path: str | Path, su
            "pages": [{"page": p["name"], "kind": p["kind"], "gate": p["gate"], "unmatched_bullets": bullets[p["name"]][1],
                       "bank": bank_source(p["latex"]), "repeats": []} for p in pages], "first_run": first}
     repeats = {p["name"]: entry["repeats"] for p, entry in zip(pages, run["pages"])}
-    scratch = db.connect(folder / "scratch.db")
+    scratch = scratch_db(folder)
     llm.connection_failures = 0
     stop = None
     try:
@@ -1895,6 +1929,7 @@ def swing_lines(swings: dict[str, dict], summary: dict) -> list[str]:
     return lines
 
 
+@keeps_replies
 def typed_suite_run(*, runs: int, label: str, path: str | Path, suite: str | Path, model: str | None, effort: str | None, root: Path,
                     ask: Callable[[], bool], out: TextIO, bank_from: str | None, fresh_bank: bool, cap: float | None,
                     pages: int | None, first_run_all: bool = False) -> int:
@@ -1982,7 +2017,7 @@ def typed_suite_run(*, runs: int, label: str, path: str | Path, suite: str | Pat
            "pages": [{"page": p["name"], "kind": p["kind"], "gate": p["gate"], "letter": p["letter"], "unmatched_bullets": p["unmatched"],
                       "bank": bank_source(p["latex"]), "repeats": []} for p in chosen], "first_run": first}
     entries = {p["name"]: e for p, e in zip(chosen, run["pages"])}
-    scratch = db.connect(folder / "scratch.db")
+    scratch = scratch_db(folder)
     llm.connection_failures = 0
     stop = None
     try:
@@ -2430,6 +2465,7 @@ def gate_hits(pages: list[dict], repeats: dict[str, list[dict]]) -> dict:
     return out
 
 
+@keeps_replies
 def v2_suite_run(*, runs: int, label: str, path: str | Path, suite: str | Path, model: str | None, effort: str | None, root: Path,
                  ask: Callable[[], bool], out: TextIO, bank_from: str | None, fresh_bank: bool, first_run_all: bool = False) -> int:
     """review-suite --engine v2: each suite page reviewed `runs` times by the v2 engine, its bullets' verdicts cached by
@@ -2503,7 +2539,7 @@ def v2_suite_run(*, runs: int, label: str, path: str | Path, suite: str | Path, 
            "pages": [{"page": p["name"], "kind": p["kind"], "gate": p["gate"], "unmatched_bullets": p["unmatched"],
                       "bank": bank_source(p["latex"]), "repeats": []} for p in pages], "first_run": first}
     repeats = {p["name"]: entry["repeats"] for p, entry in zip(pages, run["pages"])}
-    scratch = db.connect(folder / "scratch.db")
+    scratch = scratch_db(folder)
     llm.connection_failures = 0
     stop = None
     try:
@@ -2646,6 +2682,7 @@ def write_v1_calibration(folder: Path, run: dict, labels: dict, texts: dict, pag
     return report
 
 
+@keeps_replies
 def calibrate_v1(*, label: str | None, path: str | Path | None, root: Path, ask: Callable[[], bool], out: TextIO, from_label: str | None,
                  beside: str | None, pages: list[dict], labels: dict, texts: dict, first: dict | None = None) -> int:
     """v1 on the same 38 frozen pages and labels as v2's calibration, one recruiter_review call a page, read into the
@@ -2698,7 +2735,7 @@ def calibrate_v1(*, label: str | None, path: str | Path | None, root: Path, ask:
            "config": {"engine": "v1", "model": model, "effort": effort, "thinking": (pol.get("thinking") or {}).get("recruiter_review")},
            "prompt_hashes": _prompt_hashes("recruiter_review"), "schema_hashes": schema_hashes("recruiter_review"), "pages": [],
            "first_run": first or {}}
-    scratch = db.connect(folder / "scratch.db")
+    scratch = scratch_db(folder)
     llm.connection_failures = 0
     stop = None
     try:
@@ -2732,6 +2769,7 @@ def calibrate_v1(*, label: str | None, path: str | Path | None, root: Path, ask:
     return 0
 
 
+@keeps_replies
 def calibrate_review_run(*, engine: str, runs: int, label: str | None, path: str | Path | None, root: str | Path = CALIBRATION_DIR,
                          ask: Callable[[], bool] = lambda: False, out: TextIO, from_label: str | None = None,
                          pairs_dir: Path = PAIRS, labels_dir: Path = LABELS, only: set | None = None, beside: str | None = None,
@@ -2837,7 +2875,7 @@ def calibrate_review_run(*, engine: str, runs: int, label: str | None, path: str
            "config": {"engine": "v2", "models": models, "efforts": efforts, "thinking": {p: (pol.get("thinking") or {}).get(p) for p in prompts}},
            "prompt_hashes": _prompt_hashes(*prompts), "schema_hashes": schema_hashes(*prompts), "pages": [], "bank": {},
            "first_run": first}
-    scratch = db.connect(folder / "scratch.db")
+    scratch = scratch_db(folder)
     llm.connection_failures = 0
     stop = None
     try:
@@ -3033,6 +3071,7 @@ def eval_baseline(postings: list[dict], pairs_path: Path, out: TextIO, folder: P
     return 0
 
 
+@keeps_replies
 def eval_requirements(*, model: str | None, runs: int, label: str | None, path: str | Path | None, cap: float | None,
                       escalation: bool | None = None, which: str = "all", root: str | Path = REQUIREMENTS_DIR,
                       ask: Callable[[], bool] = lambda: False, out: TextIO, from_label: str | None = None, baseline: bool = False,
@@ -3105,7 +3144,7 @@ def eval_requirements(*, model: str | None, runs: int, label: str | None, path: 
            "requirement_lines_mode": lines_mode,
            "prompt_hashes": _prompt_hashes(*llm.EXTRACT_PROMPTS), "postings": [p["posting"] for p in postings], "extractions": [],
            "first_run": first}
-    scratch = db.connect(folder / "scratch.db")
+    scratch = scratch_db(folder)
     llm.connection_failures = 0
     stop = None
     try:
@@ -3490,6 +3529,7 @@ def write_typed_calibration(folder: Path, run: dict, labels: dict, pages: list[d
     return report
 
 
+@keeps_replies
 def calibrate_typed(*, label: str | None, path: str | Path | None, root: Path, ask: Callable[[], bool], out: TextIO,
                     from_label: str | None, pages: list[dict], labels: dict, lists: str | None = None, cap: float | None = None,
                     core_from: str | None = None, first: dict | None = None) -> int:
@@ -3575,7 +3615,7 @@ def calibrate_typed(*, label: str | None, path: str | Path | None, root: Path, a
            "config": {"engine": "typed", "models": models, "efforts": efforts, "thinking": {p: (pol.get("thinking") or {}).get(p) for p in prompts}},
            "prompt_hashes": _prompt_hashes(*prompts, replies=TYPED_REPLY_MODELS),
            "schema_hashes": schema_hashes(*prompts, replies=TYPED_REPLY_MODELS), "pages": [], "first_run": first or {}}
-    scratch = db.connect(folder / "scratch.db")
+    scratch = scratch_db(folder)
     llm.connection_failures = 0
     stop = None
     try:
@@ -3723,6 +3763,7 @@ def write_jev_calibration(folder: Path, run: dict, pages: list[dict], typed: dic
     return report
 
 
+@keeps_replies
 def calibrate_jev(*, label: str | None, root: Path, ask: Callable[[], bool], out: TextIO, from_label: str | None, pages: list[dict],
                   model: str | None, fallback: str | None, cap: float | None, first: dict | None = None) -> int:
     """calibrate-review --engine jev (§2.6, Calibration: the jev engine; issue 233): one llm.decide call a frozen page he
@@ -3801,7 +3842,7 @@ left out of the public code: the working candidate's own material
     run = {"kind": "calibration", "label": label, "at_most": limit, "cap": cap, "runs": 1, "fallback": fallback,
            "config": {"engine": "jev", "model": model}, "prompt_hashes": _prompt_hashes(JEV_PROMPT), "pages": [],
            "first_run": first or {}}
-    scratch = db.connect(folder / "scratch.db")
+    scratch = scratch_db(folder)
     llm.connection_failures = 0
     stop = None
     try:
@@ -3967,6 +4008,7 @@ def core_changes(old: list[dict], new: list[dict]) -> dict:
     return out
 
 
+@keeps_replies
 def rejudge_requirements(*, source: str, label: str | None, path: str | Path | None, cap: float | None, root: Path, ask, out: TextIO,
                          gold: Path = GOLD, jds: Path = JDS, reworded: Path = REWORDED, first_run_all: bool = False) -> int:
     """eval-requirements --rejudge SOURCE --label NEW --cap X (Robin, Nov 8): requirement_items asked again, at the source
@@ -4018,7 +4060,7 @@ def rejudge_requirements(*, source: str, label: str | None, path: str | Path | N
     folder.mkdir(parents=True)
     run = {**{k: v for k, v in src_run.items() if k not in ("extractions", "spent", "stopped", "policy_lines")}, "label": label, "cap": cap,
            "rejudged_from": source, "prompt_hashes": _prompt_hashes(*llm.EXTRACT_PROMPTS), "extractions": [], "first_run": first}
-    scratch = db.connect(folder / "scratch.db")
+    scratch = scratch_db(folder)
     llm.connection_failures = 0
     stop = None
     try:
@@ -4406,6 +4448,7 @@ def blind_order(entries: list[dict], seed: int) -> list[tuple[str, dict]]:
     return [(f"r{n:02d}", e) for n, e in enumerate(order, 1)]
 
 
+@keeps_replies
 def bench_answers(set_name: str, *, label: str, path: str | Path, yes: bool = False, cap: float | None = None,
                   items: tuple | None = None, company_items: tuple | None = None, seed: int | None = None,
                   sent_from: str | Path | None = None, root: str | Path = BENCH_DIR, out: TextIO, first_run_all: bool = False) -> int:
@@ -4546,7 +4589,7 @@ def bench_answers(set_name: str, *, label: str, path: str | Path, yes: bool = Fa
         run["new_letters"] = {i[0]: i[1] for i in new_items}
         run["added_letter"] = sorted(added)
         run["sent"] = [x["id"] for x in sent]
-    scratch = db.connect(folder / "scratch.db")
+    scratch = scratch_db(folder)
     llm.connection_failures, llm.rate_limited = 0, False
     stop = None
     try:
@@ -4861,6 +4904,7 @@ def _finished_said(finished: dict, stop: str, scratch: sqlite3.Connection, stop_
     return f"{said}{finished['postings']} of {finished['of']} postings finished in every column ({cols})"
 
 
+@keeps_replies
 def bench_mindset(*, label: str, path: str | Path, columns: list[str] | None = None, postings: list[int] | None = None,
                   yes: bool = False, cap: float | None = None, seed: int = MINDSET_SEED, root: str | Path = BENCH_DIR,
                   out: TextIO, first_run_all: bool = False) -> int:
@@ -4975,7 +5019,7 @@ def bench_mindset(*, label: str, path: str | Path, columns: list[str] | None = N
                         "columns": {c: {k: round(v, 4) for k, v in guess["columns"][c].items()} for c in columns}},
            "postings": [p["posting_id"] for p in found], "results": [], "first_run": first}
     entries = []
-    scratch = db.connect(folder / "scratch.db")
+    scratch = scratch_db(folder)
     llm.connection_failures, llm.rate_limited = 0, False
     stop = None
     try:
@@ -5713,6 +5757,7 @@ def note_lines(notes: list[dict], indent: str = "") -> list[str]:
     return lines
 
 
+@keeps_replies
 def bench_read(*, path: str | Path, label: str | None = None, go: bool = False, cap: float | None = None,
                chosen: dict[str, int] | None = None, root: str | Path = BENCH_DIR, out: TextIO,
                first_run_all: bool = False) -> int:
@@ -5798,7 +5843,7 @@ def bench_read(*, path: str | Path, label: str | None = None, go: bool = False, 
            "estimate": {"expected": round(e["dollars"], 4), "at_most": at_most(guess), "cap": cap, "seen": seen},
            "items": [it["item"] for it in items], "results": [], "first_run": first}
     entries, stop = [], None
-    scratch = db.connect(folder / "scratch.db")
+    scratch = scratch_db(folder)
     llm.connection_failures, llm.rate_limited = 0, False
     try:
         db.migrate(scratch)
@@ -6056,7 +6101,8 @@ def _write_model(pol: dict, column: str) -> str:
 
 
 def estimate_whole(test: str, items: list[dict], pol: dict, material: dict, seen: dict, *, batch: bool,
-                   sets: tuple[str, ...] = ("current",), units: list[tuple[dict, str]] | None = None) -> dict:
+                   sets: tuple[str, ...] = ("current",), units: list[tuple[dict, str]] | None = None,
+                   kept: dict | None = None) -> dict:
     """What a test costs (§13's arithmetic on the prices and the token counts). Expected: pass 1 for every text and a
     tenth more for a reply asked again, the reviewer once on the outside model at its price with nothing cached and one
     mend pass for every text of round 5, each reply's output the history's mean (`seen`), never past its max_tokens, or
@@ -6064,7 +6110,9 @@ def estimate_whole(test: str, items: list[dict], pol: dict, material: dict, seen
     mend's input §13's 2,500 tokens, and Jev's voice rules on 8 sentences an answer and 16 a letter for every text
     checked. At most: every writer call asked twice (rule 8), a redraft and a second review for a redo, a last review
     after the mends (issue 1273), two mend passes, every reply at its max_tokens, nothing cached. With `batch`, the Claude
-    calls at BATCH_PRICE_FACTOR (Jev and the reviewer never batch)."""
+    calls at BATCH_PRICE_FACTOR (Jev and the reviewer never batch). `kept`, a resume's steps already answered, {(column,
+    item): {step}} (issue 1297): none of them is counted again."""
+    kept = kept or {}
     factor = llm.BATCH_PRICE_FACTOR if batch else 1.0
     jev = llm.price(pol, llm.JEV_MODEL)["input"]
     expected = worst = 0.0
@@ -6090,6 +6138,7 @@ def estimate_whole(test: str, items: list[dict], pol: dict, material: dict, seen
 
     retry = 1 + WHOLE_RETRY_SHARE
     for it, column in (units if units is not None else _units(test, items, sets)):
+        done = kept.get((column, it["item"])) or set()
         with llm.prompt_files(prompt_set_files(_set_of(column, sets))):
             write_body, read_body = llm.load(writer.WRITE_PROMPT)[1], llm.load(writer.READ_PROMPT)[1]
         read_body = llm.MARK_LINE.sub("", read_body)
@@ -6099,7 +6148,8 @@ def estimate_whole(test: str, items: list[dict], pol: dict, material: dict, seen
                                      "title": it["title"], "text": it["jd"]}, notes=it["notes"], form=it["form"],
                                      division=None, written=None, note=it.get("note"))
         head, below = (_tokens(part) for part in llm.fill(body, fields))
-        priced(writer.WRITE_PROMPT, _write_model(pol, column), head, below, None, retry, writer.CALLS)
+        if "write" not in done:
+            priced(writer.WRITE_PROMPT, _write_model(pol, column), head, below, None, retry, writer.CALLS)
         most_write = llm.knob(pol, "max_tokens", writer.WRITE_PROMPT)
         out_write = min((seen.get(writer.WRITE_PROMPT) or {}).get("tokens_out") or most_write, most_write)
         sentences = LETTER_SENTENCES if wording == writer.LETTER else ANSWER_SENTENCES
@@ -6111,19 +6161,23 @@ def estimate_whole(test: str, items: list[dict], pol: dict, material: dict, seen
             rates, most_read = llm.price(pol, llm.knob(pol, "models", llm.REVIEW_LINE)), llm.knob(pol, "max_tokens",
                                                                                                   llm.REVIEW_LINE)
             out_read = min((seen.get(writer.READ_PROMPT) or {}).get("tokens_out") or most_read, most_read)
-            expected += (size * rates["input"] + out_read * rates["output"]) / 1_000_000
-            reads = 3                                # the draft's, a redraft's and the last review after the mends
+            first_read = 0 if "read" in done else 1
+            expected += first_read * (size * rates["input"] + out_read * rates["output"]) / 1_000_000
+            reads = 3 - len(done & {"read", "redo_read", "last_read"})   # the draft's, a redraft's and the last review
             worst += reads * (size * rates["input"] + most_read * rates["output"]) / 1_000_000
-            calls["expected"] += 1
+            calls["expected"] += first_read
             calls["worst"] += reads
-            output["expected"] += out_read
+            output["expected"] += first_read * out_read
             output["worst"] += reads * most_read
-            w_rates = llm.price(pol, _write_model(pol, column))   # the one redraft a redo asks: at most, never expected
-            worst += factor * ((head + below) * w_rates["input"] + most_write * w_rates["output"]) / 1_000_000
-            calls["worst"] += 1
-            output["worst"] += most_write
-            priced(writer.MEND_PROMPT, llm.knob(pol, "models", writer.MEND_PROMPT), 0, MEND_IN, None, 1,
-                   writer.MENDS)
+            if "redo" not in done:                   # the one redraft a redo asks: at most, never expected
+                w_rates = llm.price(pol, _write_model(pol, column))
+                worst += factor * ((head + below) * w_rates["input"] + most_write * w_rates["output"]) / 1_000_000
+                calls["worst"] += 1
+                output["worst"] += most_write
+            mends = writer.MENDS - len(done & {f"mend_{n}" for n in range(1, writer.MENDS + 1)})
+            if mends:
+                priced(writer.MEND_PROMPT, llm.knob(pol, "models", writer.MEND_PROMPT), 0, MEND_IN, None,
+                       0 if "mend_1" in done else 1, mends)
         expected += sentences * JEV_SENTENCE_TOKENS * jev * (1 if test == "0b" else 1.5) / 1_000_000
         worst += sentences * JEV_SENTENCE_TOKENS * jev * versions * CHARS_PER_TOKEN / 1_000_000
     return {"expected": {"calls": calls["expected"], "output": output["expected"], "dollars": expected},
@@ -6153,6 +6207,139 @@ def _with_replayed(calls: list, mark: int) -> list:
     return list(dict.fromkeys([*(calls or []), *used]))
 
 
+ITEMS_DIR = "items"                                  # each item's record, out/bench/<label>/items/<column>/<item>.json
+STEP_NAMES = {"write": "the draft", "read": "its review", "redo": "the redraft", "redo_read": "the redraft's review",
+              **{f"mend_{n}": f"mend pass {n}" for n in range(1, writer.MENDS + 1)}, "last_read": "the last review"}
+STEP_CALLS = {"write": "the writer's call", "read": "the reviewer's call", "redo": "the redraft's call",
+              "redo_read": "the reviewer's call on the redraft", "last_read": "the last review's call",
+              **{f"mend_{n}": f"mend pass {n}'s call" for n in range(1, writer.MENDS + 1)}}
+
+
+def _slug(column: str) -> str:
+    return column.replace(" ", "-")
+
+
+def _failure_said(failure: dict) -> str:
+    """A failure in a few words: its reason and, cut, its detail or its problems."""
+    said = failure.get("detail") or "; ".join(failure.get("problems") or [])
+    said = " ".join(str(said).split())
+    return f"{failure.get('reason')}{' ' + said[:200] if said else ''}"
+
+
+class Steps:
+    """Each item's steps kept as they answer (issue 1297; §2.6, The whole-text writer's bench): an item's record,
+    items/<column>/<item>.json under the run's folder, written again after every step that answered and parsed, its
+    output, its calls' llm_call rows and their cost; a step that failed keeps its reason alone, and the record
+    `clean: false`; an item through every step with every call answered, parsed and reviewed is `clean: true` with its
+    entry. A resume (`saved`, the records read back) takes each step kept and runs the rest; a clean item is taken
+    whole. `broken` holds the line of each item that broke, the first stopping the run. With no folder, nothing is
+    written (a test's round on stubs)."""
+
+    def __init__(self, folder: Path | None = None, scratch=None, saved: dict | None = None, out: TextIO | None = None,
+                 named: bool = False):
+        self.folder, self.scratch, self.out, self.named = folder, scratch, out, named
+        self.records: dict = dict(saved or {})
+        self.broken: list[str] = []
+
+    @staticmethod
+    def load(folder: Path) -> dict:
+        """{(column, item): record} of every record under folder/items/."""
+        out = {}
+        for f in sorted((folder / ITEMS_DIR).glob("*/*.json")):
+            if f.name.endswith(".finals.json"):
+                continue
+            rec = json.loads(f.read_text(encoding="utf-8"))
+            out[(rec["column"], rec["item"])] = rec
+        return out
+
+    def _file(self, column: str, item: str, suffix: str = ".json") -> Path:
+        return self.folder / ITEMS_DIR / _slug(column) / f"{item}{suffix}"
+
+    def _write(self, column: str, item: str) -> None:
+        if self.folder is None:
+            return
+        f = self._file(column, item)
+        f.parent.mkdir(parents=True, exist_ok=True)
+        partial = f.with_suffix(".json.partial")
+        partial.write_text(json.dumps(self.records[(column, item)], ensure_ascii=False, indent=1, default=str) + "\n",
+                           encoding="utf-8")
+        partial.replace(f)
+
+    def entry(self, column: str, item: str) -> dict | None:
+        """A clean item's entry, taken whole on a resume."""
+        rec = self.records.get((column, item))
+        return rec["entry"] if rec and rec.get("clean") else None
+
+    def start(self, column: str, item: str, note: str | None = None) -> None:
+        rec = self.records.get((column, item))
+        if rec is None:
+            rec = self.records[(column, item)] = {"item": item, "column": column, "steps": {}, "failed": None,
+                                                  "clean": None, "entry": None}
+        if note is not None:
+            rec["note"] = note
+        if rec.get("failed"):                        # the step that broke runs again: its old reason kept apart
+            rec.setdefault("failed_before", []).append(rec["failed"])
+        rec.update(failed=None, clean=None, entry=None)
+
+    def kept(self, column: str, item: str, step: str) -> dict | None:
+        """A step's saved output, None when it has not answered yet."""
+        got = ((self.records.get((column, item)) or {}).get("steps") or {}).get(step)
+        return None if got is None else {k: v for k, v in got.items() if k not in ("rows", "cost")}
+
+    def _rehearsed(self, column: str, item: str, step: str) -> None:
+        """Under a rehearsal (issue 1300), the calls this step made, printed beside it: what the paid run will call."""
+        if isinstance(llm.REHEARSAL, Rehearsal) and self.out is not None:
+            llm.REHEARSAL.print_step(f"{item}{f' ({column})' if self.named else ''}, {STEP_NAMES.get(step, step)}",
+                                     self.out)
+
+    def keep(self, column: str, item: str, step: str, value: dict) -> dict:
+        self._rehearsed(column, item, step)
+        rows = _calls_of(self.scratch, list(value.get("calls") or [])) if self.scratch is not None else []
+        self.records[(column, item)]["steps"][step] = {**value, "rows": rows,
+                                                       "cost": round(sum(r.get("cost") or 0 for r in rows), 6)}
+        self._write(column, item)
+        return value
+
+    def fail(self, column: str, item: str, step: str, failure: dict) -> str:
+        """The step that broke, its reason kept and nothing else; the item's line, printed at once."""
+        self._rehearsed(column, item, step)
+        rec = self.records[(column, item)]
+        rec.update(failed={"step": step, **failure}, clean=False)
+        self._write(column, item)
+        line = f"{item}{f' ({column})' if self.named else ''}: {STEP_CALLS.get(step, step)} failed, {_failure_said(failure)}"
+        self.broken.append(line)
+        if self.out is not None:
+            print(line, file=self.out, flush=True)
+        return line
+
+    def done(self, column: str, item: str, entry: dict) -> None:
+        rec = self.records[(column, item)]
+        rec.update(clean=True, entry=entry)
+        self._write(column, item)
+
+    def finals(self, column: str, item: str, sig: str, make: Callable[[], dict]) -> dict:
+        """A finished item's finals, `make()`, kept beside its record by `sig`, what they were made from: a resume whose
+        item and form-mates are unchanged reads them again and calls nothing (Jev's voice rules)."""
+        if self.folder is None:
+            return make()
+        f = self._file(column, item, ".finals.json")
+        try:
+            got = json.loads(f.read_text(encoding="utf-8"))
+            if got.get("sig") == sig:
+                return got["finals"]
+        except (OSError, ValueError):
+            pass
+        made = make()
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps({"sig": sig, "finals": made}, ensure_ascii=False, indent=1, default=str) + "\n",
+                     encoding="utf-8")
+        return json.loads(f.read_text(encoding="utf-8"))["finals"]
+
+
+def _sig(*parts) -> str:
+    return llm.input_hash(json.dumps(parts, ensure_ascii=False, sort_keys=True, default=str))
+
+
 def _write_one(scratch, it: dict, material: dict, column: str, division: dict | None, written: list[dict],
                redo: str | None = None) -> dict:
     """Pass 1 on one item (§4), in the column's writer or arm: write's record, or {failure} for a call that failed. An
@@ -6174,14 +6361,28 @@ def _write_one(scratch, it: dict, material: dict, column: str, division: dict | 
         return {"failure": _failed(e), "reply": None, "calls": []}
 
 
-def _write_form(scratch, group: list[dict], material: dict, column: str) -> dict[str, dict]:
+def _write_form(scratch, group: list[dict], material: dict, column: str, steps: Steps | None = None) -> dict[str, dict]:
     """Test 0b: pass 1 alone on every item of one form, in its order (§4): the first call divides the material and
-    later calls read the division and the texts already written. {item: write's record}."""
+    later calls read the division and the texts already written. {item: write's record}. Each draft is kept in its
+    item's record as it answers (`steps`, issue 1297); a write that failed breaks the item and ends the form."""
+    steps = steps if steps is not None else Steps()
     out, division, written = {}, None, []
     for it in group:
-        rec = out[it["item"]] = _write_one(scratch, it, material, column, division, written)
-        if rec.get("failure") and _stop_reason(rec["failure"]["reason"]):
-            break
+        name = it["item"]
+        if (saved := steps.entry(column, name)) is not None:
+            rec = out[name] = saved
+        else:
+            steps.start(column, name)
+            rec = steps.kept(column, name, "write")
+            if rec is None:
+                rec = _write_one(scratch, it, material, column, division, written)
+                if rec.get("failure"):
+                    out[name] = rec
+                    steps.fail(column, name, "write", rec["failure"])
+                    break
+                steps.keep(column, name, "write", rec)
+            out[name] = rec
+            steps.done(column, name, rec)
         division = division or rec.get("division")
         if rec.get("text"):
             written.append({"key": it["text"]["key"], "text": rec["text"]})
@@ -6196,19 +6397,56 @@ def _context(it: dict, material: dict, topics: dict, corpus, reader, plan: dict 
 NO_MEND = {"passes": 0, "calls": [], "fallbacks": [], "problems": [], "stopped": None}
 
 
-def _finish(scratch, it: dict, body: str, ctx: dict, notes: list[dict] | None = None, review=None) -> dict:
+class StepBroke(Exception):
+    """A step of an item that did not answer or did not parse (issue 1297): its name and failure, already kept."""
+
+    def __init__(self, step: str, failure: dict, record: dict | None = None):
+        super().__init__(f"{step}: {failure.get('reason')}")
+        self.step, self.failure, self.record = step, failure, record
+
+
+def _mends(scratch, it: dict, body: str, flags: list[dict], ctx: dict, notes, step) -> dict:
+    """At most writer.MENDS mend passes, one call of writer.mend a pass (passes=(n, n)), each kept as it answers
+    through `step(name, run)`; the passes joined as one writer.mend would return them. A pass whose reply did not parse
+    breaks the item (StepBroke)."""
+    mended = None
+    for n in range(1, writer.MENDS + 1):
+        if mended is not None and (not mended["passes"] or mended.get("stopped")):
+            break
+        cur_body, cur_flags = (body, flags) if mended is None else (mended["body"], mended["flags"])
+
+        def one(cur_body=cur_body, cur_flags=cur_flags, n=n):
+            mark = _replay_mark()
+            got = writer.mend(cur_body, cur_flags, conn=scratch, asked=it["text"], ctx=ctx, notes=notes, passes=(n, n))
+            got["calls"] = _with_replayed(got["calls"], mark)
+            if got["problems"]:
+                raise StepBroke(f"mend_{n}", {"reason": writer.NOT_PARSED, "detail": "; ".join(got["problems"])})
+            return got
+
+        got = step(f"mend_{n}", one) if [f for f in cur_flags if f["mend"]] else one()
+        if mended is None:
+            mended = got
+            continue
+        mended = {**got, "before": body, "passes": mended["passes"] + got["passes"],
+                  **{k: mended[k] + got[k] for k in ("calls", "fallbacks", "problems")},
+                  **({"trailing": mended.get("trailing", []) + got.get("trailing", [])}
+                     if "trailing" in mended or "trailing" in got else {})}
+    return mended
+
+
+def _finish(scratch, it: dict, body: str, ctx: dict, notes: list[dict] | None = None, review=None,
+            step=None) -> dict:
     """One version of a text through the checks, the reviewer's notes beside them, and the mend pass (§6, §7.1; issue
     1273): {body, text, flags, mend, checked, projects, drafted, last_read}, `drafted` the code checks' flags on the text
     before the mends, so the records hold the checks on both versions; `last_read`, the last review of the mended text
-    when the draft's review gave an `unsupported` note and a mend ran (`review`, a function of the text)."""
+    when the draft's review gave an `unsupported` note and a mend ran (`review`, a function of the text). `step(name,
+    run)` keeps each mend pass and the last review as it answers (issue 1297); with none each runs as it comes."""
+    step = step or (lambda name, run: run())
     checked = writer.check(body, it["text"], ctx)
-    mark = _replay_mark()
-    mended = writer.mend(body, checked["flags"] + writer.note_flags(notes, checked["runs"]), conn=scratch,
-                         asked=it["text"], ctx=ctx, notes=notes)
-    mended["calls"] = _with_replayed(mended["calls"], mark)
+    mended = _mends(scratch, it, body, checked["flags"] + writer.note_flags(notes, checked["runs"]), ctx, notes, step)
     last = None
     if review is not None and writer.needs_last_review(notes, mended):   # the last review (Robin, Dec 16)
-        last = review(mended["body"])
+        last = step("last_read", lambda: _reviewed("last_read", review(mended["body"])))
         mended = writer.after_last_review(mended, last)
     return {"body": mended["body"], "text": mended["text"], "flags": mended["flags"], "checked": mended["checked"],
             "projects": mended["projects"], "drafted": {"flags": checked["flags"], "runs": checked["runs"]},
@@ -6223,60 +6461,116 @@ def _as_drafted(it: dict, body: str, ctx: dict) -> dict:
             "projects": [], "drafted": {"flags": checked["flags"], "runs": checked["runs"]}, "mend": dict(NO_MEND)}
 
 
+def _reviewed(step: str, read: dict) -> dict:
+    """The reviewer's record, or StepBroke when its call failed or was refused or its reply did not parse (issue 1297:
+    an item unreviewed is not clean)."""
+    if read.get("failure"):
+        raise StepBroke(step, read["failure"], read)
+    return read
+
+
+def _written(step: str, rec: dict) -> dict:
+    """Pass 1's record, or StepBroke when its call failed or its reply did not parse or keep its shape (issue 1297)."""
+    if rec.get("failure"):
+        raise StepBroke(step, rec["failure"], rec)
+    return rec
+
+
+STAGES = {"write": "pass 1", "read": "the review", "redo": "the redraft", "redo_read": "the redraft's review",
+          "last_read": "the last review", **{f"mend_{n}": f"the mend pass {n} of after" for n in range(1, writer.MENDS + 1)}}
+
+
 def _round_form(scratch, group: list[dict], material: dict, topics: dict, corpus, reader, column: str,
-                both: bool) -> dict[str, dict]:
+                both: bool, steps: Steps | None = None) -> dict[str, dict]:
     """Every pass on one form's items, one text after another as the live jobs run them (§2, §7.3, §14; issue 1273):
     pass 1, the reviewer on what it wrote, with a `redo` the one redraft and its review, then the final text through the
     checks with the reviewer's notes beside them and at most two mends; with `both` (round 5a) the writer's first draft
     too, as written, through the code checks alone. A later text's pass 1 reads the earlier texts as they ended.
-    {item: {write, read, redo, versions {before?, after}, final, failure}}; an entry whose review or mend failed keeps
-    what ran and its failure, and a stop's reason ends the form."""
+    {item: {write, read, redo, versions {before?, after}, final, failure}}. Each step is kept in the item's record as it
+    answers (`steps`, issue 1297), and on a resume a kept step is read back, never sent again, and a clean item taken
+    whole; the first step that does not answer or parse breaks its item, which keeps what ran and its failure, and ends
+    the form."""
+    steps = steps if steps is not None else Steps()
     out, division, written = {}, None, []
     for it in group:
-        rec = _write_one(scratch, it, material, column, division, written)
-        entry = out[it["item"]] = {"write": rec, "read": None, "redo": None, "versions": {}, "final": None,
-                                   "failure": None, **({"note": it["note"]} if it.get("note") else {})}
-        if rec.get("failure") and _stop_reason(rec["failure"]["reason"]):
-            break
-        division = division or rec.get("division")
-        reply = rec.get("reply") or {}
-        if rec.get("failure") or reply.get("outcome") == "his":
-            continue                                 # his: not reviewed (issue 1273)
-        body = (reply.get("text") or "").strip()
-        stage = writer.READ_PROMPT
+        name = it["item"]
+        if (saved := steps.entry(column, name)) is not None:   # clean in an earlier run: taken whole
+            out[name] = saved
+            division = division or (saved.get("write") or {}).get("division")
+            if text := _final_text(saved):
+                written.append({"key": it["text"]["key"], "text": text})
+            continue
+        steps.start(column, name, it.get("note"))
+
+        def step(key, run, name=name):
+            if (got := steps.kept(column, name, key)) is not None:
+                return got
+            return steps.keep(column, name, key, run())
+
+        entry = out[name] = {"write": None, "read": None, "redo": None, "versions": {}, "final": None,
+                             "failure": None, **({"note": it["note"]} if it.get("note") else {})}
+        stage = "pass 1"
         try:
-            read = _review(scratch, it, material, body, written)
-            entry["read"] = read
-            final, plan = body, reply
-            if redo := " ".join(str((read.get("reply") or {}).get("redo") or "").split()):
-                again = _write_one(scratch, it, material, column, division, written, redo=redo)
-                entry["redo"] = {"line": redo, "write": again, "read": None}
-                if again.get("failure") and _stop_reason(again["failure"]["reason"]):
-                    entry["failure"] = {**again["failure"], "stage": "the redraft"}
-                    break
-                got = again.get("reply") or {}
-                if not again.get("failure") and got.get("outcome") != "his":
-                    final, plan = (got.get("text") or "").strip(), got
-                    read = entry["redo"]["read"] = _review(scratch, it, material, final, written)
-            ctx = _context(it, material, topics, corpus, reader, plan, written)
-            entry["final"] = "after"
-            if both:
-                stage = "the checks of before"
-                entry["versions"]["before"] = _as_drafted(it, body, _context(it, material, topics, corpus, reader,
-                                                                              reply, written))
-            stage = "the checks and mends of after"
-            entry["versions"]["after"] = _finish(scratch, it, final, ctx, read.get("notes"),
-                                                 review=lambda t: _review(scratch, it, material, t, written))
+            rec = entry["write"] = step("write", lambda: _written("write", _write_one(scratch, it, material, column,
+                                                                                      division, written)))
+            division = division or rec.get("division")
+            reply = rec.get("reply") or {}
+            if reply.get("outcome") != "his":    # his: not reviewed (issue 1273)
+                body = (reply.get("text") or "").strip()
+                stage = writer.READ_PROMPT
+                read = entry["read"] = step("read", lambda: _reviewed("read", _review(scratch, it, material, body,
+                                                                                      written)))
+                final, plan = body, reply
+                if redo := " ".join(str((read.get("reply") or {}).get("redo") or "").split()):
+                    stage = "the redraft"
+                    entry["redo"] = {"line": redo, "write": None, "read": None}
+                    again = entry["redo"]["write"] = step("redo", lambda: _written(
+                        "redo", _write_one(scratch, it, material, column, division, written, redo=redo)))
+                    got = again.get("reply") or {}
+                    if got.get("outcome") != "his":
+                        final, plan = (got.get("text") or "").strip(), got
+                        stage = "the redraft's review"
+                        read = entry["redo"]["read"] = step("redo_read", lambda: _reviewed(
+                            "redo_read", _review(scratch, it, material, final, written)))
+                ctx = _context(it, material, topics, corpus, reader, plan, written)
+                entry["final"] = "after"
+                if both:
+                    stage = "the checks of before"
+                    entry["versions"]["before"] = _as_drafted(it, body, _context(it, material, topics, corpus, reader,
+                                                                                  reply, written))
+                stage = "the checks and mends of after"
+                entry["versions"]["after"] = _finish(scratch, it, final, ctx, read.get("notes"),
+                                                     review=lambda t: _review(scratch, it, material, t, written),
+                                                     step=step)
         except llm.BenchPending:
             raise
-        except Exception as e:                       # a failed review decides nothing; this is a writer's or a mend's
-            entry["failure"] = {**_failed(e), "stage": stage}   # where the version was lost, shown (issue 1272)
-            if _stop_reason(entry["failure"]["reason"]):
-                break
-            continue
-        if text := entry["versions"][entry["final"]]["text"]:
+        except StepBroke as e:                       # the step that broke: kept with its reason, the form ends
+            lost = e.record or {"failure": e.failure, "reply": None, "calls": []}
+            if e.step == "write":                    # pass 1's failure is the write's, as it always was
+                entry["write"] = lost
+            else:
+                if e.step in ("read", "redo", "redo_read"):
+                    (entry if e.step == "read" else entry["redo"])["read" if e.step != "redo" else "write"] = lost
+                entry["failure"] = {**e.failure, "stage": STAGES.get(e.step, e.step)}
+            steps.fail(column, name, e.step, e.failure)
+            break
+        except Exception as e:                       # a failed call: where the version was lost, shown (issue 1272)
+            entry["failure"] = {**_failed(e), "stage": stage}
+            steps.fail(column, name, _step_of(stage, steps, column, name), _failed(e))
+            break
+        steps.done(column, name, entry)
+        if text := _final_text(entry):
             written.append({"key": it["text"]["key"], "text": text})
     return out
+
+
+def _step_of(stage: str, steps: Steps, column: str, item: str) -> str:
+    """The step a raised failure broke: the first of the stage's steps not kept."""
+    order = {"pass 1": ["write"], writer.READ_PROMPT: ["read"], "the redraft": ["redo"],
+             "the redraft's review": ["redo_read"]}.get(stage) or [*(f"mend_{n}" for n in range(1, writer.MENDS + 1)),
+                                                                  "last_read"]
+    kept = ((steps.records.get((column, item)) or {}).get("steps") or {})
+    return next((k for k in order if k not in kept), order[-1])
 
 
 def _review(scratch, it: dict, material: dict, body: str, written: list[dict]) -> dict:
@@ -6306,23 +6600,30 @@ def _forms(test: str, items: list[dict], sets: tuple[str, ...]) -> list[tuple[st
 
 
 def _run_units(test: str, items: list[dict], scratch, material: dict, topics: dict, corpus, reader,
-               done: dict, sets: tuple[str, ...] = ("current",), forms: list | None = None) -> dict:
+               done: dict, sets: tuple[str, ...] = ("current",), forms: list | None = None, steps: Steps | None = None,
+               whole_pass: bool = False) -> dict:
     """One pass over every form of the test in every column, each form from its start: an answered request replays, so
     a form whose calls are all answered finishes, and one that waits on a batch raises BenchPending and is left for the
     next round. `done` holds the forms finished in an earlier round. Each column's calls send its prompt set's three
-    prompts (issue 1213). `forms`, (column, form) pairs, runs those alone (--answers, issue 1275). {(column,
+    prompts (issue 1213). `forms`, (column, form) pairs, runs those alone (--answers, issue 1275). Each item's steps
+    are kept in `steps` (issue 1297), and the first item that breaks stops the pass before the next form's first call,
+    unless `whole_pass` (--batch: the round in flight finishes, its answered requests read and kept). {(column,
     application_id): result}."""
+    steps = steps if steps is not None else Steps()
     for column, group in (forms if forms is not None else _forms(test, items, sets)):
         key = (column, group[0]["application_id"])
         if key in done:
             continue
         try:
             with llm.prompt_files(prompt_set_files(_set_of(column, sets))):
-                done[key] = (_write_form(scratch, group, material, column) if test == "0b"
-                             else _round_form(scratch, group, material, topics, corpus, reader, column, test in AS_5A))
+                done[key] = (_write_form(scratch, group, material, column, steps) if test == "0b"
+                             else _round_form(scratch, group, material, topics, corpus, reader, column, test in AS_5A,
+                                              steps))
         except llm.BenchPending:
             continue
         if any(_stop_reason(_entry_reason(r)) for r in done[key].values()):
+            return done
+        if steps.broken and not whole_pass:
             return done
     return done
 
@@ -6376,17 +6677,21 @@ def _send_batch(scratch, pol: dict, held: dict, *, api, sleep, out: TextIO) -> s
 
 def _run_passes(test: str, items: list[dict], scratch, material: dict, topics: dict, corpus, reader, pol: dict, *,
                 cap: float, batch: bool, api, sleep, out: TextIO,
-                sets: tuple[str, ...] = ("current",), forms: list | None = None) -> tuple[dict, str | None]:
+                sets: tuple[str, ...] = ("current",), forms: list | None = None,
+                steps: Steps | None = None) -> tuple[dict, str | None]:
     """Every form of the test, at once or, with `batch`, in rounds: each round runs every unfinished form from its start
-    until each waits on a request, sends what waits as one batch, and goes again once it ended. (results, why it stopped)."""
+    until each waits on a request, sends what waits as one batch, and goes again once it ended. (results, why it stopped).
+    An item that breaks (`steps.broken`, issue 1297) stops the run: at once, or with `batch` once the round in flight
+    has finished, no new batch sent."""
     done: dict = {}
+    steps = steps if steps is not None else Steps()
     if not batch:
-        return _run_units(test, items, scratch, material, topics, corpus, reader, done, sets, forms), None
+        return _run_units(test, items, scratch, material, topics, corpus, reader, done, sets, forms, steps), None
     with llm.bench_batched(BATCHED) as held:
         while True:
             held["pending"] = {}
-            _run_units(test, items, scratch, material, topics, corpus, reader, done, sets, forms)
-            if not held["pending"]:
+            _run_units(test, items, scratch, material, topics, corpus, reader, done, sets, forms, steps, whole_pass=True)
+            if not held["pending"] or steps.broken:
                 return done, None
             if refused := _batch_ready(scratch, pol, cap, held):
                 return done, refused
@@ -6726,6 +7031,9 @@ def report_round(test: str, items: list[dict], results: dict, finals: dict, out:
                     f"({json.dumps(it['text']['label'][:70], ensure_ascii=False)})" + (f", {column}" if column != "writer" else ""))
             print(f"{head}: outcome {outcome or 'none'}" + (f"; pass 1 failed, {rec['failure']['reason']}"
                                                             if rec.get("failure") else ""), file=out)
+            for label, r in (("pass 1", rec), ("the redraft", (entry.get("redo") or {}).get("write") or {})):
+                for d in r.get("dropped_ids") or []:     # a plan list's unknown id, dropped (issue 1314)
+                    print(f"  {label} dropped {d['id']!r} from {d['list']}: {d['reason']}", file=out)
             if writer.wording_of(it["text"]) == writer.LETTER:    # the letter's questions for him (issue 1275)
                 asks = for_him(reply)
                 print(f"  for him: {len(asks) or 'no'} question{'' if len(asks) == 1 else 's'}", file=out)
@@ -6869,11 +7177,13 @@ def _set_hashes(name: str, prompts) -> dict:
         return {p: llm.variant_hash(llm.load(p)[0], None) for p in prompts}
 
 
-def bench_whole(*, path: str | Path, test: str | None, label: str | None = None, go: bool = False,
+@keeps_replies
+def _bench_whole(*, path: str | Path, test: str | None, label: str | None = None, go: bool = False,
                 cap: float | None = None, batch: bool = False, chosen: dict[str, int] | None = None,
                 root: str | Path = BENCH_DIR, out: TextIO, first_run_all: bool = False, seed: int | None = None, api=None,
                 sleep=time.sleep, prompts: str | None = None, only: tuple[str, ...] = (), writers: tuple[str, ...] = (),
-                answers: str | Path | None = None, saved: str | None = None, _plan: dict | None = None) -> int:
+                answers: str | Path | None = None, saved: str | None = None, resume: str | None = None,
+                _plan: dict | None = None, _resumed: dict | None = None, _gate: dict | None = None) -> int:
     """cli bench-whole (issue 1168; docs/writer/DESIGN.md §14, Test 0b, rounds 5a and 5b; round 5c, issue 1294;
     §2.6, The whole-text writer):
     one test on a sqlite3 .backup copy. The estimate prints first, from the llm_call history of each prompt or its
@@ -6892,7 +7202,30 @@ def bench_whole(*, path: str | Path, test: str | None, label: str | None = None,
     column's writer and prompt set, with his answer as the writer's {note}, then the reviewer, the checks and the mends as
     the round ran them;
     the estimate and the cap hold as for every run, and its page, answers.json, shows each letter's questions, his answer,
-    the saved draft and the rewrite. Robin runs it; tests replay recordings."""
+    the saved draft and the rewrite. Each item's steps are kept as they answer in items/<column>/<item>.json, the first
+    item that breaks stops the run, and `resume`, a run's label, continues that run in its folder from each item's first
+    unfinished step, the steps kept never sent again (issue 1297, `resume_plan`). Robin runs it; tests replay
+    recordings."""
+    if resume is not None and _resumed is None:      # --resume (issue 1297): the saved run's own test, sets and items
+        got, refused = resume_plan(resume, Path(root), test=test, label_given=label, answers=answers)
+        if refused:
+            print(f"{refused}; nothing read or sent", file=out)
+            return 1
+        run_ = got["run"]
+        kept = dict(WHOLE_WRITERS)
+        if run_["test"] == "5b":
+            WHOLE_WRITERS.clear()
+            WHOLE_WRITERS.update(run_.get("writers") or kept)
+        sets_ = tuple(run_.get("prompt_sets") or ("current",))
+        try:
+            return _bench_whole(path=path, test=run_["test"], label=resume, go=go, cap=cap, batch=batch,
+                               chosen={**(run_.get("chosen") or {}), **(chosen or {})}, root=root, out=out,
+                               first_run_all=True, seed=seed, api=api, sleep=sleep,
+                               prompts=sets_[0] if len(sets_) == 1 else None, only=tuple(run_.get("items") or ()),
+                               answers=got["answers"], _plan=got["plan"], _resumed=got, _gate=_gate)
+        finally:
+            WHOLE_WRITERS.clear()
+            WHOLE_WRITERS.update(kept)
     if answers is not None and _plan is None:        # --answers (issue 1275): the saved round's test, sets and writers
         plan, refused = answers_plan(answers, saved, Path(root))
         if refused:
@@ -6915,15 +7248,16 @@ def bench_whole(*, path: str | Path, test: str | None, label: str | None = None,
             WHOLE_WRITERS.clear()
             WHOLE_WRITERS.update(run_.get("writers") or kept)
         try:
-            return bench_whole(path=path, test=run_["test"], label=label, go=go, cap=cap, batch=batch, chosen=chosen,
+            return _bench_whole(path=path, test=run_["test"], label=label, go=go, cap=cap, batch=batch, chosen=chosen,
                                root=root, out=out, first_run_all=first_run_all, seed=seed, api=api, sleep=sleep,
                                prompts=sets[0] if len(sets) == 1 else None,
-                               only=tuple(dict.fromkeys(i for _, i in plan["reruns"])), answers=answers, _plan=plan)
+                               only=tuple(dict.fromkeys(i for _, i in plan["reruns"])), answers=answers, _plan=plan,
+                               _gate=_gate)
         finally:
             WHOLE_WRITERS.clear()
             WHOLE_WRITERS.update(kept)
     if test is None:
-        print("--test names the test to run, unless --answers reruns a saved round", file=out)
+        print("--test names the test to run, unless --answers reruns a saved round or --resume continues a run", file=out)
         return 1
     if only and (unknown := sorted(set(only) - {r[0] for r in whole_rows(test)})):
         print(f"--only names {', '.join(unknown)}, not items of round {test}; nothing read or sent", file=out)
@@ -6936,9 +7270,9 @@ def bench_whole(*, path: str | Path, test: str | None, label: str | None = None,
         WHOLE_WRITERS.clear()
         WHOLE_WRITERS.update({k: kept[k] for k in kept if k in writers})
         try:
-            return bench_whole(path=path, test=test, label=label, go=go, cap=cap, batch=batch, chosen=chosen, root=root,
+            return _bench_whole(path=path, test=test, label=label, go=go, cap=cap, batch=batch, chosen=chosen, root=root,
                                out=out, first_run_all=first_run_all, seed=seed, api=api, sleep=sleep, prompts=prompts,
-                               only=only)
+                               only=only, _gate=_gate)
         finally:
             WHOLE_WRITERS.clear()
             WHOLE_WRITERS.update(kept)
@@ -6965,7 +7299,7 @@ def bench_whole(*, path: str | Path, test: str | None, label: str | None = None,
     pairs = [(pol["models"][p], pol["effort"][p]) for p in prompts if p not in llm.OUTSIDE_PROMPTS]
     pairs += [(pol["models"][llm.REVIEW_LINE], None)] if writer.READ_PROMPT in prompts else []   # the reviewer (issue 1273)
     pairs += [(m, pol["effort"][writer.WRITE_PROMPT]) for m in WHOLE_WRITERS.values()] if test == "5b" else []
-    if refused := _refusal(pol, label, root, pairs, path):
+    if refused := _refusal(pol, label, root, pairs, path, existing=_resumed is not None):
         print(refused, file=out)
         return 1
     try:                                             # Jev reads his voice rules on every text checked (§7.2)
@@ -7008,8 +7342,14 @@ def bench_whole(*, path: str | Path, test: str | None, label: str | None = None,
             forms = [(column, [{**by_name[item], "note": answer}]) for (column, item), answer in _plan["reruns"].items()
                      if item in by_name]
         seen = whole_history(src)
-        guess = estimate_whole(test, items, pol, material, seen, batch=batch, sets=sets,
-                               units=None if forms is None else [(g[0], c) for c, g in forms])
+        units = _units(test, items, sets) if forms is None else [(g[0], c) for c, g in forms]
+        kept_steps = None
+        if _resumed is not None:                     # only the steps not kept are estimated, and run (issue 1297)
+            units, kept_steps = resume_units(_resumed["records"], units, len(_columns(test, sets)) > 1, out)
+            if not units:
+                print(f"bench-whole --resume {label}: every item is clean; nothing to run, nothing sent", file=out)
+                return 0
+        guess = estimate_whole(test, items, pol, material, seen, batch=batch, sets=sets, units=units, kept=kept_steps)
         no_room = refresh.budget_refusal(src, guess["expected"]["dollars"], "the run expects to spend", bound="about")
     finally:
         src.close()
@@ -7022,6 +7362,8 @@ def bench_whole(*, path: str | Path, test: str | None, label: str | None = None,
                 f"{len(forms)} letter{'' if len(forms) == 1 else 's'} ({', '.join(f'{i} {c}' for c, i in _plan['reruns'])})")
     batched = "; at the batch price, through the bench's own batches" if batch else ""
     batched = f"; the prompts of {' and '.join(sets)}{batched}"
+    if _resumed is not None:
+        what = f"{what}, resumed: {len(units)} of its texts to finish"
     print(f"bench-whole {label}: {what} on {len(items)} items ({', '.join(it['item'] for it in items)}){batched}", file=out)
     for p in prompts:
         s, most = seen.get(p), llm.knob(pol, "max_tokens", p)
@@ -7052,37 +7394,75 @@ def bench_whole(*, path: str | Path, test: str | None, label: str | None = None,
     if no_room:
         print(f"refused: {no_room}. Nothing sent.", file=out)
         return 1
-    print(f"  --cap ${cap:.2f}: no call starts that could take the run's spend past it", file=out)
+    fingerprint = _sig(items)                        # what the run reads of its items: a rehearsal holds for these (issue 1300)
+    rehearsal = llm.REHEARSAL if isinstance(llm.REHEARSAL, Rehearsal) else None
+    if rehearsal is not None:
+        rehearsal.fingerprint = fingerprint
+        rehearsal.estimate = {"expected": e["dollars"], "at_most": at_most(guess), "cap": cap}
+    if _gate is not None and (refused := rehearsal_refusal(root, _gate, fingerprint)):
+        print(refused, file=out)
+        return 1
+    if rehearsal is not None:                        # the cap checked as above, the built replies no spend (issue 1320)
+        print(f"  --cap ${cap:.2f}: checked as --go checks it at its start, the expected ${e['dollars']:.2f} against it; "
+              f"the paid run stops a call that could take its spend past it, and the rehearsal's built replies count "
+              f"nothing toward it", file=out)
+    else:
+        print(f"  --cap ${cap:.2f}: no call starts that could take the run's spend past it", file=out)
     folder = root / label
-    folder.mkdir(parents=True)
-    seed = random.SystemRandom().randrange(2 ** 32) if seed is None else seed
-    run = {"kind": "whole", "test": test, "label": label, "source": str(path), "source_user_version": version,
-           "batch": batch, "models": {p: pol["models"][p] for p in prompts},
-           "efforts": {p: pol["effort"][p] for p in prompts},
-           "writers": dict(WHOLE_WRITERS) if test == "5b" else None,
-           "prompt_hashes": {p: llm.variant_hash(llm.load(p)[0], None) for p in prompts}, "prompt_sets": list(sets),
-           "prompt_set_hashes": {s: _set_hashes(s, prompts) for s in sets},
-           "estimate": {"expected": round(e["dollars"], 4), "at_most": at_most(guess), "cap": cap, "seen": seen},
-           "items": [it["item"] for it in items], "first_run": first}
-    if _plan:
-        run["answers"] = {"from": _plan["folder"].name, "file": str(answers),
-                          "reruns": [{"item": i, "column": c, "answer": a} for (c, i), a in _plan["reruns"].items()]}
-    scratch = db.connect(folder / "scratch.db")
+    steps_saved, spent_before = {}, 0.0
+    if _resumed is not None:                         # the same folder, its records and scratch.db read on (issue 1297)
+        run, steps_saved = _resumed["run"], _resumed["records"]
+        _drop_records(folder, _resumed.get("dropped") or [])
+        seed = _resumed["seed"] if seed is None else seed
+        run.pop("stopped", None)
+        run.setdefault("resumes", []).append({
+            "at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "batch": batch,
+            "estimate": {"expected": round(e["dollars"], 4), "at_most": at_most(guess), "cap": cap},
+            "texts": [f"{c}/{it['item']}" for it, c in units], "spent_before": run.get("spent", 0)})
+    else:
+        folder.mkdir(parents=True)
+        seed = random.SystemRandom().randrange(2 ** 32) if seed is None else seed
+        run = {"kind": "whole", "test": test, "label": label, "source": str(path), "source_user_version": version,
+               "batch": batch, "models": {p: pol["models"][p] for p in prompts},
+               "efforts": {p: pol["effort"][p] for p in prompts},
+               "writers": dict(WHOLE_WRITERS) if test == "5b" else None,
+               "prompt_hashes": {p: llm.variant_hash(llm.load(p)[0], None) for p in prompts}, "prompt_sets": list(sets),
+               "prompt_set_hashes": {s: _set_hashes(s, prompts) for s in sets},
+               "estimate": {"expected": round(e["dollars"], 4), "at_most": at_most(guess), "cap": cap, "seen": seen},
+               "items": [it["item"] for it in items], "first_run": first, "chosen": dict(chosen or {})}
+        if _plan:
+            run["answers"] = {"from": _plan["folder"].name, "file": str(answers),
+                              "reruns": [{"item": i, "column": c, "answer": a} for (c, i), a in _plan["reruns"].items()]}
+    scratch = scratch_db(folder)
     llm.connection_failures, llm.rate_limited = 0, False
     stop = None
     try:
         db.migrate(scratch)
-        run["created_at"] = db.now(scratch)
+        if _resumed is None:
+            run["created_at"] = db.now(scratch)
+        spent_before = _run_spent(scratch)           # a resume's cap is on what it spends itself
         _write_run(folder, run)
         corpus, reader = tailor.Corpus(), tailor.names_reader(scratch, None)
-        with llm.overlaid({llm.SPEND_CAP: cap}):
-            results, stop = _run_passes(test, items, scratch, material, topics, corpus, reader, pol, cap=cap,
-                                        batch=batch, api=api, sleep=sleep, out=out, sets=sets, forms=forms)
+        steps = Steps(folder, scratch, steps_saved, out, named=len(_columns(test, sets)) > 1)
+        run_cap = math.inf if rehearsal is not None else spent_before + cap   # a rehearsal spends nothing (issue 1320)
+        with llm.overlaid({llm.SPEND_CAP: run_cap}):
+            results, stop = _run_passes(test, items, scratch, material, topics, corpus, reader, pol,
+                                        cap=run_cap, batch=batch, api=api, sleep=sleep, out=out, sets=sets,
+                                        forms=forms, steps=steps)
             if stop is None:
                 reasons = [_entry_reason(r) for g in results.values() for r in g.values()]
                 stop = next((s for s in map(_stop_reason, reasons) if s), None)
+            stop = stop or (steps.broken[0] if steps.broken else None)
             if test == "0b":
-                rows_0b = test0b_rows(scratch, items, results, material, topics, corpus, reader, pol)
+                rows_0b = []
+                for (arm, app), got in results.items():
+                    for name, rec in got.items():
+                        rows = steps.finals(arm, name, _sig(rec), lambda arm=arm, app=app, name=name, rec=rec: {
+                            "rows": test0b_rows(scratch, [it for it in items if it["item"] == name],
+                                                {(arm, app): {name: rec}}, material, topics, corpus, reader, pol)})
+                        rows_0b += rows["rows"]
+                order = {(a, it["item"]): n for n, (a, it) in enumerate((a, it) for a in WHOLE_ARMS for it in items)}
+                rows_0b.sort(key=lambda r: order.get((r["arm"], r["item"]), len(order)))
                 for row in rows_0b:
                     row["calls"] = _calls_of(scratch, row["calls"])
                 (folder / "whole.json").write_text(json.dumps({"test": test, "rows": rows_0b}, ensure_ascii=False,
@@ -7091,11 +7471,11 @@ def bench_whole(*, path: str | Path, test: str | None, label: str | None = None,
             else:
                 by_column: dict[str, dict] = {}
                 finals: dict = {}
-                for (column, _), forms in results.items():
-                    by_column.setdefault(column, {}).update(forms)
-                for column, forms in by_column.items():
+                for (column, _), forms_done in results.items():
+                    by_column.setdefault(column, {}).update(forms_done)
+                for column, forms_done in by_column.items():
                     for it in items:
-                        entry = forms.get(it["item"])
+                        entry = forms_done.get(it["item"])
                         if entry is None:
                             continue
                         redo = entry.get("redo") or {}
@@ -7103,12 +7483,18 @@ def bench_whole(*, path: str | Path, test: str | None, label: str | None = None,
                                *((redo.get("write") or {}).get("calls") or []), *((redo.get("read") or {}).get("calls") or [])]
                         others = [{"key": o["text"]["key"], "text": t} for o in items
                                   if o["application_id"] == it["application_id"] and o is not it
-                                  and (t := _final_text(forms.get(o["item"])))]
+                                  and (t := _final_text(forms_done.get(o["item"])))]
                         ctx = _context(it, material, topics, corpus, reader, entry["write"].get("reply"), others)
-                        for name, v in entry["versions"].items():
+                        for v in entry["versions"].values():
                             ids += v["mend"]["calls"] + list((v.get("last_read") or {}).get("calls") or [])
-                            finals[(column, it["item"], name)] = _version(scratch, it, v, entry["write"].get("reply") or {},
-                                                                          ctx, pol, voice=True)
+                        made = steps.finals(column, it["item"], _sig(entry["versions"], entry["write"].get("reply"),
+                                                                     others),
+                                            lambda it=it, entry=entry, ctx=ctx: {
+                                                name: _version(scratch, it, v, entry["write"].get("reply") or {}, ctx,
+                                                               pol, voice=True)
+                                                for name, v in entry["versions"].items()})
+                        for name, v in made.items():
+                            finals[(column, it["item"], name)] = v
                         entry["calls"] = _calls_of(scratch, ids)
                 if _plan:                            # his answers: read by him beside the saved draft, not blind
                     (folder / ANSWERS_PAGE).write_text(json.dumps(answers_page(test, items, by_column, finals, _plan),
@@ -7125,14 +7511,391 @@ def bench_whole(*, path: str | Path, test: str | None, label: str | None = None,
                                                    encoding="utf-8")
                 run["totals"] = report_round(test, items, by_column, finals, out)
         run["spent"] = _run_spent(scratch)
+        run["seed"] = seed
         if stop:
             run["stopped"] = stop
-            print(f"stopped: {stop}; spent ${run['spent']:.2f}; what ran is in {folder}", file=out)
+            print(f"stopped: {stop}; spent ${run['spent'] - spent_before:.2f}; what ran is in {folder}"
+                  + (f"; continue it with --resume {label}" if steps.broken else ""), file=out)
     finally:
         scratch.close()
         _write_run(folder, run, final=True)
-    print(f"spent ${run.get('spent', 0):.2f}. The records: {folder}", file=out)
+    print(f"spent ${run.get('spent', 0) - spent_before:.2f}. The records: {folder}", file=out)
     return 1 if stop else 0
+
+
+# ---------------------------------------------------------------- bench-whole --rehearse: a free rehearsal (issue 1300)
+#
+# docs/architecture.md §2.6, The whole-text writer's bench, A free rehearsal: the whole command run on the real copy with
+# every model's reply built from its schema (llm.REHEARSAL), nothing sent, no key's call made and no row priced, through
+# the same parsing, checks, mends, records, pages and resume bookkeeping as the paid run, in a folder of its own under
+# out/bench/rehearsals/. It refuses where the paid run would. Each step prints what the paid run will call there, its
+# input and its max_tokens beside the most tokens a reply of that prompt has taken in the copy's history. A rehearsal
+# that passes is kept in out/bench/rehearsals.json, by the command, the commit and the copy; --go refuses unless one of
+# the same command passed on the same commit and copy within REHEARSAL_HOURS.
+
+REHEARSALS_DIR = "rehearsals"                        # out/bench/rehearsals/<stamp>/: a rehearsal's own root
+REHEARSALS_FILE = "rehearsals.json"                  # out/bench/rehearsals.json: each rehearsal that passed
+REHEARSAL_HOURS = 24                                 # how long a passed rehearsal lets the same --go run
+REHEARSED_TEXT = "Rehearsal sentence for {key}, which no model wrote."
+REHEARSED_AGAIN = "Rehearsal redraft for {key}, written again as the reviewer asked."
+REHEARSED_REDO = "rehearsal: the reviewer asks one redraft, so the redraft and its review run too"
+
+
+def _most_seen(path: str | Path) -> dict:
+    """{prompt: (the most output tokens any call of it or its nearest prompt took in the copy, that prompt)}, for each
+    prompt of WHOLE_NEAREST that has history."""
+    out = {}
+    if not Path(path).is_file():
+        return out
+    with contextlib.closing(db.read_only(path)) as src:
+        for name, nearest in WHOLE_NEAREST.items():
+            for prompt in nearest:
+                most = src.execute("SELECT MAX(tokens_out) FROM llm_call WHERE prompt = ?", (prompt,)).fetchone()[0]
+                if most is not None:
+                    out[name] = (int(most), prompt)
+                    break
+    return out
+
+
+class Rehearsal:
+    """The stand-in llm.rehearsing takes (issue 1300): each reply built from its reply model's schema, the plainest
+    valid values (llm.sample_of), with what each prompt's own checks need: pass 1 answers the key it is asked, `draft`,
+    a division of the form on its first call and one sentence that cites the job; the reviewer asks one redraft of a
+    first draft and gives an `unsupported` note on its first sentence, so the redraft, its review, the mends and the
+    last review all run; Jev answers no to every question. Each reply is built at its prompt's expected tokens, the
+    history's mean, never past its max_tokens, or its max_tokens, as estimate_whole takes it. `would` is what the calls
+    would cost at those tokens and `worst` at their max_tokens, both printed and neither counted toward the cap: the cap
+    is checked as the paid run's start checks it (issue 1320); `calls` the calls not yet printed beside a step."""
+
+    def __init__(self, pol: dict, expected: dict, most_seen: dict):
+        self.pol, self.expected, self.most_seen = pol, expected, most_seen
+        self.would, self.worst, self.calls, self.made, self.risks = 0.0, 0.0, [], 0, []
+        self.fingerprint = None                      # the items the run read, set by _bench_whole once it found them
+        self.estimate = None                         # the paid run's start check, {expected, at_most, cap}, set there too
+
+    def _price(self, model: str, tokens_in: int, tokens_out: int, batch: bool) -> float | None:
+        try:
+            return llm.cost(self.pol, model, tokens_in=tokens_in, tokens_out=tokens_out) \
+                * (llm.BATCH_PRICE_FACTOR if batch else 1)
+        except Exception:                            # a model with no price: the run's own check refuses it
+            return None
+
+    def _note(self, prompt: str, model: str, tokens_in: int, max_tokens: int | None, batch: bool = False) -> int:
+        tokens_out = int(self.expected.get(prompt) or max_tokens or 0)
+        if max_tokens:
+            tokens_out = min(tokens_out, max_tokens)
+        cost = self._price(model, tokens_in, tokens_out, batch)
+        most = self._price(model, tokens_in, max_tokens or tokens_out, batch)
+        self.would += cost or 0.0
+        self.worst += most or 0.0
+        self.made += 1
+        self.calls.append({"prompt": prompt, "model": model, "tokens_in": tokens_in, "max_tokens": max_tokens,
+                           "tokens_out": tokens_out, "cost": cost, "most": most})
+        return tokens_out
+
+    def claude(self, prompt, *, model, reply, fields, filled, max_tokens):
+        value = llm.sample_of(llm.output_schema(reply))
+        if prompt == writer.WRITE_PROMPT:
+            value = self._write(value, fields)
+        tokens_out = self._note(prompt, model, len(filled.encode()) // 4, max_tokens, batch=llm.BENCH_BATCH is not None)
+        return {"model": model, "text": json.dumps(value, ensure_ascii=False), "stop_reason": "end_turn",
+                "tokens_in": len(filled.encode()) // 4, "tokens_out": tokens_out}
+
+    @staticmethod
+    def _write(value: dict, fields: dict) -> dict:
+        key = re.search(r"^key: (\S+)", fields["asked"], re.M)[1]
+        again = (fields.get("revision") or writer.NONE).strip() != writer.NONE
+        value.update(key=key, outcome="draft", asks="what the question asks", point="the rehearsal's one point",
+                     choice={"keeps": "the one sentence", "drops": ""},
+                     text=f"{(REHEARSED_AGAIN if again else REHEARSED_TEXT).format(key=key)} [{writer.JOB}]")
+        if (fields.get("division") or "").strip() == writer.NONE_YET:
+            value["division"] = [{"key": k, "takes": "its own part"}
+                                 for k in re.findall(r"^- key: (\S+?), kind:", fields.get("form") or "", re.M)]
+        return value
+
+    def outside(self, prompt, *, model, reply, body, max_tokens):
+        value = llm.sample_of(llm.output_schema(reply))
+        user = body["messages"][-1]["content"]
+        if prompt == writer.READ_PROMPT:
+            key = re.search(r"key: (\S+)", user.split("## The draft", 1)[-1])
+            draft = user.split("## The draft", 1)[-1].split("\ntext:\n\n", 1)
+            text = draft[1].split("\n## ", 1)[0] if len(draft) == 2 else ""
+            runs = writer.sentences(text)
+            first = writer.plain(runs[0]["text"]) if runs else ""
+            value.update(key=key[1] if key else "", says="the rehearsal's point", answers="yes",
+                         redo="" if "Rehearsal redraft" in text else REHEARSED_REDO,
+                         notes=[{"sentence": first, "kind": "unsupported", "why": "a rehearsal's note",
+                                 "do": "say only what his material holds"}] if first else [])
+        size = len(json.dumps(body).encode())
+        tokens_out = self._note(prompt, model, size // 4, max_tokens)
+        return {"model": model, "status": 200, "body": {
+            "model": model, "choices": [{"message": {"content": json.dumps(value, ensure_ascii=False)},
+                                         "finish_reason": "stop"}],
+            "usage": {"prompt_tokens": size // 4, "completion_tokens": tokens_out}}}
+
+    def decide(self, prompt, *, model, body):
+        answers = {}
+        for name, q in body["questions"].items():
+            if q["type"] == "noul":
+                answers[name] = {"type": "noul", "noul": 0.0}
+            else:
+                criteria = list(q["criteria"])
+                answers[name] = {"type": "choice", "choice": criteria[-1], "confidence": 1.0,
+                                 "probabilities": {c: 1.0 if c == criteria[-1] else 0.0 for c in criteria}}
+        size = len(json.dumps(body).encode())
+        self._note(prompt, model, size // 4, None)
+        return {"model": model, "status": 200, "body": {"answers": answers,
+                                                        "usage": {"input_tokens": size // 4, "output_tokens": 0}}}
+
+    def print_step(self, said: str, out: TextIO) -> None:
+        """The calls since the last step, each with its input and max_tokens beside the most its prompt has taken, the
+        prompt's own history where it has one, a different prompt's named as such (issue 1320); then the step's cost at
+        the expected tokens and its worst case, every reply at its max_tokens."""
+        calls, self.calls = self.calls, []
+        if not calls:
+            return
+        for c in calls:
+            if c["prompt"].startswith("jev_") or c["max_tokens"] is None:
+                continue
+            seen = self.most_seen.get(c["prompt"])
+            line = (f"  {said}: {c['prompt']} on {c['model']}, about {c['tokens_in']:,} tokens in, max_tokens "
+                    f"{c['max_tokens']:,}; ")
+            if seen is None:
+                line += "no reply of it or its nearest prompts in the copy's history"
+            else:
+                other = seen[1] != c["prompt"]
+                whose = (f"{seen[1]}, a different prompt ({c['prompt']} has no history in the copy)," if other
+                         else f"{seen[1]}")
+                line += f"the most a reply of {whose} took in the copy, {seen[0]:,} tokens"
+                if seen[0] >= c["max_tokens"]:
+                    line += " -- at or past its max_tokens: a reply may be cut"
+                    self.risks.append(f"{said}: {c['prompt']} on {c['model']}"
+                                      + (f", from {seen[1]}'s history, a different prompt's" if other else ""))
+            print(line, file=out)
+        cost = sum(c["cost"] or 0.0 for c in calls)
+        most = sum(c["most"] or 0.0 for c in calls)
+        print(f"  {said}: about ${cost:.4f} at the expected tokens, at most ${most:.4f} with every reply at its "
+              "max_tokens", file=out)
+
+
+class RehearsedBatches:
+    """The Batches API under a rehearsal (issue 1300): each held request answered at once by the reply the rehearsal
+    built for it when it was held, so --batch's rounds, rows and replays run as a paid run's, nothing sent."""
+
+    def __init__(self):
+        self.batches: dict[str, list[str]] = {}
+
+    def create(self, requests):
+        api_id = f"rehearsal_{len(self.batches) + 1}"
+        self.batches[api_id] = [r["custom_id"] for r in requests]
+        return SimpleNamespace(id=api_id)
+
+    def retrieve(self, api_id):
+        return SimpleNamespace(processing_status="ended")
+
+    def results(self, api_id):
+        out = []
+        for key in self.batches[api_id]:
+            got = llm.BENCH_BATCH["pending"][key]["rehearsed"]
+            message = SimpleNamespace(
+                content=[SimpleNamespace(type="text", text=got["text"])], stop_reason=got["stop_reason"],
+                usage=SimpleNamespace(input_tokens=got["tokens_in"], output_tokens=got["tokens_out"],
+                                      cache_read_input_tokens=0, cache_creation_input_tokens=0, cache_creation=None))
+            out.append(SimpleNamespace(custom_id=key, result=SimpleNamespace(type="succeeded", message=message)))
+        return out
+
+
+def commit_now() -> str | None:
+    """The checkout's commit, HEAD, or None outside a git checkout."""
+    try:
+        return subprocess.run(["git", "-C", str(db.ROOT), "rev-parse", "HEAD"], capture_output=True, text=True,
+                              check=True, timeout=30).stdout.strip() or None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def whole_command(*, test=None, prompts=None, only=(), writers=(), chosen=None, batch=False, answers=None, saved=None,
+                  resume=None, cap=None, first_run_all=False, **_) -> dict:
+    """What makes two bench-whole commands the same for a rehearsal: every choice but the label of a new run, the seed,
+    --go and --rehearse; his answers file by its content."""
+    try:
+        answers = hashlib.sha256(Path(answers).read_bytes()).hexdigest() if answers else None
+    except OSError:
+        answers = f"unreadable {answers}"
+    return {"test": test, "prompt_set": prompts, "only": sorted(only or ()), "writers": sorted(writers or ()),
+            "chosen": dict(sorted((chosen or {}).items())), "batch": bool(batch), "answers": answers, "saved": saved,
+            "resume": resume, "cap": cap, "first_run_all": bool(first_run_all)}
+
+
+def _rehearsals(root: Path) -> list[dict]:
+    try:
+        got = json.loads((root / REHEARSALS_FILE).read_text(encoding="utf-8"))
+        return got if isinstance(got, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def rehearsal_refusal(root: Path, command: dict, items: str) -> str | None:
+    """Why a paid --go can't start (issue 1300): no rehearsal of the same command passed on this commit, on a copy that
+    gives the same items (`items`, the fingerprint of what the run reads of them), within the last REHEARSAL_HOURS.
+    None when one did. The copy is matched by its items, not its bytes: the ops runner makes a new .backup for each run."""
+    commit = commit_now()
+    since = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=REHEARSAL_HOURS)
+    for r in reversed(_rehearsals(root)):
+        try:
+            at = dt.datetime.strptime(r["at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
+        except (KeyError, ValueError):
+            continue
+        if r.get("command") == command and r.get("commit") == commit and r.get("items") == items and at >= since:
+            return None
+    return (f"refused: no rehearsal of this command passed on this commit ({(commit or 'no commit')[:12]}) and a copy "
+            f"with these items in the last {REHEARSAL_HOURS} hours; run the same command with --rehearse in place of "
+            "--go first. Nothing sent.")
+
+
+def rehearse_whole(**kw) -> int:
+    """bench-whole --rehearse (issue 1300): the command run free, as `_bench_whole` with --go would run it, every reply
+    built by a Rehearsal, in out/bench/rehearsals/<stamp>/, the saved runs it reads copied there first so nothing of
+    theirs changes. A pass is kept in rehearsals.json for the paid --go of the same command."""
+    out, root = kw["out"], Path(kw.get("root") or BENCH_DIR)
+    if kw.get("go"):
+        print("--rehearse runs nothing paid: run it, then the same command with --go; nothing sent", file=out)
+        return 1
+    if kw.get("cap") is None:                        # before anything is built (issue 1320)
+        print("refused: --rehearse needs --cap <dollars>, the same --cap the paid --go will use, since a rehearsal "
+              "opens only the same command; nothing rehearsed", file=out)
+        return 1
+    resume, label = kw.get("resume"), kw.get("label")
+    if label and not resume and (root / label).exists():
+        print(f"{root / label} already exists: choose another label; nothing rehearsed", file=out)
+        return 1
+    stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d-%H%M%S-%f")
+    place = root / REHEARSALS_DIR / stamp
+    place.mkdir(parents=True)
+    copied = [resume, kw.get("saved")]
+    if resume and (root / resume / "run.json").is_file():
+        with contextlib.suppress(OSError, ValueError, AttributeError, TypeError):
+            copied.append((json.loads((root / resume / "run.json").read_text(encoding="utf-8")).get("answers")
+                           or {}).get("from"))
+    for name in dict.fromkeys(c for c in copied if c):
+        if (root / name).is_dir() and not (place / name).exists():
+            shutil.copytree(root / name, place / name)
+    pol = llm.policy()
+    expected = {}
+    if Path(kw["path"]).is_file():
+        with contextlib.closing(db.read_only(kw["path"])) as src:
+            expected = {p: (s or {}).get("tokens_out") for p, s in whole_history(src).items()}
+    stand_in = Rehearsal(pol, expected, _most_seen(kw["path"]))
+    print(f"bench-whole --rehearse: every reply built from its schema, nothing sent, nothing spent; its records in "
+          f"{place}", file=out)
+    with llm.rehearsing(stand_in):
+        code = _bench_whole(**{**kw, "root": place, "go": True,
+                               "api": SimpleNamespace(messages=SimpleNamespace(batches=RehearsedBatches()))
+                               if kw.get("batch") else kw.get("api")})
+    print(f"rehearsal: {stand_in.made} calls built, none sent; at the expected tokens they would cost about "
+          f"${stand_in.would:.2f}, at most ${stand_in.worst:.2f} with every reply at its max_tokens", file=out)
+    if stand_in.estimate is not None:                # the cap as --go's start checks it (issue 1320)
+        est = stand_in.estimate
+        print(f"  --cap ${est['cap']:.2f} holds the expected ${est['expected']:.2f}; the worst case, "
+              f"${est['at_most']:.2f}"
+              + (", is above it: the paid run stops before a call that could pass it" if est["at_most"] > est["cap"]
+                 else ", fits under it"), file=out)
+    for risk in stand_in.risks:
+        print(f"  may be cut at its max_tokens: {risk}", file=out)
+    if code != 0:
+        print("rehearsal failed: the paid run would stop where it stopped above; nothing spent, and --go stays refused",
+              file=out)
+        return code
+    entry = {"command": whole_command(**kw), "commit": commit_now(), "items": stand_in.fingerprint,
+             "at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "folder": str(place)}
+    ledger = [*_rehearsals(root), entry]
+    root.mkdir(parents=True, exist_ok=True)
+    (root / REHEARSALS_FILE).write_text(json.dumps(ledger, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print(f"rehearsal passed: the same command with --go may run on commit {(entry['commit'] or 'none')[:12]} and this "
+          f"copy for {REHEARSAL_HOURS} hours", file=out)
+    return 0
+
+
+def bench_whole(*, rehearse: bool = False, **kw) -> int:
+    """cli bench-whole (`_bench_whole`), with issue 1300's rehearsal: `rehearse` runs the command free
+    (`rehearse_whole`), and a paid --go refuses to start unless a rehearsal of the same command passed on the same commit
+    and a copy with the same items within REHEARSAL_HOURS (`rehearsal_refusal`)."""
+    if rehearse:
+        return rehearse_whole(**kw)
+    return _bench_whole(**kw, _gate=whole_command(**kw) if kw.get("go") else None)
+
+
+STEP_ORDER = ("write", "read", "redo", "redo_read", *(f"mend_{n}" for n in range(1, writer.MENDS + 1)), "last_read")
+
+
+def resume_plan(label: str, root: Path, *, test: str | None, label_given: str | None = None,
+                answers: str | Path | None = None) -> tuple[dict | None, str | None]:
+    """--resume <label> (issue 1297): the saved run out/bench/<label>/ read back, its run.json and each item's record.
+    Returns ({run, records, seed, plan, answers}, None), or (None, why it refuses). An --answers run resumed takes its
+    answers file from its run.json, or the one --answers names now, and a letter whose answer changed starts again."""
+    folder = root / label
+    try:
+        run = json.loads((folder / "run.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None, f"no saved bench-whole run in {folder} to resume"
+    if run.get("kind") != "whole":
+        return None, f"{folder} is not a bench-whole run"
+    if test is not None and test != run.get("test"):
+        return None, f"--test {test}, but the run {label} is {run.get('test')}"
+    if label_given is not None and label_given != label:
+        return None, f"--label {label_given} with --resume {label}: a resume runs in the run's own folder"
+    if not (folder / "scratch.db").is_file():
+        return None, f"{folder} holds no scratch.db: nothing to resume"
+    records = Steps.load(folder)
+    seed = run.get("seed")
+    if seed is None and (key := folder / f"round-{run.get('test')}-key.json").is_file():
+        seed = json.loads(key.read_text(encoding="utf-8")).get("seed")
+    plan, file, dropped = None, None, []
+    if run.get("answers"):
+        file = answers or run["answers"]["file"]
+        plan, refused = answers_plan(file, run["answers"]["from"], root)
+        if refused:
+            return None, refused
+        for (column, item), rec in list(records.items()):   # an answer changed: that letter starts again, its files
+            if (column, item) not in plan["reruns"] or rec.get("note") != plan["reruns"][(column, item)]:
+                del records[(column, item)]              # removed only once the run goes (_drop_records)
+                dropped.append((column, item))
+    elif answers is not None:
+        return None, f"--answers with --resume {label}, which is no --answers run"
+    return {"run": run, "records": records, "seed": seed, "plan": plan, "answers": file, "dropped": dropped}, None
+
+
+def _drop_records(folder: Path, dropped: list[tuple[str, str]]) -> None:
+    """The records of the letters whose answer changed, removed as the resume starts with --go, never by an estimate
+    (issue 1297's review): until then the steps they paid for stay on disk."""
+    for column, item in dropped:
+        for f in (folder / ITEMS_DIR / _slug(column)).glob(f"{item}.*json"):
+            f.unlink()
+
+
+def resume_units(records: dict, units: list[tuple[dict, str]], named: bool, out: TextIO) -> tuple[list, dict]:
+    """The texts a resume runs, each item printed with the steps it keeps and the step it runs from: a clean item is
+    kept whole and runs nothing. (units to run, {(column, item): steps kept})."""
+    todo, kept = [], {}
+    print("resumed, item by item:", file=out)
+    for it, column in units:
+        rec, name = records.get((column, it["item"])), it["item"]
+        said = f"  {name}{f' ({column})' if named else ''}: "
+        if rec and rec.get("clean"):
+            print(f"{said}clean, kept whole; nothing runs", file=out)
+            continue
+        have = [k for k in STEP_ORDER if k in ((rec or {}).get("steps") or {})]
+        failed = (rec or {}).get("failed") or {}
+        if failed:
+            runs = f"runs {STEP_NAMES.get(failed['step'], failed['step'])} again, where it broke ({_failure_said(failed)}), and what follows"
+        elif have:
+            runs = f"runs what follows {STEP_NAMES[have[-1]]}"
+        else:
+            runs = "runs every step"
+        print(f"{said}keeps {', '.join(STEP_NAMES[k] for k in have) if have else 'nothing'}; {runs}", file=out)
+        todo.append((it, column))
+        kept[(column, name)] = set(have)
+    return todo, kept
 
 
 # ---------------------------------------------------------------- bench-outside: the outside reader measured (issue 1197)
@@ -7420,6 +8183,7 @@ def bench_outside(**kw) -> int:
         return _bench_outside(**kw)
 
 
+@keeps_replies
 def _bench_outside(*, path: str | Path | None = None, label: str | None = None, models: list[str] | None = None,
                   repeat: int = OUTSIDE_REPEAT, go: bool = False, cap: float | None = OUTSIDE_CAP,
                   read_file: str | Path | None = None, marks: str | Path | None = None,
@@ -7504,7 +8268,7 @@ def _bench_outside(*, path: str | Path | None = None, label: str | None = None, 
            "repeat": repeat, "prompt_hashes": _prompt_hashes(writer.OUTSIDE_PROMPT),
            "estimate": {"expected": round(e["dollars"], 4), "at_most": at_most(guess), "cap": cap},
            "items": [it["item"] for it in items], "read_file": str(read_file) if read_file else None, "first_run": first}
-    scratch = db.connect(folder / "scratch.db")
+    scratch = scratch_db(folder)
     llm.connection_failures, llm.rate_limited = 0, False
     by_id = {k["id"]: k for k in key.get("items") or []}
     texts, scored, stop = [], {}, None

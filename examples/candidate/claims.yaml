@@ -89,8 +89,8 @@ projects:
         text: Rewrote the route planner as a Go service consuming shipment events from Kafka.
       - id: RP2
         kind: result
-        text: Planning time for a 2,000-stop day fell from 45 minutes to 6 minutes.
-        value: "45; 6"
+        text: Planning time for a 2,000-stop day fell from 52 minutes to 7 minutes.
+        value: "52; 7"
       - id: RP3
         kind: result
         text: On-call pages fell by about 60% over two quarters after adding load shedding on Kubernetes.
@@ -127,9 +127,9 @@ projects:
     period: 2024-01 to 2025-06
     role: built
     audience: page
-    no_figures: true               # no number about this project is ever stated
     tech: [Python, SQLite]
     never_say: []
+    no_figures: true               # Lanternfish's text carries no figure, here or in a bullet
     exemplars: [S1]
     facts:
       - id: LF1

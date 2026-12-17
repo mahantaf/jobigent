@@ -1,0 +1,25 @@
+{
+ "name": "gateway-trailing",
+ "api": "gateway",
+ "about": "JSON with text after it",
+ "got": {
+  "model": "{model}",
+  "status": 200,
+  "body": {
+   "model": "{model}",
+   "choices": [
+    {
+     "message": {
+      "content": "{reply}\n\nThose are all my notes."
+     },
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "prompt_tokens": 3000,
+    "completion_tokens": 500
+   }
+  }
+ },
+ "expect": "parsed"
+}

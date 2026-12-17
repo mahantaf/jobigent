@@ -1,0 +1,20 @@
+{
+ "name": "claude-reasoning",
+ "api": "claude",
+ "about": "a reply whose thinking used the whole limit: no text, stop_reason max_tokens",
+ "got": {
+  "model": "{model}",
+  "text": "",
+  "stop_reason": "max_tokens",
+  "tokens_in": 3000,
+  "tokens_out": 6000,
+  "thinking_tokens": 6000,
+  "thinking_blocks": [
+   {
+    "type": "thinking",
+    "chars": 24000
+   }
+  ]
+ },
+ "expect": "max_tokens"
+}

@@ -1,0 +1,16 @@
+{
+ "name": "gateway-400-zdr",
+ "api": "gateway",
+ "about": "a 400 from the gateway: no provider serves the request under zero data retention (Vercel's docs, Dec 16)",
+ "got": {
+  "model": "{model}",
+  "status": 400,
+  "body": {
+   "error": {
+    "type": "no_zdr_providers_available",
+    "message": "no_zdr_providers_available: No providers available that support zero data retention for this model"
+   }
+  }
+ },
+ "expect": "DecideError"
+}

@@ -1,0 +1,16 @@
+{
+ "name": "gateway-500",
+ "api": "gateway",
+ "about": "a 500 from the gateway",
+ "got": {
+  "model": "{model}",
+  "status": 500,
+  "body": {
+   "error": {
+    "type": "internal_server_error",
+    "message": "upstream error"
+   }
+  }
+ },
+ "expect": "DecideError"
+}

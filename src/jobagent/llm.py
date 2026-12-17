@@ -45,6 +45,8 @@ PROMPTS = Path(__file__).resolve().parent / "prompts"
 PROFILE_PATH = ROOT / "config" / "profile.yaml"     # resolved from the module, never the working directory (§7)
 REPLAY_DIR: Path | None = None                      # set: replies come from recordings here, never the API (§3)
 RECORD_DIR: Path | None = None                      # set (cli eval --record): live replies are also written here
+KEEP_DIR: Path | None = None                        # set (a paid bench run, issue 1300): every reply kept raw, a break included
+REHEARSAL = None                                     # set (bench-whole --rehearse, issue 1300): each reply built, none sent
 OVERLAY: tuple[dict, ...] | None = None              # set (bench.py, through overlaid): layers over the policy, and no day's ceiling (§2.6, §3, §7)
 BENCH_BATCH: dict | None = None                     # set (bench.py, through bench_batched): a bench's calls held for its own batches (issue 1168)
 SETTINGS_DB: contextvars.ContextVar[Path | None] = contextvars.ContextVar("settings_db", default=None)
@@ -374,6 +376,9 @@ def bench_result(conn: sqlite3.Connection, pol: dict, key: str, batch_id: int, r
     req = held["pending"][key]
     call_id, got = _result_row(conn, pol, {**req["row"], "job_id": None, "params": json.dumps(req["params"])}, batch_id,
                                result)
+    keep_reply("batch", req["row"]["prompt"], req["row"]["model"], req.get("filled"),   # replies/ (issue 1300)
+               got if got is not None else {"model": req["row"]["model"], "error": {"kind": f"batch_{result.type}"}},
+               req["row"].get("effort"), req["row"].get("thinking"))
     held["answers"][key] = ({"reply": got, "llm_call_id": call_id} if got is not None
                             else {"failed": getattr(result, "type", None) or "errored"})
 
@@ -1505,10 +1510,10 @@ def check_budget(conn: sqlite3.Connection, job_id: int | None, prompt_name: str,
     most = reserve(pol, model, max_tokens)           # the whole price entry, before any call (§3)
     reserved = most if reserved is None else reserved
     cap = pol.get(SPEND_CAP)                         # only a benchmark's overlay sets it: what it printed as "at most" (§2.6)
-    if cap is not None and (so_far := spent_cost(conn, pol, since="", night=EVERY)) + reserved > cap:
+    if cap is not None and (so_far := spent_cost(conn, pol, since="", night=EVERY) + rehearsed()) + reserved > cap:
         raise jobs.NeedsInput(SPEND_CAP, detail={"prompt": prompt_name, "spent": so_far, "cap": cap})
     stop = pol.get(SPEND_STOP)                       # a bench's stop at what it spent, no reserve: cap plus one call (issue 855)
-    if stop is not None and (so_far := spent_cost(conn, pol, since="", night=EVERY)) >= stop:
+    if stop is not None and (so_far := spent_cost(conn, pol, since="", night=EVERY) + rehearsed()) >= stop:
         raise jobs.NeedsInput(SPEND_CAP, detail={"prompt": prompt_name, "spent": so_far, "cap": stop})
     if not daily:
         return None
@@ -1534,6 +1539,12 @@ def check_budget(conn: sqlite3.Connection, job_id: int | None, prompt_name: str,
     if spent_cost(conn, pol, since=today) + reserved > limit:
         raise jobs.Defer("daily_cost_ceiling", run_after=midnight)
     return None
+
+
+def rehearsed() -> float:
+    """What a rehearsal's calls would have cost, its stand-in's `would` (issue 1300): the spend its cap is held to, since
+    its rows carry none. 0 outside a rehearsal."""
+    return float(getattr(REHEARSAL, "would", 0) or 0) if REHEARSAL is not None else 0.0
 
 
 def budget_day(conn: sqlite3.Connection) -> tuple[str, str]:
@@ -1704,7 +1715,10 @@ def log_call(conn: sqlite3.Connection, *, job_id: int | None, prompt: str, promp
     a batch's result names its batch and passes its thinking tokens the same way (§2.1, §3); a decision call
     (`decide`) passes the gateway's own cost beside its policy-priced one (§3, Decisions). The row is written in a
     transaction, so a patient connection waits out the other writers at its BEGIN rather than losing a paid call's row
-    to the five-second busy_timeout, and a call inside an open transaction joins it (issue 558)."""
+    to the five-second busy_timeout, and a call inside an open transaction joins it (issue 558). Under a rehearsal
+    (REHEARSAL, issue 1300) no row carries a cost: nothing was spent."""
+    if REHEARSAL is not None:
+        cost = timeout_cost = gateway_cost = None
     with db.transaction(conn):
         return db.insert(conn, "llm_call", {"job_id": job_id, "prompt": prompt, "prompt_hash": prompt_hash,
                                             "model": model, "tokens_in": tokens_in, "tokens_out": tokens_out,
@@ -1737,6 +1751,129 @@ def replay_key(model: str, filled: str, effort: str | None = None, thinking: str
 
 def recording_path(root: Path, prompt_name: str, model: str, filled: str, effort: str | None = None, thinking: str | None = None) -> Path:
     return Path(root) / prompt_name / f"{replay_key(model, filled, effort, thinking)}.json"
+
+
+# ---------------------------------------------------------------- replies that broke, kept and replayed (issue 1300)
+#
+# A request that got no reply, or an error reply, is kept and replayed as what it was: a Claude recording holding
+# `error` {status, body} raises the SDK's own error for that status, and `error` {kind: timeout | connection} its
+# timeout or connection error, through the same branch a live failure takes (its row, the connection count, the 429
+# flag); an outside or decision recording holding `error` {kind} goes through the branch of no reply from the gateway.
+# A paid bench run keeps every reply raw under KEEP_DIR, its replies/ folder, one file a reply in the order they came,
+# so a reply that broke a run can become a test (tools/reply_fixture.py).
+
+def error_said(error: Exception) -> dict | None:
+    """A failed request as a recording keeps it, `error` {status, body} or {kind, detail}; None for an error that is
+    neither an HTTP reply, a timeout nor a connection error (§3)."""
+    status = getattr(error, "status_code", None)
+    if is_http_reply(error) and isinstance(status, int):
+        return {"status": status, "body": getattr(error, "body", None)}
+    if is_timeout(error) or _is_httpx(error, "TimeoutException"):
+        return {"kind": "timeout", "detail": str(error)[:300]}
+    if is_connection_error(error) or _is_httpx(error, "HTTPError"):
+        return {"kind": "connection", "detail": str(error)[:300]}
+    return None
+
+
+def _is_httpx(error: Exception, name: str) -> bool:
+    kind = getattr(sys.modules.get("httpx"), name, None)
+    return kind is not None and isinstance(error, kind)
+
+
+def replayed_error(got: dict, gateway: bool = False) -> Exception | None:
+    """The error a recording of a failed request stands for, None for a reply (issue 1300): for Claude the SDK's own
+    error by status, timeout or connection; for the gateway (`gateway`) httpx's timeout or connection error, an error
+    status being a reply the gateway's branch reads itself."""
+    err = got.get("error")
+    if not isinstance(err, dict):
+        return None
+    import httpx
+    url = OUTSIDE_URL if gateway else f"{BASE_URL}/v1/messages"
+    request = httpx.Request("POST", url)
+    detail = str(err.get("detail") or "replayed")
+    if gateway:
+        return httpx.ReadTimeout(detail, request=request) if err.get("kind") == "timeout" else \
+            httpx.ConnectError(detail, request=request)
+    import anthropic
+    if err.get("kind") == "timeout":
+        return anthropic.APITimeoutError(request=request)
+    if err.get("kind") == "connection":
+        return anthropic.APIConnectionError(message=detail, request=request)
+    status, body = int(err["status"]), err.get("body")
+    response = httpx.Response(status, request=request, json=body)
+    message = f"Error code: {status} - {body}"
+    try:
+        from anthropic._error_classes import make_status_error
+        return make_status_error(message, body=body, response=response)
+    except ImportError:                              # an SDK without the table: its classes by status alone
+        name = {400: "BadRequestError", 401: "AuthenticationError", 403: "PermissionDeniedError", 404: "NotFoundError",
+                409: "ConflictError", 422: "UnprocessableEntityError", 429: "RateLimitError"}.get(status)
+        kind = getattr(anthropic, name or "", None) or (anthropic.InternalServerError if status >= 500
+                                                        else anthropic.APIStatusError)
+        return kind(message, response=response, body=body)
+
+
+def keep_reply(api: str, prompt_name: str, model: str, filled: str | None, got: dict, effort: str | None = None,
+               thinking: str | None = None, key: str | None = None) -> None:
+    """One reply kept raw under KEEP_DIR (a paid bench run's replies/, issue 1300): KEEP_DIR/<prompt>/<n>-<key>.json,
+    n its place among the prompt's replies, holding the api (claude, gateway, decide or batch), the prompt, the model,
+    the effort and thinking sent, the replay key and the reply as a recording holds it. A failed write never stops the
+    run: the row is written already."""
+    if KEEP_DIR is None:
+        return
+    try:
+        folder = Path(KEEP_DIR) / prompt_name
+        folder.mkdir(parents=True, exist_ok=True)
+        key = key or (replay_key(model, filled, effort, thinking) if filled is not None else "unkeyed")
+        n = sum(1 for _ in folder.glob("*.json")) + 1
+        (folder / f"{n:04d}-{key}.json").write_text(json.dumps({
+            "api": api, "prompt": prompt_name, "model": model, "effort": effort, "thinking": thinking, "key": key,
+            "got": got}, ensure_ascii=False, indent=1, default=str) + "\n", encoding="utf-8")
+    except OSError:
+        pass
+
+
+@contextlib.contextmanager
+def keeping(folder: Path | None):
+    """Every reply of the block kept raw under `folder` (KEEP_DIR, issue 1300); None keeps none."""
+    global KEEP_DIR
+    previous, KEEP_DIR = KEEP_DIR, (Path(folder) if folder is not None else None)
+    try:
+        yield
+    finally:
+        KEEP_DIR = previous
+
+
+@contextlib.contextmanager
+def rehearsing(stand_in):
+    """Every call of the block answered by `stand_in` (REHEARSAL, bench-whole --rehearse, issue 1300): nothing is sent,
+    no key is read and no row carries a cost. `stand_in` answers claude(prompt, model=, reply=, fields=, filled=,
+    max_tokens=), outside(prompt, model=, reply=, body=, max_tokens=) and decide(prompt, model=, body=), each with a
+    reply in the shape its recording holds."""
+    global REHEARSAL
+    previous, REHEARSAL = REHEARSAL, stand_in
+    try:
+        yield stand_in
+    finally:
+        REHEARSAL = previous
+
+
+def sample_of(schema: dict):
+    """The plainest value a JSON schema takes (issue 1300): an enum's first value, "" for a string, 0, false, [] for an
+    array, and an object with each property's plainest value; for anyOf, its first branch that is not null."""
+    if "enum" in schema:
+        return schema["enum"][0]
+    if "const" in schema:
+        return schema["const"]
+    if "anyOf" in schema:
+        options = [o for o in schema["anyOf"] if o.get("type") != "null"] or schema["anyOf"]
+        return sample_of(options[0])
+    kind = schema.get("type")
+    if isinstance(kind, list):
+        kind = next((k for k in kind if k != "null"), "null")
+    if kind == "object" or "properties" in schema:
+        return {k: sample_of(v) for k, v in (schema.get("properties") or {}).items()}
+    return {"string": "", "integer": 0, "number": 0, "boolean": False, "array": [], "null": None}.get(kind, "")
 
 
 # The keywords left out of a structured-output schema (§3): the limits the API refuses or doesn't
@@ -2364,10 +2501,18 @@ def call(prompt_name: str, *, conn: sqlite3.Connection, job_id: int | None, repl
                     "params": request_params(model, content(parts, ttl), max_tokens, effort, thinking, schema)})
             raise jobs.AwaitBatch(request_id)
         if held is not None:                         # held for the bench's next batch, its most at the batch price
-            held["pending"][key] = {"row": row, "max_tokens": max_tokens, "most": reserve(pol, model, max_tokens) * BATCH_PRICE_FACTOR,
+            held["pending"][key] = {"row": row, "max_tokens": max_tokens, "filled": filled,
+                                    "most": reserve(pol, model, max_tokens) * BATCH_PRICE_FACTOR,
                                     "params": request_params(model, content(parts, ttl), max_tokens, effort, thinking, schema)}
+            if REHEARSAL is not None:                # the reply a rehearsal's batch gives it, built now (issue 1300)
+                held["pending"][key]["rehearsed"] = REHEARSAL.claude(prompt_name, model=model, reply=reply,
+                                                                     fields=fields, filled=filled, max_tokens=max_tokens)
             raise BenchPending(key)
-        if REPLAY_DIR is not None:
+        got, api = None, None
+        if REHEARSAL is not None:                    # a rehearsal: the reply built, nothing sent (issue 1300)
+            got = REHEARSAL.claude(prompt_name, model=model, reply=reply, fields=fields, filled=filled,
+                                   max_tokens=max_tokens)
+        elif REPLAY_DIR is not None:
             path = recording_path(REPLAY_DIR, prompt_name, model, filled, effort, thinking)
             if not path.is_file():
                 raise LookupError(f"no recording {path} (§3): record it with cli eval --record")
@@ -2376,22 +2521,35 @@ def call(prompt_name: str, *, conn: sqlite3.Connection, job_id: int | None, repl
                 raise ValueError(f"{path} was recorded with {got.get('model')!r}, not {model!r} (§3)")
         else:
             api = client()
-            try:
+        try:
+            if api is not None:
                 got = send(api, model, content(parts, ttl), max_tokens, effort, ttl, thinking, schema)
-            except Exception as error:
-                log_call(conn, **row, tokens_in=None, tokens_out=None,
-                         timeout_cost=timeout_cost(pol, model, parts, ttl, max_tokens) if is_timeout(error) else None)
-                if is_connection_error(error):
-                    connection_failures += 1
-                    if job_id is not None and not paid_in_run(conn, job_id):   # a job, free only while it repays nothing (§2.1)
-                        run_after = conn.execute("SELECT strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?)",
-                                                 (f"+{CONNECTION_DEFER} seconds",)).fetchone()[0]
-                        raise jobs.Defer(jobs.CONNECTION_ERROR, run_after=run_after) from error
-                elif is_http_reply(error):
-                    connection_failures = 0
-                    if is_rate_limit(error):         # a triage slot pauses on it (§2.1, Lanes)
-                        rate_limited = True
-                raise
+            elif (replayed := replayed_error(got)) is not None:   # a recorded failure fails as it did (issue 1300)
+                raise replayed
+        except Exception as error:
+            if api is not None and (said := error_said(error)) is not None:   # kept, as a reply is (issue 1300)
+                failed = {"model": model, **({"effort": effort} if effort else {}), "error": said}
+                keep_reply("claude", prompt_name, model, filled, failed, effort, thinking)
+                if RECORD_DIR is not None:
+                    with contextlib.suppress(OSError):
+                        path = recording_path(RECORD_DIR, prompt_name, model, filled, effort, thinking)
+                        path.parent.mkdir(parents=True, exist_ok=True)
+                        path.write_text(json.dumps(failed, ensure_ascii=False, indent=2, default=str) + "\n",
+                                        encoding="utf-8")
+            log_call(conn, **row, tokens_in=None, tokens_out=None,
+                     timeout_cost=timeout_cost(pol, model, parts, ttl, max_tokens) if is_timeout(error) else None)
+            if is_connection_error(error):
+                connection_failures += 1
+                if job_id is not None and not paid_in_run(conn, job_id):   # a job, free only while it repays nothing (§2.1)
+                    run_after = conn.execute("SELECT strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?)",
+                                             (f"+{CONNECTION_DEFER} seconds",)).fetchone()[0]
+                    raise jobs.Defer(jobs.CONNECTION_ERROR, run_after=run_after) from error
+            elif is_http_reply(error):
+                connection_failures = 0
+                if is_rate_limit(error):             # a triage slot pauses on it (§2.1, Lanes)
+                    rate_limited = True
+            raise
+        if api is not None:
             connection_failures = 0
         counts = {"tokens_in": got["tokens_in"], "tokens_out": got["tokens_out"],
                   "cache_read_tokens": got.get("cache_read_tokens", 0),    # a recording without them read as 0 (§3)
@@ -2408,6 +2566,7 @@ def call(prompt_name: str, *, conn: sqlite3.Connection, job_id: int | None, repl
         if job_id is not None and stored is not None:   # one a batch left unanswered, made at once: a later run replays it (§2.1)
             db.update(conn, "batch_request", stored["id"], {"state": "done", "reply": got, "llm_call_id": call_id,
                                                             "answered_at": _stamp(jobs.clock())})
+        keep_reply("claude", prompt_name, model, filled, got, effort, thinking)   # a paid bench run's replies/ (issue 1300)
         if priced is not None:
             raise priced
         if REPLAY_DIR is None and RECORD_DIR is not None:  # after the row: a failed write never loses it (§3)
@@ -2623,7 +2782,9 @@ def decide(prompt_name: str, *, conn: sqlite3.Connection, job_id: int | None, mo
                          console=console)
     row = {"job_id": job_id, "prompt": prompt_name, "prompt_hash": phash, "model": model,
            "input_hash": input_hash(filled), "night_of": night}
-    if REPLAY_DIR is not None:
+    if REHEARSAL is not None:                        # a rehearsal: the reply built, nothing sent (issue 1300)
+        got = REHEARSAL.decide(prompt_name, model=model, body=body)
+    elif REPLAY_DIR is not None:
         path = recording_path(REPLAY_DIR, prompt_name, model, filled)
         if not path.is_file():
             raise LookupError(f"no recording {path} (§3)")
@@ -2654,6 +2815,7 @@ def decide(prompt_name: str, *, conn: sqlite3.Connection, job_id: int | None, mo
         got = {"model": model, "status": response.status_code, "body": reply_body if isinstance(reply_body, dict) else {"text": str(reply_body)[:500]}}
     # The gateway answering says nothing of the model API's connection, which connection_failures counts for the
     # worker's pause (§2.1): a Jev reply before each triage must not reset it while Anthropic can't be reached (issue 528).
+    keep_reply("decide", prompt_name, model, filled, got)   # a paid bench run's replies/ (issue 1300)
     reply_body, status = got.get("body") or {}, got.get("status")
     if status != 200:
         log_call(conn, **row, tokens_in=None, tokens_out=None)
@@ -2709,6 +2871,17 @@ OUTSIDE_EFFORT = "low"                               # reasoning asked low (judg
 OUTSIDE_TIMEOUT = 300                                # seconds per request
 OUTSIDE_JOB = "## The job"                           # the heading the filled fields start at: the user message from it on
 OUTSIDE_NAME = re.compile(r"([a-z0-9][a-z0-9-]*)/([A-Za-z0-9][A-Za-z0-9._-]*)")   # provider/model, as the gateway names it
+
+
+class ReplyCut(InvalidReply):
+    """An outside reply cut at its max_tokens, finish_reason `length`, whether its reasoning or its text used them
+    (issue 1300): a reply not read, as call's `max_tokens` stop is."""
+    reason = "max_tokens"
+
+
+class ReplyRefused(InvalidReply):
+    """An outside reply whose model declined, `message.refusal` (issue 1300): a reply not read, as call's `refusal`."""
+    reason = "refusal"
 
 
 class OutsideRefused(ValueError):
@@ -2867,36 +3040,48 @@ def outside(prompt_name: str, *, conn: sqlite3.Connection, job_id: int | None, m
     row = {"job_id": job_id, "prompt": prompt_name, "prompt_hash": phash, "model": model,
            "input_hash": input_hash(filled), "night_of": night, "effort": OUTSIDE_EFFORT,
            "schema_hash": schema_hash(body["response_format"]["json_schema"]["schema"])}
-    if REPLAY_DIR is not None:
+    import httpx
+    no_reply = None
+    if REHEARSAL is not None:                        # a rehearsal: the reply built, nothing sent (issue 1300)
+        got = REHEARSAL.outside(prompt_name, model=model, reply=reply, body=body, max_tokens=max_tokens)
+    elif REPLAY_DIR is not None:
         path = recording_path(REPLAY_DIR, prompt_name, model, filled)
         if not path.is_file():
             raise LookupError(f"no recording {path} (§3)")
         got = json.loads(path.read_text(encoding="utf-8"))
         if got.get("model") != model:
             raise ValueError(f"{path} was recorded with {got.get('model')!r}, not {model!r} (§3)")
+        no_reply = replayed_error(got, gateway=True)  # a recorded timeout fails as it did (issue 1300)
     else:
         key = os.environ.get(GATEWAY_KEY_ENV)
         if not key:
             raise RuntimeError(f"{GATEWAY_KEY_ENV} is not set (§7)")
-        import httpx
         try:
             with httpx.Client(timeout=OUTSIDE_TIMEOUT, transport=gateway_transport) as http:
                 response = http.post(OUTSIDE_URL, json=body, headers={"Authorization": f"Bearer {key}"})
-        except httpx.HTTPError as error:             # no reply: a connection error or a timeout, which may be billed
-            log_call(conn, **row, tokens_in=None, tokens_out=None,
-                     timeout_cost=most if isinstance(error, httpx.TimeoutException) else None)
-            connection_failures += 1
-            if job_id is not None and not paid_in_run(conn, job_id):
-                run_after = conn.execute("SELECT strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?)",
-                                         (f"+{CONNECTION_DEFER} seconds",)).fetchone()[0]
-                raise jobs.Defer(jobs.CONNECTION_ERROR, run_after=run_after) from None
-            raise DecideError(None, f"{type(error).__name__}: no reply from the gateway") from None
-        try:
-            reply_body = response.json()
-        except ValueError:
-            reply_body = {"text": response.text[:500]}
-        got = {"model": model, "status": response.status_code,
-               "body": reply_body if isinstance(reply_body, dict) else {"text": str(reply_body)[:500]}}
+        except httpx.HTTPError as error:
+            no_reply = error
+            got = {"model": model, "error": error_said(error)}
+            keep_reply("gateway", prompt_name, model, filled, got)   # kept, as a reply is (issue 1300)
+            if RECORD_DIR is not None:
+                _record_decision(prompt_name, model, filled, got)
+        else:
+            try:
+                reply_body = response.json()
+            except ValueError:
+                reply_body = {"text": response.text[:500]}
+            got = {"model": model, "status": response.status_code,
+                   "body": reply_body if isinstance(reply_body, dict) else {"text": str(reply_body)[:500]}}
+    if no_reply is not None:                         # no reply: a connection error or a timeout, which may be billed
+        log_call(conn, **row, tokens_in=None, tokens_out=None,
+                 timeout_cost=most if isinstance(no_reply, httpx.TimeoutException) else None)
+        connection_failures += 1
+        if job_id is not None and not paid_in_run(conn, job_id):
+            run_after = conn.execute("SELECT strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?)",
+                                     (f"+{CONNECTION_DEFER} seconds",)).fetchone()[0]
+            raise jobs.Defer(jobs.CONNECTION_ERROR, run_after=run_after) from None
+        raise DecideError(None, f"{type(no_reply).__name__}: no reply from the gateway") from None
+    keep_reply("gateway", prompt_name, model, filled, got)   # a paid bench run's replies/ (issue 1300)
     reply_body, status = got.get("body") or {}, got.get("status")
     reported = reply_body.get("model") if isinstance(reply_body.get("model"), str) and reply_body.get("model") else model
     if status != 200:
@@ -2926,7 +3111,16 @@ def outside(prompt_name: str, *, conn: sqlite3.Connection, job_id: int | None, m
         jobs.stop_point(conn, job_id)
     try:
         choices = reply_body.get("choices") or [{}]
-        text = ((choices[0] or {}).get("message") or {}).get("content")
+        message = (choices[0] or {}).get("message") or {}
+        text = message.get("content")
+        if isinstance(message.get("refusal"), str) and message["refusal"].strip():   # the model declined (issue 1300)
+            raise ReplyRefused(f"the model refused: {message['refusal'][:300]}")
+        if (choices[0] or {}).get("finish_reason") == "length":   # cut at max_tokens, its reasoning included (issue 1300)
+            reasoning = (usage.get("completion_tokens_details") or {}).get("reasoning_tokens")
+            said = lambda n: f"{n:,}" if isinstance(n, int) else str(n)   # noqa: E731
+            raise ReplyCut(f"the reply was cut at its max_tokens, {max_tokens:,}: {said(tokens_out)} tokens out"
+                           + (f", {said(reasoning)} of them reasoning" if isinstance(reasoning, int) else "")
+                           + ("; no text" if not isinstance(text, str) or not text.strip() else ""))
         if not isinstance(text, str) or not text.strip():
             raise InvalidReply("the reply holds no text in choices[0].message.content")
         parsed = reply.model_validate(extract_json(text))

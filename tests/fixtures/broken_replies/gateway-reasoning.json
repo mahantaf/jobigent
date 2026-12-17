@@ -1,0 +1,28 @@
+{
+ "name": "gateway-reasoning",
+ "api": "gateway",
+ "about": "a reasoning model whose reasoning used the whole limit: no content, finish_reason length",
+ "got": {
+  "model": "{model}",
+  "status": 200,
+  "body": {
+   "model": "{model}",
+   "choices": [
+    {
+     "message": {
+      "content": null
+     },
+     "finish_reason": "length"
+    }
+   ],
+   "usage": {
+    "prompt_tokens": 3000,
+    "completion_tokens": 1500,
+    "completion_tokens_details": {
+     "reasoning_tokens": 1500
+    }
+   }
+  }
+ },
+ "expect": "max_tokens"
+}

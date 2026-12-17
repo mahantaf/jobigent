@@ -1,0 +1,19 @@
+{
+ "name": "claude-400",
+ "api": "claude",
+ "about": "a 400 from the API",
+ "got": {
+  "model": "{model}",
+  "error": {
+   "status": 400,
+   "body": {
+    "type": "error",
+    "error": {
+     "type": "invalid_request_error",
+     "message": "max_tokens: 64001 > 64000, the most for this model"
+    }
+   }
+  }
+ },
+ "expect": "BadRequestError"
+}

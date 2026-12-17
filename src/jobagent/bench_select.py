@@ -383,6 +383,7 @@ def write_labels_report(folder: Path, run: dict, pages: list[dict], typed: list[
     return report
 
 
+@bench.keeps_replies
 def labels_run(*, label: str | None, root: Path = SELECT_DIR, typed_root: Path | None = None, typed: list[str] | None = None,
                model: str = MODEL, cap: float = CAP, yes: bool = False, from_label: str | None = None, out: TextIO,
                corpus: tailor.Corpus | None = None, pairs_path: Path | None = None, labels_path: Path | None = None,
@@ -433,7 +434,7 @@ def labels_run(*, label: str | None, root: Path = SELECT_DIR, typed_root: Path |
     limit = min(cap, bench.at_most(guess))
     run = {"kind": "select-labels", "label": label, "at_most": limit, "cap": cap, "config": {"model": model},
            "prompt_hashes": bench._prompt_hashes(PROMPT), "calls": [], "first_run": first}
-    scratch = db.connect(folder / "scratch.db")
+    scratch = bench.scratch_db(folder)
     try:
         db.migrate(scratch)
         run["created_at"] = db.now(scratch)
@@ -664,6 +665,7 @@ def blind_files(chosen: list[dict], rng: random.Random) -> tuple[list[dict], dic
     return blind, key
 
 
+@bench.keeps_replies
 def pages_run(*, label: str | None, path: str | Path | None, postings: int = POSTINGS, root: Path = SELECT_DIR,
               model: str = MODEL, cap: float = CAP, yes: bool = False, out: TextIO, corpus: tailor.Corpus | None = None,
               pages_root: Path | None = None, blind_path: Path = BLIND, key_path: Path = BLIND_KEY,
@@ -733,7 +735,7 @@ def pages_run(*, label: str | None, path: str | Path | None, postings: int = POS
     limit = min(cap, bench.at_most(guess))
     run = {"kind": "select-pages", "label": label, "at_most": limit, "cap": cap, "config": {"model": model, "cover": COVER},
            "prompt_hashes": bench._prompt_hashes(PROMPT), "calls": [], "left": list(left), "first_run": first}
-    scratch = db.connect(folder / "scratch.db")
+    scratch = bench.scratch_db(folder)
     try:
         db.migrate(scratch)
         run["created_at"] = db.now(scratch)
@@ -888,6 +890,7 @@ def version_md(label: str, from_label: str, rows: list[dict], left: list[dict], 
     return "\n".join(out)
 
 
+@bench.keeps_replies
 def version_run(*, label: str | None, path: str | Path | None, from_label: str | None, root: Path = SELECT_DIR,
                 cap: float = VERSION_CAP, yes: bool = False, out: TextIO, corpus: tailor.Corpus | None = None,
                 pages_root: Path | None = None, blind_path: Path = BLIND, key_path: Path = BLIND_KEY,
@@ -974,7 +977,7 @@ def version_run(*, label: str | None, path: str | Path | None, from_label: str |
     limit = min(cap, bench.at_most(guess))
     run = {"kind": "select-version", "label": label, "from": from_label, "source": str(path), "at_most": limit, "cap": cap,
            "estimate": guess, "postings": [], "left": list(left), "first_run": first}
-    scratch = db.connect(folder / "scratch.db")
+    scratch = bench.scratch_db(folder)
     stop = None
     try:
         db.migrate(scratch)
