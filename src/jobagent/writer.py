@@ -24,6 +24,10 @@ by its count of words; only a long dash among the style rules fails a text (rule
 outside reader of issue 1197 (`outside`) is part of read_text.md now and runs only from its kept copy, for
 `cli bench-outside`.
 
+Issue 1324 (Robin's round 5c, Dec 16): under policy.letter_review off, absent included, a cover letter is the writer's
+first draft (`path_of`, `first_draft`): no review, no redraft, no mend pass; Python's checks run on it, the facts checks
+and rule 4's tells, the long dash among them, and a limit the form stated failing it as before, every other check shown. Form answers keep the path above.
+
 What Python does here, and nothing more: it builds the material block from config/claims.yaml and config/topics.yaml,
 selecting nothing by the posting and leaving out what his review of Dec 14 withdrew (issue 1271), so the block above
 the prompt's cache mark is the same bytes for every call of a form; it renders the one text to read, its form's other
@@ -1355,6 +1359,60 @@ def mend(text: str, flags: list[dict], *, conn, asked: dict, ctx: dict, job_id: 
 # never a text that holds an open [[YOURS: ...]] mark, and an optional mark left empty taken out (§7.1, last row); and a
 # text holding an `unsupported` note after its mends does not pass, so it is never typed (FABLE-REVIEW.md question 5a).
 
+# policy.letter_review (issue 1324; Robin, Dec 16, round 5c: "I favored all the first drafts, regardless of the comments.
+# Most of comments were wrong. ... Or we can just remove the review part."): off, absent included, a cover letter is the
+# writer's first draft. No review, no redraft and no mend pass run on it; Python's checks run on the draft and are shown
+# beside it, and of them only the facts checks (rule 5) and rule 4's tells, the long dash among them, and a limit the
+# form stated fail it (FIRST_DRAFT_FAILS); every other check is shown and changes nothing. on: today's path. Form
+# answers take today's path whatever it says.
+LETTER_REVIEWS = ("off", "on")
+FIRST_DRAFT, REVIEWED = "first_draft", "reviewed"     # a text's `path`: which way it went (issue 1324)
+FIRST_DRAFT_FAILS = ("rule_4", "rule_5", "jobigent_figure", "interest", "limit")
+
+
+def letter_review_errors(pol: dict) -> list[str]:
+    """policy.letter_review's error in the start check's words, [] when absent or one of LETTER_REVIEWS (issue 1324)."""
+    value = pol.get("letter_review")
+    if value is None or value in LETTER_REVIEWS:
+        return []
+    return [f"letter_review ({value!r}, not one of {', '.join(LETTER_REVIEWS)}; absent is off)"]
+
+
+def letter_review(pol: dict | None = None) -> str:
+    """policy.letter_review, absent being off (issue 1324). A value that is not one is refused where it runs: it raises,
+    naming it, and nothing is drafted (rule 6: never a default for a value that is wrong)."""
+    pol = llm.policy() if pol is None else pol
+    if errors := letter_review_errors(pol):
+        raise ValueError(errors[0])
+    return pol.get("letter_review") or "off"
+
+
+def path_of(asked: dict, pol: dict | None = None) -> str:
+    """The way a text goes (issue 1324): FIRST_DRAFT for a cover letter while policy.letter_review is off, else REVIEWED,
+    today's path, which every form answer takes."""
+    if wording_of(asked) != LETTER:
+        return REVIEWED
+    return FIRST_DRAFT if letter_review(pol) == "off" else REVIEWED
+
+
+def as_first_draft(checked: dict) -> list[dict]:
+    """A first draft's flags (issue 1324): `checked`'s, each check outside FIRST_DRAFT_FAILS that would fail the text
+    shown instead, and none sent to a mend, since none runs."""
+    return [{**f, "mend": False, **({"kind": "shown"} if f["kind"] == "fails" and f["check"] not in FIRST_DRAFT_FAILS
+                                    else {})} for f in checked["flags"]]
+
+
+def first_draft(body: str, checked: dict, ctx: dict) -> dict:
+    """The writer's first draft as `mend` returns a mended text, no pass made (issue 1324): its checks (`check`, made by
+    the caller) with their flags as `as_first_draft` gives them, its projects, no call."""
+    ids = ctx["material"].get("ids") or {}
+    projects = sorted({p for r in checked["runs"] for i in r["cites"] for p in ids.get(i, [])})
+    flags = as_first_draft(checked)
+    return {"before": body, "passes": 0, "calls": [], "fallbacks": [], "problems": [], "stopped": None, "body": body,
+            "text": stripped(body) or None, "flags": flags, "checked": {**checked, "flags": flags}, "jev": None,
+            "projects": projects}
+
+
 NOT_READ = "Not reviewed"                            # the reviewer's call failed or its reply did not parse: no notes
 REDO = ("A reviewer who read your draft of this text says it must be written again, and why: {redo}\nWrite the text "
         "again from the start, in the shape given above.")   # {revision} of the one redraft (FABLE-REVIEW.md 5b)
@@ -1443,7 +1501,10 @@ def run_text(conn, field: dict, *, application_id: int, form: list[dict], materi
     `redo`, the writer drafts the text once more told it (one more writer call at most, `write` with one try), the
     redraft read once more and kept when it drafted, the first draft and its review kept under `read.redo`, a second
     `redo` recorded and not acted on; then the checks of §7.1 with the notes beside them and at most two mends (`mend`);
-    stored a last time. A text pass 1 left to him is not reviewed. `field` is the form's field, `form` every field of
+    stored a last time. A text pass 1 left to him is not reviewed. A cover letter while policy.letter_review is off,
+    absent included (issue 1324), is the writer's first draft: pass 1 alone, then the checks, its flags as
+    `first_draft` holds them, no review, redraft or mend, stored with `path` FIRST_DRAFT; every other text is stored
+    with `path` REVIEWED. `field` is the form's field, `form` every field of
     the form that is drafted, in its order; `posting` {company, title, text}; `division` None on the form's first text,
     which makes it; `fresh` the first text of a whole form drafted again, which replaces the form's earlier drafts;
     `earlier` the draft a redraft replaces, kept as its `earlier`; `name` his name, which signs a letter; `reader` the
@@ -1453,6 +1514,7 @@ def run_text(conn, field: dict, *, application_id: int, form: list[dict], materi
     from jobagent.verify import ledger
     asked = asked_of(field)
     key = asked["key"]
+    way = path_of(asked)                             # a value that is not one raises here, before anything is paid
     texts = [asked_of(f) for f in form]
     stored = {} if fresh else ((db.get(conn, "application", application_id)["form_drafts"] or {}).get("fields") or {})
     others = [{"key": t["key"], "text": body_of(stored.get(t["key"]))} for t in texts
@@ -1465,6 +1527,21 @@ def run_text(conn, field: dict, *, application_id: int, form: list[dict], materi
     reply1 = rec.get("reply") or {}
     if rec.get("failure") or reply1.get("outcome") == "his":   # his: not reviewed, nothing to mend
         return keep(draft(field, rec)), rec
+
+    def checks(body: str, plan: dict) -> dict:
+        c = context(material=material, topics=topics, corpus=corpus,
+                    posting={"company": posting.get("company"), "title": posting.get("title"),
+                             "text": posting_jd(posting)}, others=others, plan=plan, reader=reader)
+        if isinstance(reader, ledger.Reading):       # every sentence's names read in one call, then the checks
+            return c, ledger.batched(reader, lambda r: check(body, asked, {**c, "reader": r}))
+        return c, check(body, asked, c)
+
+    if way == FIRST_DRAFT:                           # policy.letter_review off: the first draft, checked (issue 1324)
+        body = reply1.get("text") or ""
+        c, checked = checks(body, reply1)
+        entry = keep({**draft(field, rec, first_draft(body, checked, c)), "path": FIRST_DRAFT})
+        store(conn, application_id, key, entry, rec, page=page)
+        return entry, rec
 
     def review(r: dict) -> dict:
         return read(conn, {**asked, "text": (r.get("reply") or {}).get("text") or ""}, material=material,
@@ -1496,13 +1573,7 @@ def run_text(conn, field: dict, *, application_id: int, form: list[dict], materi
     reply1 = rec.get("reply") or {}
     body = reply1.get("text") or ""
     store(conn, application_id, key, keep({**draft(field, rec), "read": view}), rec, page=page)
-    c = context(material=material, topics=topics, corpus=corpus,
-                posting={"company": posting.get("company"), "title": posting.get("title"), "text": posting_jd(posting)},
-                others=others, plan=reply1, reader=reader)
-    if isinstance(reader, ledger.Reading):           # every sentence's names read in one call, then the checks
-        checked = ledger.batched(reader, lambda r: check(body, asked, {**c, "reader": r}))
-    else:
-        checked = check(body, asked, c)
+    c, checked = checks(body, reply1)
     found = reading.get("notes") or []
     flags = checked["flags"] + note_flags(found, checked["runs"])
     mended = mend(body, flags, conn=conn, asked=asked, ctx=c, job_id=job_id, notes=found)
@@ -1512,7 +1583,7 @@ def run_text(conn, field: dict, *, application_id: int, form: list[dict], materi
         rec = calls(rec, last)
         mended = after_last_review(mended, last)
         view = {**view, "last": review_view(last)}
-    entry = keep({**draft(field, rec, mended), "read": view})
+    entry = keep({**draft(field, rec, mended), "read": view, "path": REVIEWED})
     store(conn, application_id, key, entry, rec, page=page)
     return entry, rec
 

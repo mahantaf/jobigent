@@ -6154,7 +6154,8 @@ def estimate_whole(test: str, items: list[dict], pol: dict, material: dict, seen
         out_write = min((seen.get(writer.WRITE_PROMPT) or {}).get("tokens_out") or most_write, most_write)
         sentences = LETTER_SENTENCES if wording == writer.LETTER else ANSWER_SENTENCES
         versions = 1 if test == "0b" else 2
-        if test != "0b":                             # the reviewer on the outside model, no cache control (issue 1273):
+        if test != "0b" and writer.path_of(it["text"], pol) == writer.REVIEWED:   # the reviewer on the outside model,
+            #                                         no cache control (issue 1273); a letter's first draft none (1324):
             size = sum(_tokens(part) for part in llm.fill(read_body, writer.read_fields(   # once, and once more with a
                 {**it["text"], "text": ""}, material=material, company=it["company"], title=it["title"],   # redo
                 posting=it["jd"], notes=it["notes"], others=None))) + out_write
@@ -6461,6 +6462,16 @@ def _as_drafted(it: dict, body: str, ctx: dict) -> dict:
             "projects": [], "drafted": {"flags": checked["flags"], "runs": checked["runs"]}, "mend": dict(NO_MEND)}
 
 
+def _first_draft(it: dict, body: str, ctx: dict) -> dict:
+    """A cover letter under policy.letter_review off (issue 1324): the writer's first draft through the code checks,
+    its flags as writer.first_draft holds them, no review and no mend, the version the live pipeline keeps."""
+    checked = writer.check(body, it["text"], ctx)
+    got = writer.first_draft(body, checked, ctx)
+    return {"body": body, "text": got["text"], "flags": got["flags"], "checked": got["checked"],
+            "projects": got["projects"], "drafted": {"flags": got["flags"], "runs": checked["runs"]},
+            "mend": dict(NO_MEND), "last_read": None}
+
+
 def _reviewed(step: str, read: dict) -> dict:
     """The reviewer's record, or StepBroke when its call failed or was refused or its reply did not parse (issue 1297:
     an item unreviewed is not clean)."""
@@ -6485,8 +6496,10 @@ def _round_form(scratch, group: list[dict], material: dict, topics: dict, corpus
     """Every pass on one form's items, one text after another as the live jobs run them (§2, §7.3, §14; issue 1273):
     pass 1, the reviewer on what it wrote, with a `redo` the one redraft and its review, then the final text through the
     checks with the reviewer's notes beside them and at most two mends; with `both` (round 5a) the writer's first draft
-    too, as written, through the code checks alone. A later text's pass 1 reads the earlier texts as they ended.
-    {item: {write, read, redo, versions {before?, after}, final, failure}}. Each step is kept in the item's record as it
+    too, as written, through the code checks alone. A cover letter under policy.letter_review off, absent included
+    (issue 1324), is its first draft: pass 1, then the code checks alone (`_first_draft`), its one version `after`, no
+    review and no mend. A later text's pass 1 reads the earlier texts as they ended. {item: {write, read, redo, versions
+    {before?, after}, final, failure, path}}, `path` writer.FIRST_DRAFT or writer.REVIEWED once pass 1 drafted. Each step is kept in the item's record as it
     answers (`steps`, issue 1297), and on a resume a kept step is read back, never sent again, and a clean item taken
     whole; the first step that does not answer or parse breaks its item, which keeps what ran and its failure, and ends
     the form."""
@@ -6515,7 +6528,14 @@ def _round_form(scratch, group: list[dict], material: dict, topics: dict, corpus
                                                                                       division, written)))
             division = division or rec.get("division")
             reply = rec.get("reply") or {}
-            if reply.get("outcome") != "his":    # his: not reviewed (issue 1273)
+            if reply.get("outcome") != "his" and writer.path_of(it["text"]) == writer.FIRST_DRAFT:
+                body = (reply.get("text") or "").strip()   # policy.letter_review off: the first draft (issue 1324)
+                entry["path"], entry["final"] = writer.FIRST_DRAFT, "after"
+                stage = "the checks of after"
+                entry["versions"]["after"] = _first_draft(it, body, _context(it, material, topics, corpus, reader,
+                                                                             reply, written))
+            elif reply.get("outcome") != "his":    # his: not reviewed (issue 1273)
+                entry["path"] = writer.REVIEWED
                 body = (reply.get("text") or "").strip()
                 stage = writer.READ_PROMPT
                 read = entry["read"] = step("read", lambda: _reviewed("read", _review(scratch, it, material, body,
@@ -7039,6 +7059,8 @@ def report_round(test: str, items: list[dict], results: dict, finals: dict, out:
                 print(f"  for him: {len(asks) or 'no'} question{'' if len(asks) == 1 else 's'}", file=out)
                 for q in asks:
                     print(f"    {for_him_said(q)}", file=out)
+            if entry.get("path") == writer.FIRST_DRAFT:   # policy.letter_review off (issue 1324)
+                print("  path: the first draft, policy.letter_review off: no review, no redraft, no mend", file=out)
             if entry.get("note"):                     # --answers: what he answered, sent as {note} (issue 1275)
                 print(f"  his answer, sent as the note: {json.dumps(entry['note'], ensure_ascii=False)}", file=out)
             if it["item"] in ROUTING:

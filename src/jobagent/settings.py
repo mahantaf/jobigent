@@ -10,7 +10,7 @@ Nothing here writes config/profile.yaml: a change is a `setting` row, Reset drop
 import copy
 import sqlite3
 
-from jobagent import db, fields, jobs, llm, questions
+from jobagent import db, fields, jobs, llm, questions, writer
 from jobagent.agents import apply, tailor
 
 RULE_8_CAPS = ("discover_iterations", "apply_actions", "tailor_passes", "max_tailor_escalations")   # CLAUDE.md rule 8
@@ -46,9 +46,12 @@ def backup_off_server(pol: dict) -> bool:
 # policy.outside_reader, issue 1197, the outside reader of the whole-text writer: shown here as these are, and checked
 # at start by llm.knob_errors (llm.outside_reader_errors), so no profile, the test profile included, needs to set it;
 # policy.outside_reader_zdr, issue 1207, whether its request asks zero data retention, checked there too.
+# policy.letter_review, issue 1324, whether a cover letter of the whole-text writer is reviewed and mended or is its
+# first draft (writer.letter_review_errors where it runs and here).
 WHERE_RUN = {"yc_interest_words": int, "letter_writer": str, "backup_off_server": bool, "outside_reader": str,
-             "outside_reader_zdr": bool}
-WHERE_RUN_ERRORS = (apply.yc_interest_words_errors, tailor.letter_writer_errors, backup_off_server_errors)
+             "outside_reader_zdr": bool, "letter_review": str}
+WHERE_RUN_ERRORS = (apply.yc_interest_words_errors, tailor.letter_writer_errors, backup_off_server_errors,
+                    writer.letter_review_errors)
 
 # What an absent optional knob means (§7): the value in force when neither the file nor the console sets it.
 DEFAULTS = {"nightly_budget": None, "overnight_start": None, "poller_paused": False, "thinking": {}, "review_engine": "v1",
@@ -67,13 +70,16 @@ DEFAULTS = {"nightly_budget": None, "overnight_start": None, "poller_paused": Fa
             "letter_writer": "stories", "backup_off_server": True, "letter_plan": "off",
             "letter_claim_place": "second", "letter_reads": "two", "letter_plan_check": "report",
             "triage_per_company": llm.TRIAGE_PER_COMPANY, "draft_on_land": "read", "outside_reader": None,
-            "outside_reader_zdr": True}
+            "outside_reader_zdr": True, "letter_review": "off"}
 
 # One line on what each knob does, from §7 and the sections it names.
 LINES = {
     "outside_reader": ("Runs nothing since issue 1273: the outside reader became the writer's reviewer, which reads "
                        "every drafted letter and answer on models.read_outside whatever this says. Still checked: report "
                        "needs models.read_outside, its price and its max_tokens (§2.6, §7)."),
+    "letter_review": ("A cover letter of the whole-text writer: off, it is the writer's first draft, checked for facts "
+                      "and the long dash and shown with the other checks' notes, never reviewed or mended; on, the "
+                      "reviewer reads it and the mend pass runs, as for the answers (§2.6, §7)."),
     "outside_reader_zdr": ("The reviewer's request asks the gateway for zero data retention. With it the gateway "
                            "skips the OpenAI key you added in Vercel and bills its own credit; false asks none, so the "
                            "call runs on your key (§3, §7)."),
@@ -192,7 +198,7 @@ CHOICES = {"page_read": llm.PAGE_READ_MODES, "review_engine": llm.ENGINES, "revi
            "answers_extra": questions.ANSWERS_EXTRA, "letter_writer": tailor.LETTER_WRITERS,
            "letter_plan": questions.LETTER_PLANS, "letter_claim_place": questions.CLAIM_PLACES,
            "letter_reads": llm.LETTER_READS, "letter_plan_check": llm.PLAN_CHECKS,
-           "outside_reader": (*llm.OUTSIDE_READERS, None),
+           "outside_reader": (*llm.OUTSIDE_READERS, None), "letter_review": writer.LETTER_REVIEWS,
            "effort": (*llm.EFFORTS, None), "thinking": (*llm.THINKING, None), "cache_ttl": (*llm.CACHE_TTLS, None)}
 
 FIXED = "{knob} is CLAUDE.md rule 8's cap, so it is never changed from the console."
