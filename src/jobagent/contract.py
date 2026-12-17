@@ -215,6 +215,12 @@ class Batch(Closed):
     sent_at: str | None
 
 
+class ClosedOvernight(Closed):
+    """The postings an open check first found closed in the last day, and of those the applied ones (issue 1278)."""
+    closed: int
+    applied: int
+
+
 class Activity(Closed):
     """GET /api/activity: the three lanes, the backlog and the budget, the latest jobs, the night and the batches."""
     worker: Worker
@@ -228,6 +234,7 @@ class Activity(Closed):
     night: Night
     night_untaken: list[NightUntaken]
     night_companies: list[NightCompany]
+    closed_overnight: ClosedOvernight
     batch: Batch
     submit_window: str | None
 
@@ -270,7 +277,7 @@ class Next(Closed):
 class Alarm(Closed):
     """One alarm of §5; `data` differs by kind, an open object (§6); `next`, what to do (issue 410; a "This is wrong"
     note's, issue 454)."""
-    kind: Literal["empty_board", "poller_paused", "stale_poll", "seed_error", "yc_stopped", "needs_review",
+    kind: Literal["empty_board", "poller_paused", "stale_poll", "seed_error", "yc_stopped", "open_unknown", "needs_review",
                   "failed_jobs", "daily_ceiling", "connection_errors", "wrong_note", "backup_failed",
                   "ui_build_missing"]
     sev: Literal["bad", "warn"]
@@ -865,6 +872,10 @@ class ListedPosting(Closed):
     role_kind: str | None
     copy_of: int | None
     kept_at: str | None
+    open_checked_at: str | None                       # the open check's last read, its result, when it found it closed
+    open_result: Literal["open", "closed", "unknown"] | None   # (§2.3, Is it still open; issue 1278)
+    closed_at: str | None
+    open_unknowns: int
     company: str | None
     wave: int | None
     triage_pending: JobState | None

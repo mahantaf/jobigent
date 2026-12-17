@@ -842,6 +842,46 @@ MIGRATIONS = [
     (
         "ALTER TABLE llm_call ADD COLUMN answered INTEGER",
     ),
+    # 53: is it still open (issue 1278, §1, §2.1, §2.3): job.kind gains check_open, rebuilt the enum-change way, every
+    # row and reference kept; and each posting's last open check, its result, when it was found closed and its unknowns
+    # in a row, NULL and 0 on every existing row
+    (
+        f"""CREATE TABLE job_new (
+            id                 INTEGER PRIMARY KEY,
+            user_id            INTEGER NOT NULL DEFAULT 1,
+            kind               TEXT NOT NULL
+                                   CHECK (kind IN ('poll_all', 'discover_company', 'ingest_url', 'research_company',
+                                                   'check_open', 'triage_posting', 'check_evidence', 'tailor_resume',
+                                                   'review_resume', 'revise_resume', 'tailor_answer',
+                                                   'tailor_cover_letter', 'fill_application')),
+            payload            TEXT NOT NULL DEFAULT '{{}}',
+            priority           INTEGER NOT NULL DEFAULT 0,
+            parent_job_id      INTEGER REFERENCES job(id),
+            state              TEXT NOT NULL DEFAULT 'queued'
+                                   CHECK (state IN ('queued', 'running', 'done', 'failed', 'needs_input',
+                                                    'dismissed', 'held', 'waiting')),
+            created_at         TEXT NOT NULL DEFAULT {NOW},
+            started_at         TEXT,
+            finished_at        TEXT,
+            result             TEXT NOT NULL DEFAULT '{{}}',
+            error              TEXT,
+            attempts           INTEGER NOT NULL DEFAULT 0,
+            max_attempts       INTEGER NOT NULL DEFAULT 3,
+            run_after          TEXT,
+            connection_deferred_at TEXT,
+            overnight          INTEGER NOT NULL DEFAULT 0 CHECK (overnight IN (0, 1)),
+            cancel_requested_at TEXT,
+            claimed_by         TEXT
+        ) STRICT""",
+        f"INSERT INTO job_new ({JOB_48}) SELECT {JOB_48} FROM job",   # named, as migration 48's copy is
+        "DROP TABLE job",
+        "ALTER TABLE job_new RENAME TO job",
+        "CREATE INDEX job_claim ON job (state, priority DESC, created_at)",
+        "ALTER TABLE posting ADD COLUMN open_checked_at TEXT",
+        "ALTER TABLE posting ADD COLUMN open_result TEXT CHECK (open_result IN ('open', 'closed', 'unknown'))",
+        "ALTER TABLE posting ADD COLUMN closed_at TEXT",
+        "ALTER TABLE posting ADD COLUMN open_unknowns INTEGER NOT NULL DEFAULT 0",
+    ),
 ]
 
 
@@ -2690,7 +2730,7 @@ POSTING_LISTED = ("id", "user_id", "company_id", "url", "title", "location", "re
                   "evidence_prompt_hash", "evidence_at", "requirement_list", "requirement_list_model",
                   "requirement_list_prompt_hash", "state_changed_at", "archived_at", "requirement_list_source",
                   "knockout", "apply_url", "apply_url_source", "poll_gate", "role_group", "role_kind", "copy_of", "kept_at",
-                  "skipped_from")
+                  "skipped_from", "open_checked_at", "open_result", "closed_at", "open_unknowns")   # issue 1278
 
 
 def _posting_sql(columns: str, one: bool = False) -> str:
@@ -3500,6 +3540,11 @@ PROMPT_LABELS = {                                                      # every �
     "read_text": "Draft reviewed",
     "write_text": "Draft written whole",
     "mend_text": "Draft mended",
+    "select_text": "Letter's work chosen (test)",
+    "write_text_split": "Letter written from the choice (test)",
+    "write_text_onecall": "Letter written in one call (test)",
+    "read_letter": "Letter read (test)",
+    "revise_letter": "Letter revised (test)",
     "jev_text": "Draft checked, Jev",
     "apply_field": "Form field match", "apply_agent": "Form browser step"}
 COST_WINDOWS = (7, 30)                                                 # GET /api/costs' days
@@ -4231,6 +4276,40 @@ def _alarm(kind: str, sev: str, title: str, detail: str, data) -> dict:
     return {"kind": kind, "sev": sev, "title": title, "detail": detail, "data": data, "next": plain.alarm_next(kind, data)}
 
 
+CLOSED_HOURS = 24                                    # Activity's closed_overnight looks this far back (§2.3, §5)
+
+
+def closed_overnight(conn: sqlite3.Connection) -> dict:
+    """Activity's `closed_overnight` (issue 1278, §2.3, Is it still open; §5): the postings an open check first found
+    closed in the last CLOSED_HOURS, `closed`, and of those the applied ones, `applied`, which stay applied."""
+    row = conn.execute("""SELECT count(*), COALESCE(SUM(state = 'applied'), 0) FROM posting
+                          WHERE closed_at >= strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?)""",
+                       (f"-{CLOSED_HOURS} hours",)).fetchone()
+    return {"closed": row[0], "applied": row[1]}
+
+
+OPEN_UNKNOWN_ALARM = 3                               # open checks in a row that found unknown: an alarm (§2.3, §5)
+
+
+def open_unknown_alarms(conn: sqlite3.Connection) -> list[dict]:
+    """`open_unknown` (issue 1278, §2.3, Is it still open; §5): one alarm naming every live posting, not archived, whose
+    last OPEN_UNKNOWN_ALARM open checks or more in a row found unknown, oldest first; none when there is none."""
+    rows = [{"id": r["id"], "title": r["title"], "company": r["company"], "url": r["url"], "unknowns": r["open_unknowns"],
+             "checked_at": r["open_checked_at"]}
+            for r in conn.execute("""SELECT p.id, p.title, p.url, p.open_unknowns, p.open_checked_at, c.name AS company
+                                     FROM posting p LEFT JOIN company c ON c.id = p.company_id
+                                     WHERE p.open_unknowns >= ? AND p.state NOT IN ('rejected', 'expired')
+                                       AND p.archived_at IS NULL ORDER BY p.id""", (OPEN_UNKNOWN_ALARM,))]
+    if not rows:
+        return []
+    named = ", ".join(f"{r['company'] or '?'}: {r['title'] or r['url']}" for r in rows[:5])
+    more = f", and {len(rows) - 5} more" if len(rows) > 5 else ""
+    title = f"{len(rows)} posting{'' if len(rows) == 1 else 's'} the open check can't read"
+    return [_alarm("open_unknown", "warn", title,
+                   f"{named}{more}. {OPEN_UNKNOWN_ALARM} nights or more in a row, the check couldn't tell whether "
+                   "it is still open, so nothing changed.", {"postings": rows})]
+
+
 def alarms(conn: sqlite3.Connection, pol: dict) -> list[dict]:
     """Every alarm of §5, in its order: empty boards, a stale poll, seed errors,
     companies in needs_review, jobs failed in the last day, jobs deferred at
@@ -4270,6 +4349,7 @@ def alarms(conn: sqlite3.Connection, pol: dict) -> list[dict]:
         out.append(_alarm("yc_stopped", "bad", "YC fetches stopped until the next poll",
                           f"{stop['why']}, so every read of a YC jobs page or job page stopped. Nothing works around it;"
                           " the next poll tries again.", stop))
+    out += open_unknown_alarms(conn)                 # issue 1278, §2.3, Is it still open
     review = [{"id": r["id"], "name": r["name"]}
               for r in conn.execute("SELECT id, name FROM company WHERE status = 'needs_review'"
                                     " ORDER BY name COLLATE NOCASE")]

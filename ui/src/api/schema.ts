@@ -501,6 +501,7 @@ export interface components {
       night_untaken: components["schemas"]["NightUntaken"][];
       /** Night Companies */
       night_companies: components["schemas"]["NightCompany"][];
+      closed_overnight: components["schemas"]["ClosedOvernight"];
       batch: components["schemas"]["Batch"];
       /** Submit Window */
       submit_window: string | null;
@@ -515,7 +516,7 @@ export interface components {
        * Kind
        * @enum {string}
        */
-      kind: "empty_board" | "poller_paused" | "stale_poll" | "seed_error" | "yc_stopped" | "needs_review" | "failed_jobs" | "daily_ceiling" | "connection_errors" | "wrong_note" | "backup_failed" | "ui_build_missing";
+      kind: "empty_board" | "poller_paused" | "stale_poll" | "seed_error" | "yc_stopped" | "open_unknown" | "needs_review" | "failed_jobs" | "daily_ceiling" | "connection_errors" | "wrong_note" | "backup_failed" | "ui_build_missing";
       /**
        * Sev
        * @enum {string}
@@ -941,6 +942,16 @@ export interface components {
       /** Uncalled */
       uncalled: number;
     };
+    /**
+     * ClosedOvernight
+     * @description The postings an open check first found closed in the last day, and of those the applied ones (issue 1278).
+     */
+    ClosedOvernight: {
+      /** Closed */
+      closed: number;
+      /** Applied */
+      applied: number;
+    };
     /** CompanyIn */
     CompanyIn: {
       /** Name */
@@ -1001,7 +1012,7 @@ export interface components {
        * Step
        * @enum {string}
        */
-      step: "poll_all" | "discover_company" | "ingest_url" | "research_company" | "triage_posting" | "check_evidence" | "tailor_resume" | "review_resume" | "revise_resume" | "tailor_answer" | "tailor_cover_letter" | "fill_application";
+      step: "poll_all" | "discover_company" | "ingest_url" | "research_company" | "check_open" | "triage_posting" | "check_evidence" | "tailor_resume" | "review_resume" | "revise_resume" | "tailor_answer" | "tailor_cover_letter" | "fill_application";
       /** Label */
       label: string;
       /** Postings */
@@ -1101,7 +1112,7 @@ export interface components {
      */
     DayStep: {
       /** Step */
-      step: ("poll_all" | "discover_company" | "ingest_url" | "research_company" | "triage_posting" | "check_evidence" | "tailor_resume" | "review_resume" | "revise_resume" | "tailor_answer" | "tailor_cover_letter" | "fill_application") | null;
+      step: ("poll_all" | "discover_company" | "ingest_url" | "research_company" | "check_open" | "triage_posting" | "check_evidence" | "tailor_resume" | "review_resume" | "revise_resume" | "tailor_answer" | "tailor_cover_letter" | "fill_application") | null;
       /** Label */
       label: string;
       /** Cost */
@@ -1731,7 +1742,7 @@ export interface components {
        * Kind
        * @enum {string}
        */
-      kind: "poll_all" | "discover_company" | "ingest_url" | "research_company" | "triage_posting" | "check_evidence" | "tailor_resume" | "review_resume" | "revise_resume" | "tailor_answer" | "tailor_cover_letter" | "fill_application";
+      kind: "poll_all" | "discover_company" | "ingest_url" | "research_company" | "check_open" | "triage_posting" | "check_evidence" | "tailor_resume" | "review_resume" | "revise_resume" | "tailor_answer" | "tailor_cover_letter" | "fill_application";
       /**
        * State
        * @enum {string}
@@ -2007,7 +2018,7 @@ export interface components {
       /** Job Id */
       job_id: number | null;
       /** Kind */
-      kind: ("poll_all" | "discover_company" | "ingest_url" | "research_company" | "triage_posting" | "check_evidence" | "tailor_resume" | "review_resume" | "revise_resume" | "tailor_answer" | "tailor_cover_letter" | "fill_application") | null;
+      kind: ("poll_all" | "discover_company" | "ingest_url" | "research_company" | "check_open" | "triage_posting" | "check_evidence" | "tailor_resume" | "review_resume" | "revise_resume" | "tailor_answer" | "tailor_cover_letter" | "fill_application") | null;
       /** Kind Said */
       kind_said: string | null;
       /** Kind Title Said */
@@ -2129,7 +2140,7 @@ export interface components {
        * Kind
        * @enum {string}
        */
-      kind: "poll_all" | "discover_company" | "ingest_url" | "research_company" | "triage_posting" | "check_evidence" | "tailor_resume" | "review_resume" | "revise_resume" | "tailor_answer" | "tailor_cover_letter" | "fill_application";
+      kind: "poll_all" | "discover_company" | "ingest_url" | "research_company" | "check_open" | "triage_posting" | "check_evidence" | "tailor_resume" | "review_resume" | "revise_resume" | "tailor_answer" | "tailor_cover_letter" | "fill_application";
       /** Kind Said */
       kind_said: string;
       /** Kind Title Said */
@@ -2155,7 +2166,7 @@ export interface components {
        * Kind
        * @enum {string}
        */
-      kind: "poll_all" | "discover_company" | "ingest_url" | "research_company" | "triage_posting" | "check_evidence" | "tailor_resume" | "review_resume" | "revise_resume" | "tailor_answer" | "tailor_cover_letter" | "fill_application";
+      kind: "poll_all" | "discover_company" | "ingest_url" | "research_company" | "check_open" | "triage_posting" | "check_evidence" | "tailor_resume" | "review_resume" | "revise_resume" | "tailor_answer" | "tailor_cover_letter" | "fill_application";
       /** Kind Said */
       kind_said: string;
       /** Kind Title Said */
@@ -2408,7 +2419,7 @@ export interface components {
        * Kind
        * @enum {string}
        */
-      kind: "poll_all" | "discover_company" | "ingest_url" | "research_company" | "triage_posting" | "check_evidence" | "tailor_resume" | "review_resume" | "revise_resume" | "tailor_answer" | "tailor_cover_letter" | "fill_application";
+      kind: "poll_all" | "discover_company" | "ingest_url" | "research_company" | "check_open" | "triage_posting" | "check_evidence" | "tailor_resume" | "review_resume" | "revise_resume" | "tailor_answer" | "tailor_cover_letter" | "fill_application";
       /** Kind Said */
       kind_said: string;
       /** Kind Title Said */
@@ -2516,7 +2527,7 @@ export interface components {
        * Kind
        * @enum {string}
        */
-      kind: "poll_all" | "discover_company" | "ingest_url" | "research_company" | "triage_posting" | "check_evidence" | "tailor_resume" | "review_resume" | "revise_resume" | "tailor_answer" | "tailor_cover_letter" | "fill_application";
+      kind: "poll_all" | "discover_company" | "ingest_url" | "research_company" | "check_open" | "triage_posting" | "check_evidence" | "tailor_resume" | "review_resume" | "revise_resume" | "tailor_answer" | "tailor_cover_letter" | "fill_application";
       /** Kind Said */
       kind_said: string;
       /** Kind Title Said */
@@ -2724,6 +2735,14 @@ export interface components {
       copy_of: number | null;
       /** Kept At */
       kept_at: string | null;
+      /** Open Checked At */
+      open_checked_at: string | null;
+      /** Open Result */
+      open_result: ("open" | "closed" | "unknown") | null;
+      /** Closed At */
+      closed_at: string | null;
+      /** Open Unknowns */
+      open_unknowns: number;
       /** Company */
       company: string | null;
       /** Wave */
@@ -2994,7 +3013,7 @@ export interface components {
        * Kind
        * @enum {string}
        */
-      kind: "poll_all" | "discover_company" | "ingest_url" | "research_company" | "triage_posting" | "check_evidence" | "tailor_resume" | "review_resume" | "revise_resume" | "tailor_answer" | "tailor_cover_letter" | "fill_application";
+      kind: "poll_all" | "discover_company" | "ingest_url" | "research_company" | "check_open" | "triage_posting" | "check_evidence" | "tailor_resume" | "review_resume" | "revise_resume" | "tailor_answer" | "tailor_cover_letter" | "fill_application";
       /** Kind Said */
       kind_said: string;
       /** Kind Title Said */
@@ -3149,7 +3168,7 @@ export interface components {
       /** Paid */
       paid: boolean;
       /** Kind */
-      kind: ("poll_all" | "discover_company" | "ingest_url" | "research_company" | "triage_posting" | "check_evidence" | "tailor_resume" | "review_resume" | "revise_resume" | "tailor_answer" | "tailor_cover_letter" | "fill_application") | null;
+      kind: ("poll_all" | "discover_company" | "ingest_url" | "research_company" | "check_open" | "triage_posting" | "check_evidence" | "tailor_resume" | "review_resume" | "revise_resume" | "tailor_answer" | "tailor_cover_letter" | "fill_application") | null;
     };
     /**
      * Row
@@ -3237,6 +3256,14 @@ export interface components {
       copy_of: number | null;
       /** Kept At */
       kept_at: string | null;
+      /** Open Checked At */
+      open_checked_at: string | null;
+      /** Open Result */
+      open_result: ("open" | "closed" | "unknown") | null;
+      /** Closed At */
+      closed_at: string | null;
+      /** Open Unknowns */
+      open_unknowns: number;
       /** Company */
       company: string | null;
       /** Wave */
@@ -3354,7 +3381,7 @@ export interface components {
        * Kind
        * @enum {string}
        */
-      kind: "poll_all" | "discover_company" | "ingest_url" | "research_company" | "triage_posting" | "check_evidence" | "tailor_resume" | "review_resume" | "revise_resume" | "tailor_answer" | "tailor_cover_letter" | "fill_application";
+      kind: "poll_all" | "discover_company" | "ingest_url" | "research_company" | "check_open" | "triage_posting" | "check_evidence" | "tailor_resume" | "review_resume" | "revise_resume" | "tailor_answer" | "tailor_cover_letter" | "fill_application";
       /** Kind Said */
       kind_said: string;
       /** Kind Title Said */
@@ -3740,7 +3767,7 @@ export interface components {
        * Step
        * @enum {string}
        */
-      step: "poll_all" | "discover_company" | "ingest_url" | "research_company" | "triage_posting" | "check_evidence" | "tailor_resume" | "review_resume" | "revise_resume" | "tailor_answer" | "tailor_cover_letter" | "fill_application";
+      step: "poll_all" | "discover_company" | "ingest_url" | "research_company" | "check_open" | "triage_posting" | "check_evidence" | "tailor_resume" | "review_resume" | "revise_resume" | "tailor_answer" | "tailor_cover_letter" | "fill_application";
       /** Label */
       label: string;
       /** Jobs */

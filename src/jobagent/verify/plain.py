@@ -326,12 +326,12 @@ def spaced(code) -> str:
 
 # A job's kind: a noun in a sentence, a title, a past tense for Updated's hover, and a count's two numbers (§6).
 JOB_NAMES = {"poll_all": "poll", "discover_company": "company search", "ingest_url": "link fetch",
-             "research_company": "company research",
+             "research_company": "company research", "check_open": "open check",
              "triage_posting": "triage", "check_evidence": "evidence check", "tailor_resume": "tailor",
              "review_resume": "review", "revise_resume": "revision", "tailor_answer": "form questions",
              "tailor_cover_letter": "cover letter", "fill_application": "form fill"}
 JOB_TITLES = {"poll_all": "Poll", "discover_company": "Company search", "ingest_url": "Link fetch",
-              "research_company": "Company research",
+              "research_company": "Company research", "check_open": "Open check",
               "triage_posting": "Triage", "check_evidence": "Evidence check", "tailor_resume": "Tailor",
               "review_resume": "Review", "revise_resume": "Revise", "tailor_answer": "Form questions",
               "tailor_cover_letter": "Cover letter", "fill_application": "Form fill"}
@@ -843,6 +843,7 @@ ALARM_SAID = {
     "daily_ceiling": "Wait for the reset, or raise the limit.",
     "poller_paused": "Turn the nightly poll on.",
     "yc_stopped": "Nothing to do: it is tried again at the next poll.",
+    "open_unknown": "Open each posting's link; archive the ones that are closed.",   # issue 1278
     "connection_errors": "The server can't reach the model's API; the jobs wait and try again on their own.",
     "backup_failed": "Read its journal, fix what it names, then run it again: `systemctl --user start jobagent-backup`.",
     "ui_build_missing": "Nothing to do: the runner builds it on the next update.",

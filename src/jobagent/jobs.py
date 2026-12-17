@@ -26,6 +26,7 @@ HANDLERS: dict[str, str] = {
     "discover_company": "jobagent.agents.discover:discover_company",
     "ingest_url": "jobagent.agents.discover:ingest_url",
     "research_company": "jobagent.research:research_company",
+    "check_open": "jobagent.agents.open_check:check_open",
     "triage_posting": "jobagent.agents.triage:triage_posting",
     "check_evidence": "jobagent.agents.triage:check_evidence",
     "tailor_resume": "jobagent.agents.tailor:tailor_resume",
@@ -36,15 +37,16 @@ HANDLERS: dict[str, str] = {
 }
 
 # Every §2.1 kind, built or not: an enqueue item must name one (§2.1).
-KINDS = ("poll_all", "discover_company", "ingest_url", "research_company", "triage_posting", "check_evidence",
-         "tailor_resume", "review_resume", "revise_resume", "tailor_answer", "tailor_cover_letter", "fill_application")
+KINDS = ("poll_all", "discover_company", "ingest_url", "research_company", "check_open", "triage_posting",
+         "check_evidence", "tailor_resume", "review_resume", "revise_resume", "tailor_answer", "tailor_cover_letter", "fill_application")
 # The kinds whose policy.token_ceiling entry may be absent (§7; issue 710): a kind added after the profiles were written
 # that makes no model call, so no ceiling is ever read for it; an entry present is checked as any other.
-CEILING_OPTIONAL = ("research_company",)
+CEILING_OPTIONAL = ("research_company", "check_open")   # the open check too (issue 1278)
 
 # The worker's lanes (§2.1, Lanes; issue 244): the fetch lane claims only the kinds that fetch over HTTP and make no
 # model call, the main lane every other kind, so a kind added later runs in the main lane unless it is named here.
-FETCH_KINDS = ("poll_all", "discover_company", "ingest_url", "research_company")   # company research (issue 710)
+FETCH_KINDS = ("poll_all", "discover_company", "ingest_url", "research_company",   # company research (issue 710)
+               "check_open")                                                        # the open check (issue 1278)
 # The triage lane (issue 376, Robin, Nov 22) claims only the triages and the evidence checks, and runs as several
 # processes at once, its slots, each named triage-<n> (slot_name); the main lane no longer claims them.
 TRIAGE_KINDS = ("triage_posting", "check_evidence")
@@ -506,6 +508,19 @@ def enqueue_poll(conn: sqlite3.Connection, *, priority: int = 0) -> tuple[int, b
             conn.execute("UPDATE job SET priority = max(priority, ?) WHERE id = ?", (priority, pending["id"]))
             return pending["id"], False
         return enqueue(conn, "poll_all", priority=priority), True
+
+
+def enqueue_check_open(conn: sqlite3.Connection, *, priority: int = 0) -> tuple[int, bool]:
+    """A check_open already queued or running, its priority raised to at least `priority`, else a new one; (its id,
+    whether it is new). The night's timer and cli check-open both call it, so a night never runs two (§2.3, issue
+    1278): a run still handing its rest on counts as running."""
+    with db.transaction(conn):
+        pending = conn.execute("SELECT id FROM job WHERE kind = 'check_open' AND state IN ('queued', 'running')"
+                               " ORDER BY id DESC LIMIT 1").fetchone()
+        if pending:
+            conn.execute("UPDATE job SET priority = max(priority, ?) WHERE id = ?", (priority, pending["id"]))
+            return pending["id"], False
+        return enqueue(conn, "check_open", priority=priority), True
 
 
 def places(conn: sqlite3.Connection, posting_ids: list[int]) -> dict[int, int]:

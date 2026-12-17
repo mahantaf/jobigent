@@ -790,6 +790,8 @@ def alarm_notice(conn, alarm: dict, now: str, polled: str | None) -> dict:
     key = data.get(ALARM_KEYS.get(kind, ""))
     if kind == "needs_review":                       # by its companies, so a second one landing is new (issue 634)
         key = "-".join(sorted((str(c["id"]) for c in data.get("companies") or [] if isinstance(c, dict)), key=int)) or None
+    if kind == "open_unknown":                       # by its postings, so a posting joining is new (issue 1278)
+        key = "-".join(str(p["id"]) for p in data.get("postings") or [] if isinstance(p, dict)) or None
     at = None
     if kind in ("empty_board", "seed_error"):
         at = polled
@@ -3682,6 +3684,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
                 "night": night,
                 "night_untaken": db.night_untaken(conn),   # night jobs dismissed as the night run didn't take them (#945)
                 "night_companies": db.night_companies(conn),   # each company's triages, waiting and full archives (#1028)
+                "closed_overnight": db.closed_overnight(conn),   # postings the open check found closed (issue 1278)
                 "batch": llm.batch_status(conn),        # jobs waiting for a batch, batches in flight (§2.1, §5)
                 "submit_window": submit_window(conn),   # his window is open (§2.7, §6)
             }

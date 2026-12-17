@@ -560,7 +560,12 @@ MINDSET_PROMPTS = ("letter_mindset", "letter_judgment", "letter_mindset_judgment
 # whose lines under models, max_tokens, effort, cache_ttl and thinking a call of it reads, so it has none of its own, and
 # letter_mindset's are required where it runs (answer_entry_errors), never at the worker's start.
 FORM_READ_PROMPTS = ("form_read",)
-RUNS_AS = {"form_read": "letter_mindset"}
+# The writer's three-way test (issue 1329, docs/writer/dec17/): the choice, the split writer, the new wording in one call
+# and the letter's revise call, sent by `cli bench-whole` round 5d alone, never live. Each runs on write_text's lines
+# under models, max_tokens, effort, cache_ttl and thinking, so it has none of its own, and the bench lays its thinking,
+# effort and max_tokens over write_text's for the run; its reader, read_letter, is an outside prompt (OUTSIDE_PROMPTS).
+DEC17_PROMPTS = ("select_text", "write_text_split", "write_text_onecall", "revise_letter")
+RUNS_AS = {"form_read": "letter_mindset", **{p: "write_text" for p in DEC17_PROMPTS}}
 # The mindset letter's writer (issue 972, Fable's revision 2 of Dec 6, letter_write.md): under policy.letter_writer
 # mindset a form's cover letter is written from the judgment's plan. Its lines, and those of the reads in force, are
 # required where it runs (letter_entry_errors), never at the worker's start.
@@ -665,7 +670,7 @@ def knob_errors(pol: dict) -> list[str]:
     prompts = sorted(p.stem for p in PROMPTS.glob("*.md") if p.stem not in DECISION_PROMPTS)   # Jev's take no entry (§3, Decisions)
     only_where_run = (*OUTSIDE_PROMPTS, *V2_PROMPTS, *EXTRACT_PROMPTS, *TYPED_PROMPTS, *FACTS_PROMPTS, *PLAN_PROMPTS, *ANSWER_PROMPTS,
                       *LACKS_PROMPTS, *RESEARCH_PROMPTS, *MINDSET_PROMPTS, *FORM_READ_PROMPTS, *LETTER_WRITE_PROMPTS,
-                      *WRITER_PROMPTS)
+                      *WRITER_PROMPTS, *DEC17_PROMPTS)
     always = [n for n in prompts if n not in only_where_run]   # the v2, extraction, typed, facts, plan, answer, lacks, research and mindset ones only where they run (§7)
     ceilings = [k for k in jobs.KINDS if k not in jobs.CEILING_OPTIONAL]   # a no-call kind's may be absent (issue 710)
     for key, names in (("token_ceiling", ceilings), ("models", always), ("max_tokens", always)):
@@ -1333,7 +1338,8 @@ DECISION_PROMPTS = ("jev_requirements", "jev_voice", "jev_select", "jev_gate", "
 # as a reviewer anymore"); read_outside.md, the outside reader of issue 1197, became part of it and is kept unchanged in
 # PREVIOUS for `cli bench-outside` alone (OUTSIDE_KEPT), laid under its name by prompt_files. Both read their model and
 # max_tokens from the policy lines of REVIEW_LINE, read_outside's, as before.
-OUTSIDE_PROMPTS = ("read_text",)                     # §3's outside: prompts, sent by outside, never by call or decide
+OUTSIDE_PROMPTS = ("read_text", "read_letter")      # §3's outside: prompts, sent by outside, never by call or decide;
+#                                                     read_letter, the letter's reader of the three-way test (issue 1329)
 OUTSIDE_KEPT = ("read_outside",)                     # an outside prompt kept in PREVIOUS for a bench, no file in PROMPTS
 REVIEW_LINE = "read_outside"                         # policy.models, max_tokens and prices: the outside model's lines
 OFF_CEILING = ("name_reader", *DECISION_PROMPTS, *OUTSIDE_PROMPTS, *OUTSIDE_KEPT)   # the outside calls: gateway calls

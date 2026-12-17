@@ -49,6 +49,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/... (a name holding his details, 138)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 139)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 14)`: named after his work or a company he applied to
+- `tests/... (a name holding his details, 140)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 15)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 16)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 17)`: named after his work or a company he applied to
@@ -435,6 +436,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/fixtures/rules_regression.yaml`: holds his own text
 - `tests/fixtures/schedule/launchd/com.jobagent.api.plist`: holds his own text
 - `tests/fixtures/schedule/launchd/com.jobagent.discover.plist`: holds his own text
+- `tests/fixtures/schedule/launchd/com.jobagent.open.plist`: holds his own text
 - `tests/fixtures/schedule/launchd/com.jobagent.poll.plist`: holds his own text
 - `tests/fixtures/schedule/launchd/com.jobagent.worker-fetch.plist`: holds his own text
 - `tests/fixtures/schedule/launchd/com.jobagent.worker-triage-1.plist`: holds his own text
@@ -498,6 +500,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_bench_whole_rehearse_cap.py`: fails on the example data (tests/test_bench_whole_rehearse_cap.py)
 - `tests/test_bench_whole_resume.py`: holds his own text
 - `tests/test_bench_whole_round5c.py`: holds his own text
+- `tests/test_bench_whole_round5d.py`: holds his own text
 - `tests/test_bench_write_run.py`: fails on the example data (tests/test_bench_write_run.py)
 - `tests/test_brief.py`: fails on the example data (tests/test_brief.py)
 - `tests/test_browser.py`: fails on the example data (tests/test_browser.py)
@@ -641,6 +644,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_off_field.py`: holds his own text
 - `tests/test_older_review_fixes_280.py`: fails on the example data (tests/test_older_review_fixes_280.py)
 - `tests/test_one_click_add.py`: fails on the example data (tests/test_one_click_add.py)
+- `tests/test_open_check.py`: fails on the example data (tests/test_open_check.py)
 - `tests/test_ops_runner.py`: fails on the example data (tests/test_ops_runner.py)
 - `tests/test_ops_runner_slow.py`: fails on the example data (tests/test_ops_runner_slow.py)
 - `tests/test_oraclecloud_415.py`: holds his own text
@@ -779,7 +783,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_settings_outside.py`: fails on the example data (tests/test_settings_outside.py::test_the_knob_is_listed_under_everything_else_off_when_absent)
 - `tests/test_settings_outside_zdr.py`: fails on the example data (tests/test_settings_outside_zdr.py::test_the_knob_is_listed_under_everything_else_true_when_absent)
 - `tests/test_settings_own_db.py`: fails on the example data (tests/test_settings_own_db.py)
-- `tests/test_setup_timers_stay_on.py`: fails on the example data (tests/test_setup_timers_stay_on.py::test_the_script_names_no_timer_to_turn_off)
+- `tests/test_setup_timers_stay_on.py`: fails on the example data (tests/test_setup_timers_stay_on.py::test_live_install_schedule_is_followed_by_no_timer_command[a)
 - `tests/test_shopify_420.py`: fails on the example data (tests/test_shopify_420.py)
 - `tests/test_skills_rows.py`: holds his own text
 - `tests/test_skip_blocked_nowhere.py`: fails on the example data (tests/test_skip_blocked_nowhere.py)
@@ -886,7 +890,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tools/replay_selection.py`: replays the runner's merges into dev
 - `tools/selection_report.py`: reports the runner's merges into dev
 - `tools/test_times.py`: reads the server's test times
-- `ui/... (a name holding his details, 140)`: named after his work or a company he applied to
+- `ui/... (a name holding his details, 141)`: named after his work or a company he applied to
 - `ui/sample/activity.json`: holds his own text
 - `ui/sample/activity@off.json`: holds his own text
 - `ui/sample/activity@paused.json`: holds his own text
@@ -944,12 +948,13 @@ saying "left out of the public code: the working candidate's own material".
 - `src/jobagent/agents/apply.py`: 1 passage
 - `src/jobagent/agents/discover.py`: 2 passages
 - `src/jobagent/agents/extract.py`: 1 passage
+- `src/jobagent/agents/open_check.py`: 1 passage
 - `src/jobagent/agents/poll.py`: 2 passages
 - `src/jobagent/agents/review.py`: 1 passage
 - `src/jobagent/agents/tailor.py`: 37 passages
 - `src/jobagent/agents/tailor_facts.py`: 5 passages
 - `src/jobagent/agents/tailor_skills.py`: 5 passages
-- `src/jobagent/bench.py`: 274 passages
+- `src/jobagent/bench.py`: 294 passages
 - `src/jobagent/bench_select.py`: 2 passages
 - `src/jobagent/calibrate.py`: 1 passage
 - `src/jobagent/db.py`: 3 passages

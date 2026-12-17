@@ -453,15 +453,24 @@ def note_field(note: str | None) -> str:
 
 
 def write_fields(text: dict, *, material: dict, posting: dict, notes, form, division, written, note=None,
-                 revision=None) -> dict:
+                 revision=None, prompt: str | None = None, choice: dict | None = None) -> dict:
     """Every field of write_text.md's wording for `text`: the material block above the mark, the job, the form, the
-    division, the texts already written and the one to write below it; {sheet} only in the letter's wording."""
+    division, the texts already written and the one to write below it; {sheet} only in the letter's wording. `prompt`
+    (issue 1329), the one-call writer's or the split writer's fields: neither takes {sheet}; the one-call writer's
+    {division} is the choice its form's first call made (`choice_field`), and the split writer takes {choice} and
+    {chosen}, the choice call's reply and his own text of what it chose (`chosen_field`), in place of {division}."""
+    prompt = prompt or WRITE_PROMPT
     out = {**{k: material[k] for k in FIELDS}, "company": posting.get("company") or "the company",
            "title": posting.get("title") or "", "posting": mindset.posting_text(posting_jd(posting))["text"],
            "notes": notes_field(notes), "form": form_field(form), "division": division_field(division),
            "already": others_field(written), "asked": "\n".join(asked_lines(text)), "note": note_field(note),
            "revision": revision or NONE}
-    if wording_of(text) == LETTER:
+    if prompt == ONECALL_PROMPT:
+        out["division"] = choice_field(division) if division else NONE_YET
+    elif prompt == SPLIT_PROMPT:
+        del out["division"]
+        out.update(choice=choice_field(choice), chosen=chosen_field(choice, material, text["key"]))
+    elif wording_of(text) == LETTER:
         out["sheet"] = material.get("sheet") or ""
     return out
 
@@ -620,6 +629,12 @@ def resolve_ids(reply: dict, known: dict) -> dict:
     for k in ("lead", "also"):
         if isinstance(out.get(k), dict) and isinstance(out[k].get("work"), list):
             out[k] = {**out[k], "work": [fix(i) for i in out[k]["work"]]}
+    if isinstance(out.get("weighed"), list):         # the choice's (issue 1329): each weighed piece, each division line
+        out["weighed"] = [{**w, "work": fix(w["work"])} if isinstance(w, dict) and isinstance(w.get("work"), str) else w
+                          for w in out["weighed"]]
+    if isinstance(out.get("division"), list):
+        out["division"] = [{**d, "work": [fix(i) for i in d["work"]]} if isinstance(d, dict)
+                           and isinstance(d.get("work"), list) else d for d in out["division"]]
     if isinstance(out.get("text"), str):
         out["text"] = CITE.sub(lambda m: "[" + ", ".join(fix(i.strip()) for i in m[1].split(",") if i.strip()) + "]",
                                out["text"])
@@ -731,9 +746,23 @@ def outside_ids(reply: dict) -> list[str]:
     return list(dict.fromkeys(i for b in cited(reply.get("text") or "") for i in b if i != JOB and i not in chosen))
 
 
-def _send(conn, job_id, reply_model, wording: str, f: dict, lean: bool = False):
+def _send(conn, job_id, reply_model, wording: str, f: dict, lean: bool = False, prompt: str | None = None):
     """One call of write_text.md in `wording`, every field named; {sheet} only in the letter's; `lean`, its lean blocks
-    in place of its full ones (Test 0b, issue 1168)."""
+    in place of its full ones (Test 0b, issue 1168). `prompt`, the one-call or the split writer (issue 1329), each
+    with the fields `write_fields` made for it."""
+    if prompt == ONECALL_PROMPT:
+        return llm.call("write_text_onecall", conn=conn, job_id=job_id, reply=reply_model, wording=wording,
+                        record=f["record"], tellings=f["tellings"], own=f["own"], jobigent=f["jobigent"],
+                        interests=f["interests"], rewrites=f["rewrites"], voice=f["voice"], company=f["company"],
+                        title=f["title"], posting=f["posting"], notes=f["notes"], form=f["form"], division=f["division"],
+                        already=f["already"], asked=f["asked"], note=f["note"], revision=f["revision"])
+    if prompt == SPLIT_PROMPT:
+        return llm.call("write_text_split", conn=conn, job_id=job_id, reply=reply_model, wording=wording,
+                        record=f["record"], tellings=f["tellings"], own=f["own"], jobigent=f["jobigent"],
+                        interests=f["interests"], rewrites=f["rewrites"], voice=f["voice"], company=f["company"],
+                        title=f["title"], posting=f["posting"], notes=f["notes"], form=f["form"], choice=f["choice"],
+                        chosen=f["chosen"], already=f["already"], asked=f["asked"], note=f["note"],
+                        revision=f["revision"])
     if wording == LETTER:
         return llm.call("write_text", conn=conn, job_id=job_id, reply=reply_model, wording=wording, lean=lean,
                         record=f["record"], tellings=f["tellings"], own=f["own"], jobigent=f["jobigent"],
@@ -749,7 +778,8 @@ def _send(conn, job_id, reply_model, wording: str, f: dict, lean: bool = False):
 
 def write(conn, field_or_letter: dict, *, material: dict, posting: dict, notes, form: list[dict], division: dict | None,
           written: list[dict] | None, note: str | None = None, second_try: str | None = None,
-          job_id: int | None = None, lean: bool = False, tries: int = CALLS) -> dict:
+          job_id: int | None = None, lean: bool = False, tries: int = CALLS, prompt: str | None = None,
+          choice: dict | None = None) -> dict:
     """Pass 1 on one text (DESIGN.md §4): one call of write_text.md in the text's wording, its reply parsed and its shape
     checked (`shape_problems`). `field_or_letter` is {key, kind, label, help, limit}; `material` is `material(...)`;
     `posting` {company, title, text}; `form` every text of the form, in its order, each {key, kind, label}; `division`
@@ -765,25 +795,32 @@ def write(conn, field_or_letter: dict, *, material: dict, posting: dict, notes, 
     text, sentences, outside_ids, projects, division, missing, dropped_ids}: `text` with its brackets removed, `division` the one this call made on
     a form's first call, `missing` what the run had to send empty (the sheet, while config/topics.yaml holds none),
     `dropped_ids` the unknown ids taken out of the last reply's plan lists (`dropped_ids`, issue 1314), its `reply`
-    without them."""
+    without them.
+
+    `prompt` (issue 1329, docs/writer/dec17/; cli bench-whole round 5d alone, nothing live): ONECALL_PROMPT, the new
+    wording in one call, whose form's first call makes the choice as the live one divides the material, its reply
+    holding the choice's keys (`choice_problems` on it), and later calls reading it in {division}; or SPLIT_PROMPT, the
+    writer that takes the choice call's reply, `choice` (`select`), and divides nothing."""
     text = field_or_letter
+    prompt = prompt or WRITE_PROMPT
     wording = wording_of(text)
-    first = division is None
+    first = division is None and prompt != SPLIT_PROMPT
     fields = write_fields(text, material=material, posting=posting, notes=notes, form=form, division=division,
-                          written=written, note=note, revision=second_try)
-    reply_model = LetterWriteReply if wording == LETTER else WriteReply
-    record = {"key": text["key"], "prompt": WRITE_PROMPT, "wording": wording,
+                          written=written, note=note, revision=second_try, prompt=prompt, choice=choice)
+    reply_model = REPLY_MODELS[(prompt, wording)]
+    record = {"key": text["key"], "prompt": prompt, "wording": wording,
               "effort": (llm.policy().get("effort") or {}).get(WRITE_PROMPT), "reply": None, "tries": 0, "calls": [],
               "problems": [], "failure": None, "text": None, "sentences": [], "outside_ids": [], "projects": [],
-              "division": None, "missing": [NO_SHEET] if wording == LETTER and not fields.get("sheet") else [],
+              "division": None, "missing": [NO_SHEET] if prompt == WRITE_PROMPT and wording == LETTER
+                                                         and not fields.get("sheet") else [],
               "dropped_ids": []}
     known = material.get("ids") or {}
-    choice = asks_choice(wording)
+    choice_asked = asks_choice(wording) if prompt == WRITE_PROMPT else False
     for _ in range(tries):
         before = conn.execute("SELECT COALESCE(MAX(id), 0) FROM llm_call").fetchone()[0]
         record["tries"] += 1
         try:
-            got = _send(conn, job_id, reply_model, wording, fields, lean)
+            got = _send(conn, job_id, reply_model, wording, fields, lean, prompt)
         except ValueError as e:                      # a reply not the schema; one raised before any call is not
             made = [r[0] for r in conn.execute("SELECT id FROM llm_call WHERE id > ?", (before,))]
             if not made and not _reply_fault(e):   # a bench replay writes no row (issue 1272)
@@ -800,17 +837,406 @@ def write(conn, field_or_letter: dict, *, material: dict, posting: dict, notes, 
                           at=_stamp())
             _keep_trailing(record, got)
             problems, reason = shape_problems(reply, text=text, known=known, posting=fields["posting"], form=form,
-                                              first=first, choice=choice), SHAPE_FAILED
+                                              first=first, choice=choice_asked), SHAPE_FAILED
+            if prompt == ONECALL_PROMPT and first:   # the choice made in this call (issue 1329)
+                problems = list(dict.fromkeys(problems + choice_problems(reply, known=known, posting=fields["posting"],
+                                                                         form=form)))
             if not problems:
                 body = reply.get("text") or ""
                 said = {i for s in sentences(body) for i in s["cites"]}
                 record.update(problems=[], text=stripped(body) or None, sentences=sentences(body),
                               outside_ids=outside_ids(reply), projects=sorted({p for i in said for p in known.get(i, [])}),
-                              division={k: reply[k] for k in DIVISION_KEYS} if first else None)
+                              division=({k: reply.get(k) for k in CHOICE_KEYS} if prompt == ONECALL_PROMPT
+                                        else {k: reply[k] for k in DIVISION_KEYS}) if first else None)
                 return record
         record["problems"] = problems
         fields["revision"] = REVISION.format(problems="\n".join(f"- {p}" for p in problems))
     record["failure"] = {"reason": reason, "problems": record["problems"]}
+    return record
+
+
+# ---------------------------------------------------------------- the three-way test's writers (issue 1329)
+#
+# docs/writer/dec17/ (Fable, Dec 16 and 17; Robin, Dec 16 and 17): the choice made by its own call, one an application,
+# before any text (select_text.md, SPLIT.md), the writer that takes it (write_text_split.md), the same new wording in one
+# call (write_text_onecall.md), and the letter's new review (read_letter.md on the outside model, then revise_letter.md,
+# REVIEW.md). cli bench-whole round 5d alone calls them; nothing live does.
+
+SELECT_PROMPT = "select_text"                        # the choice, one call an application (SPLIT.md)
+SPLIT_PROMPT = "write_text_split"                    # the writer that takes the choice (column B)
+ONECALL_PROMPT = "write_text_onecall"                # the new wording in one call (column A2)
+READ_LETTER_PROMPT = "read_letter"                   # the letter's reader, on the outside model (REVIEW.md)
+REVISE_PROMPT = "revise_letter"                      # the writer's one look at the reader's comments (REVIEW.md)
+CHOICE_KEYS = ("job", "passages", "weighed", "lead", "also", "not_leading", "not_his", "division")
+COMMENTS_KEPT = 3                                    # "Python keeps the first three" (REVIEW.md)
+WHOLE_LETTER = "whole letter"                        # a comment's `about` when it is on no one sentence
+NOT_IN_LETTER = "its sentence is not in the letter"  # a comment dropped: its `about` is not in the letter
+CUT_LINE = ("The form allows {limit}, and this letter is over it: {over}. Cut whole sentences until it fits. Every "
+            "sentence that stays stays word for word.")   # {must}: the one line Python writes (REVIEW.md, the limit)
+
+
+class Weighed(_Reply):
+    model_config = ConfigDict(extra="ignore", populate_by_name=True, serialize_by_alias=True)
+    work: str = ""
+    proves: str = ""
+    not_: str = Field("", alias="not")
+
+
+class DivisionLine(_Reply):
+    key: str
+    work: list[str] = Field(default_factory=list)
+    takes: str = ""
+
+
+class SelectReply(_Reply):
+    """select_text.md's reply (SPLIT.md, What passes from the choice to the writer): the reasons before the choice."""
+    job: str = ""
+    passages: list[str] = Field(default_factory=list)
+    weighed: list[Weighed] = Field(default_factory=list)
+    lead: Work = Field(default_factory=Work)
+    also: Work = Field(default_factory=Work)
+    not_leading: str = ""
+    not_his: list[str] = Field(default_factory=list)
+    division: list[DivisionLine] = Field(default_factory=list)
+
+
+class SplitReply(_Reply):
+    """write_text_split.md's answer reply: no choice of its own, `changed` when it left the choice, `missing` a gap's."""
+    key: str
+    asks: str = ""
+    asks_for: list[str] = Field(default_factory=list)
+    outcome: str
+    missing: list[str] = Field(default_factory=list)
+    his_why: str = ""
+    his_quote: str = ""
+    changed: str = ""
+    point: str = ""
+    rests_on: RestsOn = Field(default_factory=RestsOn)
+    tie: Tie = Field(default_factory=Tie)
+    end: str = ""
+    text: str = ""
+
+
+class SplitLetterReply(SplitReply):
+    for_him: list[ForHim] = Field(default_factory=list)
+
+
+class OnecallReply(SplitReply):
+    """write_text_onecall.md's answer reply: the choice's keys, filled on a form's first call, then the split's."""
+    job: str = ""
+    passages: list[str] = Field(default_factory=list)
+    weighed: list[Weighed] = Field(default_factory=list)
+    lead: Work = Field(default_factory=Work)
+    also: Work = Field(default_factory=Work)
+    not_leading: str = ""
+    not_his: list[str] = Field(default_factory=list)
+    division: list[DivisionLine] = Field(default_factory=list)
+
+
+class OnecallLetterReply(OnecallReply):
+    for_him: list[ForHim] = Field(default_factory=list)
+
+
+REPLY_MODELS = {(WRITE_PROMPT, ANSWER): WriteReply, (WRITE_PROMPT, LETTER): LetterWriteReply,
+                (ONECALL_PROMPT, ANSWER): OnecallReply, (ONECALL_PROMPT, LETTER): OnecallLetterReply,
+                (SPLIT_PROMPT, ANSWER): SplitReply, (SPLIT_PROMPT, LETTER): SplitLetterReply}
+
+
+def choice_field(choice: dict | None) -> str:
+    """{choice} of the split writer, and the one-call writer's {division} on a form's later texts (issue 1329): the job,
+    the passages it rests on, each weighed piece, the lead and what else, what does not lead, what is not his, and each
+    text's line with its work (SPLIT.md, What passes from the choice to the writer, item 1)."""
+    if not choice:
+        return NONE
+    flat = lambda x: " ".join(str(x or "").split())   # noqa: E731
+
+    def work(w: dict | None) -> str:
+        w = w or {}
+        return f"{', '.join(w.get('work') or []) or NONE}. {flat(w.get('why'))}".rstrip(". ") + "."
+
+    lines = [f"job: {flat(choice.get('job'))}", "passages of the posting:"]
+    lines += [f"- {_said(p)}" for p in choice.get("passages") or []] or [f"- {NONE}"]
+    lines.append("weighed:")
+    lines += [f"- {w.get('work')}: proves {flat(w.get('proves')) or NONE}; does not prove {flat(w.get('not')) or NONE}"
+              for w in choice.get("weighed") or []] or [f"- {NONE}"]
+    lines += [f"lead: {work(choice.get('lead'))}", f"also: {work(choice.get('also'))}",
+              f"not leading: {flat(choice.get('not_leading')) or NONE}",
+              f"not his: {'; '.join(flat(x) for x in choice.get('not_his') or []) or NONE}", "each text:"]
+    lines += [f"- {d['key']}: {flat(d.get('takes'))} (work: {', '.join(d.get('work') or []) or NONE})"
+              for d in choice.get("division") or []]
+    return "\n".join(lines)
+
+
+def chosen_ids(choice: dict | None, key: str | None = None) -> list[str]:
+    """The ids the choice names for a text: the lead, what else, and the work of the text's own division line (of every
+    line with no `key`), in that order, each once, never `job`."""
+    choice = choice or {}
+    ids = [*((choice.get("lead") or {}).get("work") or []), *((choice.get("also") or {}).get("work") or [])]
+    ids += [i for d in choice.get("division") or [] if key is None or d.get("key") == key for i in d.get("work") or []]
+    return [i for i in dict.fromkeys(ids) if i != JOB]
+
+
+def piece_text(sid: str, material: dict) -> str | None:
+    """One id's text as the material block above the mark gives it, copied from it (SPLIT.md, item 2: "No summary stands
+    in for a source"): a telling's block, a project's section of the record, an interest's entry, one of his texts'
+    line; None for an id the block does not hold."""
+    if sid.startswith("topic:"):
+        return next((b for b in (material.get("tellings") or "").split("\n\n")
+                     if b.splitlines() and b.splitlines()[0] == f"id: {sid[6:]}"), None)
+    if sid.startswith("project:"):
+        m = re.search(rf"^#### {re.escape(sid[8:])}\n.*?(?=^#### |\Z)", material.get("record") or "", re.S | re.M)
+        return m[0].rstrip() if m else None
+    if sid.startswith("interest:"):
+        m = re.search(rf"^- {re.escape(sid[9:])}: .*?(?=^- |\Z)", material.get("interests") or "", re.S | re.M)
+        return m[0].rstrip() if m else None
+    for part in ("own", "jobigent"):
+        for line in (material.get(part) or "").splitlines():
+            if re.match(rf"- {re.escape(sid)}(?=[: (])", line):
+                return line
+    return None
+
+
+def chosen_field(choice: dict | None, material: dict, key: str | None = None) -> str:
+    """{chosen} of the split writer (issue 1329): his own text for each id the choice names for this text
+    (`chosen_ids`), copied by Python from the material block under the same id (`piece_text`)."""
+    out = [f"### {sid}\n{text}" for sid in chosen_ids(choice, key) if (text := piece_text(sid, material))]
+    return "\n\n".join(out) or NONE
+
+
+def choice_problems(reply: dict, *, known: dict, posting: str, form: list[dict]) -> list[str]:
+    """Python's checks of a choice (SPLIT.md, Validation; ACCEPTED.md: "ids exist, passages are copied"), each in plain
+    words, [] when it passes: the lead names one piece at least, every id of the lead, what else, the weighed pieces and
+    the division lines is one of his material that is on, every passage stands in the posting as it is, and the
+    division has one line for every text of the form."""
+    out = []
+    if not [i for i in (reply.get("lead") or {}).get("work") or [] if i != JOB]:
+        out.append("lead.work is empty: name the one piece of work this application rests on most")
+    lists = {"lead.work": (reply.get("lead") or {}).get("work") or [],
+             "also.work": (reply.get("also") or {}).get("work") or [],
+             "weighed": [w.get("work") for w in reply.get("weighed") or [] if isinstance(w, dict)],
+             "division": [i for d in reply.get("division") or [] if isinstance(d, dict) for i in d.get("work") or []]}
+    for where, named in lists.items():
+        out += [f"{where} names {i!r}, which is {UNKNOWN_ID}: an id is written with its kind, as the material shows it "
+                f"(topic:payments, project:Gannet, interest:whole-system, jobigent:why)"
+                for i in dict.fromkeys(named) if i not in known and i != JOB]
+    out += [f"passages holds {_said(p)}, which is not words of the posting as they stand"
+            for p in reply.get("passages") or [] if not mindset.quote_found(p, posting)]
+    keys = [d.get("key") for d in reply.get("division") or [] if isinstance(d, dict)]
+    wanted = [t["key"] for t in form]
+    if sorted(map(str, keys)) != sorted(wanted):
+        out.append(f"division gives lines for {', '.join(map(str, keys)) or 'no text'}, and it has one line for every "
+                   f"text of the form: {', '.join(wanted)}")
+    return list(dict.fromkeys(out))
+
+
+def select_fields(*, material: dict, posting: dict, notes, form: list[dict], note: str | None = None) -> dict:
+    """Every field of select_text.md: the material block above the mark, the job, the notes, the form and his note."""
+    return {**{k: material[k] for k in FIELDS}, "company": posting.get("company") or "the company",
+            "title": posting.get("title") or "", "posting": mindset.posting_text(posting_jd(posting))["text"],
+            "notes": notes_field(notes), "form": form_field(form), "note": note_field(note)}
+
+
+def select(conn, *, material: dict, posting: dict, notes, form: list[dict], note: str | None = None,
+           job_id: int | None = None, tries: int = CALLS) -> dict:
+    """The choice (SPLIT.md; issue 1329): one call of select_text.md for an application, before any text of it, its
+    reply parsed by SelectReply, its ids spelled as the material spells them (`resolve_ids`) and held to
+    `choice_problems`. A reply not the schema, or one that fails them, is asked once more, told what failed after the
+    prompt (llm.call's `followup`, since the prompt has no {revision}); a second leaves `failure` and no choice (rule 8).
+    A failed call raises. Returns {prompt, reply, model, prompt_hash, llm_call_id, at, tries, calls, problems, failure,
+    choice}, `choice` the reply that passed, None when none did."""
+    fields = select_fields(material=material, posting=posting, notes=notes, form=form, note=note)
+    known = material.get("ids") or {}
+    record = {"prompt": SELECT_PROMPT, "reply": None, "model": None, "prompt_hash": None, "llm_call_id": None,
+              "at": _stamp(), "tries": 0, "calls": [], "problems": [], "failure": None, "choice": None}
+    followup = None
+    for _ in range(tries):
+        before = conn.execute("SELECT COALESCE(MAX(id), 0) FROM llm_call").fetchone()[0]
+        record["tries"] += 1
+        try:
+            f = fields
+            got = llm.call("select_text", conn=conn, job_id=job_id, reply=SelectReply, followup=followup,
+                           record=f["record"], tellings=f["tellings"], own=f["own"], jobigent=f["jobigent"],
+                           interests=f["interests"], rewrites=f["rewrites"], voice=f["voice"], company=f["company"],
+                           title=f["title"], posting=f["posting"], notes=f["notes"], form=f["form"], note=f["note"])
+        except ValueError as e:
+            made = [r[0] for r in conn.execute("SELECT id FROM llm_call WHERE id > ?", (before,))]
+            if not made and not _reply_fault(e):
+                raise
+            record["calls"] += made
+            said = "; ".join(line.strip() for line in str(e).splitlines()[:7] if line.strip())
+            problems, reason = [f"the reply is not the schema: {said[:600]}"], NOT_PARSED
+        else:
+            record["calls"] += [r[0] for r in conn.execute("SELECT id FROM llm_call WHERE id > ?", (before,))]
+            reply = resolve_ids(got.fields, known)
+            record.update(reply=reply, model=got.model, prompt_hash=got.prompt_hash, llm_call_id=got.llm_call_id,
+                          at=_stamp())
+            _keep_trailing(record, got)
+            problems, reason = choice_problems(reply, known=known, posting=fields["posting"], form=form), SHAPE_FAILED
+            if not problems:
+                record.update(problems=[], choice=reply)
+                return record
+        record["problems"] = problems
+        followup = REVISION.format(problems="\n".join(f"- {p}" for p in problems))
+    record["failure"] = {"reason": reason, "problems": record["problems"]}
+    return record
+
+
+# ---- the letter's new review (REVIEW.md, TEST-ADDITION.md)
+
+class LetterComment(_Reply):
+    about: str = ""
+    comment: str = ""
+
+
+class ReadLetterReply(_Reply):
+    comments: list[LetterComment] = Field(default_factory=list)
+
+
+class Took(_Reply):
+    took: bool = False
+    why: str = ""
+
+
+class ReviseReply(_Reply):
+    comments: list[Took] = Field(default_factory=list)
+    keep: bool = True
+    body: str = ""
+
+
+def comments_kept(comments: list[dict], letter: str) -> tuple[list[dict], list[dict]]:
+    """(kept, dropped): the reader's comments in order, one whose `about` is neither "whole letter" nor words of the
+    letter dropped, and the first COMMENTS_KEPT of the rest kept (read_letter.md's notes)."""
+    kept, dropped = [], []
+    for c in comments:
+        about = " ".join(str(c.get("about") or "").split())
+        if _norm(about) != WHOLE_LETTER and not (about and mindset.quote_found(about.rstrip(".!?"), letter)):
+            dropped.append({**c, "why": NOT_IN_LETTER})
+        elif len(kept) >= COMMENTS_KEPT:
+            dropped.append({**c, "why": f"past the first {COMMENTS_KEPT}"})
+        else:
+            kept.append({"about": about, "comment": " ".join(str(c.get("comment") or "").split())})
+    return kept, dropped
+
+
+def read_letter(conn, body: str, *, company: str, title: str, posting: str | None, model: str | None = None,
+                job_id: int | None = None) -> dict:
+    """The letter's reader (REVIEW.md; issue 1329): one call of read_letter.md on the outside model through llm.outside,
+    never retried and never repeated (rule 8), reading the posting and the letter as the company reads it, its brackets
+    removed, and nothing of his record. A refused call, a failed one or a reply not the shape leaves `failure` and no
+    comment. Returns {prompt, model, prompt_hash, llm_call_id, at, calls, failure, reply, comments, dropped}."""
+    record = {"prompt": READ_LETTER_PROMPT, "model": model, "prompt_hash": None, "llm_call_id": None, "at": _stamp(),
+              "calls": [], "failure": None, "reply": None, "comments": [], "dropped": []}
+    before = conn.execute("SELECT COALESCE(MAX(id), 0) FROM llm_call").fetchone()[0]
+    letter = stripped(body)
+    try:
+        model = model or llm.knob(llm.policy(), "models", llm.REVIEW_LINE)
+        record["model"] = model
+        got = llm.outside(READ_LETTER_PROMPT, conn=conn, job_id=job_id, model=model, reply=ReadLetterReply,
+                          fields={"company": company or "the company", "title": title or "",
+                                  "posting": mindset.posting_text(posting or "")["text"], "letter": letter})
+    except Exception as e:                           # refused, failed or not the shape: decides nothing, never retried
+        from jobagent import jobs
+        if isinstance(e, (jobs.Defer, jobs.NeedsInput)) and job_id is not None:
+            raise
+        record["calls"] = [r[0] for r in conn.execute("SELECT id FROM llm_call WHERE id > ?", (before,))]
+        record["llm_call_id"] = record["calls"][-1] if record["calls"] else None
+        record["failure"] = {"reason": getattr(e, "reason", None) or type(e).__name__, "detail": str(e)[:500]}
+        return record
+    record["calls"] = [r[0] for r in conn.execute("SELECT id FROM llm_call WHERE id > ?", (before,))]
+    kept, dropped = comments_kept(got.fields.get("comments") or [], letter)
+    record.update(model=got.model, prompt_hash=got.prompt_hash, llm_call_id=got.llm_call_id, reply=got.fields,
+                  comments=kept, dropped=dropped)
+    return record
+
+
+def over_by(body: str, asked: dict) -> list[str]:
+    """How far the text is over the form's stated limit, in plain words (tailor.over_limit); [] within it or with none."""
+    return [f["why"].removeprefix("too long: ") for f in limit_flags(body, asked) if f["check"] == "limit"]
+
+
+def cut_line(body: str, asked: dict) -> str:
+    """{must} of revise_letter.md: "" for a letter within the form's stated limit, or with none; else CUT_LINE with the
+    limit and how far over (REVIEW.md, The form's length limit)."""
+    over = over_by(body, asked)
+    return CUT_LINE.format(limit=limit_said(asked.get("limit")), over="; ".join(over)) if over else ""
+
+
+def comments_field(comments: list[dict]) -> str:
+    """{comments}: each kept comment, numbered, with the sentence it is on; "none" when the reader left none."""
+    return "\n".join(f"{n}. about: {_said(c['about'])}\n   comment: {c['comment']}"
+                     for n, c in enumerate(comments, 1)) or NONE
+
+
+def revise_problems(draft: str, revised: str, *, asked: dict, ctx: dict, cut: bool) -> list[str]:
+    """Why a revised letter is dropped and its draft stands (REVIEW.md, Guards; issue 1329), [] when it is kept: a check
+    the draft passed that it fails (`check`, a fitting letter pushed over the limit among them); a number, name, tool or
+    role verb the draft did not hold (tailor.added_facts, the mend pass's fact lock); a sentence of his own, word for
+    word in the draft, reworded or cut; a bracket naming no id of his material; and with `cut`, the limit's cut, a
+    sentence that is not one of the draft's word for word, or a letter still over the limit."""
+    from jobagent import stories
+    from jobagent.agents import tailor
+    out = []
+    was = {f["check"] for f in failing(check(draft, asked, ctx)["flags"])}
+    now_failing = failing(check(revised, asked, ctx)["flags"])
+    out += [f"it fails {f['check']}, which the draft passed: {f['why']}" for f in now_failing if f["check"] not in was]
+    if cut:
+        out += [f"the cut leaves it over the limit: {f['why']}" for f in now_failing if f["check"] == "limit"]
+    if added := tailor.added_facts(plain(revised), plain(draft), ctx["corpus"]):
+        out.append(f"it adds {', '.join(added)}")
+    his, now = his_sentences(ctx), {stories.flat(s) for s in stories.split(plain(revised))}
+    mine = [s for s in stories.split(plain(draft)) if stories.flat(s) in his]
+    out += [f"it rewords or cuts his own line {_said(s)}" for s in mine if stories.flat(s) not in now]
+    known = set(ctx["material"].get("ids") or {}) | {JOB}
+    out += [f"a bracket names {i!r}, which is no id of his material" for b in cited(revised) for i in b if i not in known]
+    if cut:
+        before = {stories.flat(s) for s in stories.split(plain(draft))}
+        out += [f"the cut changes a sentence: {_said(s)}" for s in stories.split(plain(revised))
+                if stories.flat(s) not in before]
+    return list(dict.fromkeys(out))
+
+
+def revise(conn, body: str, comments: list[dict], *, asked: dict, ctx: dict, material: dict, posting: dict, notes,
+           job_id: int | None = None) -> dict:
+    """The writer's one look at the reader's comments (REVIEW.md, option 3; issue 1329): one call of revise_letter.md,
+    never a second (rule 8), given the draft with its brackets, the comments kept and, for a letter over the form's
+    stated limit, the cut line (`cut_line`). No comment and no cut, no call. The revision is kept only when it holds to
+    `revise_problems`; a reply that keeps the draft, one not the shape, or one that fails them leaves the draft standing.
+    A failed call raises. The letter `parks` (needs_input, REVIEW.md) when the version that stands is still over the
+    limit. Returns {prompt, called, must, reply, model, prompt_hash, llm_call_id, calls, failure, took, kept, dropped,
+    body, text, parks, over}: `kept` true when the draft stands, `dropped` why a revision was refused."""
+    must = cut_line(body, asked)
+    record = {"prompt": REVISE_PROMPT, "called": False, "must": must, "reply": None, "model": None,
+              "prompt_hash": None, "llm_call_id": None, "calls": [], "failure": None, "took": [], "kept": True,
+              "dropped": [], "body": body, "text": stripped(body) or None}
+    if comments or must:
+        record["called"] = True
+        before = conn.execute("SELECT COALESCE(MAX(id), 0) FROM llm_call").fetchone()[0]
+        try:
+            m = material
+            got = llm.call("revise_letter", conn=conn, job_id=job_id, reply=ReviseReply, record=m["record"],
+                           tellings=m["tellings"], own=m["own"], jobigent=m["jobigent"], interests=m["interests"],
+                           rewrites=m["rewrites"], voice=m["voice"], company=posting.get("company") or "the company",
+                           title=posting.get("title") or "", posting=mindset.posting_text(posting_jd(posting))["text"],
+                           notes=notes_field(notes), draft=body, comments=comments_field(comments), must=must)
+        except ValueError as e:                      # a reply not the shape: the draft stands
+            made = [r[0] for r in conn.execute("SELECT id FROM llm_call WHERE id > ?", (before,))]
+            if not made and not _reply_fault(e):
+                raise
+            record.update(calls=made, failure={"reason": NOT_PARSED, "detail": str(e)[:500]})
+        else:
+            record["calls"] = [r[0] for r in conn.execute("SELECT id FROM llm_call WHERE id > ?", (before,))]
+            reply = got.fields
+            record.update(reply=reply, model=got.model, prompt_hash=got.prompt_hash, llm_call_id=got.llm_call_id,
+                          took=[{**c, "comment": comments[n] if n < len(comments) else None}
+                                for n, c in enumerate(reply.get("comments") or [])])
+            revised = resolve_ids({"text": (reply.get("body") or "").strip()}, material.get("ids") or {})["text"]
+            if not reply.get("keep") and revised and revised != body.strip():
+                if bad := revise_problems(body, revised, asked=asked, ctx=ctx, cut=bool(must)):
+                    record["dropped"] = bad
+                else:
+                    record.update(kept=False, body=revised, text=stripped(revised) or None)
+    record["over"] = over_by(record["body"], asked)
+    record["parks"] = bool(record["over"])
     return record
 
 

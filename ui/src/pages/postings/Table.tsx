@@ -23,6 +23,7 @@ import { NoteMark } from "../../kit/Notes";
 import { followTitle } from "../../kit/rowClick";
 import { EdgeBar } from "../../kit/Table";
 import { RowLinks } from "./RowLinks";
+import { ClosedTag } from "./OpenCheck";
 import { pageReviewWords } from "./links";
 import { NightCancelButton, RestoreButton, RowMenu, TailorAnywayButton, TailorButton, TriageButton, UnarchiveButton } from "./Actions";
 import {
@@ -158,6 +159,7 @@ function PostingLine({ row, filters, ticked, onTick, night, opened }: {
           <Link to={{ pathname: `/postings/${row.id}`, search }} state={FROM_ROW} className="ps-title"
                 title={row.title ?? undefined} data-open-posting={row.id}>{row.title ?? "No title"}</Link>
           {row.note_count > 0 ? <NoteMark first={row.note_first} /> : null}
+          <ClosedTag p={row} />
         </span>
         <span className="ps-loc">{row.location ?? "No location"}</span>
       </td>

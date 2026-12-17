@@ -112,6 +112,10 @@
   },
   "night_untaken": [],
   "night_companies": [],
+  "closed_overnight": {
+    "closed": 0,
+    "applied": 0
+  },
   "batch": {
     "waiting": 0,
     "in_flight": 0,

@@ -13,7 +13,8 @@
 // its button, Skip and its menu opens where Enter on it goes (issue 859): the posting's drawer over Tonight, at
 // #/tonight/posting/:id, whose Open full page goes on to a page's workspace (issue 892). Each row carries Job page
 // (issue 1091), and on a page CV and Questions (issue 1092), as buttons under its title (postings/RowLinks.tsx), and a
-// row with a page shows its fit beside its review (issue 1092, Robin's review of Dec 6, items 6, 9 and 11).
+// row with a page shows its fit beside its review (issue 1092, Robin's review of Dec 6, items 6, 9 and 11). A posting
+// the night's open check found closed has a "closed" tag with its date after its title (§2.3, issue 1278).
 
 import { type ReactNode, memo, useLayoutEffect, useRef } from "react";
 import { useNavigate } from "react-router";
@@ -36,6 +37,7 @@ import { LiveViewLink, NextStep, RowMenu, SkipButton, useRows } from "./RowActio
 import { knockoutWords } from "../postings/model";
 import { FROM_TONIGHT, OPENED_HERE, openTo, pageOf, skippable } from "./rows";
 import { RowLinks } from "../postings/RowLinks";
+import { ClosedTag } from "../postings/OpenCheck";
 
 export { NOT_BUILT };
 
@@ -64,6 +66,7 @@ function Title({ row }: { readonly row: Row }) {
       <div className="tn-ti-line">
         <div className="tn-ti">{row.title}</div>
         {row.note_count > 0 ? <NoteMark first={row.note_first} /> : null}
+        <ClosedTag p={row} />
       </div>
       <div className="tn-links">
         <RowLinks url={row.url} applicationId={pageOf(row)} name={[row.company, row.title].filter(Boolean).join(", ")}

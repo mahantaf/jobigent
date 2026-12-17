@@ -162,6 +162,11 @@ REPLIES: dict[str, str] = {                          # prompt -> its reply model
     "read_text": "jobagent.writer:ReadReply",                      # the whole-text writer's cold reader (issue 1164)
     "write_text": "jobagent.writer:WriteReply",                     # its pass 1; a letter: LetterWriteReply (issue 1165)
     "mend_text": "jobagent.writer:MendReply",                       # its mend pass (issue 1166)
+    "select_text": "jobagent.writer:SelectReply",                   # the three-way test's choice (issue 1329)
+    "write_text_split": "jobagent.writer:SplitReply",               # its split writer; a letter: SplitLetterReply
+    "write_text_onecall": "jobagent.writer:OnecallReply",           # its one-call writer; a letter: OnecallLetterReply
+    "revise_letter": "jobagent.writer:ReviseReply",                 # its revise after the reader (issue 1329)
+    "read_letter": "jobagent.writer:ReadLetterReply",               # the letter's reader, outside (issue 1329)
 }
 
 
@@ -571,6 +576,22 @@ def poll_cmd(*, path: str | Path | None = None, out: TextIO | None = None) -> in
     finally:
         conn.close()
     print(f"enqueued poll_all {job_id}" if new else f"poll_all {job_id} already {state}; nothing enqueued", file=out)
+    return 0
+
+
+def check_open_cmd(*, path: str | Path | None = None, out: TextIO | None = None) -> int:
+    """Enqueue a check_open at priority 0, or name the one already queued or running and enqueue nothing (§2.3, Is it
+    still open; issue 1278). It runs while policy.poller_paused is true: it finds no new posting and spends nothing."""
+    path = db.DEFAULT_PATH if path is None else path   # read when called, so a test's fence covers it (issue 358)
+    out = out or sys.stdout
+    conn = db.connect(path)
+    try:
+        db.migrate(conn)
+        job_id, new = jobs.enqueue_check_open(conn, priority=jobs.BACKGROUND)
+        state = None if new else db.get(conn, "job", job_id)["state"]
+    finally:
+        conn.close()
+    print(f"enqueued check_open {job_id}" if new else f"check_open {job_id} already {state}; nothing enqueued", file=out)
     return 0
 
 
@@ -1173,6 +1194,7 @@ def _bench_cmd(args: argparse.Namespace, *, confirm: Callable[[str], str], out: 
                                  only=tuple(i.strip() for i in (args.only or "").split(",") if i.strip()),
                                  writers=tuple(i.strip() for i in (args.writers or "").split(",") if i.strip()),
                                  answers=args.answers, saved=args.saved, resume=args.resume,
+                                 choice_only=getattr(args, "choice_only", False),
                                  rehearse=args.rehearse)
     if args.command == "bench-mindset-key":
         return bench.bench_mindset_key(label=args.label, column=args.column, marks=args.marks, out=out)
@@ -3530,7 +3552,9 @@ def agents(slots: int) -> dict[str, tuple]:
         # (api.log_change; §5, The change log; §8; issue 538)
         "com.jobagent.poll": ("poll", ["-m", "jobagent.cli", "poll"], False, {"Hour": 17, "Minute": 5}),
         "com.jobagent.discover": ("discover", ["-m", "jobagent.cli", "discover"], False,
-                                  {"Weekday": 0, "Hour": 3, "Minute": 30})})
+                                  {"Weekday": 0, "Hour": 3, "Minute": 30}),
+        # every live posting read again for closed, in the fetch lane, no model call (§2.3, issue 1278)
+        "com.jobagent.open": ("open", ["-m", "jobagent.cli", "check-open"], False, {"Hour": 1, "Minute": 30})})
     return out
 
 
@@ -4247,6 +4271,7 @@ def main(argv: list[str] | None = None) -> int:
     rk.add_argument("--check", action="store_true", help="rename nothing; exit 1 if anything would be renamed or is missing")
     commands.add_parser("poll", help="enqueue a poll_all, unless one is queued or running (§2.1)")
     commands.add_parser("discover", help="enqueue discover_company for every unresolved company (§2.2)")
+    commands.add_parser("check-open", help="enqueue a check_open: every live posting read again for closed (§2.3)")
     install = commands.add_parser("install-schedule", help="write and load the LaunchAgents, or on Linux this checkout's systemd user units (§8)")
     install.add_argument("--remove", action="store_true", help="unload them and delete their plists or unit files")
     cal = commands.add_parser("calibrate", help="recompute triage scores and print disagreements with the labels (§2.4)")
@@ -4436,11 +4461,15 @@ def main(argv: list[str] | None = None) -> int:
                                                  "stops the run, and --resume <label> continues it")
     bw.add_argument("--db", required=True, help="the database to read, a sqlite3 .backup copy, never either checkout's own; "
                                                 "opened read-only, read once")
-    bw.add_argument("--test", choices=("0b", "5a", "5b", "5c"),          # bench.WHOLE_TESTS; bench loads late
+    bw.add_argument("--test", choices=("0b", "5a", "5b", "5c", "5d"),    # bench.WHOLE_TESTS; bench loads late
                     help="0b: pass 1 twice, as printed and lean, rule by rule; 5a: the ten items of round 4 with the "
                          "reader's before and after; 5b: ten new items by Sonnet and by Opus; 5c: five new companies' cover "
-                         "letters, run as 5a (issue 1294); with --answers, the saved "
-                         "round's own")
+                         "letters, run as 5a (issue 1294); 5d: five letters three ways, the live writer, the new wording "
+                         "in one call, and the choice then the split writer, thinking adaptive, then the new review "
+                         "(issue 1329); with --answers, the saved round's own")
+    bw.add_argument("--choice-only", action="store_true",
+                    help="with --test 5d: select_text.md alone on round 5d's five and round 5c's five, each lead and its "
+                         "reason printed, no letter (issue 1329; docs/writer/dec17/TEST.md, Step 0)")
     bw.add_argument("--answers", help="a YAML map from an item, or <item>/<column>, to his answer: each answered letter of "
                                       "the saved round rewritten once with it as the writer's note, then read, checked "
                                       "and mended; answers.json shows its questions, his answer, before and after "
@@ -4675,6 +4704,8 @@ def dispatch(args: argparse.Namespace) -> int:
         return poll_cmd()
     if args.command == "discover":
         return discover_cmd()
+    if args.command == "check-open":
+        return check_open_cmd()
     if args.command == "install-schedule":
         return schedule_cmd(args.remove)
     return eval_cmd(args.prompt, args.cases, model=args.model, record=args.record)

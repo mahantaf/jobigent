@@ -29,6 +29,7 @@ import { afterAction, queryOptions } from "../../api/queries";
 import { Ask } from "../../kit/Ask";
 import { Button } from "../../kit/Button";
 import { Drawer } from "../../kit/Drawer";
+import { ClosedTag, openCheckWords } from "./OpenCheck";
 import { Fit, Pill, Tag, type Tone } from "../../kit/Marks";
 import { PostingNotes } from "../../kit/Notes";
 import { unescaped } from "../../kit/plain";
@@ -349,6 +350,7 @@ function Body({ p, from }: { p: PostingDetail; from: string }) {
   const role = typeof p.triage_fields?.actually_about === "string" ? p.triage_fields?.actually_about : null;
   const fit = showsFit(p);
   const check = checkLine(p);
+  const open = openCheckWords(p);                      // the night's open check (§2.3, issue 1278)
   return (
     <div className="pd-body" data-drawer-body={p.id}>
       <PostingNotes postingId={p.id} notes={p.notes ?? []} />
@@ -361,10 +363,12 @@ function Body({ p, from }: { p: PostingDetail; from: string }) {
         <Fit value={p.triage_score} />
         {p.variant ? <span data-version="">{`Version ${p.variant}`}</span> : null}
         {rule ? <Tag title="The rule that decided it, with no model call">{rule}</Tag> : null}
+        <ClosedTag p={p} />
       </div>
       {typeof p.page_application_id === "number" ? <PageBlock applicationId={p.page_application_id} from={from} /> : null}
       <p className="pd-meta" data-meta="">{cameFrom(p)}</p>
       <p className="pd-line soft" data-dates="" title={fullDate(p.last_activity_at)}>{datesWords(p)}</p>
+      {open ? <p className="pd-line" data-open-check="">{open}</p> : null}
       {p.pending_job?.night ? <p className="pd-line" data-night="">{p.pending_job.night_said}</p> : null}
       {decided ? <p className="pd-line" data-decided="">{decided}</p> : null}
       {check ? <p className="pd-line" data-check="">{check}</p> : null}
