@@ -1149,6 +1149,146 @@ def read_letter(conn, body: str, *, company: str, title: str, posting: str | Non
     return record
 
 
+# ---- round 5e's fact check and reading note (docs/writer/dec17/facts/; issue 1342)
+
+READ_FACTS_PROMPT = "read_facts"                     # the fact check, on the outside model (facts/DESIGN.md)
+READ_STYLE_PROMPT = "read_style"                     # the reading note, on the outside model (facts/DESIGN.md, 6:36 PM)
+FINDINGS_KEPT = 5                                    # "Python ... keeps the first five" (read_facts.md)
+STYLE_KEPT = 3                                       # "Python keeps the first three" (read_style.md)
+NO_PARAGRAPH = "the letter has no such paragraph"    # a note dropped: its "paragraph N" is past the letter's last
+PARAGRAPH = re.compile(r"paragraph (\d+)", re.I)
+
+
+class FactFinding(_Reply):
+    sentence: str = ""
+    claim: str = ""
+    against: str = ""
+    problem: str = ""
+
+
+class ReadFactsReply(_Reply):
+    findings: list[FactFinding] = Field(default_factory=list)
+
+
+class StyleNote(_Reply):
+    about: str = ""
+    note: str = ""
+
+
+class ReadStyleReply(_Reply):
+    notes: list[StyleNote] = Field(default_factory=list)
+
+
+def paragraphs(letter: str) -> list[str]:
+    """The letter's paragraphs, as blank lines part them."""
+    return [p for p in re.split(r"\n\s*\n", letter or "") if p.strip()]
+
+
+def _in_letter(sentence: str, letter: str) -> bool:
+    return bool(sentence) and mindset.quote_found(sentence.rstrip(".!?"), letter)
+
+
+def findings_kept(findings: list[dict], letter: str) -> tuple[list[dict], list[dict]]:
+    """(kept, dropped): read_facts.md's findings in order, one whose `sentence` does not stand in the letter dropped,
+    and the first FINDINGS_KEPT of the rest kept."""
+    kept, dropped = [], []
+    for f in findings:
+        sentence = " ".join(str(f.get("sentence") or "").split())
+        if not _in_letter(sentence, letter):
+            dropped.append({**f, "why": NOT_IN_LETTER})
+        elif len(kept) >= FINDINGS_KEPT:
+            dropped.append({**f, "why": f"past the first {FINDINGS_KEPT}"})
+        else:
+            kept.append({"sentence": sentence, **{k: " ".join(str(f.get(k) or "").split())
+                                                  for k in ("claim", "against", "problem")}})
+    return kept, dropped
+
+
+def style_kept(notes: list[dict], letter: str) -> tuple[list[dict], list[dict]]:
+    """(kept, dropped): read_style.md's notes in order, one whose `about` is neither a sentence of the letter nor
+    "paragraph N" for a paragraph the letter has dropped, and the first STYLE_KEPT of the rest kept."""
+    kept, dropped, count = [], [], len(paragraphs(letter))
+    for n in notes:
+        about = " ".join(str(n.get("about") or "").split())
+        para = PARAGRAPH.fullmatch(about.strip(" ."))
+        if para and not 1 <= int(para[1]) <= count:
+            dropped.append({**n, "why": NO_PARAGRAPH})
+        elif not para and not _in_letter(about, letter):
+            dropped.append({**n, "why": NOT_IN_LETTER})
+        elif len(kept) >= STYLE_KEPT:
+            dropped.append({**n, "why": f"past the first {STYLE_KEPT}"})
+        else:
+            kept.append({"about": f"paragraph {int(para[1])}" if para else about,
+                         "note": " ".join(str(n.get("note") or "").split())})
+    return kept, dropped
+
+
+def _read_once(conn, prompt: str, fields: dict, reply, *, model: str | None, job_id: int | None,
+               record: dict) -> dict | None:
+    """One outside call for a letter's read (issue 1342), never retried: its fields from the reply, or None with
+    `failure` on the record when the call was refused, failed or did not parse (a job's Defer and NeedsInput raised)."""
+    before = conn.execute("SELECT COALESCE(MAX(id), 0) FROM llm_call").fetchone()[0]
+    try:
+        model = model or llm.knob(llm.policy(), "models", llm.REVIEW_LINE)
+        record["model"] = model
+        got = llm.outside(prompt, conn=conn, job_id=job_id, model=model, reply=reply, fields=fields)
+    except Exception as e:                           # refused, failed or not the shape: decides nothing, never retried
+        from jobagent import jobs
+        if isinstance(e, (jobs.Defer, jobs.NeedsInput)) and job_id is not None:
+            raise
+        record["calls"] = [r[0] for r in conn.execute("SELECT id FROM llm_call WHERE id > ?", (before,))]
+        record["llm_call_id"] = record["calls"][-1] if record["calls"] else None
+        record["failure"] = {"reason": getattr(e, "reason", None) or type(e).__name__, "detail": str(e)[:500]}
+        return None
+    record["calls"] = [r[0] for r in conn.execute("SELECT id FROM llm_call WHERE id > ?", (before,))]
+    record.update(model=got.model, prompt_hash=got.prompt_hash, llm_call_id=got.llm_call_id, reply=got.fields)
+    return got.fields
+
+
+def read_facts(conn, letter: str, *, material: dict, company: str, title: str, posting: str | None, notes,
+               model: str | None = None, job_id: int | None = None) -> dict:
+    """The fact check (docs/writer/dec17/facts/DESIGN.md; issue 1342): one call of read_facts.md on the outside model
+    through llm.outside, never retried and never repeated (rule 8), reading his pages (READ_FIELDS), the posting, the
+    company's notes and the letter as the company reads it, its brackets removed. A finding is kept only when its
+    `sentence` stands in the letter, the first FINDINGS_KEPT. A refused call, a failed one or a reply not the shape
+    leaves `failure` and no finding. Returns {prompt, model, prompt_hash, llm_call_id, at, calls, failure, reply,
+    findings, dropped}."""
+    record = {"prompt": READ_FACTS_PROMPT, "model": model, "prompt_hash": None, "llm_call_id": None, "at": _stamp(),
+              "calls": [], "failure": None, "reply": None, "findings": [], "dropped": []}
+    text = stripped(letter)
+    fields = {**{k: material[k] for k in READ_FIELDS}, "company": company or "the company", "title": title or "",
+              "posting": mindset.posting_text(posting or "")["text"], "notes": notes_field(notes), "letter": text}
+    got = _read_once(conn, READ_FACTS_PROMPT, fields, ReadFactsReply, model=model, job_id=job_id, record=record)
+    if got is not None:
+        record["findings"], record["dropped"] = findings_kept(got.get("findings") or [], text)
+    return record
+
+
+def read_style(conn, letter: str, *, company: str, title: str, model: str | None = None,
+               job_id: int | None = None) -> dict:
+    """The reading note (docs/writer/dec17/facts/DESIGN.md, Added Dec 17, 6:36 PM; issue 1342): one call of
+    read_style.md on the outside model, never retried and never repeated (rule 8), reading the company, the title and
+    the letter as the company reads it, nothing else. A note is kept only when its `about` is a sentence of the letter
+    or "paragraph N" for a paragraph it has, the first STYLE_KEPT. A refused call, a failed one or a reply not the shape
+    leaves `failure` and no note. Returns {prompt, model, prompt_hash, llm_call_id, at, calls, failure, reply, notes,
+    dropped}."""
+    record = {"prompt": READ_STYLE_PROMPT, "model": model, "prompt_hash": None, "llm_call_id": None, "at": _stamp(),
+              "calls": [], "failure": None, "reply": None, "notes": [], "dropped": []}
+    text = stripped(letter)
+    got = _read_once(conn, READ_STYLE_PROMPT, {"company": company or "the company", "title": title or "", "letter": text},
+                     ReadStyleReply, model=model, job_id=job_id, record=record)
+    if got is not None:
+        record["notes"], record["dropped"] = style_kept(got.get("notes") or [], text)
+    return record
+
+
+def read_comments(facts: dict | None, style: dict | None) -> list[dict]:
+    """revise_letter.md's comments from round 5e's two reads (issue 1342): each fact finding's `problem` on its
+    sentence, then each style note's `note` on its sentence or "paragraph N", as {about, comment}."""
+    return ([{"about": f["sentence"], "comment": f["problem"]} for f in (facts or {}).get("findings") or []]
+            + [{"about": n["about"], "comment": n["note"]} for n in (style or {}).get("notes") or []])
+
+
 def over_by(body: str, asked: dict) -> list[str]:
     """How far the text is over the form's stated limit, in plain words (tailor.over_limit); [] within it or with none."""
     return [f["why"].removeprefix("too long: ") for f in limit_flags(body, asked) if f["check"] == "limit"]

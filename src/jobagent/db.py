@@ -3544,6 +3544,8 @@ PROMPT_LABELS = {                                                      # every Â
     "write_text_split": "Letter written from the choice (test)",
     "write_text_onecall": "Letter written in one call (test)",
     "read_letter": "Letter read (test)",
+    "read_facts": "Letter's facts checked (test)",
+    "read_style": "Letter's reading note (test)",
     "revise_letter": "Letter revised (test)",
     "jev_text": "Draft checked, Jev",
     "apply_field": "Form field match", "apply_agent": "Form browser step"}

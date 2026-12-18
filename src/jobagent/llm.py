@@ -1338,8 +1338,9 @@ DECISION_PROMPTS = ("jev_requirements", "jev_voice", "jev_select", "jev_gate", "
 # as a reviewer anymore"); read_outside.md, the outside reader of issue 1197, became part of it and is kept unchanged in
 # PREVIOUS for `cli bench-outside` alone (OUTSIDE_KEPT), laid under its name by prompt_files. Both read their model and
 # max_tokens from the policy lines of REVIEW_LINE, read_outside's, as before.
-OUTSIDE_PROMPTS = ("read_text", "read_letter")      # §3's outside: prompts, sent by outside, never by call or decide;
-#                                                     read_letter, the letter's reader of the three-way test (issue 1329)
+OUTSIDE_PROMPTS = ("read_text", "read_letter", "read_facts", "read_style")   # §3's outside: prompts, sent by outside,
+#                       never by call or decide; read_letter, the letter's reader of the three-way test (issue 1329);
+#                       read_facts and read_style, round 5e's fact check and reading note (issue 1342), on read_letter's lines
 OUTSIDE_KEPT = ("read_outside",)                     # an outside prompt kept in PREVIOUS for a bench, no file in PROMPTS
 REVIEW_LINE = "read_outside"                         # policy.models, max_tokens and prices: the outside model's lines
 OFF_CEILING = ("name_reader", *DECISION_PROMPTS, *OUTSIDE_PROMPTS, *OUTSIDE_KEPT)   # the outside calls: gateway calls

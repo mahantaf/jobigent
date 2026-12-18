@@ -50,6 +50,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/... (a name holding his details, 139)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 14)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 140)`: named after his work or a company he applied to
+- `tests/... (a name holding his details, 141)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 15)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 16)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 17)`: named after his work or a company he applied to
@@ -502,6 +503,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_bench_whole_resume.py`: holds his own text
 - `tests/test_bench_whole_round5c.py`: holds his own text
 - `tests/test_bench_whole_round5d.py`: holds his own text
+- `tests/test_bench_whole_round5e.py`: holds his own text
 - `tests/test_bench_write_run.py`: fails on the example data (tests/test_bench_write_run.py)
 - `tests/test_brief.py`: fails on the example data (tests/test_brief.py)
 - `tests/test_browser.py`: fails on the example data (tests/test_browser.py)
@@ -784,7 +786,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_settings_outside.py`: fails on the example data (tests/test_settings_outside.py::test_the_knob_is_listed_under_everything_else_off_when_absent)
 - `tests/test_settings_outside_zdr.py`: fails on the example data (tests/test_settings_outside_zdr.py::test_the_knob_is_listed_under_everything_else_true_when_absent)
 - `tests/test_settings_own_db.py`: fails on the example data (tests/test_settings_own_db.py)
-- `tests/test_setup_timers_stay_on.py`: fails on the example data (tests/test_setup_timers_stay_on.py::test_live_install_schedule_is_followed_by_no_timer_command[a)
+- `tests/test_setup_timers_stay_on.py`: fails on the example data (tests/test_setup_timers_stay_on.py::test_the_script_names_no_timer_to_turn_off)
 - `tests/test_shopify_420.py`: fails on the example data (tests/test_shopify_420.py)
 - `tests/test_skills_rows.py`: holds his own text
 - `tests/test_skip_blocked_nowhere.py`: fails on the example data (tests/test_skip_blocked_nowhere.py)
@@ -891,7 +893,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tools/replay_selection.py`: replays the runner's merges into dev
 - `tools/selection_report.py`: reports the runner's merges into dev
 - `tools/test_times.py`: reads the server's test times
-- `ui/... (a name holding his details, 141)`: named after his work or a company he applied to
+- `ui/... (a name holding his details, 142)`: named after his work or a company he applied to
 - `ui/sample/activity.json`: holds his own text
 - `ui/sample/activity@off.json`: holds his own text
 - `ui/sample/activity@paused.json`: holds his own text
