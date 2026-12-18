@@ -483,6 +483,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_bench.py`: fails on the example data (tests/test_bench.py)
 - `tests/test_bench_answers_715.py`: holds his own text
 - `tests/test_bench_answers_round3_746.py`: holds his own text
+- `tests/test_bench_history.py`: fails on the example data (tests/test_bench_history.py)
 - `tests/test_bench_mindset.py`: holds his own text
 - `tests/test_bench_mindset_stages.py`: holds his own text
 - `tests/test_bench_outside.py`: holds his own text

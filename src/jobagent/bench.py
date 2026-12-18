@@ -6078,19 +6078,108 @@ def form_groups(items: list[dict]) -> list[list[dict]]:
     return [sorted(g, key=lambda it: (writer.wording_of(it["text"]) != writer.LETTER, it["at"])) for g in groups.values()]
 
 
-def whole_history(src: sqlite3.Connection) -> dict:
-    """What past calls say of each prompt's output, {prompt: {prompt, calls, tokens_out} or None}: the mean of the latest
-    HISTORY_ROWS calls of the first of its WHOLE_NEAREST that has any."""
-    out = {}
+def whole_history(src: sqlite3.Connection, *, records: str | Path | None = None, broken: list | None = None) -> dict:
+    """What past calls say of each prompt's output, {prompt: {prompt, calls, tokens_out, thought, source} or None}: the
+    mean of the latest HISTORY_ROWS calls of the first of its WHOLE_NEAREST that has any, `source` "llm_call", or, where
+    the copy has no call of that exact prompt, its calls kept in the bench's own records (issue 1338), `source` the
+    record's folder: the newest folder by its whole.json's modification time that holds any, read before the next
+    nearest prompt. Every bench run's calls land in its copy, which is deleted, so live has no history of a prompt only
+    the bench has run. `thought` is true when every call counted carries thinking_tokens above 0; tokens_out already
+    holds them. `records` is the bench's folder, BENCH_DIR by default, never its rehearsals/, whose replies are built; a
+    record that can't be read is skipped and its folder's name added to `broken`."""
+    out, kept = {}, None
     for name, nearest in WHOLE_NEAREST.items():
         out[name] = None
         for prompt in nearest:
-            rows = src.execute("""SELECT tokens_out FROM llm_call WHERE prompt = ? AND tokens_out IS NOT NULL
-                                  ORDER BY id DESC LIMIT ?""", (prompt, HISTORY_ROWS)).fetchall()
+            rows = src.execute("""SELECT tokens_out, thinking_tokens FROM llm_call WHERE prompt = ?
+                                  AND tokens_out IS NOT NULL ORDER BY id DESC LIMIT ?""",
+                               (prompt, HISTORY_ROWS)).fetchall()
+            source = "llm_call"
+            if not rows:
+                if kept is None:
+                    kept = recorded_calls(BENCH_DIR if records is None else records, broken)
+                source, rows = next(((folder, calls[prompt][:HISTORY_ROWS]) for folder, calls in kept
+                                     if calls.get(prompt)), (None, []))
             if rows:
-                out[name] = {"prompt": prompt, "calls": len(rows), "tokens_out": sum(r[0] for r in rows) / len(rows)}
+                out[name] = {"prompt": prompt, "calls": len(rows), "tokens_out": sum(r[0] for r in rows) / len(rows),
+                             "thought": all((r[1] or 0) > 0 for r in rows), "source": source}
                 break
     return out
+
+
+def recorded_calls(records: str | Path, broken: list | None = None) -> list[tuple[str, dict]]:
+    """[(folder, {prompt: [(tokens_out, thinking_tokens)], latest call first})] of every <records>/*/whole.json, the
+    newest file first by modification time; rehearsals/ never read (its replies are built, not real). Every dict under
+    a record's `calls` list that names a prompt and its tokens_out counts once, by its id where it has one, so a call
+    kept both on an item and on its write, read or revise step is one call. A file that can't be read or parsed is
+    skipped and its folder's name appended to `broken`."""
+    root = Path(records)
+    files = []
+    for f in root.glob("*/whole.json"):
+        if f.parent.name == REHEARSALS_DIR:
+            continue
+        with contextlib.suppress(OSError):
+            files.append((f.stat().st_mtime, f))
+    found = []
+    for _, f in sorted(files, key=lambda x: x[0], reverse=True):
+        try:
+            record = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            if broken is not None:
+                broken.append(f.parent.name)
+            continue
+        seen_ids, calls = set(), {}
+
+        def walk(node, under_calls=False):
+            if isinstance(node, dict):
+                prompt, tokens = node.get("prompt"), node.get("tokens_out")
+                if under_calls and isinstance(prompt, str) and isinstance(tokens, (int, float)) \
+                        and not isinstance(tokens, bool):
+                    key = node.get("id") if node.get("id") is not None else id(node)
+                    if key not in seen_ids:
+                        seen_ids.add(key)
+                        think = node.get("thinking_tokens")
+                        calls.setdefault(prompt, []).append((node.get("id"), tokens,
+                                                             think if isinstance(think, (int, float)) else None))
+                    return
+                for k, v in node.items():
+                    walk(v, k == "calls" and isinstance(v, list))
+            elif isinstance(node, list):
+                for v in node:
+                    walk(v, under_calls)
+
+        walk(record)
+        latest = lambda c: -c[0] if isinstance(c[0], int) else 0   # noqa: E731  the latest call first, by its id
+        found.append((f.parent.name, {p: [(t, k) for _, t, k in sorted(c, key=latest)] for p, c in calls.items()}))
+    return found
+
+
+def records_of(root: str | Path) -> Path:
+    """The folder whose records whole_history reads for a bench run at `root`: `root` itself, or for a rehearsal's own
+    root, out/bench/rehearsals/<stamp>/, the bench's folder above it, so a rehearsal estimates as its paid run will."""
+    root = Path(root)
+    return root.parent.parent if root.parent.name == REHEARSALS_DIR else root
+
+
+def print_broken(broken: list[str], out: TextIO) -> None:
+    for name in dict.fromkeys(broken):
+        print(f"  the bench's record {name}/whole.json can't be read: skipped in the history", file=out)
+
+
+def thinking_out(entry: dict | None) -> int:
+    """THINKING_OUT where a call thinks and its history's calls did not; nothing where they did, their tokens_out
+    already holding their thinking (issue 1338)."""
+    return 0 if (entry or {}).get("thought") else THINKING_OUT
+
+
+def history_line(prompt: str, entry: dict | None) -> str:
+    """Where a prompt's expected output comes from, for the estimate's report (issue 1338)."""
+    if entry is None:
+        return f"{prompt}: no history in llm_call or the bench's records, its max_tokens taken"
+    where = "llm_call" if entry.get("source") == "llm_call" else entry.get("source")
+    of = "" if entry["prompt"] == prompt else f" of {entry['prompt']}, the nearest prompt with history"
+    return (f"{prompt}'s history: {entry['calls']} call{'' if entry['calls'] == 1 else 's'}{of} in {where}, about "
+            f"{entry['tokens_out']:,.0f} out" + (", thinking included" if entry.get("thought") else ""))
 
 
 def _units(test: str, items: list[dict], sets: tuple[str, ...] = ("current",)) -> list[tuple[dict, str]]:
@@ -6108,8 +6197,8 @@ def estimate_whole(test: str, items: list[dict], pol: dict, material: dict, seen
                    kept: dict | None = None) -> dict:
     """What a test costs (§13's arithmetic on the prices and the token counts). Expected: pass 1 for every text and a
     tenth more for a reply asked again, the reviewer once on the outside model at its price with nothing cached and one
-    mend pass for every text of round 5, each reply's output the history's mean (`seen`), never past its max_tokens, or
-    its max_tokens, the writer's material block written to the cache once for each model and prompt and read after, a
+    mend pass for every text of round 5, each reply's output the history's mean (`seen`), THINKING_OUT more for a prompt
+    the policy has think whose history did not, never past its max_tokens, or its max_tokens, the writer's material block written to the cache once for each model and prompt and read after, a
     mend's input §13's 2,500 tokens, and Jev's voice rules on 8 sentences an answer and 16 a letter for every text
     checked. At most: every writer call asked twice (rule 8), a redraft and a second review for a redo, a last review
     after the mends (issue 1273), two mend passes, every reply at its max_tokens, nothing cached. With `batch`, the Claude
@@ -6123,12 +6212,19 @@ def estimate_whole(test: str, items: list[dict], pol: dict, material: dict, seen
     output = {"expected": 0.0, "worst": 0.0}
     written: set = set()
 
+    def expected_out(prompt):                        # thinking more only where the call thinks and its history did not
+        most, entry = llm.knob(pol, "max_tokens", prompt), seen.get(prompt)
+        if not (entry or {}).get("tokens_out"):
+            return most
+        thinks = bool((pol.get("thinking") or {}).get(prompt))
+        return entry["tokens_out"] + (thinking_out(entry) if thinks else 0)
+
     def priced(prompt, model, head, below, out, n_exp, n_worst):
         nonlocal expected, worst
         rates, most = llm.price(pol, model), llm.knob(pol, "max_tokens", prompt)
         ttl = (pol.get("cache_ttl") or {}).get(prompt)
         write = llm.CACHE_1H_FACTOR * rates["input"] if ttl == "1h" else rates["cache_write"]
-        out = min((seen.get(prompt) or {}).get("tokens_out") or most, most) if out is None else out
+        out = min(expected_out(prompt), most) if out is None else out
         first = (prompt, model) not in written and head > 0
         written.add((prompt, model))
         cached = head * (write + (n_exp - 1) * rates["cache_read"]) if first else head * n_exp * rates["cache_read"]
@@ -6154,7 +6250,7 @@ def estimate_whole(test: str, items: list[dict], pol: dict, material: dict, seen
         if "write" not in done:
             priced(writer.WRITE_PROMPT, _write_model(pol, column), head, below, None, retry, writer.CALLS)
         most_write = llm.knob(pol, "max_tokens", writer.WRITE_PROMPT)
-        out_write = min((seen.get(writer.WRITE_PROMPT) or {}).get("tokens_out") or most_write, most_write)
+        out_write = min(expected_out(writer.WRITE_PROMPT), most_write)
         sentences = LETTER_SENTENCES if wording == writer.LETTER else ANSWER_SENTENCES
         versions = 1 if test == "0b" else 2
         if test != "0b" and writer.path_of(it["text"], pol) == writer.REVIEWED:   # the reviewer on the outside model,
@@ -7382,7 +7478,8 @@ def _bench_whole(*, path: str | Path, test: str | None, label: str | None = None
             by_name = {it["item"]: it for it in items}
             forms = [(column, [{**by_name[item], "note": answer}]) for (column, item), answer in _plan["reruns"].items()
                      if item in by_name]
-        seen = whole_history(src)
+        broken: list[str] = []
+        seen = whole_history(src, records=records_of(root), broken=broken)
         units = _units(test, items, sets) if forms is None else [(g[0], c) for c, g in forms]
         kept_steps = None
         if _resumed is not None:                     # only the steps not kept are estimated, and run (issue 1297)
@@ -7410,14 +7507,17 @@ def _bench_whole(*, path: str | Path, test: str | None, label: str | None = None
         s, most = seen.get(p), llm.knob(pol, "max_tokens", p)
         held = f", held to its max_tokens, {most:,}" if s is not None and s["tokens_out"] > most else ""
         if s is None:
-            print(f"  {p}: no llm_call history for it or its nearest prompts ({', '.join(WHOLE_NEAREST[p][1:])}): each "
-                  f"reply is taken at its max_tokens, {most:,}", file=out)
+            print(f"  {p}: no llm_call history for it or its nearest prompts ({', '.join(WHOLE_NEAREST[p][1:])}), nor "
+                  f"any in the bench's records: each reply is taken at its max_tokens, {most:,}", file=out)
+        elif s.get("source", "llm_call") != "llm_call":
+            print(f"  {history_line(p, s)}{held}", file=out)
         elif s["prompt"] == p:
             print(f"  {p}: about {s['tokens_out']:,.0f} tokens a reply, the mean of its last {s['calls']} calls{held}",
                   file=out)
         else:
             print(f"  {p}: about {s['tokens_out']:,.0f} tokens a reply, the mean of the last {s['calls']} calls of "
                   f"{s['prompt']}, the nearest prompt with history ({p} has none){held}", file=out)
+    print_broken(broken, out)
     print(f"  about {e['calls']:,.1f} Claude calls and {e['output']:,.0f} output tokens, Jev's voice rules beside them, "
           f"about ${e['dollars']:.2f}; at most {w['calls']:,.0f} calls, {w['output']:,.0f} output, ${at_most(guess):.2f} "
           "(every call asked twice, two mends on two versions, every reply at its max_tokens, nothing cached); the name "
@@ -7590,7 +7690,7 @@ PROMPTS_5D = (writer.WRITE_PROMPT, writer.ONECALL_PROMPT, writer.SELECT_PROMPT, 
               writer.READ_LETTER_PROMPT, writer.REVISE_PROMPT)
 THINKING_5D = {"thinking": {writer.WRITE_PROMPT: "adaptive"}, "effort": {writer.WRITE_PROMPT: "high"},
                "max_tokens": {writer.WRITE_PROMPT: 16_000}}   # the run's own lines; the new prompts run on write_text's
-THINKING_OUT = 4_000                                 # an expected call's thinking tokens: no call of the writer has thought yet
+THINKING_OUT = 4_000                                 # an expected call's thinking tokens, where its history did not think
 LETTER_TOKENS = 450                                  # a letter of about 260 words with its brackets, sent to the reader and the revise
 LABELS_5D = ("X", "Y", "Z")                          # the page's neutral names for a role's three letters
 SIDES = ("left", "right")
@@ -7612,8 +7712,9 @@ def units_5d(items: list[dict], choice_only: bool) -> list[tuple[dict, str]]:
 def estimate_5d(items: list[dict], pol: dict, material: dict, seen: dict, *, units: list[tuple[dict, str]],
                 kept: dict | None = None, choice_only: bool = False) -> dict:
     """What round 5d costs, laid over by THINKING_5D (§13's arithmetic, as estimate_whole): expected, each Claude call
-    once and a tenth more for a reply asked again, its output the history's mean of write_text and THINKING_OUT more,
-    never past its max_tokens; the material block written to the cache once for each block and read after; the reader
+    once and a tenth more for a reply asked again, its output the history's mean of write_text (whole_history: the
+    copy's llm_call, else the bench's records), THINKING_OUT more only where those calls did not think, never past its
+    max_tokens; the material block written to the cache once for each block and read after; the reader
     once a letter on the outside model, nothing cached; the revise once a letter; Jev's voice rules on both versions.
     At most: the choice and the writer asked twice (rule 8), the revise once, every reply at its max_tokens, nothing
     cached. `kept`, a resume's steps already answered, {(column, item): {step}}: none is counted again."""
@@ -7622,7 +7723,8 @@ def estimate_5d(items: list[dict], pol: dict, material: dict, seen: dict, *, uni
     rates = llm.price(pol, model)
     ttl = (pol.get("cache_ttl") or {}).get(writer.WRITE_PROMPT)
     write_rate = llm.CACHE_1H_FACTOR * rates["input"] if ttl == "1h" else rates["cache_write"]
-    out = min(((seen.get(writer.WRITE_PROMPT) or {}).get("tokens_out") or most) + THINKING_OUT, most)
+    entry = seen.get(writer.WRITE_PROMPT)
+    out = min(((entry or {}).get("tokens_out") or most) + thinking_out(entry), most)
     jev = llm.price(pol, llm.JEV_MODEL)["input"]
     expected = worst = 0.0
     calls = {"expected": 0.0, "worst": 0.0}
@@ -7980,7 +8082,8 @@ def _bench_5d(*, path, label, go, cap, chosen, root, out, first_run_all, seed, c
                 return 1
             items, first = first_run(items, prompts, path=path, root=root, everything=first_run_all, out=out,
                                      unit="letter", name=lambda it: f"{it['item']} ({it['company']})")
-            seen = whole_history(src)
+            broken: list[str] = []
+            seen = whole_history(src, records=records_of(root), broken=broken)
             units = units_5d(items, choice_only)
             kept_steps = None
             if _resumed is not None:
@@ -8001,6 +8104,11 @@ def _bench_5d(*, path, label, go, cap, chosen, root, out, first_run_all, seed, c
         print(f"bench-whole {label}: {what} on {len(items)} items ({', '.join(it['item'] for it in items)}); thinking "
               f"adaptive, effort high, max_tokens {pol['max_tokens'][writer.WRITE_PROMPT]:,}, on "
               f"{pol['models'][writer.WRITE_PROMPT]}", file=out)
+        if not choice_only:                          # where the writer's expected output comes from (issue 1338)
+            s = seen.get(writer.WRITE_PROMPT)
+            more = f", and {THINKING_OUT:,} thinking more a call" if thinking_out(s) else ""
+            print(f"  {history_line(writer.WRITE_PROMPT, s)}{more}", file=out)
+        print_broken(broken, out)
         print(f"  about {e['calls']:,.1f} calls and {e['output']:,.0f} output tokens"
               + ("" if choice_only else ", Jev's voice rules beside them") + f", about ${e['dollars']:.2f}; at most "
               f"{w['calls']:,.0f} calls, {w['output']:,.0f} output, ${at_most(guess):.2f} (the choice and the writer "
@@ -8403,7 +8511,7 @@ def rehearse_whole(**kw) -> int:
     expected = {}
     if Path(kw["path"]).is_file():
         with contextlib.closing(db.read_only(kw["path"])) as src:
-            expected = {p: (s or {}).get("tokens_out") for p, s in whole_history(src).items()}
+            expected = {p: (s or {}).get("tokens_out") for p, s in whole_history(src, records=records_of(root)).items()}
     stand_in = Rehearsal(pol, expected, _most_seen(kw["path"]))
     print(f"bench-whole --rehearse: every reply built from its schema, nothing sent, nothing spent; its records in "
           f"{place}", file=out)
