@@ -51,6 +51,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/... (a name holding his details, 14)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 140)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 141)`: named after his work or a company he applied to
+- `tests/... (a name holding his details, 142)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 15)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 16)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 17)`: named after his work or a company he applied to
@@ -725,6 +726,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_ruled_pairs.py`: holds his own text
 - `tests/test_runner.py`: fails on the example data (tests/test_runner.py)
 - `tests/test_runner_actions_log.py`: fails on the example data (tests/test_runner_actions_log.py)
+- `tests/test_runner_actions_minutes.py`: fails on the example data (tests/test_runner_actions_minutes.py)
 - `tests/test_runner_batches_1106.py`: fails on the example data (tests/test_runner_batches_1106.py)
 - `tests/test_runner_bisect.py`: fails on the example data (tests/test_runner_bisect.py)
 - `tests/test_runner_blank_reply_819.py`: fails on the example data (tests/test_runner_blank_reply_819.py)
@@ -810,6 +812,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_tonight_409.py`: holds his own text
 - `tests/test_tonight_932.py`: fails on the example data (tests/test_tonight_932.py)
 - `tests/test_tonight_add_1017.py`: holds his own text
+- `tests/test_tonight_open_check.py`: fails on the example data (tests/test_tonight_open_check.py)
 - `tests/test_tonight_sort_1081.py`: holds his own text
 - `tests/test_topics.py`: holds his own text
 - `tests/test_topics_706.py`: holds his own text
@@ -893,7 +896,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tools/replay_selection.py`: replays the runner's merges into dev
 - `tools/selection_report.py`: reports the runner's merges into dev
 - `tools/test_times.py`: reads the server's test times
-- `ui/... (a name holding his details, 142)`: named after his work or a company he applied to
+- `ui/... (a name holding his details, 143)`: named after his work or a company he applied to
 - `ui/sample/activity.json`: holds his own text
 - `ui/sample/activity@off.json`: holds his own text
 - `ui/sample/activity@paused.json`: holds his own text

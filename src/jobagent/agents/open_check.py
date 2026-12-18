@@ -12,11 +12,14 @@ Each ATS answers from its own job-level read: Greenhouse's and Lever's job endpo
 page and each search platform's one-job read (`job`, §5). Gone (404 or 410, or Ashby's empty posting) is `closed`; a
 read that finds the job is `open`; anything else is `unknown`. A posting with no adapter is read at its URL: a 404 or
 410 is closed, a redirect that ends on a search or careers home page is closed, everything else is unknown. Python
-reads no page text to decide, and unknown changes nothing but its own count.
+reads no page text to decide, and unknown changes nothing but its own count, which a read at its URL never adds to:
+it can never find the posting open, so its unknown is evidence of nothing (issue 1347).
 
 A closed posting becomes `expired`, as a board that stops listing it would make it (db.expire_missing): an applied one
 only has its result recorded, `open_result` and `closed_at`, its state, archive and place untouched (Robin, Dec 16),
-and so does a lead while a copy of it is live. Three unknowns in a row are listed in GET /api/alarms (`open_unknown`).
+and so does a lead while a copy of it is live. Three unknowns in a row are listed in GET /api/alarms (`open_unknown`),
+an applied posting never (issue 1347). A site stopped by a second 429 stays stopped for the rest of the run, its
+follow-on jobs included: the rest's payload carries the stopped sites.
 """
 
 import sys
@@ -67,7 +70,8 @@ def check_open(payload: dict, *, conn, job_id: int) -> dict:
     run = payload.get("run") or job_id
     rows = due(conn, after)
     deadline = clock() + CHECK_SECONDS
-    found, skipped, read, answered, last, rest = [], set(), 0, 0, after, False
+    skipped = {h for h in payload.get("stopped") or [] if isinstance(h, str)}   # stopped earlier in this run (§2.3)
+    found, read, answered, last, rest = [], 0, 0, after, False
     where_of: dict = {}
     yc_stop = None
     with ats.client() as client:
@@ -101,27 +105,34 @@ def check_open(payload: dict, *, conn, job_id: int) -> dict:
         stamp = db.now(conn)
         for row, result, said in found:
             counts[result] += 1
-            changed = record(conn, row["id"], result, stamp)
+            changed = record(conn, row["id"], result, stamp, counts=adapter_reads(row["url"]))
             if result == "closed":
                 closed.append({"posting_id": row["id"], "url": row["url"], "said": said, "expired": changed})
                 expired += changed
-    enqueue = [{"kind": "check_open", "payload": {"after": last, "run": run}, "priority": jobs.BACKGROUND}] if rest else []
+    enqueue = [{"kind": "check_open", "payload": {"after": last, "run": run, "stopped": sorted(skipped)}, "priority": jobs.BACKGROUND}] if rest else []
     return {"run": run, "checked": read, **counts, "expired": expired, "closed_postings": closed,
             "unknown_said": [{"posting_id": r["id"], "said": s} for r, res, s in found if res == "unknown"][:SAID_AT_MOST],
             "sites_stopped": sorted(skipped), **({"yc_stop": yc_stop} if yc_stop else {}),
             "rest": rest, "enqueue": enqueue}
 
 
-def record(conn, posting_id: int, result: str, stamp: str) -> bool:
+def adapter_reads(url: str) -> bool:
+    """Does an adapter read this posting's job, so a read can find it open? A link only `by_url` reads cannot (§2.3)."""
+    found = ats.recognize(url)
+    return found is not None and found[2] is not None
+
+
+def record(conn, posting_id: int, result: str, stamp: str, *, counts: bool = True) -> bool:
     """One posting's read written (§2.3): open_checked_at, open_result and the unknowns in a row; closed sets closed_at
     once and expires the posting, unless it is applied, or a lead with a live copy, which only record. An open read
-    clears closed_at. Whether its state changed."""
+    clears closed_at. An unknown adds to the count only when `counts`, a read that could have found it open (issue
+    1347); otherwise the count goes back to 0. Whether its state changed."""
     now = conn.execute("SELECT state, copy_of, closed_at, open_unknowns, archived_at FROM posting WHERE id = ?",
                        (posting_id,)).fetchone()
     if now is None:
         return False
     fields = {"open_checked_at": stamp, "open_result": result,
-              "open_unknowns": now["open_unknowns"] + 1 if result == "unknown" else 0}
+              "open_unknowns": now["open_unknowns"] + 1 if result == "unknown" and counts else 0}
     if result == "open":
         fields["closed_at"] = None
     expire = False
@@ -138,11 +149,10 @@ def record(conn, posting_id: int, result: str, stamp: str) -> bool:
 def read_one(conn, url: str, *, client, where_of: dict) -> tuple[str, str, bool]:
     """(result, what was heard, whether anything answered) for one posting's URL (§2.3). Raises Skip when its site
     stopped this run."""
-    found = ats.recognize(url)
     try:
-        if found is None or found[2] is None:
+        if not adapter_reads(url):
             return by_url(client, url)
-        kind, slug, job_id = found
+        kind, slug, job_id = ats.recognize(url)
         if kind in JOB_READS:
             status, _ = sites.fetch(client, JOB_READS[kind].format(slug=slug, job_id=job_id), platform=_SELF,
                                     limit=ats.PAGE_LIMIT)

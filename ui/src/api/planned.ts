@@ -337,6 +337,8 @@ export interface WholeText {
   report: WholeReport | null;
   flags: WholeFlag[];
   outside?: WholeOutside | null;
+  /** A letter of the one-call writer only (issue 1349): its two reads and its revise. */
+  review?: WholeReview | null;
 }
 
 export interface WholePlan {
@@ -389,6 +391,48 @@ export interface WholeOutside {
   point: string | null;
   mark: string | null;
   comments: { n: number[]; kind: string; sentences: { n: number; text: string }[]; quote: string; comment: string }[];
+}
+
+/** A onecall letter's two reads and its revise (issue 1349), as api.whole_review gives it and contract.WholeReview
+ * types it: the fact check's findings and the reading note's notes, each with whether the revise took it and why,
+ * whether the revise was called and its revision stands, why one was dropped, its failure, and how far over the limit
+ * the letter still is. It fails nothing. */
+export interface WholeReview {
+  facts: WholeFacts;
+  style: WholeStyle;
+  called: boolean;
+  revised: boolean;
+  dropped: string[];
+  failure: string | null;
+  over: string[];
+}
+
+export interface WholeFacts {
+  model: string | null;
+  mark: string | null;
+  findings: WholeFinding[];
+}
+
+export interface WholeStyle {
+  model: string | null;
+  mark: string | null;
+  notes: WholeNote[];
+}
+
+export interface WholeFinding {
+  sentence: string;
+  claim: string;
+  against: string;
+  problem: string;
+  took: boolean | null;
+  why: string | null;
+}
+
+export interface WholeNote {
+  about: string;
+  note: string;
+  took: boolean | null;
+  why: string | null;
 }
 
 /** A drafted letter's plan as the form view passes it (§2.6, The form questions: the letter's plan; issue 744). */

@@ -5,7 +5,9 @@
 // noticed", the letter's report, which fails nothing, and the flags left on their sentences. Every word is the API's or
 // this file's.
 
-import type { ShareKind, WholeFlag, WholeOutside, WholePlan, WholeRead, WholeReport, WholeText } from "../../api/planned";
+import type {
+  ShareKind, WholeFlag, WholeOutside, WholePlan, WholeRead, WholeReport, WholeReview, WholeText,
+} from "../../api/planned";
 import type { WrittenQuestion } from "./marks";
 
 export type { WholeText };
@@ -27,6 +29,22 @@ export const WHAT_CHANGED = "What it changed:";
 export const WITHDREW = "The reader found nothing of yours behind this draft.";
 export const POINT_GOT = "The point it got:";
 export const NO_COMMENT = "No comment: it found nothing to say.";
+// A onecall letter's two reads and its revise (issue 1349), shown beside it, failing nothing.
+export const READS = "What the two readers found";
+export const READS_LINE = "Read by a model of another maker. Nothing here fails the letter.";
+export const FACTS = "The fact check";
+export const STYLE = "The reading note";
+export const NO_FINDING = "No finding.";
+export const NO_NOTE = "No note.";
+export const NOT_READ = "Not read: its call failed, so it found nothing.";
+export const TOOK = "Taken";
+export const LEFT = "Not taken";
+export const REVISED = "The letter above is the revision. The first draft is under How it was built.";
+export const NOT_CALLED = "Nothing to revise: the draft stands.";
+export const KEPT = "The writer kept the draft.";
+export const DROPPED = "The revision was dropped and the draft stands:";
+export const REVISE_FAILED = "The revise's reply did not come back in shape, so the draft stands.";
+export const STILL_OVER = "Still over the form's limit:";
 
 /** The plan's parts in the fold's order, each with its heading. */
 export const PLAN_PARTS: readonly (readonly [keyof WholePlan, string])[] = [
@@ -156,4 +174,22 @@ export function answersLine(read: WholeRead): string | null {
 /** The outside reader's line: the model that read it. */
 export function outsideBy(outside: WholeOutside): string | null {
   return outside.model ? `Read by ${outside.model}, a model of another maker. It changes nothing.` : null;
+}
+
+/** "Taken: why", "Not taken: why", or nothing where the revise wasn't called or said nothing of it. */
+export function tookLine(took: boolean | null, why: string | null): string | null {
+  if (took === null) return null;
+  return `${took ? TOOK : LEFT}${why ? `: ${why}` : "."}`;
+}
+
+/** What became of the draft after the two reads, as lines: revised, kept and why, or not revised; and the limit. */
+export function reviseLines(r: WholeReview): { key: string; said: string }[] {
+  const out: { key: string; said: string }[] = [];
+  if (!r.called) out.push({ key: "not-called", said: NOT_CALLED });
+  else if (r.revised) out.push({ key: "revised", said: REVISED });
+  else if (r.dropped.length) out.push({ key: "dropped", said: `${DROPPED} ${r.dropped.join("; ")}.` });
+  else if (r.failure) out.push({ key: "failed", said: REVISE_FAILED });
+  else out.push({ key: "kept", said: KEPT });
+  if (r.over.length) out.push({ key: "over", said: `${STILL_OVER} ${r.over.join("; ")}.` });
+  return out;
 }

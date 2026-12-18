@@ -843,7 +843,7 @@ ALARM_SAID = {
     "daily_ceiling": "Wait for the reset, or raise the limit.",
     "poller_paused": "Turn the nightly poll on.",
     "yc_stopped": "Nothing to do: it is tried again at the next poll.",
-    "open_unknown": "Open each posting's link; archive the ones that are closed.",   # issue 1278
+    "open_unknown": "Open each posting's link; archive the ones that are closed. Applied ones are never listed here.",   # issues 1278, 1347
     "connection_errors": "The server can't reach the model's API; the jobs wait and try again on their own.",
     "backup_failed": "Read its journal, fix what it names, then run it again: `systemctl --user start jobagent-backup`.",
     "ui_build_missing": "Nothing to do: the runner builds it on the next update.",

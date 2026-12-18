@@ -4,15 +4,18 @@
 // left after the mends, each on its sentence, which fail nothing; then three folds, closed by default: "How it was
 // built" (the plan, and pass 1's text where it changed since), "What a cold reader got" (the reader's record) and,
 // only where the draft stores the outside reader's record, "What an outside reader noticed" (each comment on its
-// numbered sentences, with its kind, and the model's name). Nothing here sends anything.
+// numbered sentences, with its kind, and the model's name). A letter of the one-call writer (issue 1349) shows its two
+// reads, the fact check's findings and the reading note's notes, each with what the revise did with it, and whether the
+// draft stands and why, open, beside the letter. Nothing here sends anything.
 
 import { Fold } from "../../kit/Fold";
 import {
-  BUILT, COLD, COLD_GOT, FAULTS, FIRST_TEXT, FLAG_KINDS, FLAGS_LINE, KINDS, NO_COMMENT, OUTSIDE, POINT_GOT, REPORT_LINE,
-  WHAT_CHANGED, WHOLE_TEXT, WITHDREW, answersLine, flagWhy, outsideBy, planParts, reportLines, sentencesWord, wholeOf,
+  BUILT, COLD, COLD_GOT, FACTS, FAULTS, FIRST_TEXT, FLAG_KINDS, FLAGS_LINE, KINDS, NO_COMMENT, NO_FINDING, NO_NOTE, NOT_READ,
+  OUTSIDE, POINT_GOT, READS, READS_LINE, REPORT_LINE, STYLE, WHAT_CHANGED, WHOLE_TEXT, WITHDREW, answersLine, flagWhy,
+  outsideBy, planParts, reportLines, reviseLines, sentencesWord, tookLine, wholeOf,
 } from "./whole";
 import type { WrittenQuestion } from "./marks";
-import type { WholeOutside, WholeRead, WholeText } from "../../api/planned";
+import type { WholeOutside, WholeRead, WholeReview, WholeText } from "../../api/planned";
 
 function Report({ w }: { readonly w: WholeText }) {
   const lines = reportLines(w.report);
@@ -118,6 +121,52 @@ function Outside({ outside }: { readonly outside: WholeOutside }) {
   );
 }
 
+function Reads({ review }: { readonly review: WholeReview }) {
+  return (
+    <div className="ws-said-block xs" data-reads="">
+      <span>{READS}</span>
+      <p className="soft">{READS_LINE}</p>
+      <div data-reads-facts="">
+        <span className="soft">{FACTS}</span>
+        {review.facts.mark ? <p className="ws-said">{NOT_READ}</p>
+          : !review.facts.findings.length ? <p className="soft">{NO_FINDING}</p> : null}
+        <ul className="ws-list">
+          {review.facts.findings.map((f, i) => {
+            const took = tookLine(f.took, f.why);
+            return (
+              <li key={i} data-finding="">
+                <mark>{f.sentence}</mark>
+                <span>{f.problem}</span>
+                {took ? <span className="soft" data-took={String(f.took)}>{took}</span> : null}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      <div data-reads-style="">
+        <span className="soft">{STYLE}</span>
+        {review.style.mark ? <p className="ws-said">{NOT_READ}</p>
+          : !review.style.notes.length ? <p className="soft">{NO_NOTE}</p> : null}
+        <ul className="ws-list">
+          {review.style.notes.map((n, i) => {
+            const took = tookLine(n.took, n.why);
+            return (
+              <li key={i} data-note="">
+                <mark>{n.about}</mark>
+                <span>{n.note}</span>
+                {took ? <span className="soft" data-took={String(n.took)}>{took}</span> : null}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      <ul className="ws-grounds">
+        {reviseLines(review).map((l) => <li key={l.key} data-revise={l.key}>{l.said}</li>)}
+      </ul>
+    </div>
+  );
+}
+
 /** Everything under a draft of the whole-text writer; nothing for a draft of another writer. */
 export function Built({ q }: { readonly q: WrittenQuestion }) {
   const w = wholeOf(q);
@@ -125,6 +174,7 @@ export function Built({ q }: { readonly q: WrittenQuestion }) {
   return (
     <div className="ws-said-block" data-whole="">
       <Report w={w} />
+      {w.review ? <Reads review={w.review} /> : null}
       <Flags w={w} />
       <Plan w={w} />
       {w.read ? <Cold read={w.read} /> : null}

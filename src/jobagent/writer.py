@@ -1380,6 +1380,100 @@ def revise(conn, body: str, comments: list[dict], *, asked: dict, ctx: dict, mat
     return record
 
 
+# ---------------------------------------------------------------- the one-call letter, live (issue 1349)
+#
+# Robin's rounds 5d and 5e (Dec 17): A2, write_text_onecall.md with thinking on, the only writer to meet his bar, then
+# the fact check and the reading note on the outside model and one revise held by revise_problems ("Reviewer is good
+# and I accepted all the ones after the review"). Under policy.letter_writer onecall a form's cover letter goes this
+# way, as round 5e ran it; the form's answers keep policy.answer_writer's writer.
+
+ONECALL = "onecall"                                  # policy.letter_writer's value, the letter's `path` and its writer
+ONECALL_LINES = (WRITE_PROMPT, READ_FACTS_PROMPT, READ_STYLE_PROMPT)   # its lines: write_text's, which the one-call
+#                                                     writer and revise_letter run on (llm.RUNS_AS), and the reads'
+REVIEW_KEPT = ("prompt", "model", "prompt_hash", "llm_call_id", "at", "calls", "failure")
+REVISE_KEPT = ("called", "must", "model", "prompt_hash", "llm_call_id", "calls", "failure", "took", "kept", "dropped",
+               "over", "parks")
+
+
+def not_revised(body: str, asked: dict) -> dict:
+    """revise's record where no call is made: no finding, no note and no cut, so the draft stands (issue 1342)."""
+    over = over_by(body, asked)
+    return {"prompt": REVISE_PROMPT, "called": False, "must": "", "reply": None, "model": None, "prompt_hash": None,
+            "llm_call_id": None, "calls": [], "failure": None, "took": [], "kept": True, "dropped": [], "body": body,
+            "text": stripped(body) or None, "over": over, "parks": bool(over)}
+
+
+def letter_reads(facts: dict, style: dict, comments: list[dict], revised: dict) -> dict:
+    """What is stored beside a onecall letter as `review` (issue 1349): the fact check's record with its findings and
+    those it dropped, the reading note's with its notes and those it dropped, the comments the revise was given, and the
+    revise's record: whether it was called, what it took of each comment and why, whether the draft stands (`kept`),
+    why a revision was dropped (`dropped`), its failure, and how far over the form's limit the letter still is."""
+    return {"facts": {**{k: facts.get(k) for k in REVIEW_KEPT}, "findings": list(facts.get("findings") or []),
+                      "dropped": list(facts.get("dropped") or [])},
+            "style": {**{k: style.get(k) for k in REVIEW_KEPT}, "notes": list(style.get("notes") or []),
+                      "dropped": list(style.get("dropped") or [])},
+            "comments": list(comments), "revise": {k: revised.get(k) for k in REVISE_KEPT}}
+
+
+def run_letter_onecall(conn, field: dict, *, form: list[dict], material: dict, topics: dict, corpus, posting: dict,
+                       notes, name: str | None = None, note: str | None = None, reader=None, job_id: int | None = None,
+                       save=None) -> tuple[dict, dict]:
+    """A cover letter under policy.letter_writer onecall (issue 1349), as round 5e ran column A2: pass 1 by
+    write_text_onecall.md (`write`, ONECALL_PROMPT), the form's first call, with the same material block and fields as
+    round 5d, `form` every text of the form; then the fact check (`read_facts`) and the reading note (`read_style`) on
+    the outside model, once each and never retried; then, where either left a finding or a note, or the letter is over
+    a limit the form stated (`cut_line`), `revise` once, the revision kept only when `revise_problems` passes it, the
+    draft standing with why otherwise. A failed read leaves no finding and the letter goes on; a failed write raises to
+    the job. The version that stands goes through the code checks as a first draft does (`first_draft`): the facts
+    checks, rule 4's tells and a limit the form stated fail it, so a letter still over the limit parks the form
+    (`settle`, `drafts_failed`), the rest shown. `save(entry, record)` stores the entry after pass 1 and at the end.
+    Returns (entry, record): the entry with `path` ONECALL and `review` (`letter_reads`), and pass 1's record with every
+    call of the letter."""
+    from jobagent.verify import ledger
+    asked = asked_of(field)
+    save = save or (lambda entry, rec: None)
+    shape = [{k: t[k] for k in ("key", "kind", "label")} for t in (asked_of(f) for f in form)]
+    if asked["key"] not in {t["key"] for t in shape}:
+        shape.insert(0, {k: asked[k] for k in ("key", "kind", "label")})
+    by_onecall = lambda e: {**e, "drafted_by": {**(e.get("drafted_by") or {}), "writer": ONECALL}}   # noqa: E731
+    keep = lambda e: by_onecall(_finish(e, field, name=name, earlier=None, note=None))   # noqa: E731
+    rec = write(conn, asked, material=material, posting=posting, notes=notes, form=shape, division=None, written=[],
+                note=note, job_id=job_id, prompt=ONECALL_PROMPT)
+    rec = {**rec, "division": None}                  # the choice stays the letter's: no answer reads it (issue 1349)
+    entry = keep({**draft(field, rec), "path": ONECALL})
+    save(entry, rec)
+    reply = rec.get("reply") or {}
+    if rec.get("failure") or reply.get("outcome") == "his":
+        return entry, rec
+    body = reply.get("text") or ""
+    company, title = posting.get("company") or "", posting.get("title") or ""
+    ctx = context(material=material, topics=topics, corpus=corpus,
+                  posting={"company": posting.get("company"), "title": posting.get("title"), "text": posting_jd(posting)},
+                  others=[], plan=reply, reader=reader)
+
+    def checked(text: str) -> dict:
+        if isinstance(reader, ledger.Reading):       # every sentence's names read in one call, then the checks
+            return ledger.batched(reader, lambda r: check(text, asked, {**ctx, "reader": r}))
+        return check(text, asked, ctx)
+
+    facts = read_facts(conn, body, material=material, company=company, title=title, posting=posting_jd(posting),
+                       notes=notes, job_id=job_id)
+    style = read_style(conn, body, company=company, title=title, job_id=job_id)
+    comments = read_comments(facts, style)
+    if comments or cut_line(body, asked):
+        revised = revise(conn, body, comments, asked=asked, ctx=ctx, material=material, posting=posting, notes=notes,
+                         job_id=job_id)
+    else:                                            # no finding, no note, no cut: no revise (issue 1342)
+        revised = not_revised(body, asked)
+    final = revised["body"] if not revised["kept"] else body
+    calls = [*(rec.get("calls") or []), *(c for r in (facts, style, revised) for c in r.get("calls") or [])]
+    rec = {**rec, "calls": list(dict.fromkeys(calls))}
+    entry = keep({**draft(field, rec, first_draft(final, checked(final), ctx)), "path": ONECALL,
+                  "review": letter_reads(facts, style, comments, revised)})
+    save(entry, rec)
+    return entry, rec
+
+
 # ---------------------------------------------------------------- what is stored (§7.3, §18)
 
 def draft(field: dict, record: dict, mended: dict | None = None) -> dict:

@@ -1329,6 +1329,48 @@ class WholeOutside(Closed):
     comments: list[WholeComment]
 
 
+class WholeFinding(Closed):
+    """A finding of the fact check on a onecall letter (issue 1349), with what the revise did with it."""
+    sentence: str
+    claim: str
+    against: str
+    problem: str
+    took: bool | None
+    why: str | None
+
+
+class WholeNote(Closed):
+    """A note of the reading note on a onecall letter (issue 1349), on a sentence or "paragraph N"."""
+    about: str
+    note: str
+    took: bool | None
+    why: str | None
+
+
+class WholeFacts(Closed):
+    model: str | None
+    mark: str | None
+    findings: list[WholeFinding]
+
+
+class WholeStyle(Closed):
+    model: str | None
+    mark: str | None
+    notes: list[WholeNote]
+
+
+class WholeReview(Closed):
+    """A onecall letter's two reads and its revise (issue 1349): the findings and notes, whether the revise was called
+    and its revision stands, why a revision was dropped, the revise's failure, and how far over the limit it still is."""
+    facts: WholeFacts
+    style: WholeStyle
+    called: bool
+    revised: bool
+    dropped: list[str]
+    failure: str | None
+    over: list[str]
+
+
 class WholeText(Closed):
     """How a text the whole-text writer drafted was built: its model, when, its passes, whether it is a letter, the
     plan, pass 1's text where it changed since, the cold reader's record, a letter's report, the flags left, and the
@@ -1343,6 +1385,7 @@ class WholeText(Closed):
     report: WholeReport | None
     flags: list[WholeFlag]
     outside: WholeOutside | None = sometimes()
+    review: WholeReview | None = sometimes()          # a letter of the one-call writer only (issue 1349)
 
 
 class FormAdded(Closed):

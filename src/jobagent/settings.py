@@ -163,7 +163,9 @@ LINES = {
                       "your story bank, or topics, your topics file; or mindset, under answer_writer mindset only, a "
                       "read of the job and a plan that opens on your opening and ends on your closing; or whole, under "
                       "answer_writer whole only, the whole-text writer, which divides your material between the letter "
-                      "and the answers; every other question is drafted by answer_writer (§2.6)."),
+                      "and the answers; or onecall, under answer_writer topics, mindset or whole, the letter in one call, read "
+                      "for its facts and its reading by a model of another maker and revised once; every other "
+                      "question is drafted by answer_writer (§2.6)."),
     "letter_plan": ("The cover letter's plan, which line of the role's work it leads with and which of your topics "
                     "answers it: off, none; report, made and stored beside the letter, written as today; on, the "
                     "writer follows it once its build lands, until then as report (§2.6)."),

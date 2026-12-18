@@ -2390,13 +2390,41 @@ def whole_outside(record: dict | None, text: str | None) -> dict | None:
                          for c in record.get("comments") or [] if isinstance(c, dict)]}
 
 
+def whole_review(review: dict | None) -> dict | None:
+    """A onecall letter's two reads and its revise (issue 1349) as they are shown beside it, plainly, failing nothing:
+    the fact check's findings and the reading note's notes, each with whether the revise took it and why, its model and
+    `mark` NOT_READ when its call failed; whether the revise was called and whether its revision stands (`revised`); why
+    a revision was dropped; the revise's failure; and how far over the form's limit the letter still is."""
+    from jobagent import writer
+    if not isinstance(review, dict):
+        return None
+    facts, style, rv = (review.get(k) if isinstance(review.get(k), dict) else {} for k in ("facts", "style", "revise"))
+    took = [t if isinstance(t, dict) else {} for t in rv.get("took") or []]
+    at = lambda n: took[n] if n < len(took) else {}   # noqa: E731  (the comments: the findings, then the notes)
+    said = lambda t: {"took": t.get("took") if isinstance(t.get("took"), bool) else None,   # noqa: E731
+                      "why": _said_or_none(t.get("why"))}
+    findings = [f for f in facts.get("findings") or [] if isinstance(f, dict)]
+    notes = [n for n in style.get("notes") or [] if isinstance(n, dict)]
+    read = lambda r: {"model": r.get("model"), "mark": writer.NOT_READ if r.get("failure") else None}   # noqa: E731
+    failure = rv.get("failure") if isinstance(rv.get("failure"), dict) else None
+    return {"facts": {**read(facts), "findings": [{**{k: _flat(f.get(k)) for k in ("sentence", "claim", "against", "problem")},
+                                                    **said(at(i))} for i, f in enumerate(findings)]},
+            "style": {**read(style), "notes": [{"about": _flat(n.get("about")), "note": _flat(n.get("note")),
+                                                **said(at(len(findings) + i))} for i, n in enumerate(notes)]},
+            "called": bool(rv.get("called")), "revised": rv.get("kept") is False,
+            "dropped": [_flat(x) for x in rv.get("dropped") or [] if _flat(x)],
+            "failure": _said_or_none((failure or {}).get("reason")),
+            "over": [_flat(x) for x in rv.get("over") or [] if _flat(x)]}
+
+
 def whole_view(entry: dict | None) -> dict | None:
     """How a text the whole-text writer drafted was built (issue 1169; docs/writer/DESIGN.md §18; contract.WholeText):
     None for a text another writer drafted. Read only from what the writer stored, `plan`, `read`, `first_text`,
     `sources`, `flags` and `outside`, with no call: the plan, pass 1's text when the reader or the mends changed it, the
-    cold reader's record, a letter's report, the flags left, and the outside reader's comments where it stored some."""
+    cold reader's record, a letter's report, the flags left, and the outside reader's comments where it stored some; a
+    letter of the one-call writer (issue 1349) the same, with its two reads and its revise (`whole_review`)."""
     from jobagent import writer
-    if not isinstance(entry, dict) or (entry.get("drafted_by") or {}).get("writer") != writer.WRITER:
+    if not isinstance(entry, dict) or (entry.get("drafted_by") or {}).get("writer") not in (writer.WRITER, writer.ONECALL):
         return None
     by = entry["drafted_by"]
     runs = whole_runs(entry)
@@ -2412,6 +2440,8 @@ def whole_view(entry: dict | None) -> dict | None:
            "flags": whole_flags(entry, runs)}
     if "outside" in entry:
         out["outside"] = whole_outside(entry["outside"], entry.get("text"))
+    if "review" in entry:                            # a onecall letter's reads and revise (issue 1349)
+        out["review"] = whole_review(entry["review"])
     return out
 
 

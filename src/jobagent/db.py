@@ -4291,17 +4291,23 @@ def closed_overnight(conn: sqlite3.Connection) -> dict:
 
 
 OPEN_UNKNOWN_ALARM = 3                               # open checks in a row that found unknown: an alarm (§2.3, §5)
+OPEN_STATES = tuple(s for s in POSTING_STATES if s not in ("rejected", "expired"))   # a live posting's states
 
 
 def open_unknown_alarms(conn: sqlite3.Connection) -> list[dict]:
-    """`open_unknown` (issue 1278, §2.3, Is it still open; §5): one alarm naming every live posting, not archived, whose
-    last OPEN_UNKNOWN_ALARM open checks or more in a row found unknown, oldest first; none when there is none."""
+    """`open_unknown` (issue 1278, §2.3, Is it still open; §5): one alarm naming every live posting, not archived and
+    not applied (issue 1347: an applied one is checked, never acted on), whose last OPEN_UNKNOWN_ALARM open checks or
+    more in a row found unknown, oldest first; none when there is none. The live states are named, not the two others
+    excluded, so the read seeks them through `posting_state` and never pages through every posting's text to reach
+    `open_unknowns`, stored after it (issue 1346: 50 ms of GET /api/tonight's 300 on a database of live's size, about
+    12 ms so)."""
+    states = tuple(s for s in OPEN_STATES if s != "applied")   # applied: checked, never in the alarm (issue 1347)
     rows = [{"id": r["id"], "title": r["title"], "company": r["company"], "url": r["url"], "unknowns": r["open_unknowns"],
              "checked_at": r["open_checked_at"]}
-            for r in conn.execute("""SELECT p.id, p.title, p.url, p.open_unknowns, p.open_checked_at, c.name AS company
+            for r in conn.execute(f"""SELECT p.id, p.title, p.url, p.open_unknowns, p.open_checked_at, c.name AS company
                                      FROM posting p LEFT JOIN company c ON c.id = p.company_id
-                                     WHERE p.open_unknowns >= ? AND p.state NOT IN ('rejected', 'expired')
-                                       AND p.archived_at IS NULL ORDER BY p.id""", (OPEN_UNKNOWN_ALARM,))]
+                                     WHERE p.open_unknowns >= ? AND p.state IN ({", ".join("?" * len(states))})
+                                       AND p.archived_at IS NULL ORDER BY p.id""", (OPEN_UNKNOWN_ALARM, *states))]
     if not rows:
         return []
     named = ", ".join(f"{r['company'] or '?'}: {r['title'] or r['url']}" for r in rows[:5])

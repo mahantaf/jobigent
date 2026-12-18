@@ -5736,13 +5736,14 @@ def draft_answers(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> di
         return whole_route(conn, job_id, application, posting, form, asked, **args)
     if answer_writer() != "topics":                  # stories, or absent: the story-bank writer drafts every field
         return stories_answer(conn, job_id, application, posting, form, asked, **args)
-    letters = [f for f in asked if f["group"] == COVER] if letter_writer() == "stories" else []
+    lw = letter_writer()
+    letters = [f for f in asked if f["group"] == COVER] if lw in ("stories", ONECALL) else []
     if not letters:                                  # the topics writer (issue 711), the letter too under letter_writer topics
         return topics_answer(conn, job_id, application, posting, form, asked, **args)
     rest = [f for f in asked if f["group"] != COVER]
-    if not rest:                                     # a cover letter and nothing else: the story-bank writer alone
-        return stories_answer(conn, job_id, application, posting, form, letters, **args)
-    return both_writers(conn, job_id, application, posting, form, asked, rest, letters, **args)
+    if not rest:                                     # a cover letter and nothing else: the letter's writer alone
+        return LETTER_ROUTES[lw](conn, job_id, application, posting, form, letters, **args)
+    return both_writers(conn, job_id, application, posting, form, asked, rest, letters, **args, letter_by=lw)
 
 
 def stories_answer(conn: sqlite3.Connection, job_id: int, application: dict, posting: dict, form: dict,
@@ -5995,9 +5996,12 @@ def apply_not_read() -> str:
 
 WRITERS = ("stories", "topics")                      # the two writers of issue 740, each a policy.letter_writer value
 WHOLE = "whole"                                      # the whole-text writer, writer.py (issue 1167; docs/writer/DESIGN.md §18)
-LETTER_WRITERS = (*WRITERS, "mindset", WHOLE)        # policy.letter_writer's values; mindset, the judgment's plan and
-#                                                     letter_write.md, only under answer_writer mindset (issue 972);
-#                                                     whole only under answer_writer whole (issue 1167)
+ONECALL = "onecall"                                  # the one-call writer of a cover letter, writer.py (issue 1349)
+LETTER_WRITERS = (*WRITERS, "mindset", WHOLE, ONECALL)   # policy.letter_writer's values; mindset, the judgment's plan
+#                                                     and letter_write.md, only under answer_writer mindset (issue 972);
+#                                                     whole only under answer_writer whole (issue 1167); onecall, the
+#                                                     letter by write_text_onecall.md, its two reads and one revise,
+#                                                     under answer_writer topics, mindset or whole (issue 1349)
 ANSWER_WRITERS = (*WRITERS, "mindset", WHOLE)        # policy.answer_writer: absent is stories (Fable, step 2, the rollout
 #                                                     knob); mindset, the form read and wording m (issue 971); whole (1167)
 WORDINGS = {"stories": "s", "topics": "t"}            # tailor_answer.md's wording for each writer
@@ -6051,9 +6055,11 @@ def letter_writer(pol: dict | None = None) -> str:
 
 
 def letter_writer_errors(pol: dict) -> list[str]:
-    """policy.letter_writer's error in the start check's words, [] when absent or one of the four; mindset is refused
+    """policy.letter_writer's error in the start check's words, [] when absent or one of the five; mindset is refused
     unless policy.answer_writer is mindset too, since the letter's plan feeds the form read (issue 972), and whole unless
-    policy.answer_writer is whole, since the first call of a form divides his material among its texts (issue 1167)."""
+    policy.answer_writer is whole, since the first call of a form divides his material among its texts (issue 1167);
+    onecall unless policy.answer_writer is topics, mindset or whole, since under stories that writer drafts every field
+    (issue 1349)."""
     value = pol.get("letter_writer")
     if value is None or value in WRITERS:
         return []
@@ -6061,12 +6067,16 @@ def letter_writer_errors(pol: dict) -> list[str]:
         return [f"letter_writer ({value!r}, not one of {', '.join(LETTER_WRITERS)})"]
     if value == WHOLE:                               # the first call of a form divides his material between the
         return [] if pol.get("answer_writer") == WHOLE else [WHOLE_ALONE]   # letter and the answers (issue 1167)
+    if value == ONECALL:                             # the letter alone: answer_writer stories drafts every field itself
+        return [] if pol.get("answer_writer") in ONECALL_WITH else [ONECALL_ALONE]   # (issue 1349)
     if pol.get("answer_writer") != "mindset":
         return [f"letter_writer ({value!r}, only while answer_writer is mindset)"]
     return []
 
 
 WHOLE_ALONE = "letter_writer ('whole', only while answer_writer is whole)"   # llm.knob_errors says it too (issue 1167)
+ONECALL_WITH = ("topics", "mindset", WHOLE)         # the answer writers beside which a onecall letter is drafted
+ONECALL_ALONE = "letter_writer ('onecall', only while answer_writer is topics, mindset or whole)"   # (issue 1349)
 
 
 def drafted_by(stored: dict, writer: str) -> dict:
@@ -6095,11 +6105,12 @@ def joined(conn: sqlite3.Connection, application_id: int, stored: dict, writer: 
 
 
 def both_writers(conn: sqlite3.Connection, job_id: int, application: dict, posting: dict, form: dict,
-                 asked: list[dict], rest: list[dict], letters: list[dict], **args) -> dict:
+                 asked: list[dict], rest: list[dict], letters: list[dict], letter_by: str = "stories", **args) -> dict:
     """A form with a cover letter and other free-text fields under policy.answer_writer topics and letter_writer
-    stories (§2.6, The form questions: the two writers in one form; issue 740): the topics writer drafts the other
-    fields, then the story-bank writer the letter, each with its own call and its own checks, their drafts stored
-    together (`joined`). A writer that parks parks the job once both have run, the drafts that passed kept (rule 8)."""
+    stories (§2.6, The form questions: the two writers in one form; issue 740), or onecall (`letter_by`, issue 1349):
+    the topics writer drafts the other fields, then the letter's writer the letter, each with its own call and its own
+    checks, their drafts stored together (`joined`). A writer that parks parks the job once both have run, the drafts
+    that passed kept (rule 8)."""
     order = [f["name"] for f in asked]
     names = lambda fs: [f["name"] for f in fs]       # noqa: E731
     results, parked = {}, []
@@ -6111,12 +6122,15 @@ def both_writers(conn: sqlite3.Connection, job_id: int, application: dict, posti
         results["topics"] = {k: v for k, v in (e.detail or {}).items() if k not in ("why", "failed", "yours")}
     application = db.get(conn, "application", application["id"])   # the form and drafts as the topics writer left them
     form = application["form"] or form
+    share = {"order": order, "theirs": names(rest)}
+    if letter_by != "stories":                       # the letter's own writer named beside the topics writer (issue 1349)
+        share["writers"] = ["topics", letter_by]
     try:
-        results["stories"] = stories_answer(conn, job_id, application, posting, form, letters, **args,
-                                            share={"order": order, "theirs": names(rest)})
+        results[letter_by] = LETTER_ROUTES[letter_by](conn, job_id, application, posting, form, letters, **args,
+                                                      share=share)
     except jobs.NeedsInput as e:
         parked.append(e)
-        results["stories"] = {k: v for k, v in (e.detail or {}).items() if k not in ("why", "failed", "yours")}
+        results[letter_by] = {k: v for k, v in (e.detail or {}).items() if k not in ("why", "failed", "yours")}
     total = lambda key: sum(r.get(key) or 0 for r in results.values() if isinstance(r.get(key), int))   # noqa: E731
     result = {**args["done"], "drafted": total("drafted"), "passed": total("passed"), "calls": total("calls"),
               "writers": results}
@@ -7992,7 +8006,7 @@ def mindset_route(conn: sqlite3.Connection, job_id: int, application: dict, post
 
     if letters:                                      # the letter first: under letter_writer mindset its plan's opening,
         step(lname, {"stories": stories_answer, "topics": topics_answer,   # closing and story are the form read's to keep
-                     "mindset": mindset_letter}[lw], letters, rest)
+                     "mindset": mindset_letter, ONECALL: onecall_letter}[lw], letters, rest)
     if rest:
         step("mindset", mindset_answer, rest, letters)
     if len(results) == 1 and not parked:
@@ -9057,7 +9071,7 @@ def whole_route(conn: sqlite3.Connection, job_id: int, application: dict, postin
         share = {"order": order, "theirs": theirs, "top": WHOLE, "writers": [WHOLE, lw]} \
             if mode in ("due", "again") else None    # a redraft keeps the form's drafts as redrafted() does
         try:
-            results[lw] = {"stories": stories_answer, "topics": topics_answer}[lw](
+            results[lw] = {"stories": stories_answer, "topics": topics_answer, ONECALL: onecall_letter}[lw](
                 conn, job_id, application, posting, form, letters, **args, share=share)
         except jobs.NeedsInput as e:
             parked.append(e)
@@ -9113,3 +9127,94 @@ def whole_route(conn: sqlite3.Connection, job_id: int, application: dict, postin
             detail["yours"] = yours
         raise jobs.NeedsInput(parked[0].reason, field=parked[0].field, detail=detail, enqueue=enqueue)
     return {**result, **({"enqueue": enqueue} if enqueue else {})}
+
+
+# ---------------------------------------------------------------- the one-call letter (issue 1349)
+#
+# §2.6, The form questions: the one-call letter. Under policy.letter_writer onecall a form's cover letter is written by
+# write_text_onecall.md, read by the fact check and the reading note on the outside model, and revised once where
+# either left something, as Robin's round 5e ran it (writer.run_letter_onecall); the form's other texts keep
+# policy.answer_writer's writer.
+
+ONECALL_DRAFTED = "The cover letter didn't pass its checks; the draft is stored. "
+
+
+def onecall_letter(conn: sqlite3.Connection, job_id: int, application: dict, posting: dict, form: dict,
+                   asked: list[dict], *, mode: str, payload: dict, done: dict, company: str, finishing: bool,
+                   share: dict | None = None) -> dict:
+    """A form's cover letter under policy.letter_writer onecall (issue 1349): the lines it needs and his name, which
+    signs it, checked before anything is paid; then writer.run_letter_onecall for each letter field, its draft stored
+    after pass 1 and again at the end with its reads, beside the form's other drafts (`joined`), a redraft keeping the
+    draft it replaces as `earlier`. Run again of a parked job keeps a letter of this writer that passed and writes the
+    others. A letter still failing a check, a limit the form stated among them, parks the job, `drafts_failed`, the
+    draft kept; a required letter left to him, or holding an open mark, parks it too (rule 2). A failed writer call is
+    the job's; a failed read decides nothing."""
+    from jobagent import mindset, writer
+    pol = llm.policy()
+    if missing := llm.writer_entry_errors(pol, writer.ONECALL_LINES):   # checked right before anything is paid (§7)
+        store_form(conn, application["id"], {**form, "note": MISSING_LINE.format(missing=" or ".join(missing))})
+        return {**done, "drafted": 0, "not_drafted": "settings", "missing": missing}
+    name, unsigned = signed_name()
+    if unsigned:                                     # his name signs the letter: never a default (rule 6)
+        raise jobs.NeedsInput("missing_profile_key", detail={
+            "why": f"config/profile.yaml has no {' or '.join(unsigned)}, which signs the cover letter."})
+    before = application["form_drafts"] or {}
+    stored_fields = before.get("fields") or {}
+    kept = {f["name"]: stored_fields[f["name"]] for f in asked if finishing and onecall_passed(stored_fields.get(f["name"]))}
+    todo = [f for f in asked if f["name"] not in kept]
+    if not todo:
+        return {**done, "drafted": 0, "kept": True}
+    note = (payload.get("note") or "")[:NOTE_CHARS] or None if mode == "one" else None
+    notes, research_ = whole_notes(conn, job_id, posting)
+    topics_ = topic_material()
+    material = writer.material(mindset.load_ledger(Path(CONFIG) / "claims.yaml"), topics_)
+    reader = ledger.Reading(lambda todo_: read_names(conn, job_id, todo_))
+    order = [f["name"] for f in asked]
+    drafts: dict = dict(kept)
+    calls: list = []
+
+    def save(f: dict, entry: dict, rec: dict) -> None:
+        drafts[f["name"]] = entry
+        calls[:] = list(dict.fromkeys([*calls, *(rec.get("calls") or [])]))
+        by = entry.get("drafted_by") or {}
+        out = {"page": application["resume_path"], "writer": writer.ONECALL, "model": by.get("model"),
+               "prompt_hash": by.get("prompt_hash"), "at": by.get("at") or db.now(conn), "llm_call_ids": list(calls),
+               "passes": entry.get("pass") or 0, "fields": {k: drafts[k] for k in order if k in drafts},
+               "research": research_}
+        out = redrafted(before, out, note) if mode == "one" else out
+        with db.transaction(conn):
+            db.update(conn, "application", application["id"],
+                      {"form_drafts": joined(conn, application["id"], out, writer.ONECALL, share),
+                       "form": {**form, "note": None}})
+
+    for f in todo:
+        writer.run_letter_onecall(
+            conn, f, form=drafted_fields(form), material=material, topics=topics_, corpus=Corpus(),
+            posting={"company": company, "title": posting.get("title") or "", "text": posting.get("jd_text") or ""},
+            notes=notes, name=name, note=note, reader=reader, job_id=job_id,
+            save=lambda entry, rec, f=f: save(f, entry, rec))
+    drafted = [f for f in asked if (drafts.get(f["name"]) or {}).get("state") == "drafted"]
+    failed = [f for f in drafted if not drafts[f["name"]].get("passed")]
+    result = {**done, "drafted": len(drafted), "passed": len(drafted) - len(failed), "calls": len(calls),
+              "writer": writer.ONECALL}
+    if failed:                                       # no second revise: the failing letter waits for him (rule 8)
+        listed = [{"name": f["name"], "label": f["label"], "failures": drafts[f["name"]]["failures"]} for f in failed]
+        why = ONECALL_DRAFTED + " ".join(f"{x['label']}: {'; '.join(x['failures'])}." for x in listed)
+        raise jobs.NeedsInput(CHECKS_FAILED, detail={"why": why, "failed": listed, **result})
+    if yours := [f for f in asked if (drafts.get(f["name"]) or {}).get("parks")]:   # rule 2: a required one is his
+        why = " ".join(f"{f['label']}: {'it holds a part only you can give' if drafts[f['name']].get('state') == 'drafted' else 'it is yours to answer'}, "
+                       "and the form requires it." for f in yours)
+        raise jobs.NeedsInput(TOPIC_PARK, detail={"why": why, "yours": [f["name"] for f in yours], **result})
+    return result
+
+
+def onecall_passed(entry: dict | None) -> bool:
+    """A stored letter of the one-call writer that was drafted, read, checked and passed: Run again keeps it (issue
+    1349). Pass 1's entry, stored before the reads, the revise and the checks, has no `review`, so a retry after a
+    failed revise or a deferred read writes the letter again rather than keep it unchecked."""
+    entry = entry or {}
+    return ((entry.get("drafted_by") or {}).get("writer") == ONECALL and entry.get("state") == "drafted"
+            and bool(entry.get("passed")) and isinstance(entry.get("review"), dict))
+
+
+LETTER_ROUTES = {"stories": stories_answer, ONECALL: onecall_letter}   # a letter's writer beside the topics writer
