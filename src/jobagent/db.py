@@ -4297,7 +4297,7 @@ OPEN_STATES = tuple(s for s in POSTING_STATES if s not in ("rejected", "expired"
 def open_unknown_alarms(conn: sqlite3.Connection) -> list[dict]:
     """`open_unknown` (issue 1278, §2.3, Is it still open; §5): one alarm naming every live posting, not archived and
     not applied (issue 1347: an applied one is checked, never acted on), whose last OPEN_UNKNOWN_ALARM open checks or
-    more in a row found unknown, oldest first; none when there is none. The live states are named, not the two others
+    more in a row found unknown, oldest first; none when there is none. The live states are named, not the states
     excluded, so the read seeks them through `posting_state` and never pages through every posting's text to reach
     `open_unknowns`, stored after it (issue 1346: 50 ms of GET /api/tonight's 300 on a database of live's size, about
     12 ms so)."""

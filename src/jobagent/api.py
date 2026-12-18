@@ -2399,8 +2399,18 @@ def whole_review(review: dict | None) -> dict | None:
     if not isinstance(review, dict):
         return None
     facts, style, rv = (review.get(k) if isinstance(review.get(k), dict) else {} for k in ("facts", "style", "revise"))
-    took = [t if isinstance(t, dict) else {} for t in rv.get("took") or []]
-    at = lambda n: took[n] if n < len(took) else {}   # noqa: E731  (the comments: the findings, then the notes)
+    took = [t for t in rv.get("took") or [] if isinstance(t, dict) and isinstance(t.get("comment"), dict)]
+    used: set[int] = set()
+
+    def at(about, comment) -> dict:
+        """The revise's entry on this comment, matched on its own `comment` (about and comment), never by position
+        (issue 1370); {} when none matches, so a finding the reply left out shows no Taken line."""
+        key = (_flat(about), _flat(comment))
+        for i, t in enumerate(took):
+            if i not in used and (_flat(t["comment"].get("about")), _flat(t["comment"].get("comment"))) == key:
+                used.add(i)
+                return t
+        return {}
     said = lambda t: {"took": t.get("took") if isinstance(t.get("took"), bool) else None,   # noqa: E731
                       "why": _said_or_none(t.get("why"))}
     findings = [f for f in facts.get("findings") or [] if isinstance(f, dict)]
@@ -2408,9 +2418,9 @@ def whole_review(review: dict | None) -> dict | None:
     read = lambda r: {"model": r.get("model"), "mark": writer.NOT_READ if r.get("failure") else None}   # noqa: E731
     failure = rv.get("failure") if isinstance(rv.get("failure"), dict) else None
     return {"facts": {**read(facts), "findings": [{**{k: _flat(f.get(k)) for k in ("sentence", "claim", "against", "problem")},
-                                                    **said(at(i))} for i, f in enumerate(findings)]},
+                                                    **said(at(f.get("sentence"), f.get("problem")))} for f in findings]},
             "style": {**read(style), "notes": [{"about": _flat(n.get("about")), "note": _flat(n.get("note")),
-                                                **said(at(len(findings) + i))} for i, n in enumerate(notes)]},
+                                                **said(at(n.get("about"), n.get("note")))} for n in notes]},
             "called": bool(rv.get("called")), "revised": rv.get("kept") is False,
             "dropped": [_flat(x) for x in rv.get("dropped") or [] if _flat(x)],
             "failure": _said_or_none((failure or {}).get("reason")),
