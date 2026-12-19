@@ -20,13 +20,15 @@ rest quality). Its notes go to the mend pass beside the code checks' flags (`not
 `unsupported` note still on its sentence fails the text, which is never typed and is shown to him marked, and a note of
 quality or style is shown and blocks nothing. When it gives `redo`, the writer drafts the text once more told it, and
 the redraft is reviewed once more. A sentence breaking one of his style rules is a note, and no long sentence is flagged
-by its count of words; only a long dash among the style rules fails a text (rule 4's tells stand as they were). The
+by its count of words; only a long dash among the style rules fails a text (rule 4's tells stand as they were), and a
+colon in prose since issue 1384 (his rule of Dec 18). The
 outside reader of issue 1197 (`outside`) is part of read_text.md now and runs only from its kept copy, for
 `cli bench-outside`.
 
 Issue 1324 (Robin's round 5c, Dec 16): under policy.letter_review off, absent included, a cover letter is the writer's
 first draft (`path_of`, `first_draft`): no review, no redraft, no mend pass; Python's checks run on it, the facts checks
-and rule 4's tells, the long dash among them, and a limit the form stated failing it as before, every other check shown. Form answers keep the path above.
+and rule 4's tells, the long dash among them, a colon in prose (issue 1384) and a limit the form stated failing it as
+before, every other check shown. Form answers keep the path above.
 
 What Python does here, and nothing more: it builds the material block from config/claims.yaml and config/topics.yaml,
 selecting nothing by the posting and leaving out what his review of Dec 14 withdrew (issue 1271), so the block above
@@ -70,6 +72,7 @@ FIELDS = ("record", "tellings", "own", "jobigent", "interests", "rewrites", "voi
 READ_FIELDS = ("record", "tellings", "own", "jobigent", "interests")   # the reviewer's: no rewrites, no voice (issue 1273)
 PLAN_KEYS = ("job", "lead", "also", "not_leading", "division", "point", "rests_on", "choice", "tie", "end")   # never sent (§5)
 JUNIOR = "for a junior posting only"                 # the line a topic for early-career jobs carries (§3)
+FORM_LINE = "for a form answer only, never a cover letter"   # the line a topic for form answers alone carries (issue 1384)
 NONE = "none"
 
 
@@ -95,19 +98,29 @@ def record_field(ledger: dict, topics: dict) -> str:
     return mindset.ledger_view(trimmed, topics_file.withdrawn(topics))
 
 
-def tellings_field(material: dict) -> str:
-    """{tellings}: every topic that is on and does not rest on job-agent alone, in the file's order, with its id, name,
-    projects, five beats, figures, names, names_when_asked and leave_out; a topic for early-career jobs with the line
-    JUNIOR. Never its his_words. Nothing is chosen by the posting (§3)."""
+def sent(topic: dict, *, letter: bool = False) -> bool:
+    """Whether a topic's telling is in the material block: every topic that is on, the Jobigent stories and the context
+    block `jobigent` included (issue 1384), but in a cover letter's a topic with `only_for: form_answers`."""
+    return topics_file.on(topic) and not (letter and topic.get("only_for") == topics_file.FORM_ONLY)
+
+
+def tellings_field(material: dict, *, letter: bool = False) -> str:
+    """{tellings}: every topic that is on, in the file's order, with its id, name, projects, five beats, figures, names,
+    names_when_asked and leave_out; a topic for early-career jobs with the line JUNIOR, a topic for form answers alone
+    with the line FORM_LINE, and in a cover letter's (`letter`) no topic for form answers alone (`sent`, issue 1384).
+    The Jobigent stories are here as any topic is (issue 1384). Never its his_words. Nothing is chosen by the posting
+    (§3)."""
     from jobagent.agents import tailor
     out = []
     for t in material.get("topics") or []:
-        if not topics_file.on(t) or mindset.jobigent_alone(t):
+        if not sent(t, letter=letter):
             continue
         lines = [f"id: {t['id']}", f"name: {t.get('name') or t['id']}",
                  f"projects: {', '.join(t.get('projects') or []) or NONE}"]
-        if t.get("only_for") == "early_career":
+        if t.get("only_for") == topics_file.EARLY_CAREER:
             lines.append(JUNIOR)
+        elif t.get("only_for") == topics_file.FORM_ONLY:
+            lines.append(FORM_LINE)
         lines.append("beats:")
         lines += [f"  {b}: {' '.join(str(t['beats'][b]).split())}" for b in tailor.BEATS if (t.get("beats") or {}).get(b)]
         lines += [f"figures: {_quoted(t.get('figures'))}", f"names: {_quoted(t.get('names'))}",
@@ -158,12 +171,23 @@ def material(ledger: dict, topics: dict) -> dict:
     interests, rewrites, voice}: built from the ledger and the loaded topics file alone, so they are the same bytes for
     every call of a form and select nothing by the posting. {interests} as the mindset writer renders them, {rewrites}
     and {voice} as the topics writer's are today. Beside them, never above the mark: `ids`, every id pass 1 may cite
-    with the projects it rests on (`ids`), and `sheet`, the letter's {sheet} (`sheet_field`)."""
+    with the projects it rests on (`ids`), and `sheet`, the letter's {sheet} (`sheet_field`). `letter` holds a cover
+    letter's {tellings} and `ids`, a topic for form answers alone left out (issue 1384), which `for_text` puts in place
+    for a letter: a letter's block differs from the answers' only there."""
     from jobagent.agents import tailor
     return {"record": record_field(ledger, topics), "tellings": tellings_field(topics), "own": own_field(topics),
             "jobigent": jobigent_field(topics), "interests": mindset.interests_lines(topics),
             "rewrites": tailor.rewrites_field(topics) or NONE, "voice": tailor.voice_field(topics) or NONE,
-            "ids": ids(ledger, topics), "sheet": sheet_field(topics)}
+            "ids": ids(ledger, topics), "sheet": sheet_field(topics),
+            "letter": {"tellings": tellings_field(topics, letter=True), "ids": ids(ledger, topics, letter=True)}}
+
+
+def for_text(material: dict, asked: dict) -> dict:
+    """The material block as one text reads it (issue 1384): a cover letter's {tellings} and `ids` from `letter`, the
+    rest the form's; an answer's, and a block built with no `letter`, unchanged."""
+    if wording_of(asked) == LETTER and isinstance(material.get("letter"), dict):
+        return {**material, **material["letter"]}
+    return material
 
 
 # ---------------------------------------------------------------- what the reader reads below the mark (DESIGN.md §5)
@@ -343,6 +367,7 @@ def read(conn, text: dict, *, material: dict, company: str, title: str, posting:
     decides nothing: `failure` holds its reason, and the text goes on with no notes. Returns {key, prompt, model,
     prompt_hash, llm_call_id, at, tries, calls, problems, failure, reply, notes}: `notes` the reply's notes, each with
     its level and its sentence's number in the draft (`note_at`), None where none matches, reported in `problems`."""
+    material = for_text(material, text)              # a letter's tellings and ids (issue 1384)
     record = {"key": text["key"], "prompt": READ_PROMPT, "model": model, "prompt_hash": None, "llm_call_id": None,
               "at": _stamp(), "reply": None, "tries": 0, "calls": [], "problems": [], "failure": None, "notes": []}
     before = conn.execute("SELECT COALESCE(MAX(id), 0) FROM llm_call").fetchone()[0]
@@ -395,12 +420,13 @@ CITE = re.compile(r"(?<!\[)\[(?!\[)([^\[\]\n]*)\](?!\])")   # a source bracket, 
 GAP = re.compile(r"\[\[YOURS(?:, optional)?:[^\[\]]*\]\]")   # his part of a gap (§4, Three outcomes)
 
 
-def ids(ledger: dict, topics: dict) -> dict:
+def ids(ledger: dict, topics: dict, *, letter: bool = False) -> dict:
     """{id: the projects it rests on}: every id the writer may cite or choose, as the material block shows it (§3, §4,
-    What is true): `topic:<id>` for each telling sent, his own texts under their `topics.own_texts` ids, `interest:<id>`
-    for each interest that is on, and `project:<id>` for each project of the record. Nothing else is on."""
+    What is true): `topic:<id>` for each telling sent (`sent`: in a cover letter's, `letter`, no topic for form answers
+    alone), his own texts under their `topics.own_texts` ids, `interest:<id>` for each interest that is on, and
+    `project:<id>` for each project of the record. Nothing else is on."""
     out = {f"topic:{t['id']}": list(t.get("projects") or []) for t in topics.get("topics") or []
-           if topics_file.on(t) and not mindset.jobigent_alone(t)}
+           if sent(t, letter=letter)}
     out.update({tid: list(e["projects"]) for tid, e in topics_file.own_texts(topics).items()})
     out.update({f"interest:{i['id']}": [] for i in topics.get("interests") or [] if topics_file.on(i)})
     out.update({f"project:{pid}": [pid] for pid in mindset.view_projects(ledger, topics_file.withdrawn(topics))})
@@ -802,6 +828,7 @@ def write(conn, field_or_letter: dict, *, material: dict, posting: dict, notes, 
     holding the choice's keys (`choice_problems` on it), and later calls reading it in {division}; or SPLIT_PROMPT, the
     writer that takes the choice call's reply, `choice` (`select`), and divides nothing."""
     text = field_or_letter
+    material = for_text(material, text)              # a letter's tellings and ids (issue 1384)
     prompt = prompt or WRITE_PROMPT
     wording = wording_of(text)
     first = division is None and prompt != SPLIT_PROMPT
@@ -1431,6 +1458,7 @@ def run_letter_onecall(conn, field: dict, *, form: list[dict], material: dict, t
     call of the letter."""
     from jobagent.verify import ledger
     asked = asked_of(field)
+    material = for_text(material, asked)             # a letter's tellings and ids (issue 1384)
     save = save or (lambda entry, rec: None)
     shape = [{k: t[k] for k in ("key", "kind", "label")} for t in (asked_of(f) for f in form)]
     if asked["key"] not in {t["key"] for t in shape}:
@@ -1584,7 +1612,7 @@ JOBIGENT = re.compile(r"\bJobigent\b", re.I)
 SELF = "I me my myself"                              # the first person, never a name in his own text
 # Each check's class (§7.1, §7.3): FAILS, still there after two mends, fails the text and parks the form (drafts_failed);
 # SHOWN is shown on the card with its count and fails nothing; REPORTED is recorded and never mended.
-FAILS = ("rule_4", "degree", "limit", "rule_5", "jobigent_figure", "interest", "posting_copy", "shared")
+FAILS = ("rule_4", "colon", "degree", "limit", "rule_5", "jobigent_figure", "interest", "posting_copy", "shared")
 SHOWN = ("length", "long")
 REPORTED = ("outside", "open_mark")
 SOURCE_CHECKS = ("rule_5", "jobigent_figure", "interest",   # the flags about a sentence's source: a mend may change its bracket
@@ -1725,7 +1753,8 @@ def check(body: str, asked: dict, ctx: dict) -> dict:
     word for word, reported and never a check (§7.1); `open` its [[YOURS: ...]] marks, `waits` whether one is not
     optional; `outside_ids` the ids its brackets name outside the plan's `rests_on`, reported only (assumption A3).
 
-    Per sentence: the long dash and rule 4's tells (verify/ai_tells.py's hard list), the three degree words (no long
+    Per sentence: the long dash and rule 4's tells (verify/ai_tells.py's hard list), a colon in prose with its brackets
+    and marks removed (topics.PROSE_COLON, which lets 9:30 through; issue 1384), the three degree words (no long
     sentence by its count since issue 1273: the reviewer's style note), eight words in a row from the posting, a sentence that stands in
     another text of the form, rule 5's deterministic part on a sentence citing his material and the Jobigent ban on any
     sentence naming Jobigent. Per text: its length (`limit_flags`). No sentence is compared with his text word for word
@@ -1751,6 +1780,9 @@ def check(body: str, asked: dict, ctx: dict) -> dict:
         cites = [i for i in r["cites"] if i != JOB]
         flags += [_flag(n, "rule_4", f"rule 4: {h['rule']} ({h['token']!r})")
                   for h in ai_tells.check_ai_tells([{"where": key, "text": said, "kind": "answer"}], kind="answer")["hard"]]
+        if topics_file.PROSE_COLON.search(said):     # his rule of Dec 18: no colon, as no long dash (issue 1384)
+            flags.append(_flag(n, "colon", "it holds a colon, and a sentence that wants one is written as two "
+                                           "sentences or with a comma (his rule of Dec 18)"))
         if m := DEGREE.search(said):
             flags.append(_flag(n, "degree", f"it says {m[0]}, and no degree word is said (his rule of Dec 5)"))
         for s in stories.split(said):
@@ -2022,12 +2054,13 @@ def mend(text: str, flags: list[dict], *, conn, asked: dict, ctx: dict, job_id: 
 # policy.letter_review (issue 1324; Robin, Dec 16, round 5c: "I favored all the first drafts, regardless of the comments.
 # Most of comments were wrong. ... Or we can just remove the review part."): off, absent included, a cover letter is the
 # writer's first draft. No review, no redraft and no mend pass run on it; Python's checks run on the draft and are shown
-# beside it, and of them only the facts checks (rule 5) and rule 4's tells, the long dash among them, and a limit the
-# form stated fail it (FIRST_DRAFT_FAILS); every other check is shown and changes nothing. on: today's path. Form
+# beside it, and of them only the facts checks (rule 5) and rule 4's tells, the long dash among them, a colon in prose
+# (issue 1384), and a limit the form stated fail it (FIRST_DRAFT_FAILS); every other check is shown and changes
+# nothing. on: today's path. Form
 # answers take today's path whatever it says.
 LETTER_REVIEWS = ("off", "on")
 FIRST_DRAFT, REVIEWED = "first_draft", "reviewed"     # a text's `path`: which way it went (issue 1324)
-FIRST_DRAFT_FAILS = ("rule_4", "rule_5", "jobigent_figure", "interest", "limit")
+FIRST_DRAFT_FAILS = ("rule_4", "colon", "rule_5", "jobigent_figure", "interest", "limit")
 
 
 def letter_review_errors(pol: dict) -> list[str]:
@@ -2173,6 +2206,7 @@ def run_text(conn, field: dict, *, application_id: int, form: list[dict], materi
     from jobagent import db
     from jobagent.verify import ledger
     asked = asked_of(field)
+    material = for_text(material, asked)             # a letter's tellings and ids (issue 1384)
     key = asked["key"]
     way = path_of(asked)                             # a value that is not one raises here, before anything is paid
     texts = [asked_of(f) for f in form]

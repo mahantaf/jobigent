@@ -12,6 +12,11 @@ One question, `topic`. Each section after the instructions is one option, named 
 topic with underscores, its text the criteria sent for it, in this order. The options are every topic of the
 file. A test holds the two lists equal, and a new topic needs its option written here by Fable.
 
+[left out of the public code: the working candidate's own material]
+`integrations`, `jobigent_grounding` and `jobigent_build` are gone with their topics. `northwind` and `jobigent` are
+context and say so. `thesis`, `payments`, `research` and `people` keep their options because their topics stay in the
+file, off, and Python never keeps an option whose topic is off.
+
 Python reads the probability of each option, keeps the candidates the question's kind allows, and applies the
 order of precedence: responsibilities first, then about_role, then qualifications. A section decides when its
 first candidate is at 0.50 or above and leads by 0.15. Otherwise the candidates within 0.15 of the first go on
@@ -26,23 +31,19 @@ The first design of that scheduler: it fetched data from weak third-party server
 ## microservices
 [left out of the public code: the working candidate's own material]
 ## northwind
-A business platform he co-founded and worked on from its first line of code to a product serving many companies, above all scaling and monitoring it as usage grew. Closest to founding and early-stage roles, generalist and full-stack roles, product engineering, and work that stresses ownership or growth.
+[left out of the public code: the working candidate's own material]
 ## code_detector
 A research study on telling AI-generated code from human-written code, where his own idea, a learned representation of the code's structure, gave the best result. Closest to research and machine learning work: model training and evaluation, embeddings, classifiers, experiments, and work on code models.
 ## thesis
 [left out of the public code: the working candidate's own material]
 ## kubernetes_move
 [left out of the public code: the working candidate's own material]
-## reliability
-Keeping a platform reliable and highly available on top of outside servers that failed often: answers from its own data, limits per outside server, queues between services, replication at every layer. Closest to reliability engineering, fault tolerance, high availability and uptime work.
 ## monitoring
-Monitoring a system of many services in layers: error tracking, request monitoring from the gateway to the database, server alerts, alert routing, and automatic rollback of a bad deploy. Closest to observability, operations, incident and on-call work.
-[left out of the public code: the working candidate's own material]
-Not losing a transaction when the outside system that must accept it is down: confirm it locally, retry from a queue, and hand it to a person when the retries run out. Closest to work on payments, orders, queues, retries and delivery guarantees.
+Monitoring a system of many services in layers: error tracking, request monitoring from the gateway to the database, and routing each alert to the right engineer. Closest to observability, operations, incident and on-call work.
 ## payments
 A payment service he designed and built: invoices, settlement between several parties, and refunds after money had already moved. Closest to payments, fintech, billing and money movement work.
-## integrations
-One API he designed and built in front of many outside systems from several vendors, each with its own protocol, so that his customers' developers integrated once. Closest to work on integrations with external systems and complex APIs, API products that developers build on, connectors, and adapters between protocols.
+## panels
+[left out of the public code: the working candidate's own material]
 ## research
 His published research as a whole: five papers on software testing, accessibility and LLMs applied to software engineering. Closest to roles that ask for research experience or publications in general, with no one project fitting better.
 ## Marlpit
@@ -54,18 +55,14 @@ His published research as a whole: five papers on software testing, accessibilit
 ## accessible_codegen
 [left out of the public code: the working candidate's own material]
 ## ai_tools
-How he builds software with AI coding tools: a design written first, a model as the builder, an independent review of every change. Closest to questions about AI-assisted development and to teams that build this way.
-## jobigent_grounding
-Keeping text a model writes about a person true. Every sentence is built from a base of verified facts and checked in code. A second model that never saw the writer's reasoning then judges it. Closest to work on grounding, hallucination, guardrails, and verification of generated text.
+How he builds software with AI coding tools: a model as the builder, with the design and the review kept for himself. Closest only when `question` asks how he uses AI tools or builds with them. It is never the closest piece for a cover letter.
 ## jobigent_calibration
 [left out of the public code: the working candidate's own material]
 ## jobigent_cost
 [left out of the public code: the working candidate's own material]
 ## jobigent_jev
 Adding a small decision model in front of larger ones. It answers yes or no questions with probabilities. It was measured against his labels in a blind test, and it decides only where it proved reliable. Closest to work on classifiers, filtering, model routing, and rolling a model out behind measurement.
-## jobigent_build
-Building a whole system with an AI coding agent as the builder. A binding design is written first, and every change gets an independent review. A runner starts builds and reviews by itself. Closest to work on AI-assisted development, coding agents, developer workflow and code review tooling.
 ## jobigent
-[left out of the public code: the working candidate's own material]
+What his own LLM system is: an end-to-end job application platform with a person in control of every step, which he designed and built with an AI coding agent. It is background and tells no single piece of work. Closest only when `text` asks for applied AI, agents or LLM applications in general, and none of the three pieces of that system above is closer.
 ## people
 His work with customers and with his team: customer meetings from the first day, turning requests into designs, onboarding and mentoring engineers, weekly planning. Closest to roles that stress leadership, mentoring, or engineering done face to face with customers.

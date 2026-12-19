@@ -195,7 +195,7 @@ The interest is about another thing than the line, or it is so broad that it wou
 # closing_meets_work
 - group: allow
 - at: 0.70
-[left out of the public code: the working candidate's own material]
+- since: Robin, Nov 29, 2:30 PM: the closing is good, and like the hook we should keep it once it is related
 ## instructions
 `closing` is a sentence the applicant uses in a letter. `work` is the piece of his past work that the letter tells, and `line` is the part of the job that this work answers. Said about this work and this line, would `closing` be true and to the point, so that a reader could say which challenge and which experience it means?
 ## true

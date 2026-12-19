@@ -52,6 +52,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/... (a name holding his details, 140)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 141)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 142)`: named after his work or a company he applied to
+- `tests/... (a name holding his details, 143)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 15)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 16)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 17)`: named after his work or a company he applied to
@@ -821,6 +822,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_tonight_sort_1081.py`: holds his own text
 - `tests/test_topics.py`: holds his own text
 - `tests/test_topics_706.py`: holds his own text
+- `tests/test_topics_only_for.py`: fails on the example data (tests/test_topics_only_for.py::test_the_file_of_dec_18_loads_with_ai_tools_for_form_answers_only)
 - `tests/test_topics_withdrawn.py`: holds his own text
 - `tests/test_travis_setup_889.py`: fails on the example data (tests/test_travis_setup_889.py::test_the_script_parses_and_is_executable)
 - `tests/test_travis_skip_889.py`: fails on the example data (tests/test_travis_skip_889.py)
@@ -841,7 +843,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_word_copies.py`: fails on the example data (tests/test_word_copies.py)
 - `tests/test_work_lines_742.py`: holds his own text
 - `tests/test_work_reads_742.py`: holds his own text
-- `tests/test_work_regression_970.py`: fails on the example data (tests/test_work_regression_970.py::test_the_three_topics_are_off_in_his_file)
+- `tests/test_work_regression_970.py`: fails on the example data (tests/test_work_regression_970.py::test_the_three_topics_are_gone_or_on_again_in_his_file)
 - `tests/test_work_rules_806.py`: holds his own text
 - `tests/test_workday_394.py`: holds his own text
 - `tests/test_workspace_450.py`: holds his own text
@@ -901,7 +903,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tools/replay_selection.py`: replays the runner's merges into dev
 - `tools/selection_report.py`: reports the runner's merges into dev
 - `tools/test_times.py`: reads the server's test times
-- `ui/... (a name holding his details, 143)`: named after his work or a company he applied to
+- `ui/... (a name holding his details, 144)`: named after his work or a company he applied to
 - `ui/sample/activity.json`: holds his own text
 - `ui/sample/activity@off.json`: holds his own text
 - `ui/sample/activity@paused.json`: holds his own text
@@ -971,11 +973,11 @@ saying "left out of the public code: the working candidate's own material".
 - `src/jobagent/db.py`: 3 passages
 - `src/jobagent/prompts/evidence_check.md`: 1 passage
 - `src/jobagent/prompts/item_clear.md`: 1 passage
-- `src/jobagent/prompts/jev_answerable.md`: 11 passages
+- `src/jobagent/prompts/jev_answerable.md`: 10 passages
 - `src/jobagent/prompts/jev_degree.md`: 2 passages
 - `src/jobagent/prompts/jev_domain.md`: 2 passages
 - `src/jobagent/prompts/jev_draft.md`: 24 passages
-- `src/jobagent/prompts/jev_evidence.md`: 11 passages
+- `src/jobagent/prompts/jev_evidence.md`: 9 passages
 - `src/jobagent/prompts/jev_fields.md`: 1 passage
 - `src/jobagent/prompts/jev_gate.md`: 2 passages
 - `src/jobagent/prompts/jev_interest.md`: 12 passages
@@ -987,7 +989,7 @@ saying "left out of the public code: the working candidate's own material".
 - `src/jobagent/prompts/jev_rules.md`: 18 passages
 - `src/jobagent/prompts/jev_select.md`: 2 passages
 - `src/jobagent/prompts/jev_text.md`: 35 passages
-- `src/jobagent/prompts/jev_topic.md`: 11 passages
+- `src/jobagent/prompts/jev_topic.md`: 12 passages
 - `src/jobagent/prompts/letter_judgment.md`: 1 passage
 - `src/jobagent/prompts/letter_mindset_judgment.md`: 1 passage
 - `src/jobagent/prompts/letter_write.md`: 1 passage
@@ -1017,7 +1019,7 @@ saying "left out of the public code: the working candidate's own material".
 - `src/jobagent/research.py`: 1 passage
 - `src/jobagent/sections.py`: 1 passage
 - `src/jobagent/stories.py`: 3 passages
-- `src/jobagent/topics.py`: 5 passages
+- `src/jobagent/topics.py`: 3 passages
 - `src/jobagent/verify/ai_tells.py`: 2 passages
 - `src/jobagent/verify/clarity.py`: 11 passages
 - `src/jobagent/verify/eval_cases.py`: 282 passages

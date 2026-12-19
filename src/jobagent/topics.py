@@ -25,12 +25,14 @@ TOPIC_OPTIONAL = {"proud", "enabled", "waits_on", "his_words", "only_for"}
 INTEREST_KEYS = {"id", "text", "suits", "speaks_to"}
 INTEREST_OPTIONAL = {"enabled", "waits_on", "his_words"}
 SPEAKS_TO = ("company", "working_there")              # an interest speaks to the company, working there, or both
-ONLY_FOR = ("early_career",)                          # the one value of a topic's only_for (jev-additions, part 1)
+EARLY_CAREER, FORM_ONLY = "early_career", "form_answers"
+ONLY_FOR = (EARLY_CAREER, FORM_ONLY)                  # a topic's only_for: a junior posting (jev-additions, part 1), or
+                                                     # form answers alone, never a cover letter (issue 1384)
 HELD_BACK = ("hold", "interview")                     # a project audience no topic that is on may rest on
 NUMBER_NAMES = ("B2B",)                               # a name with digits that is no project's, let through the number check
 DASHES = ("—", "–")                                   # rule 4: a long dash, em or en, in no text
 PROSE_COLON = re.compile(r"(?<!\d):|:(?!\d)")         # a colon in prose; 9:30 is no colon in prose
-PHD = re.compile(r"\bPh\.?\s?D\b", re.I)                 # left out of the public code: the working candidate's own material
+PHD = re.compile(r"\bPh\.?\s?D\b", re.I)                 # his rule of Dec 5: no PhD anywhere (issue 966)
 
 # left out of the public code: the working candidate's own material
 BLOCKS = ("answer", "jobigent", "form_answers")
@@ -91,7 +93,7 @@ def _shape(kind: str, entry, keys: set, optional: set) -> list[str]:
     if "proud" in entry and (type(entry["proud"]) is not int or entry["proud"] < 1):
         out.append(f"{where}: proud is his order, a whole number from 1")
     if "only_for" in entry and entry["only_for"] not in ONLY_FOR:
-        out.append(f"{where}: only_for is {', '.join(ONLY_FOR)}, not {entry['only_for']!r}")
+        out.append(f"{where}: only_for is one of {', '.join(ONLY_FOR)}, not {entry['only_for']!r}")
     if "beats" in entry and not (isinstance(entry["beats"], dict) and entry["beats"]                # some may go (Dec 14)
                                  and list(entry["beats"]) == [b for b in BEATS if b in entry["beats"]]
                                  and all(type(v) is str and v.strip() for v in entry["beats"].values())):
@@ -576,7 +578,7 @@ def report(material: dict) -> list[str]:
     quotes = sum(len(e.get("his_words") or []) for e in [*material["interests"], *material["topics"]])
     lines.append(f"{len(material['closings'])} closings, {len(material['voice_samples'])} voice samples, "
                  f"{len(material['rewrites'])} rewrites, {quotes} quotes of his words, each in config/writing/ word for word.")
-    if a := material.get("answer"):                  # left out of the public code: the working candidate's own material
+    if a := material.get("answer"):                  # issue 966: the answer material of Dec 5, read by no writer yet
         lines.append(f"answer: {len(a['openings'])} openings ({', '.join(o['for'] for o in a['openings'])}); "
                      f"brings with {len(a['brings']['also_usable'])} lines also usable; wants_next with why_industry; "
                      f"the closing, its slot {a['closing']['slot']}.")

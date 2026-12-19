@@ -201,7 +201,7 @@ def interest_candidates(side: str | None, interests: list[dict], passed: list[st
 def needs_level(kinds: list[str], topics: list[dict], *, asks_ai: bool = False) -> bool:
     """Whether a topic with `only_for` would otherwise be a candidate for a question of these kinds, in the gate's
     `work` or among its topics, so the level is worth reading (jev-additions 1: it is asked only then)."""
-    early = [t for t in topics if t.get("only_for") and on(t)]
+    early = [t for t in topics if t.get("only_for") == "early_career" and on(t)]
     listed = {t["id"] for t in work_topics(kinds, topics, True)}
     listed |= {c for k in (kinds or ["fit"]) for c in topic_candidates(k, topics, asks_ai=asks_ai, early_career=True)}
     return any(t["id"] in listed for t in early)
@@ -1217,12 +1217,14 @@ def work_regression_problems(data: dict, topics: list[dict]) -> list[str]:
     hold or `second: true`; a topic in `when_off` stands for one that is off; a domain row an option of jev_domain.md.
     A work row's `also` is a list of {lead, topic}, each lead beginning one of the posting's lines; an evidence row may
     hold `none: true` in place of `topic` (Fable, Nov 30, 2.2 rule 6). A topic he removed from his file that
-    jev_topic.md still names counts as his until Fable rewrites the set and the prompt, and is read as off (his review
-    of Dec 14): its `when_off` topic is the one expected."""
+    jev_topic.md or jev_evidence.md still names counts as his until Fable rewrites the set and the prompts, and is read
+    as off (his review of Dec 14; issue 1384, whose jev_topic.md dropped the three topics he deleted on Dec 18 while
+    jev_evidence.md, which the set's rows are read by, still names them): its `when_off` topic is the one expected."""
     out, postings = [], {}
     ids = {t["id"] for t in topics}
     ids |= {t for r in [*data["work"], *data["evidence"]] if isinstance(r, dict)
-            for t in [*(r.get("topic") or []), *(r.get("when_off") or {})] if removed(TOPIC, ids, t)}
+            for t in [*(r.get("topic") or []), *(r.get("when_off") or {})]
+            if removed(TOPIC, ids, t) or removed(EVIDENCE, ids, t)}   # jev_evidence.md still names Dec 18's (issue 1384)
     domains = set(options(DOMAIN))
     for p in data["postings"]:
         if not isinstance(p, dict) or not isinstance(p.get("id"), str) or not isinstance(p.get("sections"), dict):

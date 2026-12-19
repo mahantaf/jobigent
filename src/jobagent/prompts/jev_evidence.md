@@ -47,13 +47,13 @@ One API he designed and built in front of many outside systems from several vend
 ## research
 His published research as a whole: five papers on software testing, accessibility and LLMs applied to software engineering. Closest to roles that ask for research experience or publications in general, with no one project fitting better.
 ## Marlpit
-[left out of the public code: the working candidate's own material]
+A published LLM pipeline that turns transcripts of recorded test sessions into structured issue reports. It runs the model several times and merges the results to handle its changing answers, and it was measured against human annotators. Closest to work on LLM pipelines over transcripts or documents, structured output, prompt design, and measuring a model's output against people.
 ## prompting_in_the_wild
 [left out of the public code: the working candidate's own material]
 ## Gannet
 [left out of the public code: the working candidate's own material]
 ## accessible_codegen
-[left out of the public code: the working candidate's own material]
+A published study of whether LLMs write accessible web code, compared with human-written code from real web projects, for which he wrote all of the implementation. Whole generated files mostly failed to render, so he wrote a parser that splits each file into blocks and regenerated them block by block with several models. He compared prompting techniques, then helped build a loop in which a second model checks the generated code with an accessibility checker each round and the first rewrites only the parts that fail. Closest to work on code generation with LLMs: the quality of the code a model writes, comparing models and prompting techniques on one task, and agent loops where a tool checks a model's output and the model repairs it.
 ## ai_tools
 How he builds software with AI coding tools: a design written first, a model as the builder, an independent review of every change. Closest to questions about AI-assisted development and to teams that build this way.
 ## jobigent_grounding
