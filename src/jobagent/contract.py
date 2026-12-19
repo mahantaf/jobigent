@@ -877,6 +877,8 @@ class ListedPosting(Closed):
     closed_at: str | None
     open_unknowns: int
     published: str | None                             # the board's own published date (§2.3; issue 1376)
+    deadline: str | None                              # the last day to apply (§2.3, The deadline; issue 1377)
+    deadline_source: Literal["ats", "description"] | None
     company: str | None
     wave: int | None
     triage_pending: JobState | None

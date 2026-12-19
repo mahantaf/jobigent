@@ -50,6 +50,8 @@
       "closed_at": null,
       "open_unknowns": 0,
       "published": null,
+      "deadline": null,
+      "deadline_source": null,
       "company": "Northwind Labs",
       "wave": null,
       "triage_pending": null,

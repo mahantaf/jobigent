@@ -20,13 +20,18 @@ only has its result recorded, `open_result` and `closed_at`, its state, archive 
 and so does a lead while a copy of it is live. Three unknowns in a row are listed in GET /api/alarms (`open_unknown`),
 an applied posting never (issue 1347). A site stopped by a second 429 stays stopped for the rest of the run, its
 follow-on jobs included: the rest's payload carries the stopped sites.
+
+The deadline (§2.3, The deadline; issue 1377): a run's first job, under policy.jev_deadline decide, archives every live
+posting whose stored deadline is before today, Pacific (deadline.archive_passed), with no model call, since the fetch
+lane makes none; its result's `deadlines` holds what it archived and how many postings are not yet read. The read
+itself, Jev's, is never made here (§2.1, Lanes).
 """
 
 import sys
 import time
 from urllib.parse import urlsplit
 
-from jobagent import ats, db, jobs
+from jobagent import ats, db, deadline, jobs
 from jobagent.ats import ashby, sites, ycombinator
 
 CHECK_SECONDS = 240                                  # a job starts no read after this, then hands the rest on (§2.3)
@@ -109,11 +114,23 @@ def check_open(payload: dict, *, conn, job_id: int) -> dict:
             if result == "closed":
                 closed.append({"posting_id": row["id"], "url": row["url"], "said": said, "expired": changed})
                 expired += changed
+    deadlines = passed_deadlines(conn) if not after else None
     enqueue = [{"kind": "check_open", "payload": {"after": last, "run": run, "stopped": sorted(skipped)}, "priority": jobs.BACKGROUND}] if rest else []
     return {"run": run, "checked": read, **counts, "expired": expired, "closed_postings": closed,
             "unknown_said": [{"posting_id": r["id"], "said": s} for r, res, s in found if res == "unknown"][:SAID_AT_MOST],
             "sites_stopped": sorted(skipped), **({"yc_stop": yc_stop} if yc_stop else {}),
-            "rest": rest, "enqueue": enqueue}
+            "rest": rest, **({"deadlines": deadlines} if deadlines is not None else {}), "enqueue": enqueue}
+
+
+def passed_deadlines(conn) -> dict:
+    """The night's deadline archive (§2.3, The deadline): {archived, unread}, the postings archived and how many are not
+    yet read; under a policy.jev_deadline that is not a mode, {error}, the open check's reads kept (rule 6: named,
+    never a default)."""
+    try:
+        archived = deadline.archive_passed(conn)
+    except ValueError as e:
+        return {"error": str(e)}
+    return {"archived": archived, "unread": deadline.unread(conn)}
 
 
 def adapter_reads(url: str) -> bool:

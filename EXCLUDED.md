@@ -548,6 +548,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_daily_stats_455.py`: fails on the example data (tests/test_daily_stats_455.py)
 - `tests/test_db.py`: holds his own text
 - `tests/test_db_postings_like.py`: fails on the example data (tests/test_db_postings_like.py::test_each_match_names_the_posting_it_copies)
+- `tests/test_deadline.py`: holds his own text
 - `tests/test_decide_off_ceiling_734.py`: holds his own text
 - `tests/test_discover.py`: holds his own text
 - `tests/test_draft_blocks_744.py`: fails on the example data (tests/test_draft_blocks_744.py)
@@ -771,7 +772,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_runner_two_builders_399.py`: fails on the example data (tests/test_runner_two_builders_399.py)
 - `tests/test_runner_ui_build_405.py`: fails on the example data (tests/test_runner_ui_build_405.py)
 - `tests/test_salesforce_snap_416.py`: fails on the example data (tests/test_salesforce_snap_416.py)
-- `tests/test_schedule.py`: fails on the example data (tests/test_schedule.py::test_the_macos_plists_are_byte_for_byte_what_they_were)
+- `tests/test_schedule.py`: fails on the example data (tests/test_schedule.py::test_install_writes_the_units_reloads_and_starts_worker_api_and_timers)
 - `tests/test_scorecard.py`: holds his own text
 - `tests/test_scratch.py`: fails on the example data (tests/test_scratch.py)
 - `tests/test_scratch_sweep_992.py`: fails on the example data (tests/test_scratch_sweep_992.py)

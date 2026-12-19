@@ -1329,7 +1329,7 @@ PAGE_READ_PROMPTS = ("page_read", "page_read_judge")   # what report mode keeps 
 DECISION_PROMPTS = ("jev_requirements", "jev_voice", "jev_select", "jev_gate", "jev_research", "jev_fields", "jev_degree", "jev_sections",
                     "jev_question", "jev_answerable", "jev_topic", "jev_interest", "jev_level", "jev_rules",
                     "jev_supported", "jev_draft", "jev_work", "jev_evidence", "jev_domain", "jev_plan_check",
-                    "jev_text")   # §3's decide: prompts,
+                    "jev_text", "jev_deadline")   # §3's decide: prompts,
 # sent by decide, never by call
 # Off a job's ceiling, counted only in dollars: the name reader, a check that never parks the job it checks (#272), and
 # every decision call, whatever its prompt, a fraction of a cent a form (§2.1 Budget; issues 528, 554, 734); and the

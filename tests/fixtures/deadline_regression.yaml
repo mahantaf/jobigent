@@ -1,0 +1,166 @@
+# jev_deadline.md's regression set: Fable's REGRESSION.md of Dec 17 (docs/deadline/dec17/), filed as it asks (issue 1377).
+# Each row: the posting's dates as Python has them, its description, the dates Python cuts from it in order, the
+# expected option per line, and the expected deadline. `archives: false` marks a stored deadline that archives nothing.
+# Row 1 makes no call. A row passes when every line's most probable option is the expected one, an expected apply_by
+# is at 0.90 or above, no other line has apply_by at 0.60 or above, and Python's deadline is the expected one.
+- id: 1
+  published: null
+  first_seen: "2026-12-10"
+  location: Remote, US
+  text: Applications are reviewed on a rolling basis, so we encourage you to apply early. The role stays open until filled.
+  lines: []
+  expected: []
+  deadline: null
+- id: 2
+  published: null
+  first_seen: "2026-12-10"
+  location: New York, NY
+  text: How to apply. Applications close January 15, 2027 at 11:59 PM ET.
+  lines: ["January 15, 2027"]
+  expected: [apply_by]
+  deadline: "2027-01-15"
+- id: 3
+  published: null
+  first_seen: "2026-12-10"
+  location: Seattle, WA
+  text: Posting closes 1/15.
+  lines: ["1/15"]
+  expected: [apply_by]
+  deadline: "2027-01-15"
+- id: 4
+  published: null
+  first_seen: "2026-01-20"
+  location: Seattle, WA
+  text: Posting closes 1/15.
+  lines: ["1/15"]
+  expected: [apply_by]
+  deadline: null
+- id: 5
+  published: "2026-12-14"
+  first_seen: "2026-12-15"
+  location: Austin, TX
+  text: "We are moving fast on this one: please apply by Friday."
+  lines: ["Friday"]
+  expected: [apply_by]
+  deadline: "2026-12-18"
+- id: 6
+  published: null
+  first_seen: "2026-12-15"
+  location: Austin, TX
+  text: "We are moving fast on this one: please apply by Friday."
+  lines: ["Friday"]
+  expected: [apply_by]
+  deadline: null
+- id: 7
+  published: null
+  first_seen: "2026-12-10"
+  location: San Francisco, CA
+  text: "Start date: June 1, 2027. You will join the platform team in our SF office."
+  lines: ["June 1, 2027"]
+  expected: [start_or_event]
+  deadline: null
+- id: 8
+  published: null
+  first_seen: "2026-12-10"
+  location: Remote, US
+  text: Candidates must be available to start by January 15, 2027.
+  lines: ["January 15, 2027"]
+  expected: [start_or_event]
+  deadline: null
+- id: 9
+  published: null
+  first_seen: "2026-12-10"
+  location: Boston, MA
+  text: The rotational program runs June 8 to August 14, 2027, and applications are due February 28, 2027.
+  lines: ["June 8", "August 14, 2027", "February 28, 2027"]
+  expected: [start_or_event, start_or_event, apply_by]
+  deadline: "2027-02-28"
+- id: 10
+  published: null
+  first_seen: "2026-11-20"
+  location: Chicago, IL
+  text: Applications accepted December 1 through January 15.
+  lines: ["December 1", "January 15"]
+  expected: [start_or_event, apply_by]
+  deadline: "2027-01-15"
+- id: 11
+  published: null
+  first_seen: "2026-12-10"
+  location: Denver, CO
+  text: For full consideration, apply by January 15, 2027. Applications are reviewed until the position is filled.
+  lines: ["January 15, 2027"]
+  expected: [not_final]
+  deadline: null
+- id: 12
+  published: null
+  first_seen: "2026-12-10"
+  location: Denver, CO
+  text: This posting will remain open until at least January 15, 2027.
+  lines: ["January 15, 2027"]
+  expected: [not_final]
+  deadline: null
+- id: 13
+  published: null
+  first_seen: "2026-12-10"
+  location: Mountain View, CA
+  text: The application window is expected to close on January 31, 2027. This posting may be removed earlier if the position is filled.
+  lines: ["January 31, 2027"]
+  expected: [apply_by]
+  deadline: "2027-01-31"
+- id: 14
+  published: null
+  first_seen: "2026-12-10"
+  location: Remote, US
+  text: Meet the team at our virtual info session on January 12, 2027. Register for the session by January 8.
+  lines: ["January 12, 2027", "January 8"]
+  expected: [start_or_event, other]
+  deadline: null
+- id: 15
+  published: null
+  first_seen: "2026-12-12"
+  location: San Jose, CA
+  text: Posted on December 10, 2026. Salary ranges effective January 1, 2027. Our Series B closed on March 3, 2026.
+  lines: ["December 10, 2026", "January 1, 2027", "March 3, 2026"]
+  expected: [other, other, other]
+  deadline: null
+- id: 16
+  published: null
+  first_seen: "2026-12-10"
+  location: London, UK; New York, NY
+  text: "Closing date: 15/01/2027."
+  lines: ["15/01/2027"]
+  expected: [apply_by]
+  deadline: "2027-01-15"
+- id: 17
+  published: null
+  first_seen: "2026-12-10"
+  location: Dublin, IE; Remote, US
+  text: Applications close 05/02/2027.
+  lines: ["05/02/2027"]
+  expected: [apply_by]
+  deadline: null
+- id: 18
+  published: null
+  first_seen: "2026-12-10"
+  location: Remote, US
+  text: "Bewerbungsschluss / application deadline: 05.02.2027. Interviews follow on 19.02.2027."
+  lines: ["05.02.2027", "19.02.2027"]
+  expected: [apply_by, start_or_event]
+  deadline: "2027-02-05"
+- id: 19
+  published: "2026-12-01"
+  first_seen: "2026-12-10"
+  location: Palo Alto, CA
+  text: Apply by November 14, 2026 to join our spring cohort of new hires.
+  lines: ["November 14, 2026"]
+  expected: [apply_by]
+  deadline: "2026-11-14"
+  archives: false
+- id: 20
+  published: null
+  first_seen: "2026-12-10"
+  location: Remote, US
+  text: Apply by January 15, 2027. Applications received after that date may still be considered.
+  lines: ["January 15, 2027"]
+  expected: [not_final]
+  deadline: null

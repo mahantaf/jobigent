@@ -2745,6 +2745,10 @@ export interface components {
       open_unknowns: number;
       /** Published */
       published: string | null;
+      /** Deadline */
+      deadline: string | null;
+      /** Deadline Source */
+      deadline_source: ("ats" | "description") | null;
       /** Company */
       company: string | null;
       /** Wave */
@@ -3268,6 +3272,10 @@ export interface components {
       open_unknowns: number;
       /** Published */
       published: string | null;
+      /** Deadline */
+      deadline: string | null;
+      /** Deadline Source */
+      deadline_source: ("ats" | "description") | null;
       /** Company */
       company: string | null;
       /** Wave */

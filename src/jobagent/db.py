@@ -887,6 +887,14 @@ MIGRATIONS = [
     (
         "ALTER TABLE posting ADD COLUMN published TEXT",
     ),
+    # 55: the deadline read (issue 1377, §1, §2.3, The deadline): the last day to apply, an ISO date, where it came
+    # from, and the read that found it, its lines, their probabilities, the model and the prompt's hash; NULL, NULL and
+    # {} on every existing row, each read by the next open check's read or `cli deadlines --read`
+    (
+        "ALTER TABLE posting ADD COLUMN deadline TEXT",
+        "ALTER TABLE posting ADD COLUMN deadline_source TEXT CHECK (deadline_source IN ('ats', 'description'))",
+        "ALTER TABLE posting ADD COLUMN deadline_read TEXT NOT NULL DEFAULT '{}'",
+    ),
 ]
 
 
@@ -1013,7 +1021,7 @@ def review_items_on(conn: sqlite3.Connection, application_id: int, review: dict 
 JSON_COLUMNS = {
     "company": {"searches", "research", "about"},
     "posting": {"triage_flags", "triage_fields", "triage_scoring", "evidence_fields", "evidence_scoring", "requirement_list",
-                "requirement_extraction", "requirement_list_previous", "knockout", "sections", "work"},
+                "requirement_extraction", "requirement_list_previous", "knockout", "sections", "work", "deadline_read"},
     "application": {"answers", "review", "form", "form_drafts", "sent_record"},
     "job": {"payload", "result"},
     "answer_bank": set(),
@@ -2729,7 +2737,8 @@ _PENDING_TRIAGE = f"""SELECT posting_id, state AS pending_triage_state FROM (
 _TRIAGE_PENDING = f"CASE WHEN {UNTRIAGED_SQL} THEN pt.pending_triage_state END"
 # The columns only a posting's own detail reads (§5, build 7.5): the list, the queue and the tiles never read them, so a
 # read of many postings never pages through their text (issue 309). _listed drops them from a row that has them.
-POSTING_LARGE = ("jd_text", "jd_html", "requirement_extraction", "requirement_list_previous", "sections", "work")
+POSTING_LARGE = ("jd_text", "jd_html", "requirement_extraction", "requirement_list_previous", "sections", "work",
+                 "deadline_read")                   # the deadline read's lines (issue 1377)
 # Every other posting column, in the table's order, so a listed row keeps the key order `p.*` gives (issue 309); a test
 # holds it to the migrated table, so a new column joins it in the migration that adds it.
 POSTING_LISTED = ("id", "user_id", "company_id", "url", "title", "location", "remote", "source", "jd_fetched_at",
@@ -2740,7 +2749,8 @@ POSTING_LISTED = ("id", "user_id", "company_id", "url", "title", "location", "re
                   "requirement_list_prompt_hash", "state_changed_at", "archived_at", "requirement_list_source",
                   "knockout", "apply_url", "apply_url_source", "poll_gate", "role_group", "role_kind", "copy_of", "kept_at",
                   "skipped_from", "open_checked_at", "open_result", "closed_at", "open_unknowns",   # issue 1278
-                  "published")                                                                    # issue 1376
+                  "published",                                                                    # issue 1376
+                  "deadline", "deadline_source")                                                  # issue 1377
 
 
 def _posting_sql(columns: str, one: bool = False) -> str:
@@ -3557,7 +3567,7 @@ PROMPT_LABELS = {                                                      # every �
     "read_facts": "Letter's facts checked (test)",
     "read_style": "Letter's reading note (test)",
     "revise_letter": "Letter revised (test)",
-    "jev_text": "Draft checked, Jev",
+    "jev_text": "Draft checked, Jev", "jev_deadline": "Deadline read, Jev",
     "apply_field": "Form field match", "apply_agent": "Form browser step"}
 COST_WINDOWS = (7, 30)                                                 # GET /api/costs' days
 APPLICATION_STEPS = ("triage_posting", "check_evidence", "tailor_resume", "review_resume")   # an application's median

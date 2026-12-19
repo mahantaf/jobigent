@@ -102,6 +102,7 @@ import json
 import math
 import os
 import plistlib
+import re
 import shlex
 import socket
 import sqlite3
@@ -595,6 +596,104 @@ def check_open_cmd(*, path: str | Path | None = None, out: TextIO | None = None)
         conn.close()
     print(f"enqueued check_open {job_id}" if new else f"check_open {job_id} already {state}; nothing enqueued", file=out)
     return 0
+
+
+DEADLINES_CAP = 0.50                                 # dollars: deadlines --read refuses an estimate above it unless --cap says otherwise
+
+
+def deadlines_cmd(action: str, *, yes: bool = False, cap: float = DEADLINES_CAP, limit: int | None = None,
+                  path: str | Path | None = None, out: TextIO | None = None) -> int:
+    """cli deadlines (§2.3, The deadline; issue 1377; docs/deadline/dec17/TEST.md). `report`, free: every stored read
+    with its lines, in TEST.md's lists, for his marks; it archives nothing. `dry`, free: Python's cut over every posting
+    not yet read, no call, the lines and the request bytes counted and the misses listed. `read`: one Jev call for each
+    posting not yet read that has a line, under policy.jev_deadline report or decide; the count and the estimate first,
+    nothing sent without --yes or above --cap; under decide a passed deadline archives as the read stores it. A failed
+    call stops the run there and stores nothing for that posting. Never migrates."""
+    from jobagent import deadline
+    path = db.DEFAULT_PATH if path is None else path   # read when called, so a test's fence covers it (issue 358)
+    out = out or sys.stdout
+    if (conn := _current(path, out)) is None:
+        return 1
+    try:
+        if action == "report":
+            _deadline_report(deadline.report(conn), out)
+            return 0
+        rows = deadline.due(conn, limit=limit)
+        cuts = [(r, deadline.cut(r["jd_text"])) for r in rows]
+        asked = [(r, c) for r, c in cuts if c["lines"]]
+        model = llm.JEV_MODEL
+        sizes = [len(json.dumps(llm.decision_request(deadline.PROMPT, model, deadline.state(r["title"], c["lines"]),
+                                                     {x["key"]: {"line": x["key"]} for x in c["lines"]})[1],
+                                ensure_ascii=False, sort_keys=True).encode()) for r, c in asked]
+        counts = sorted(len(c["lines"]) for _, c in asked)
+        print(f"deadlines: {len(rows)} posting{'' if len(rows) == 1 else 's'} not yet read, {len(rows) - len(asked)} with no"
+              f" date in the description (no call), {len(asked)} with lines to ask; lines a posting: median"
+              f" {counts[len(counts) // 2] if counts else 0}, most {counts[-1] if counts else 0}, at the cap of"
+              f" {deadline.MAX_LINES}: {sum(c['left_out'] > 0 for _, c in asked)}; {sum(sizes)} bytes in all", file=out)
+        if action == "dry":
+            misses = [r for r, c in cuts if not c["lines"] and DEADLINE_WORDS.search(r["jd_text"] or "")]
+            print(f"  misses, a deadline word and no line cut: {len(misses)}", file=out)
+            for r in misses:
+                print(f"    #{r['id']} {r['title']}", file=out)
+            return 0
+        pol = llm.policy()
+        try:
+            if deadline.mode(pol) == "off":
+                print("policy.jev_deadline is off: set it to report (or decide) to read; nothing sent", file=out)
+                return 1
+            rate = llm.price(pol, model)["input"]
+        except (KeyError, ValueError) as e:
+            print(e.args[0], file=out)
+            return 1
+        expected, worst = sum(sizes) / 4 * rate / 1_000_000, sum(sizes) * rate / 1_000_000
+        print(f"  estimate: about ${expected:.4f}, at most ${worst:.4f} (a token per byte); output is free", file=out)
+        if expected > cap:
+            print(f"the estimate, ${expected:.4f}, is above --cap ${cap:.2f}: nothing sent", file=out)
+            return 1
+        if not yes:
+            print("nothing sent: run again with --yes to spend it", file=out)
+            return 0
+        if llm.REPLAY_DIR is None:
+            try:
+                llm.check_gateway_key()
+            except ValueError as e:
+                print(e, file=out)
+                return 1
+        if _no_room(conn, worst, out):
+            return 1
+        found = archived = 0
+        for r, _ in cuts:
+            try:
+                read = deadline.read_posting(conn, r["id"], pol=pol)
+            except Exception as e:                   # a failed call decides nothing: the run stops here
+                print(f"stopped at #{r['id']} {r['title']}: {type(e).__name__}: {e}", file=out)
+                return 1
+            found += read.get("deadline") is not None
+            archived += "archived" in read
+        print(f"read {len(cuts)}: {found} with a deadline, {archived} archived", file=out)
+        return 0
+    finally:
+        conn.close()
+
+
+DEADLINE_WORDS = re.compile(r"deadline|apply by|applications close|closing date|closes on", re.I)   # TEST.md step 0
+
+
+def _deadline_report(found: dict, out: TextIO) -> None:
+    """TEST.md's lists, one line each, for his marks."""
+    print(f"deadline reads: {found['read']}, {found['no_lines']} with no date in the description", file=out)
+    print(f"1. would get a deadline: {len(found['deadlines'])}", file=out)
+    for d in found["deadlines"]:
+        state = ("archived " + d["archived"]) if d["archived"] else "would be archived today" if d["would_archive"] else d["kept"]
+        print(f"  #{d['posting_id']} {d['company']} | {d['title']} | {d['deadline']} | apply_by {d['apply_by']} | {state}"
+              f"\n      {d['words']}", file=out)
+    print(f"2. unsure, or counted with no date: {len(found['unsure'])}", file=out)
+    for x in found["unsure"]:
+        print(f"  #{x['posting_id']} {x['key']} {x['date']!r} | apply_by {x['apply_by']} | {x['why']}\n      {x['words']}", file=out)
+    rest = sorted(found["not_deadlines"], key=lambda x: x["choice"] != "not_final")
+    print(f"3. read as not a deadline: {len(rest)}", file=out)
+    for x in rest:
+        print(f"  #{x['posting_id']} {x['key']} {x['date']!r} | {x['choice']} | apply_by {x['apply_by']}\n      {x['words']}", file=out)
 
 
 def discover_cmd(*, path: str | Path | None = None, out: TextIO | None = None) -> int:
@@ -4275,6 +4374,19 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("poll", help="enqueue a poll_all, unless one is queued or running (§2.1)")
     commands.add_parser("discover", help="enqueue discover_company for every unresolved company (§2.2)")
     commands.add_parser("check-open", help="enqueue a check_open: every live posting read again for closed (§2.3)")
+    dl = commands.add_parser("deadlines", help="the deadline read: --report the stored reads, --dry the cut alone, "
+                             "--read Jev's reads of the postings not yet read (§2.3, The deadline)")
+    dl_action = dl.add_mutually_exclusive_group(required=True)
+    dl_action.add_argument("--report", dest="action", action="store_const", const="report",
+                           help="print every stored read with its lines, for your marks; no call, no archive")
+    dl_action.add_argument("--dry", dest="action", action="store_const", const="dry",
+                           help="Python's cut over the postings not yet read, counted; no call")
+    dl_action.add_argument("--read", dest="action", action="store_const", const="read",
+                           help="ask Jev about each posting not yet read that has a date; estimate first")
+    dl.add_argument("--yes", action="store_true", help="with --read: spend the estimate")
+    dl.add_argument("--cap", type=float, default=DEADLINES_CAP, help="dollars: refused when the estimate is above it (default 0.50)")
+    dl.add_argument("--limit", type=int, help="read only the first N postings not yet read")
+    dl.add_argument("--db", default=str(db.DEFAULT_PATH), help="the database, never migrated")
     install = commands.add_parser("install-schedule", help="write and load the LaunchAgents, or on Linux this checkout's systemd user units (§8)")
     install.add_argument("--remove", action="store_true", help="unload them and delete their plists or unit files")
     cal = commands.add_parser("calibrate", help="recompute triage scores and print disagreements with the labels (§2.4)")
@@ -4721,6 +4833,8 @@ def dispatch(args: argparse.Namespace) -> int:
         return discover_cmd()
     if args.command == "check-open":
         return check_open_cmd()
+    if args.command == "deadlines":
+        return deadlines_cmd(args.action, yes=args.yes, cap=args.cap, limit=args.limit, path=args.db)
     if args.command == "install-schedule":
         return schedule_cmd(args.remove)
     return eval_cmd(args.prompt, args.cases, model=args.model, record=args.record)

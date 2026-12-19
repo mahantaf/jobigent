@@ -36,7 +36,7 @@ from typing import ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from jobagent import ats, db, gate, jobs, llm
+from jobagent import ats, db, deadline, gate, jobs, llm
 from jobagent.jobs import NeedsInput
 from jobagent.verify import ledger, record
 
@@ -1336,11 +1336,20 @@ def triage_posting(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> d
         db.update(conn, "posting", posting_id, gate_1_fields(conn, posting_id, decided))
         return {"posting_id": posting_id, "verdict": decided["verdict"], **decided["result"],
                 **picked_next(conn, posting_id, payload, job_id, tailor=False)}
+    read = deadline.at_triage(conn, posting, job_id, overridden=skip_gate_1)   # Jev, once, before Claude (§2.3, issue 1377)
+    if read is not None and "archived" in read:        # a passed deadline under decide: archived, no Claude call
+        with db.transaction(conn):
+            if db.get(conn, "posting", posting_id)["triage_verdict"] is None:
+                db.update(conn, "posting", posting_id, {"triage_rationale": read["archived"]["reason"]})
+        return {"posting_id": posting_id, "skipped": deadline.TRIAGE_SKIP, "deadline": read["archived"],
+                **picked_next(conn, posting_id, payload, job_id, tailor=False)}
+    said = {"deadline_read": {"deadline": read.get("deadline"), **({"error": read["error"]} if "error" in read else {})}} \
+        if read is not None else {}
     fields = prompt_fields(conn, posting)
     threshold = yoe_threshold()                        # read before the call: a bad knob wastes nothing
     jev = jev_read(conn, posting, fields["company"], job_id) if jev_asks(conn, posting, skip_gate_1, job_id) else None
     if jev is not None and jev["found"] is not None:   # Jev rejects it: a gate 1 skip, no Claude call (§2.4, issue 528)
-        return jev_skipped(conn, posting_id, payload, job_id, jev)
+        return {**jev_skipped(conn, posting_id, payload, job_id, jev), **said}
     block = fields["candidate_block"]
     reply = llm.call("triage", conn=conn, job_id=job_id, reply=TriageReply,
                      candidate_block=block, company=fields["company"],
@@ -1360,7 +1369,8 @@ def triage_posting(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> d
         columns.update(list_columns(conn, posting_id, requirement_items(got)))
         db.update(conn, "posting", posting_id, {**columns, "triage_at": db.STAMP})
     return {"posting_id": posting_id, "verdict": verdict, "score": columns["triage_score"],
-            "flags": flags, **({"jev": jev_kept(jev)} if jev is not None else {}), **successors(conn, posting_id, payload, job_id)}
+            "flags": flags, **({"jev": jev_kept(jev)} if jev is not None else {}), **said,
+            **successors(conn, posting_id, payload, job_id)}
 
 
 COMPANY_FULL_LINE = "Company full: {company} has no place left ({places} held or waiting for its pick), so it wasn't triaged."
