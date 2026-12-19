@@ -1197,7 +1197,8 @@ def _bench_cmd(args: argparse.Namespace, *, confirm: Callable[[str], str], out: 
                                  writers=tuple(i.strip() for i in (args.writers or "").split(",") if i.strip()),
                                  answers=args.answers, saved=args.saved, resume=args.resume,
                                  choice_only=getattr(args, "choice_only", False),
-                                 rehearse=args.rehearse)
+                                 topics_path=args.topics, from_5d=args.from_5d, from_5e=args.from_5e,
+                                 baseline=args.baseline, rehearse=args.rehearse)
     if args.command == "bench-mindset-key":
         return bench.bench_mindset_key(label=args.label, column=args.column, marks=args.marks, out=out)
     if args.command == "bench-mindset-recheck":
@@ -4463,14 +4464,15 @@ def main(argv: list[str] | None = None) -> int:
                                                  "stops the run, and --resume <label> continues it")
     bw.add_argument("--db", required=True, help="the database to read, a sqlite3 .backup copy, never either checkout's own; "
                                                 "opened read-only, read once")
-    bw.add_argument("--test", choices=("0b", "5a", "5b", "5c", "5d", "5e"),    # bench.WHOLE_TESTS; bench loads late
+    bw.add_argument("--test", choices=("0b", "5a", "5b", "5c", "5d", "5e", "5f"),    # bench.WHOLE_TESTS; bench loads late
                     help="0b: pass 1 twice, as printed and lean, rule by rule; 5a: the ten items of round 4 with the "
                          "reader's before and after; 5b: ten new items by Sonnet and by Opus; 5c: five new companies' cover "
                          "letters, run as 5a (issue 1294); 5d: five letters three ways, the live writer, the new wording "
                          "in one call, and the choice then the split writer, thinking adaptive, then the new review "
                          "(issue 1329); 5e: round 5c's five and round 5d's five, A2 and B, round 5d's drafts read back from "
-                         "--from, then the fact check, the reading note and one revise (issue 1342); with --answers, the "
-                         "saved round's own")
+                         "--from, then the fact check, the reading note and one revise (issue 1342); 5f: the reframed "
+                         "stories test, write_text_onecall's first drafts on the --topics file beside the A2 baseline "
+                         "(issue 1350); with --answers, the saved round's own")
     bw.add_argument("--choice-only", action="store_true",
                     help="with --test 5d: select_text.md alone on round 5d's five and round 5c's five, each lead and its "
                          "reason printed, no letter (issue 1329; docs/writer/dec17/TEST.md, Step 0)")
@@ -4481,6 +4483,14 @@ def main(argv: list[str] | None = None) -> int:
     bw.add_argument("--from", dest="saved", help="with --answers, the saved round's label, out/bench/<label>/ (default "
                                                  "the folder the answers file is in); with --test 5e, the round 5d run "
                                                  "whose A2 and B drafts e06 to e10 read back (issue 1342)")
+    bw.add_argument("--topics", help="with --test 5f: the topics file column F's material is built from, under the "
+                                     "checkout, loaded and checked as config/topics.yaml is (issue 1350)")
+    bw.add_argument("--from-5d", dest="from_5d", help="with --test 5f: the round 5d run whose A2 drafts f06 to f10's "
+                                                      "baselines read back")
+    bw.add_argument("--from-5e", dest="from_5e", help="with --test 5f: the round 5e run whose A2 first drafts f01 to "
+                                                      "f05's baselines read back")
+    bw.add_argument("--baseline", action="store_true", help="with --test 5f: write an A2 letter on config/topics.yaml "
+                                                            "for each research item, f11 to f13, as its baseline")
     bw.add_argument("--label", help="the run's folder, out/bench/<label>/ (default whole-<test>-<date>-<time>)")
     bw.add_argument("--resume", help="a run's label, out/bench/<label>/: continue it in its folder from each item's first "
                                      "unfinished step, the steps it kept never sent again and its clean items untouched; "

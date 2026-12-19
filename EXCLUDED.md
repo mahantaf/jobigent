@@ -476,6 +476,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_archive_many_458.py`: fails on the example data (tests/test_archive_many_458.py)
 - `tests/test_ask_first.py`: holds his own text
 - `tests/test_ats.py`: holds his own text
+- `tests/test_ats_published.py`: holds his own text
 - `tests/test_backup_drive.py`: holds his own text
 - `tests/test_backup_one_copy_702.py`: fails on the example data (tests/test_backup_one_copy_702.py)
 - `tests/test_backup_portable_770.py`: fails on the example data (tests/test_backup_portable_770.py)
@@ -505,6 +506,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_bench_whole_round5c.py`: holds his own text
 - `tests/test_bench_whole_round5d.py`: holds his own text
 - `tests/test_bench_whole_round5e.py`: holds his own text
+- `tests/test_bench_whole_round5f.py`: holds his own text
 - `tests/test_bench_write_run.py`: fails on the example data (tests/test_bench_write_run.py)
 - `tests/test_brief.py`: fails on the example data (tests/test_brief.py)
 - `tests/test_browser.py`: fails on the example data (tests/test_browser.py)
@@ -961,7 +963,7 @@ saying "left out of the public code: the working candidate's own material".
 - `src/jobagent/agents/tailor.py`: 37 passages
 - `src/jobagent/agents/tailor_facts.py`: 5 passages
 - `src/jobagent/agents/tailor_skills.py`: 5 passages
-- `src/jobagent/bench.py`: 294 passages
+- `src/jobagent/bench.py`: 297 passages
 - `src/jobagent/bench_select.py`: 2 passages
 - `src/jobagent/calibrate.py`: 1 passage
 - `src/jobagent/db.py`: 3 passages

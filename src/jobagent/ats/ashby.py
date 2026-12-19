@@ -14,13 +14,16 @@ def posting_url(slug: str, job_id) -> str:
 
 
 def one(job: dict, slug: str, notes: list) -> dict:
-    """remote is isRemote when Ashby says true or false, else None (§2.3)."""
+    """remote is isRemote when Ashby says true or false, else None (§2.3). `published` is publishedAt, else
+    publishedDate (issue 1376)."""
+    field = "publishedAt" if job.get("publishedAt") is not None else "publishedDate"
     return {"title": ats.required(job["title"], str, "title"),
             "location": ats.optional(job.get("location"), str, "location", notes),
             "url": posting_url(slug, ats.job_id(job)),
             "jd": ats.clean(ats.required(job["descriptionPlain"], str, "descriptionPlain")),
             "remote": ats.optional(job.get("isRemote"), bool, "isRemote", notes),
-            "jd_html": ats.html_or_none(job.get("descriptionHtml"))}
+            "jd_html": ats.html_or_none(job.get("descriptionHtml")),
+            "published": ats.published(job.get(field), field, notes)}
 
 
 def parse(data: dict, slug: str) -> tuple[list[dict], list[dict]]:

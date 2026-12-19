@@ -3,7 +3,9 @@ The ATS adapters' shared parts: URL recognition, the HTTP client, HTML to text,
 board fetch and careers-page fingerprints. Implements docs/architecture.md §2.3,
 with the URL shapes of §2.2 (stage 2) and §5.
 
-Each adapter returns the canonical shape {title, location, url, jd, remote, jd_html}, jd_html stored only (build 7.5);
+Each adapter returns the canonical shape {title, location, url, jd, remote, jd_html}, jd_html stored only (build 7.5),
+and Greenhouse, Lever and Ashby `published` besides, the board's own published date, read by published() and
+published_ms() (issue 1376); every other adapter leaves the key out, which db.add_postings reads as None;
 ATS-specific JSON never leaves this package. The ycombinator board (§2.3, issue 180) is a board too, read from a YC
 company's own jobs page, but never probed by name: it is in BOARDS, not in ADAPTERS, stage 1's probe order (§2.2). So is
 the eightfold board (§2.3, Search boards, issue 373): a company's searches on its Eightfold career site, read by
@@ -14,6 +16,7 @@ module with the same parts (ats/sites.py), `eightfold`, `amazon`, `google` (issu
 """
 
 import contextvars
+import datetime
 import html
 import json
 import re
@@ -323,6 +326,33 @@ def optional(value, kind: type, field: str, notes: list):
         return value
     notes.append(f"{field}: expected {kind.__name__}, got {type(value).__name__}; set to None")
     return None
+
+
+def published(value, field: str, notes: list) -> str | None:
+    """A board's own published date (§2.3, issue 1376): an ISO date or timestamp string, given as the ISO date it
+    names, as written, its offset never converted ("2026-11-01T10:00:00-04:00" is 2026-11-01). None stays None, and a
+    value of the wrong type or one that is no ISO date becomes None and is noted, as optional() does."""
+    value = optional(value, str, field, notes)
+    if value is None:
+        return None
+    try:
+        return datetime.date.fromisoformat(value[:10]).isoformat()
+    except ValueError:
+        notes.append(f"{field}: {value[:40]!r} is no ISO date; set to None")
+        return None
+
+
+def published_ms(value, field: str, notes: list) -> str | None:
+    """A published date given as milliseconds since the epoch, Lever's createdAt (§2.3, issue 1376): its UTC date in
+    ISO form. None stays None; anything but a whole number becomes None and is noted."""
+    value = optional(value, int, field, notes)
+    if value is None:
+        return None
+    try:
+        return datetime.datetime.fromtimestamp(value / 1000, datetime.timezone.utc).date().isoformat()
+    except (OverflowError, OSError, ValueError):
+        notes.append(f"{field}: {value} is out of range; set to None")
+        return None
 
 
 def each(jobs: list, slug: str, one, posting_url) -> tuple[list[dict], list[dict]]:

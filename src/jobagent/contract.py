@@ -876,6 +876,7 @@ class ListedPosting(Closed):
     open_result: Literal["open", "closed", "unknown"] | None   # (§2.3, Is it still open; issue 1278)
     closed_at: str | None
     open_unknowns: int
+    published: str | None                             # the board's own published date (§2.3; issue 1376)
     company: str | None
     wave: int | None
     triage_pending: JobState | None

@@ -49,6 +49,7 @@
       "open_result": null,
       "closed_at": null,
       "open_unknowns": 0,
+      "published": null,
       "company": "Northwind Labs",
       "wave": null,
       "triage_pending": null,

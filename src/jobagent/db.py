@@ -882,6 +882,11 @@ MIGRATIONS = [
         "ALTER TABLE posting ADD COLUMN closed_at TEXT",
         "ALTER TABLE posting ADD COLUMN open_unknowns INTEGER NOT NULL DEFAULT 0",
     ),
+    # 54: the board's own published date (issue 1376, §1, §2.3): an ISO date where Greenhouse, Lever or Ashby gives one,
+    # written at discovery and on each poll that gives one; NULL on every existing row until its next poll
+    (
+        "ALTER TABLE posting ADD COLUMN published TEXT",
+    ),
 ]
 
 
@@ -1424,7 +1429,8 @@ def add_postings(conn: sqlite3.Connection, company_id: int, postings: list[dict]
                  marked: bool = False) -> dict:
     """Write canonical postings: a new URL is inserted with jd_fetched_at and last_seen now; a
     known one gets last_seen only, and leaves `expired` by its verdict unless it is
-    archived, when only last_seen changes (§2.3). `marked`, under policy.poll_triage
+    archived, when only last_seen changes (§2.3). Either way `published`, the board's own published date, is written
+    whenever the board gives one, and a board that gives none never clears it (issue 1376). `marked`, under policy.poll_triage
     false, stores each new one with poll_gate waiting in the same insert (issue 171). A new one that is a copy of an
     earlier one (copy_lead; never one you add, source manual) is inserted with copy_of its group's lead in the same
     insert, and a copy new or seen brings its expired lead back (revive_lead), so the row stays while any of its
@@ -1441,6 +1447,7 @@ def add_postings(conn: sqlite3.Connection, company_id: int, postings: list[dict]
                     "company_id": company_id, "url": p["url"], "title": p["title"],
                     "location": p["location"], "remote": remote, "source": source,
                     "jd_text": p["jd"], "jd_html": p.get("jd_html"), "jd_fetched_at": stamp, "last_seen": stamp,
+                    "published": p.get("published"),
                     **({"poll_gate": POLL_GATE_WAITING} if marked else {}),
                     **({"copy_of": lead} if lead is not None else {})})
                 if lead is None:
@@ -1451,6 +1458,8 @@ def add_postings(conn: sqlite3.Connection, company_id: int, postings: list[dict]
                 continue
             seen += 1
             fields = {"last_seen": stamp}
+            if p.get("published") is not None:               # the board's own date, as it says it today (issue 1376)
+                fields["published"] = p["published"]
             if known["state"] == "expired" and known["archived_at"] is None:   # an archived one stays as it is (§2.3)
                 fields["state"] = UNEXPIRED[known["triage_verdict"]]
             update(conn, "posting", known["id"], fields)
@@ -2730,7 +2739,8 @@ POSTING_LISTED = ("id", "user_id", "company_id", "url", "title", "location", "re
                   "evidence_prompt_hash", "evidence_at", "requirement_list", "requirement_list_model",
                   "requirement_list_prompt_hash", "state_changed_at", "archived_at", "requirement_list_source",
                   "knockout", "apply_url", "apply_url_source", "poll_gate", "role_group", "role_kind", "copy_of", "kept_at",
-                  "skipped_from", "open_checked_at", "open_result", "closed_at", "open_unknowns")   # issue 1278
+                  "skipped_from", "open_checked_at", "open_result", "closed_at", "open_unknowns",   # issue 1278
+                  "published")                                                                    # issue 1376
 
 
 def _posting_sql(columns: str, one: bool = False) -> str:

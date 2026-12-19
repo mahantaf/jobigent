@@ -2743,6 +2743,8 @@ export interface components {
       closed_at: string | null;
       /** Open Unknowns */
       open_unknowns: number;
+      /** Published */
+      published: string | null;
       /** Company */
       company: string | null;
       /** Wave */
@@ -3264,6 +3266,8 @@ export interface components {
       closed_at: string | null;
       /** Open Unknowns */
       open_unknowns: number;
+      /** Published */
+      published: string | null;
       /** Company */
       company: string | null;
       /** Wave */

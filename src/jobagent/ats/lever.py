@@ -21,7 +21,7 @@ def _text(value, field: str) -> str:
 
 def one(p: dict, slug: str, notes: list) -> dict:
     """The requirements live in `lists`, outside descriptionPlain, so the JD is
-    descriptionPlain, then each list, then additionalPlain (§2.3)."""
+    descriptionPlain, then each list, then additionalPlain (§2.3). `published` is createdAt's UTC date (issue 1376)."""
     parts = [ats.required(p["descriptionPlain"], str, "descriptionPlain")]
     lists = p.get("lists")
     for item in [] if lists is None else ats.required(lists, list, "lists"):
@@ -37,7 +37,8 @@ def one(p: dict, slug: str, notes: list) -> dict:
             "url": posting_url(slug, ats.job_id(p)),
             "jd": ats.clean("\n\n".join(x for x in parts if x.strip())),
             "remote": REMOTE.get(ats.optional(p.get("workplaceType"), str, "workplaceType", notes)),
-            "jd_html": ats.html_or_none("\n".join(x for x in pieces if isinstance(x, str) and x.strip()))}
+            "jd_html": ats.html_or_none("\n".join(x for x in pieces if isinstance(x, str) and x.strip())),
+            "published": ats.published_ms(p.get("createdAt"), "createdAt", notes)}
 
 
 def parse(data: list, slug: str) -> tuple[list[dict], list[dict]]:
