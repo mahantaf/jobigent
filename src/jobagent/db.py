@@ -10,6 +10,7 @@ reads the way the database stores it. tests/test_architecture.py holds it to
 both §1 blocks: every table, column, type, default, CHECK, key and index.
 """
 
+import contextvars
 import datetime as dt
 import difflib
 import json
@@ -20,7 +21,7 @@ import threading
 import time
 from contextlib import contextmanager
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 from jobagent import roles
 from jobagent.verify import plain, scorecard
@@ -894,6 +895,21 @@ MIGRATIONS = [
         "ALTER TABLE posting ADD COLUMN deadline TEXT",
         "ALTER TABLE posting ADD COLUMN deadline_source TEXT CHECK (deadline_source IN ('ats', 'description'))",
         "ALTER TABLE posting ADD COLUMN deadline_read TEXT NOT NULL DEFAULT '{}'",
+    ),
+    # 56: the console's slow pages (issue 1389, §1, §5): indexes only, no row changed; a job by its posting, so a page's
+    # rows read their own jobs; a job by its creation, by its claimer, kind, start and finish, and by its finish,
+    # Activity's night, workers and recent jobs; a posting by its closing, Activity's closed overnight, and by its verdict
+    # and archive, the night's full archives by company; an application by its posting, Tonight's close calls. None
+    # leads with job.kind or posting.archived_at, so a read of a kind's jobs in some states still seeks job_claim, and
+    # of the live postings posting_state
+    (
+        "CREATE INDEX IF NOT EXISTS job_posting ON job (json_extract(payload, '$.posting_id'))",
+        "CREATE INDEX IF NOT EXISTS job_created ON job (created_at)",
+        "CREATE INDEX IF NOT EXISTS job_moved ON job (claimed_by, kind, started_at, finished_at)",
+        "CREATE INDEX IF NOT EXISTS job_finished ON job (finished_at)",
+        "CREATE INDEX IF NOT EXISTS posting_closed ON posting (closed_at)",
+        "CREATE INDEX IF NOT EXISTS posting_untriaged ON posting (triage_verdict, archived_at)",
+        "CREATE INDEX IF NOT EXISTS application_posting ON application (posting_id)",
     ),
 ]
 
@@ -1895,11 +1911,26 @@ _GIVEN_UP = _given_up(f"EXISTS (SELECT 1 {_CHECKS_FOR} AND j.state = 'dismissed'
                       f"(SELECT count(*) {_CHECKS_FOR} AND j.state = 'failed')",
                       f"""EXISTS (SELECT 1 {_CHECKS_FOR} AND j.state = 'done'
                                   AND json_extract(j.result, '$.skipped') = '{CHECK_OFF}')""")
+# A helper's jobs of the postings `among` alone (issue 1389): `among` a list of posting ids written as SQL (_among), read
+# through job_posting, the index on a job's posting_id, so a page's rows look up their own jobs and never group every job.
+def _of(among: str | None) -> str:
+    return f" AND json_extract(payload, '$.posting_id') IN {among}" if among else ""
+
+
+def _among(ids) -> str:
+    """Posting ids as SQL's list, each an integer, so nothing but a number reaches the statement (issue 1389)."""
+    return "(" + ", ".join(str(int(i)) for i in ids) + ")"
+
+
 # Each posting's checks of each triage, grouped once: what _CHECKS_FOR finds for one posting, for all of them (issue 409).
-_CHECKS = f"""SELECT CAST(json_extract(payload, '$.posting_id') AS INTEGER) AS posting_id, json_extract(payload, '$.triage_at') AS triage_at,
+def _checks(among: str | None = None) -> str:
+    return f"""SELECT CAST(json_extract(payload, '$.posting_id') AS INTEGER) AS posting_id, json_extract(payload, '$.triage_at') AS triage_at,
                      MAX(state = 'dismissed') AS dismissed, SUM(state = 'failed') AS failed,
                      MAX(CASE WHEN state = 'done' THEN json_extract(result, '$.skipped') = '{CHECK_OFF}' END) AS off
-              FROM job WHERE kind = 'check_evidence' GROUP BY 1, 2"""
+              FROM job WHERE kind = 'check_evidence'{_of(among)} GROUP BY 1, 2"""
+
+
+_CHECKS = _checks()
 _GIVEN_UP_JOINED = _given_up("ck.dismissed", "IFNULL(ck.failed, 0)", "ck.off")
 
 
@@ -2446,7 +2477,13 @@ def full_companies(conn: sqlite3.Connection, pol: dict) -> list[int]:
 def not_full_sql(conn: sqlite3.Connection, pol: dict) -> str:
     """A WHERE term over posting p: its company is not full (company_full), or the posting is yours, brought back or has
     no company. Every company's places read once (full_companies), for the night's run (§2.1, Overnight; issue 983)."""
-    full = full_companies(conn, pol)
+    held = getattr(_ONCE, "nights", None) is not None   # inside read_once: read once a request (issue 1389)
+    if held and getattr(_ONCE, "full", None) is not None:
+        full = _ONCE.full
+    else:
+        full = full_companies(conn, pol)
+        if held:
+            _ONCE.full = full
     if not full:
         return "1"
     return (f"(p.source = '{roles.MANUAL}' OR p.kept_at IS NOT NULL OR p.company_id IS NULL"
@@ -2634,10 +2671,10 @@ def with_priority(rows: list[dict], pol: dict, company=lambda r: r.get("company"
     (issue 309). `company` reads a row's company; a job's is its posting's, job_company (issue 375, §5). The rows,
     changed in place."""
     from jobagent import llm                          # llm imports this module: on use
-    if not llm.by_hand_names(pol):
+    if not (listed := llm.by_hand_places(pol)):
         return rows
     for r in rows:
-        if (place := llm.by_hand_place(company(r), pol)) is not None:
+        if (place := llm.by_hand_place(company(r), pol, listed)) is not None:   # his list read once (issue 1389)
             r["by_hand_priority"] = place
     return rows
 
@@ -2717,22 +2754,37 @@ def fit_sql(alias: str) -> str:
 # A posting's last activity (§5, UI 1): its newest started job that isn't queued or held, by its
 # finished_at, else its started_at, the newer id on a tie, and its applications' latest submitted_at.
 # Joined once for the whole list, never looked up per posting.
-_LAST_JOB = """SELECT CAST(pid AS INTEGER) AS posting_id, at AS job_at, kind AS job_kind, state AS job_state FROM (
+def _last_job(among: str | None = None) -> str:
+    # Every job's, a plain pass of the table: `+payload` keeps the planner off job_posting, whose order it would read
+    # the table in, a row at a time, slower (issue 1389); `among`'s seeks it
+    payload = "payload" if among else "+payload"
+    return f"""SELECT CAST(pid AS INTEGER) AS posting_id, at AS job_at, kind AS job_kind, state AS job_state FROM (
       SELECT pid, kind, state, at, ROW_NUMBER() OVER (PARTITION BY pid ORDER BY at DESC, id DESC) AS n FROM (
-        SELECT json_extract(payload, '$.posting_id') AS pid, kind, state, id, COALESCE(finished_at, started_at) AS at
-        FROM job WHERE started_at IS NOT NULL AND state NOT IN ('queued', 'held'))   -- each payload read once (issue 409)
+        SELECT json_extract({payload}, '$.posting_id') AS pid, kind, state, id, COALESCE(finished_at, started_at) AS at
+        FROM job WHERE started_at IS NOT NULL AND state NOT IN ('queued', 'held'){_of(among)})   -- each payload read once (issue 409)
       WHERE pid IS NOT NULL) WHERE n = 1 LIMIT -1"""   # LIMIT -1: never flattened, so it is built once and joined by an
 # index on posting_id; flattened, SQLite indexed it on n alone and read every job for each posting: 26 s over 30,000
 # postings and 3,300 jobs for GET /api/postings, 0.08 s with it (issue 478)
-_LAST_APPLIED = "SELECT posting_id, MAX(submitted_at) AS applied_at FROM application WHERE submitted_at IS NOT NULL GROUP BY posting_id"
+
+
+def _last_applied(among: str | None = None) -> str:
+    return ("SELECT posting_id, MAX(submitted_at) AS applied_at FROM application WHERE submitted_at IS NOT NULL"
+            + (f" AND posting_id IN {among}" if among else "") + " GROUP BY posting_id")
+
+
+_LAST_JOB, _LAST_APPLIED = _last_job(), _last_applied()
 # An untriaged posting, whatever its source (#32, §5): discovered, no verdict, not archived and no copy (issue 194).
 UNTRIAGED_SQL = f"p.state = 'discovered' AND p.triage_verdict IS NULL AND p.archived_at IS NULL AND {LEAD}"
 # Each posting's pending triage job, its newest as pending_triage reads it: joined once for the whole list, never looked
 # up per posting, so every source's untriaged postings can ask it (#32). Pending jobs are few, read by job_claim's state.
-_PENDING_TRIAGE = f"""SELECT posting_id, state AS pending_triage_state FROM (
+def _pending_triage(among: str | None = None) -> str:
+    return f"""SELECT posting_id, state AS pending_triage_state FROM (
       SELECT CAST(json_extract(payload, '$.posting_id') AS INTEGER) AS posting_id, state,
              ROW_NUMBER() OVER (PARTITION BY json_extract(payload, '$.posting_id') ORDER BY id DESC) AS n
-      FROM job WHERE kind = 'triage_posting' AND state IN ('queued', 'running', 'needs_input', 'held', 'waiting')) WHERE n = 1"""
+      FROM job WHERE kind = 'triage_posting' AND state IN ('queued', 'running', 'needs_input', 'held', 'waiting'){_of(among)}) WHERE n = 1"""
+
+
+_PENDING_TRIAGE = _pending_triage()
 # An untriaged posting's pending triage: its job's state, or NULL; NULL too for a posting that isn't untriaged (#32, §5).
 _TRIAGE_PENDING = f"CASE WHEN {UNTRIAGED_SQL} THEN pt.pending_triage_state END"
 # The columns only a posting's own detail reads (§5, build 7.5): the list, the queue and the tiles never read them, so a
@@ -2753,15 +2805,16 @@ POSTING_LISTED = ("id", "user_id", "company_id", "url", "title", "location", "re
                   "deadline", "deadline_source")                                                  # issue 1377
 
 
-def _posting_sql(columns: str, one: bool = False) -> str:
+def _posting_sql(columns: str, one: bool = False, among: str | None = None) -> str:
     """A posting row as the console reads it: `columns` of p, its company, and the helpers joined once for the set; for
-    `one` posting, its check given up asked of the job table for it alone (_GIVEN_UP), never every check grouped (#618)."""
+    `one` posting, its check given up asked of the job table for it alone (_GIVEN_UP), never every check grouped (#618);
+    `among`, the helpers built of those postings' jobs and applications alone (issue 1389), for a read of those rows."""
     return (f"SELECT {columns}, c.name AS company, c.wave AS wave, ({_GIVEN_UP if one else _GIVEN_UP_JOINED}) AS check_given_up,"
             f" ({_TRIAGE_PENDING}) AS triage_pending, lj.job_at, lj.job_kind, lj.job_state, la.applied_at"
             f" FROM posting p LEFT JOIN company c ON c.id = p.company_id"
-            f" LEFT JOIN ({_LAST_JOB}) lj ON lj.posting_id = p.id LEFT JOIN ({_LAST_APPLIED}) la ON la.posting_id = p.id"
-            f" LEFT JOIN ({_PENDING_TRIAGE}) pt ON pt.posting_id = p.id"
-            + ("" if one else f" LEFT JOIN ({_CHECKS}) ck ON ck.posting_id = p.id AND ck.triage_at IS p.triage_at"))
+            f" LEFT JOIN ({_last_job(among)}) lj ON lj.posting_id = p.id LEFT JOIN ({_last_applied(among)}) la ON la.posting_id = p.id"
+            f" LEFT JOIN ({_pending_triage(among)}) pt ON pt.posting_id = p.id"
+            + ("" if one else f" LEFT JOIN ({_checks(among)}) ck ON ck.posting_id = p.id AND ck.triage_at IS p.triage_at"))
 
 
 _POSTING = _posting_sql("p.*", one=True)             # the posting's own detail: every column (§5)
@@ -2770,25 +2823,40 @@ ACTIVITY_HELPERS = ("job_at", "job_kind", "job_state", "applied_at")   # read by
 # The posting's job you could cancel now (#23, §5): its running job, else its newest queued or held one; a running form
 # fill is never cancelled (jobs.NOT_STOPPED), so it is left out and never hides a queued job behind it. Only the shapes
 # read it (_SHOWN_POSTING), never the list's filters and counts (_LEAN), so the set's one pass stays as it was.
-_PENDING_JOB = """SELECT posting_id, id AS pending_id, kind AS pending_kind, state AS pending_state,
+def _pending_job(among: str | None = None) -> str:
+    return f"""SELECT posting_id, id AS pending_id, kind AS pending_kind, state AS pending_state,
                          cancel_requested_at AS pending_cancel, overnight AS pending_overnight FROM (
       SELECT CAST(json_extract(payload, '$.posting_id') AS INTEGER) AS posting_id, id, kind, state, cancel_requested_at,
              overnight,
              ROW_NUMBER() OVER (PARTITION BY json_extract(payload, '$.posting_id')
                                 ORDER BY state = 'running' DESC, id DESC) AS n
       FROM job WHERE state IN ('queued', 'held', 'waiting', 'running') AND json_extract(payload, '$.posting_id') IS NOT NULL
-        AND NOT (state = 'running' AND kind = 'fill_application')) WHERE n = 1"""
+        AND NOT (state = 'running' AND kind = 'fill_application'){_of(among)}) WHERE n = 1"""
+
+
+_PENDING_JOB = _pending_job()
 PENDING_HELPERS = ("pending_id", "pending_kind", "pending_state", "pending_cancel", "pending_overnight")   # read by pending_job, never shown
 
 
-def _with_pending(sql: str) -> str:
+def _with_pending(sql: str, among: str | None = None) -> str:
     return (sql.replace(" FROM posting p ", ", pj.pending_id, pj.pending_kind, pj.pending_state, pj.pending_cancel,"
                         " pj.pending_overnight FROM posting p ", 1)
-            + f" LEFT JOIN ({_PENDING_JOB}) pj ON pj.posting_id = p.id")
+            + f" LEFT JOIN ({_pending_job(among)}) pj ON pj.posting_id = p.id")
 
 
 _SHOWN_POSTING = _with_pending(_POSTING)
 _SHOWN_LISTED = _with_pending(_LISTED_POSTING)        # a list or queue row: never the four large columns (issue 309)
+
+
+def shown_listed(conn: sqlite3.Connection, ids) -> dict[int, sqlite3.Row]:
+    """The postings `ids` as _SHOWN_LISTED reads them, by id: the same row each, with every helper built of those
+    postings' own jobs and applications, found through job_posting, never every job grouped (issue 1389)."""
+    ids = list(ids)
+    if not ids:
+        return {}
+    among = _among(ids)
+    sql = _with_pending(_posting_sql(", ".join(f"p.{c}" for c in POSTING_LISTED), among=among), among)
+    return {r["id"]: r for r in conn.execute(sql + f" WHERE p.id IN {among}")}
 
 
 def _ago(conn: sqlite3.Connection, hours: int) -> str:
@@ -3102,9 +3170,11 @@ GROUPS = {
     "verdict": "IFNULL(f.triage_verdict, 'untriaged')",
     "decided_by": f"IFNULL(f.decided_by, '{NONE}')",
     "location_read": f"IFNULL(f.location_read, '{NONE}')",
-    "evidence_read": f"""CASE WHEN f.evidence_read = 'unchecked' AND f.nothing_to_check THEN '{NOTHING_TO_CHECK}'
-                              WHEN f.evidence_read = 'unchecked' AND f.check_given_up = '{CHECK_OFF}' THEN '{CHECK_OFF}'
-                              ELSE IFNULL(f.evidence_read, '{NONE}') END""",
+    # f.evidence_read worked out once a row, nothing_to_check only for an unchecked one (issue 1389): its four values
+    "evidence_read": f"""CASE f.evidence_read WHEN 'unchecked' THEN CASE WHEN f.nothing_to_check THEN '{NOTHING_TO_CHECK}'
+                                                                   WHEN f.check_given_up = '{CHECK_OFF}' THEN '{CHECK_OFF}'
+                                                                   ELSE 'unchecked' END
+                              WHEN 'checked' THEN 'checked' WHEN 'pending' THEN 'pending' ELSE '{NONE}' END""",
     "added_by": "f.added_by",
     "company": "f.company",
 }
@@ -3196,6 +3266,81 @@ def _nocase(text: str) -> str:
     return text.translate(_ASCII_LOWER)
 
 
+# Reads kept while the database is unchanged (§5, The time budget; issue 1389). An API read names its database and the
+# version SQLite gives it (`PRAGMA data_version` on a connection the API keeps for nothing else, which moves at every
+# commit any other connection makes, any process's), and a statement read through read_kept with the same words and
+# arguments under that same version is answered from memory. Any write clears it: the next read sees a new version.
+# Outside an API read (a worker, the CLI, a test's own call), nothing is kept and every read goes to the database.
+_VERSION: contextvars.ContextVar = contextvars.ContextVar("version", default=None)
+_KEPT: dict = {}                                     # the database's key -> (its version, {(sql, args): rows})
+_KEPT_LOCK = threading.Lock()
+KEPT_READS = 16                                      # the reads kept for one version at most, the oldest dropped first
+
+
+@contextmanager
+def versioned(key, version):
+    """Inside, read_kept keeps its reads for `key`'s database at `version` (issue 1389); None keeps none."""
+    token = _VERSION.set(None if version is None else (key, version))
+    try:
+        yield
+    finally:
+        _VERSION.reset(token)
+
+
+class Watch:
+    """The API's own connection to its database, read-only and kept open, asked only `PRAGMA data_version`: the version
+    read_kept keys its reads by (issue 1389). A moved database (a test's) opens a new one, under a new key."""
+
+    def __init__(self):
+        self.lock, self.path, self.conn, self.opened = threading.Lock(), None, None, 0
+
+    def version(self, path) -> tuple | None:
+        """(key, version) for the database at `path`, or None when it can't be read, which keeps nothing."""
+        with self.lock:
+            if self.conn is None or self.path != str(path):
+                self.close()
+                try:
+                    where = "file:" + quote(str(Path(path).resolve())) + "?mode=ro"
+                    self.conn = sqlite3.connect(where, uri=True, check_same_thread=False, isolation_level=None)
+                except sqlite3.Error:
+                    return None
+                self.path, self.opened = str(path), self.opened + 1
+            try:
+                return (self.path, id(self), self.opened), self.conn.execute("PRAGMA data_version").fetchone()[0]
+            except sqlite3.Error:
+                self.close()
+                return None
+
+    def close(self) -> None:
+        if self.conn is not None:
+            self.conn.close()
+        self.conn = None
+
+
+def read_kept(conn: sqlite3.Connection, sql: str, args=()) -> list[tuple]:
+    """The rows of `sql` with `args`, as tuples: from memory when the same read was made at this database's version,
+    else from the database, then kept for the version (issue 1389). Only for a read whose answer is the data alone,
+    never the clock: a statement asking SQLite for 'now' must not come through here."""
+    seen = _VERSION.get()
+    if seen is None:
+        return [tuple(r) for r in conn.execute(sql, args)]
+    key, version = seen
+    asked = (sql, tuple(args))
+    with _KEPT_LOCK:
+        held = _KEPT.get(key)
+        if held is not None and held[0] == version and asked in held[1]:
+            return held[1][asked]
+    rows = [tuple(r) for r in conn.execute(sql, args)]
+    with _KEPT_LOCK:
+        held = _KEPT.get(key)
+        if held is None or held[0] != version:
+            held = _KEPT[key] = (version, {})
+        held[1][asked] = rows
+        while len(held[1]) > KEPT_READS:
+            del held[1][next(iter(held[1]))]
+    return rows
+
+
 _ASCII_LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
 _LIST_SET = "WITH f AS (SELECT * FROM ({lean}) WHERE archived_at IS {archived}NULL) "
 
@@ -3235,7 +3380,7 @@ def postings(conn: sqlite3.Connection, *, state: str | None = None, verdict: str
     folded: dict[str, list] = {}                     # a company's name folded as NOCASE -> [its least name, count]
     total = everything = ready = skips = under = skipped = 0
     names = [name for name, _, _ in terms]
-    for row in conn.execute(grouped, args):
+    for row in read_kept(conn, grouped, args):      # the counts' one pass, kept while nothing is written (issue 1389)
         values, n = row[:len(plain)], row[-1]
         name, flags = row[len(plain)], row[len(plain) + 1:len(plain) + 1 + len(SCORE_CHECK)]
         is_under, is_skip, is_ready = row[len(plain) + 1 + len(SCORE_CHECK):len(plain) + 4 + len(SCORE_CHECK)]
@@ -3269,18 +3414,17 @@ def postings(conn: sqlite3.Connection, *, state: str | None = None, verdict: str
     order = _order(sort, direction, just_under)
     opened_at = None
     if open_id is not None:                          # its place in the list's order, None when the filters hide it
-        found = conn.execute(base + f"SELECT rn FROM (SELECT f.id, ROW_NUMBER() OVER (ORDER BY {order}) AS rn"
-                             f" FROM f{_where(where)}) WHERE id = ?", [*more, open_id]).fetchone()
-        opened_at = found[0] if found else None
+        found = read_kept(conn, base + f"SELECT rn FROM (SELECT f.id, ROW_NUMBER() OVER (ORDER BY {order}) AS rn"
+                          f" FROM f{_where(where)}) WHERE id = ?", [*more, open_id])
+        opened_at = found[0][0] if found else None
     pages = max(1, -(-total // size))
     if opened_at is not None:
         page = (opened_at - 1) // size + 1
     page = min(max(1, page), pages)
-    ids = [r[0] for r in conn.execute(base + f"SELECT f.id FROM f{_where(where)} ORDER BY {order} LIMIT ? OFFSET ?",
-                                      [*more, size, (page - 1) * size])] if total else []
-    found = {r["id"]: _listed(r) for r in conn.execute(
-        _SHOWN_LISTED + f" WHERE p.id IN ({', '.join('?' * len(ids))})", ids)} if ids else {}
-    return {"rows": [found[i] for i in ids], "total": total, "all": everything, "page": page, "size": size,
+    ids = [r[0] for r in read_kept(conn, base + f"SELECT f.id FROM f{_where(where)} ORDER BY {order} LIMIT ? OFFSET ?",
+                                   [*more, size, (page - 1) * size])] if total else []
+    found = shown_listed(conn, ids)                  # the page's rows and their own jobs alone (issue 1389)
+    return {"rows": [_listed(found[i]) for i in ids], "total": total, "all": everything, "page": page, "size": size,
             "opened": None if open_id is None else opened_at is not None, "counts": counts, "triage_all": ready,
             "gate_1_skips": skips}
 
@@ -3403,12 +3547,13 @@ def read_once():
     """Within it, on this thread, the night's two counts (night_ready_count, night_poller_count) are read in one pass
     once a night, and latest_fill_jobs once: GET /api/tonight asks the counts for the night and the switch, which share
     a start inside the window, and the fills for Needs you and for the lanes' rows; and every worker's latest start
-    and move, one grouped pass, for worker_status (issue 409). Nothing is written inside it."""
-    _ONCE.nights, _ONCE.fills, _ONCE.moved = {}, None, None
+    and move, one grouped pass, for worker_status (issue 409); and the full companies once, for both night counts'
+    not_full_sql (issue 1389). Nothing is written inside it."""
+    _ONCE.nights, _ONCE.fills, _ONCE.moved, _ONCE.full = {}, None, None, None
     try:
         yield
     finally:
-        _ONCE.nights = _ONCE.fills = _ONCE.moved = None
+        _ONCE.nights = _ONCE.fills = _ONCE.moved = _ONCE.full = None
 
 
 # The untriaged postings matching `which` that no triage has tried since the night's start (_night_split's rows).
@@ -3986,6 +4131,34 @@ def queue_and(conn: sqlite3.Connection, pol: dict, also, *, detail: bool = True,
     calls and his own adds, issue 409): read in the queue's one statement, each shaped as a queue row with no place
     refused and by_hand_priority for a listed company's, and given the queue's lookups in the same pass; by id. `lean`,
     every row a lean row (_listed), as GET /api/tonight's lanes carry them."""
+    kept, extra = queue_places(conn, pol, also)
+    kept, extra = queue_rows(conn, kept, lean), queue_rows(conn, extra, lean)
+    if not detail:                                   # the tiles count the places; the rows' lookups are the queue's own
+        return kept, {r["id"]: r for r in extra}
+    shown = queue_details(conn, kept + extra)        # one pass of lookups for both
+    return shown[:len(kept)], {r["id"]: r for r in shown[len(kept):]}
+
+
+# What placing the queue reads of each posting (issue 1389): the columns its order, its places, its filters and its sorts
+# need, and a triaged posting's check given up, from every check grouped once (ck, as _posting_sql joins it); never the
+# helpers a shown row joins, which queue_rows reads for the rows a reply holds alone.
+_QUEUE_PLACES = f"""WITH ck AS MATERIALIZED ({_CHECKS})
+                    SELECT p.id, p.company_id, p.variant, p.state, p.title, p.location, p.first_seen, p.triage_verdict,
+                           p.triage_score, p.triage_model, p.evidence_at, p.triage_fields, p.triage_scoring,
+                           c.name AS company, c.wave AS wave, ({fit_sql('p')}) AS fit,
+                           CASE WHEN p.state = 'triaged' THEN (SELECT {_GIVEN_UP_JOINED} FROM ck
+                                WHERE ck.posting_id = p.id AND ck.triage_at IS p.triage_at) END AS check_given_up
+                    FROM posting p LEFT JOIN company c ON c.id = p.company_id"""
+# A placed row's keys, as a shown row holds them, which queue_page's filters and sorts read, and its fit as fit_sql
+# reads it, _queue_fit's value (issue 1389).
+PLACE_KEYS = ("id", "company", "title", "variant", "triage_verdict", "location", "first_seen", "triage_score", "state",
+              "fit")
+
+
+def queue_places(conn: sqlite3.Connection, pol: dict, also=()) -> tuple[list[dict], list[dict]]:
+    """The queue's places (queue_and, §2.5) and the postings `also` beside it, each a placed row: PLACE_KEYS,
+    by_hand_priority for a listed company's and place_refused. No row is shaped and no helper
+    joined, so the tiles' count and a page's filters, sorts and page read no more than the places (issue 1389)."""
     also = set(also)
     limit, differ = pol["max_applications_per_company"], pol["second_must_differ_by_variant"]
     cutoff = _ago(conn, 24 * pol["reapply_cooldown_days"])
@@ -3999,7 +4172,7 @@ def queue_and(conn: sqlite3.Connection, pol: dict, also, *, detail: bool = True,
     kept, extra = [], []
     among, given = _ids_sql(sorted(also))
     rows = list(conn.execute(
-            _SHOWN_LISTED + f""" WHERE ({LIVE} AND p.state IN ({', '.join('?' * len(QUEUE_STATES))})   -- both below: posting_state finds them
+            _QUEUE_PLACES + f""" WHERE ({LIVE} AND p.state IN ({', '.join('?' * len(QUEUE_STATES))})   -- both below: posting_state finds them
                               AND ((p.triage_verdict = 'apply' AND p.state IN ({', '.join('?' * len(QUEUE_STATES))})
                                    AND {SHOWN}) OR p.state IN ('queued', 'tailored'))){f" OR p.id IN {among}" if also else ""}
                             ORDER BY c.wave IS NULL, c.wave, {verdict_rank('p.triage_verdict')}, ({fit_sql('p')}) IS NULL,
@@ -4009,20 +4182,21 @@ def queue_and(conn: sqlite3.Connection, pol: dict, also, *, detail: bool = True,
     # Within a wave, titles without Senior, Sr or Lead first (Robin, Nov 8); a stable sort keeps the verdict, fit and date order
     rows.sort(key=lambda r: (r["wave"] is None, r["wave"] if r["wave"] is not None else 0, senior_title(r["title"])))
     from jobagent import llm                          # llm imports this module: on use
+    listed = llm.by_hand_places(pol)                 # his list's places by name, worked out once (issue 1389)
     places_by = {}                                   # a company's place on his list, worked out once a company
     for r in rows:
         beside = r["id"] in also                     # never placed in the queue
         if r["id"] in placed and not beside:         # its place is already held: no posting takes two (§2.5)
             continue
-        item = _listed(r, lean)
+        item = {key: r[key] for key in PLACE_KEYS}
         if r["company"] not in places_by:
-            places_by[r["company"]] = llm.by_hand_place(r["company"], pol)
+            places_by[r["company"]] = llm.by_hand_place(r["company"], pol, listed)
         if (place := places_by[r["company"]]) is not None:   # his priority order: the row's color (issue 362)
             item["by_hand_priority"] = place
         if beside:                                   # beside the queue, never placed in it
             extra.append({**item, "place_refused": None})
             continue
-        if item["state"] == "triaged" and item["evidence_read"] == "pending":   # waits for its check (§2.5)
+        if r["state"] == "triaged" and _waits_for_check(r):   # waits for its check (§2.5)
             continue
         held = places.setdefault(r["company_id"], [])
         refused = ("max_applications_per_company" if len(held) >= limit
@@ -4033,10 +4207,33 @@ def queue_and(conn: sqlite3.Connection, pol: dict, also, *, detail: bool = True,
             held.append(r["variant"])
         item["place_refused"] = refused
         kept.append(item)
-    if not detail:                                   # the tiles count the places; the rows' lookups are the queue's own
-        return kept, {r["id"]: r for r in extra}
-    shown = queue_details(conn, kept + extra)        # one pass of lookups for both
-    return shown[:len(kept)], {r["id"]: r for r in shown[len(kept):]}
+    return kept, extra
+
+
+def _waits_for_check(r: sqlite3.Row) -> bool:
+    """Is a placed row's evidence_read pending? Its JSON decoded only where the answer turns on it: a model's apply or
+    consider with no check landed (issue 1389)."""
+    if r["triage_model"] is None or r["triage_verdict"] not in CHECKED_VERDICTS or r["evidence_at"] is not None:
+        return False
+    load = lambda column: json.loads(r[column]) if r[column] is not None else None
+    return evidence_read({"triage_model": r["triage_model"], "triage_verdict": r["triage_verdict"],
+                          "evidence_at": r["evidence_at"], "state": r["state"], "check_given_up": r["check_given_up"],
+                          "triage_fields": load("triage_fields"), "triage_scoring": load("triage_scoring")}) == "pending"
+
+
+def queue_rows(conn: sqlite3.Connection, placed: list[dict], lean: bool = False) -> list[dict]:
+    """Placed rows (queue_places) shaped as the queue shows them, in their order: the posting as _listed gives it,
+    `lean` as there, then by_hand_priority where it has one and place_refused, the keys in the order they have always
+    had; the posting and its helpers read for these rows alone (shown_listed, issue 1389)."""
+    found = shown_listed(conn, [p["id"] for p in placed])
+    out = []
+    for p in placed:
+        item = _listed(found[p["id"]], lean)
+        if "by_hand_priority" in p:
+            item["by_hand_priority"] = p["by_hand_priority"]
+        item["place_refused"] = p["place_refused"]
+        out.append(item)
+    return out
 
 
 DETAIL_KINDS = ("review_resume", "revise_resume", "tailor_resume")   # the newest job of each a queue row reads (§5)
@@ -4221,7 +4418,7 @@ QUEUE_SORT_KEYS = {
     "title": lambda p, a: _text_key(p.get("title")),
     "location": lambda p, a: _text_key(p.get("location")),
     "variant": lambda p, a: p.get("variant") or None,
-    "fit": lambda p, a: _queue_fit(p),
+    "fit": lambda p, a: p["fit"],                    # fit_sql's value, _queue_fit's (issue 1389)
     "review": lambda p, a: a.get("review_score"),
     "newest": lambda p, a: p.get("first_seen") or None,
 }
@@ -4238,7 +4435,7 @@ def queue_page(conn: sqlite3.Connection, pol: dict, *, q: str | None = None, var
     hide_skip_blocked: no skip or blocked verdict, as the console's tables ask (issue 396). The sort: place, the queue's
     own order, or a column, a missing value last either way and ties in the queue's own order. A page past the last is
     the last. {rows, total, all, page, size}: total the rows passing the filters, all the whole queue."""
-    placed = queue(conn, pol, detail=False)
+    placed = queue_places(conn, pol)[0]              # placed, never shaped: only the page's rows are (issue 1389)
     ids = [r["id"] for r in placed]
     latest = {r["posting_id"]: dict(r) for r in conn.execute(   # one read for the whole queue: what a filter or sort needs
         """SELECT a.posting_id, a.resume_path, a.review_score, a.review_verdict FROM application a
@@ -4269,7 +4466,8 @@ def queue_page(conn: sqlite3.Connection, pol: dict, *, q: str | None = None, var
     pages = max(1, -(-total // size))
     page = min(max(1, page), pages)
     shown = rows[(page - 1) * size:page * size]
-    return {"rows": queue_details(conn, shown), "total": total, "all": len(placed), "page": page, "size": size}
+    return {"rows": queue_details(conn, queue_rows(conn, shown)), "total": total, "all": len(placed), "page": page,
+            "size": size}
 
 
 def stats(conn: sqlite3.Connection, pol: dict) -> dict:
@@ -4282,7 +4480,7 @@ def stats(conn: sqlite3.Connection, pol: dict) -> dict:
         "companies_review": one("SELECT count(*) FROM company WHERE status = 'needs_review'"),
         **dict(zip(("postings", "postings_new_today"), conn.execute(   # one pass over the postings, both counts (issue 309)
             f"SELECT count(*), IFNULL(SUM(p.first_seen > ?), 0) FROM posting p WHERE {TRACKED}", (_ago(conn, NEW_HOURS),)).fetchone())),
-        "queue": len(queue(conn, pol, detail=False)),   # one build of the places, none of the rows' lookups (issue 309)
+        "queue": len(queue_places(conn, pol)[0]),   # the places alone: no row shaped, none of its lookups (issues 309, 1389)
         "applications": one("SELECT count(*) FROM application WHERE submitted_at IS NOT NULL"),
         "applications_parked": one(f"SELECT count(*) FROM application a JOIN posting p ON p.id = a.posting_id"
                                    f" WHERE a.submitted_at IS NULL AND {LIVE}"),

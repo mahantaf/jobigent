@@ -8,6 +8,7 @@ Nothing here writes config/profile.yaml: a change is a `setting` row, Reset drop
 """
 
 import copy
+import os
 import sqlite3
 
 from jobagent import db, deadline, fields, jobs, llm, questions, writer
@@ -232,8 +233,17 @@ def prompts() -> list[str]:
     """The prompts of §3, one per file, but the decision prompts, which take no model or max_tokens entry (§3, Decisions),
     and the outside one, read_text, whose model and max_tokens are read_outside's lines (llm.REVIEW_LINE, issue 1273):
     that row stands under read_outside's name."""
-    names = {p.stem for p in llm.PROMPTS.glob("*.md") if p.stem not in llm.DECISION_PROMPTS}
-    return sorted((names - set(llm.OUTSIDE_PROMPTS)) | {llm.REVIEW_LINE})
+    # The folder's names, one listing, and the list worked out again only when they change (issue 1389): the Settings
+    # page asks this once a knob, and a glob for each was most of its time
+    key = (frozenset(os.listdir(llm.PROMPTS)), frozenset(llm.DECISION_PROMPTS), frozenset(llm.OUTSIDE_PROMPTS),
+           llm.REVIEW_LINE)
+    if _PROMPTS[0] != key:
+        names = {p.stem for p in llm.PROMPTS.glob("*.md") if p.stem not in llm.DECISION_PROMPTS}
+        _PROMPTS[:] = [key, sorted((names - set(llm.OUTSIDE_PROMPTS)) | {llm.REVIEW_LINE})]
+    return list(_PROMPTS[1])
+
+
+_PROMPTS: list = [None, []]                          # the folder's names and its prompts, worked out once a change (#1389)
 
 
 def refusal(knob: str) -> str | None:

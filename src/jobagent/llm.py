@@ -1048,13 +1048,21 @@ def by_hand_names(pol: dict | None = None) -> list[str]:
     return [n for n in names if isinstance(n, str) and n.strip()] if isinstance(names, list) else []
 
 
-def by_hand_place(company: str | None, pol: dict | None = None) -> int | None:
+def by_hand_places(pol: dict | None = None) -> dict[str, int]:
+    """Each name's key on policy.by_hand_companies to its place from 1, the first place a key holds: by_hand_place's
+    answer for every company, worked out once for a read of many rows (issue 1389)."""
+    places: dict[str, int] = {}
+    for n, name in enumerate(by_hand_names(pol), 1):
+        places.setdefault(company_key(name), n)
+    return places
+
+
+def by_hand_place(company: str | None, pol: dict | None = None, places: dict[str, int] | None = None) -> int | None:
     """The company's place on policy.by_hand_companies, his priority order, from 1, case and accents aside; None when it
-    isn't listed (issue 362; Robin, Nov 22, 3:53 PM)."""
+    isn't listed (issue 362; Robin, Nov 22, 3:53 PM). `places`, by_hand_places(pol) once for many rows (issue 1389)."""
     if not company:
         return None
-    key = company_key(company)
-    return next((n for n, name in enumerate(by_hand_names(pol), 1) if company_key(name) == key), None)
+    return (by_hand_places(pol) if places is None else places).get(company_key(company))
 
 
 def by_hand(company: str | None, pol: dict | None = None) -> bool:

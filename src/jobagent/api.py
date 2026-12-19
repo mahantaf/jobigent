@@ -3617,9 +3617,11 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
         with closing(db.connect(app.state.db_path)) as conn:   # the API runs migrate on start (§1)
             db.migrate(conn)
         yield
+        app.state.watch.close()
 
     app = FastAPI(title="jobagent", lifespan=lifespan, **NO_TELEMETRY)
     app.state.db_path = db_path
+    app.state.watch = db.Watch()                      # the database's version, for the reads kept (§5; issue 1389)
 
     def connect():
         return closing(db.connect(app.state.db_path))
@@ -3636,7 +3638,8 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
                 status = refused[0]
                 return JSONResponse({"detail": refused[1]}, status_code=refused[0])
             route, _ = matched(app, request.scope)   # marked, so a model call in it refuses unless listed (§6, #405)
-            with llm.settings_at(app.state.db_path), llm.in_request(route, route in MODEL_ROUTES):
+            seen = app.state.watch.version(app.state.db_path) if request.method == "GET" else None   # reads only (#1389)
+            with llm.settings_at(app.state.db_path), llm.in_request(route, route in MODEL_ROUTES), db.versioned(*(seen or (None, None))):
                 response = await call_next(request)   # the console's settings are this checkout's own (§7, issue 178)
             status = response.status_code
             return response
@@ -3701,7 +3704,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
 
     @app.get("/api/activity", responses=contract.responses("/api/activity"))
     def activity():
-        with connect() as conn:
+        with connect() as conn, db.read_once():      # every worker's moves, the night's counts and the fills read once (#1389)
             pol = llm.policy()
             budget = llm.budget(conn, pol)
             open_ = llm.overnight_open(conn, pol)        # off, no budget or outside the window: none overnight (#67, §2.1)
@@ -3738,12 +3741,13 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
         if size not in db.PAGE_SIZES:
             raise HTTPException(422, f"size must be one of {', '.join(map(str, db.PAGE_SIZES))}")
         with connect() as conn:
+            # JSON's own types only: no pass of FastAPI's encoder over every row's fields, the same bytes (issue 1389)
             if page is None:                         # the whole queue as a list, as every caller before issue 521 reads it
-                return placed(with_form_pages(conn, with_row_items(conn, db.queue(conn, llm.policy()))))
+                return JSONResponse(placed(with_form_pages(conn, with_row_items(conn, db.queue(conn, llm.policy())))))
             found = db.queue_page(conn, llm.policy(), q=q, variant=variant, review=review, tailored=tailored,
                                   by_hand=by_hand, hide_skip_blocked=hide_skip_blocked, sort=sort, direction=dir,
                                   page=page, size=size)
-            return {**found, "rows": placed(with_form_pages(conn, with_row_items(conn, found["rows"])))}
+            return JSONResponse({**found, "rows": placed(with_form_pages(conn, with_row_items(conn, found["rows"])))})
 
     @app.get("/api/tonight", responses=contract.responses("/api/tonight"))
     def tonight(sort: Literal[TONIGHT_SORTS] = "place", q: str | None = None):
@@ -3787,7 +3791,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
 
     @app.get("/api/nightly", responses=contract.responses("/api/nightly"))   # Activity reads it (issue 482)
     def nightly_get():
-        with connect() as conn:
+        with connect() as conn, db.read_once():      # the night's two counts in one pass, as Tonight reads them (#1389)
             return nightly_view(conn)
 
     @app.put("/api/nightly")
