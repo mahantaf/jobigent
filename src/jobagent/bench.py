@@ -7346,6 +7346,7 @@ def _bench_whole(*, path: str | Path, test: str | None, label: str | None = None
                              root=Path(root), out=out, first_run_all=True, seed=seed, only=only,
                              topics_path=(run_.get("topics") or {}).get("given"), from_5d=run_.get("from_5d"),
                              from_5e=run_.get("from_5e"), baseline=bool(run_.get("baseline") or baseline),
+                             batch=bool(batch or run_.get("batch")), api=api, sleep=sleep,   # in batch (issue 1385)
                              _resumed=got, _gate=_gate)
         kept = dict(WHOLE_WRITERS)
         if run_["test"] == "5b":
@@ -7403,13 +7404,14 @@ def _bench_whole(*, path: str | Path, test: str | None, label: str | None = None
         print("--topics, --from-5d, --from-5e and --baseline run with --test 5f alone; nothing read or sent", file=out)
         return 1
     if test == "5f":                                 # the reframed stories test (issue 1350): its own column and checks
-        if batch or prompts or writers or answers or saved:
-            print("round 5f runs its own column, at once: --batch, --prompts, --writers, --answers and --from are not "
-                  "for it; nothing read or sent", file=out)
+        if prompts or writers or answers or saved:
+            print("round 5f runs its own column: --prompts, --writers, --answers and --from are not for it; nothing read "
+                  "or sent", file=out)
             return 1
         return _bench_5f(path=path, label=label, go=go, cap=cap, chosen=chosen, root=root, out=out,
                          first_run_all=first_run_all, seed=seed, only=only, topics_path=topics_path, from_5d=from_5d,
-                         from_5e=from_5e, baseline=baseline, _resumed=_resumed, _gate=_gate)
+                         from_5e=from_5e, baseline=baseline, batch=batch, api=api, sleep=sleep, _resumed=_resumed,
+                         _gate=_gate)
     if only and (unknown := sorted(set(only) - {r[0] for r in (rows_5d(choice_only) if test == "5d"
                                                                   else whole_rows(test))})):
         print(f"--only names {', '.join(unknown)}, not items of round {test}; nothing read or sent", file=out)
@@ -7741,15 +7743,17 @@ def units_5d(items: list[dict], choice_only: bool) -> list[tuple[dict, str]]:
 
 
 def estimate_5d(items: list[dict], pol: dict, material: dict, seen: dict, *, units: list[tuple[dict, str]],
-                kept: dict | None = None, choice_only: bool = False) -> dict:
+                kept: dict | None = None, choice_only: bool = False, batch: bool = False) -> dict:
     """What round 5d costs, laid over by THINKING_5D (§13's arithmetic, as estimate_whole): expected, each Claude call
     once and a tenth more for a reply asked again, its output the history's mean of write_text (whole_history: the
     copy's llm_call, else the bench's records), THINKING_OUT more only where those calls did not think, never past its
     max_tokens; the material block written to the cache once for each block and read after; the reader
     once a letter on the outside model, nothing cached; the revise once a letter; Jev's voice rules on both versions.
     At most: the choice and the writer asked twice (rule 8), the revise once, every reply at its max_tokens, nothing
-    cached. `kept`, a resume's steps already answered, {(column, item): {step}}: none is counted again."""
+    cached. `kept`, a resume's steps already answered, {(column, item): {step}}: none is counted again. With `batch`
+    (round 5f's --batch, issue 1385), the Claude calls at BATCH_PRICE_FACTOR; the reader and Jev never batch."""
     kept = kept or {}
+    factor = llm.BATCH_PRICE_FACTOR if batch else 1.0
     model, most = llm.knob(pol, "models", writer.WRITE_PROMPT), llm.knob(pol, "max_tokens", writer.WRITE_PROMPT)
     rates = llm.price(pol, model)
     ttl = (pol.get("cache_ttl") or {}).get(writer.WRITE_PROMPT)
@@ -7770,8 +7774,8 @@ def estimate_5d(items: list[dict], pol: dict, material: dict, seen: dict, *, uni
         first = parts[0] not in written and head > 0
         written.add(parts[0])
         cached = head * (write_rate + (n_exp - 1) * rates["cache_read"]) if first else head * n_exp * rates["cache_read"]
-        expected += (cached + n_exp * below * rates["input"] + n_exp * out * rates["output"]) / 1_000_000
-        worst += n_worst * ((head + below) * rates["input"] + most * rates["output"]) / 1_000_000
+        expected += factor * (cached + n_exp * below * rates["input"] + n_exp * out * rates["output"]) / 1_000_000
+        worst += factor * n_worst * ((head + below) * rates["input"] + most * rates["output"]) / 1_000_000
         calls["expected"] += n_exp
         calls["worst"] += n_worst
         output["expected"] += n_exp * out
@@ -7810,7 +7814,7 @@ def estimate_5d(items: list[dict], pol: dict, material: dict, seen: dict, *, uni
         expected += LETTER_SENTENCES * JEV_SENTENCE_TOKENS * jev * 1.5 / 1_000_000   # the draft's, and a revised one's
         worst += LETTER_SENTENCES * JEV_SENTENCE_TOKENS * jev * 2 * CHARS_PER_TOKEN / 1_000_000
     return {"expected": {"calls": calls["expected"], "output": output["expected"], "dollars": expected},
-            "worst": {"calls": calls["worst"], "output": output["worst"], "dollars": worst}, "seen": seen, "batch": False}
+            "worst": {"calls": calls["worst"], "output": output["worst"], "dollars": worst}, "seen": seen, "batch": batch}
 
 
 def _chose(record: dict) -> dict:
@@ -8208,8 +8212,9 @@ def _bench_5d(*, path, label, go, cap, chosen, root, out, first_run_all, seed, c
                 for (column, item), rec in steps.records.items():   # a resume's clean letters, from their records
                     if rec.get("clean") and (column, item) not in results:
                         results[(column, item)] = rec["entry"]
-                stop = next((s for s in (_stop_reason((r.get("failure") or {}).get("reason")) for r in results.values())
-                             if s), None) or (steps.broken[0] if steps.broken else None)
+                stop = refused or next((s for s in (_stop_reason((r.get("failure") or {}).get("reason"))
+                                                    for r in results.values()) if s), None) \
+                    or (steps.broken[0] if steps.broken else None)
                 if choice_only:
                     choices = {}
                     for it in items:
@@ -8707,8 +8712,9 @@ def _bench_5e(*, path, label, go, cap, chosen, root, out, first_run_all, seed, s
                 for (column, item), rec in steps.records.items():   # a resume's clean letters, from their records
                     if rec.get("clean") and (column, item) not in results:
                         results[(column, item)] = rec["entry"]
-                stop = next((s for s in (_stop_reason((r.get("failure") or {}).get("reason")) for r in results.values())
-                             if s), None) or (steps.broken[0] if steps.broken else None)
+                stop = refused or next((s for s in (_stop_reason((r.get("failure") or {}).get("reason"))
+                                                    for r in results.values()) if s), None) \
+                    or (steps.broken[0] if steps.broken else None)
                 finals = {}
                 for (column, item), entry in results.items():
                     it = next((x for x in items if x["item"] == item), None)
@@ -8868,10 +8874,11 @@ def units_5f(items: list[dict], old: dict, baseline: bool) -> list[tuple[dict, s
 
 
 def estimate_5f(items: list[dict], pol: dict, materials: dict, seen: dict, *, units: list[tuple[dict, str]],
-                kept: dict | None = None) -> dict:
+                kept: dict | None = None, batch: bool = False) -> dict:
     """What round 5f costs (§13's arithmetic, as estimate_5d, under THINKING_5D): write_text_onecall once a letter
     written, on its column's material, the baselines read back costing nothing; no reader and no revise; Jev's voice
-    rules on each letter. `kept`, the steps already answered and the drafts read back, {(column, item): {step}}."""
+    rules on each letter. `kept`, the steps already answered and the drafts read back, {(column, item): {step}}. With
+    `batch` (issue 1385), write_text_onecall at BATCH_PRICE_FACTOR; Jev's calls go over the gateway at their price."""
     kept = kept or {}
     total = None
     for column in COLUMNS_5F:
@@ -8880,7 +8887,7 @@ def estimate_5f(items: list[dict], pol: dict, materials: dict, seen: dict, *, un
             continue
         guess = estimate_5d(items, pol, materials[column], seen, units=mine,
                             kept={("A2", it["item"]): set(kept.get((column, it["item"])) or ())
-                                  | {"letter_read", "revise"} for it, _ in mine})
+                                  | {"letter_read", "revise"} for it, _ in mine}, batch=batch)
         if total is None:
             total = guess
             continue
@@ -8888,7 +8895,15 @@ def estimate_5f(items: list[dict], pol: dict, materials: dict, seen: dict, *, un
             for f in ("calls", "output", "dollars"):
                 total[k][f] += guess[k][f]
     return total or {"expected": {"calls": 0.0, "output": 0.0, "dollars": 0.0},
-                     "worst": {"calls": 0.0, "output": 0.0, "dollars": 0.0}, "seen": seen, "batch": False}
+                     "worst": {"calls": 0.0, "output": 0.0, "dollars": 0.0}, "seen": seen, "batch": batch}
+
+
+def _write_5f(scratch, it: dict, material: dict) -> dict:
+    """write_text_onecall on one letter (`_write_5d`, column A2's writer), its calls with the rows a batch answered
+    (--batch, issue 1385: a replayed request writes no row of its own, so the step's cost is counted from them)."""
+    mark = _replay_mark()
+    rec = _write_5d(scratch, it, material, "A2", None)
+    return rec if rec.get("failure") else {**rec, "calls": _with_replayed(rec.get("calls"), mark)}
 
 
 def _letter_5f(scratch, it: dict, material: dict, topics: dict, corpus, reader, column: str, steps: Steps,
@@ -8907,8 +8922,7 @@ def _letter_5f(scratch, it: dict, material: dict, topics: dict, corpus, reader, 
              "write": None, "versions": {}, "failure": None}
     try:
         entry["write"] = steps.kept(column, name, "write") or steps.keep(
-            column, name, "write", old["write"] if old else
-            _written("write", _write_5d(scratch, it, material, "A2", None)))
+            column, name, "write", old["write"] if old else _written("write", _write_5f(scratch, it, material)))
         body = ((entry["write"].get("reply") or {}).get("text") or "").strip()
         ctx = _context(it, material, topics, corpus, reader, _plan_5d(entry), [])
         entry["versions"]["draft"] = _first_draft(it, body, ctx)
@@ -9082,13 +9096,84 @@ def report_5f(items: list[dict], results: dict, finals: dict, even: dict, f_hash
     return {"evenness": even, "prompt_differs": differs}
 
 
+def _run_5f(units: list[tuple[dict, str]], one: Callable[[dict, str], dict], steps: Steps, scratch, pol: dict, *,
+            cap: float, batch: bool, resumed: bool, api, sleep, out: TextIO) -> tuple[dict, str | None]:
+    """Every letter of round 5f, `one(item, column)` each: at once, the first that breaks or stops the run ending it;
+    or, with `batch` (issue 1385), in rounds as _run_passes runs them, write_text_onecall's requests held for the bench's
+    own batches, each round every unfinished letter from its start until it waits on a request, what waits sent as one
+    batch, and again once it ended. A letter that breaks lets the round in flight finish, its answered requests read and
+    kept, and sends no new batch. On a resume, a batch an earlier run sent and never read (`_finish_in_flight`) is read
+    first, so its answered requests are not sent again. ({(column, item): entry}, why it stopped)."""
+    results: dict = {}
+    if not batch:
+        for it, column in units:
+            results[(column, it["item"])] = got = one(it, column)
+            if steps.broken or _stop_reason((got.get("failure") or {}).get("reason")):
+                break
+        return results, None
+    looked = not resumed
+    with llm.bench_batched((writer.ONECALL_PROMPT,)) as held:
+        while True:
+            held["pending"] = {}
+            for it, column in units:
+                if (column, it["item"]) in results:
+                    continue
+                try:
+                    results[(column, it["item"])] = got = one(it, column)
+                except llm.BenchPending:
+                    continue
+                if _stop_reason((got.get("failure") or {}).get("reason")):
+                    return results, None
+            if not held["pending"] or steps.broken:
+                return results, None
+            if not looked:                           # a resume: the batch in flight read before a new one is sent
+                looked = True
+                if _finish_in_flight(scratch, pol, held, api=api or llm.client(), sleep=sleep, out=out):
+                    continue
+            if refused := _batch_ready(scratch, pol, cap, held):
+                return results, refused
+            if refused := _send_batch(scratch, pol, held, api=api or llm.client(), sleep=sleep, out=out):
+                return results, refused
+
+
+def _finish_in_flight(scratch, pol: dict, held: dict, *, api, sleep, out: TextIO) -> int:
+    """A resumed batched run's batches still `sent` in its scratch.db (a run stopped while one was out, issue 1385):
+    each looked at until it ends, and each of its results whose request the run holds now kept as `_send_batch` keeps
+    it (llm.bench_result), its row written at the batch price, so the request replays and is never sent or paid again.
+    A result the run no longer asks is left; a batch the API can't find is marked canceled. How many it answered."""
+    answered = 0
+    for row in scratch.execute("SELECT id, api_id FROM batch WHERE state = 'sent' ORDER BY id").fetchall():
+        state = "ended"
+        try:
+            while api.messages.batches.retrieve(row["api_id"]).processing_status != "ended":
+                sleep(BATCH_LOOK)
+            got = 0
+            for entry in api.messages.batches.results(row["api_id"]):
+                if entry.custom_id in held["pending"] and entry.custom_id not in held["answers"]:
+                    llm.bench_result(scratch, pol, entry.custom_id, row["id"], entry.result)
+                    got += 1
+            answered += got
+            print(f"  batch {row['api_id']}, in flight when the run stopped, read: {got} of the requests it holds now "
+                  "answered", file=out, flush=True)
+        except Exception as e:                       # gone, or not this API's: nothing of it is read
+            state = "canceled"
+            print(f"  batch {row['api_id']}, in flight when the run stopped, can't be read ({type(e).__name__}); its "
+                  "requests go in a new batch", file=out, flush=True)
+        with db.transaction(scratch):
+            db.update(scratch, "batch", row["id"], {"state": state, "ended_at": dt.datetime.now(dt.timezone.utc)
+                                                    .strftime("%Y-%m-%dT%H:%M:%SZ")})
+    return answered
+
+
 def _bench_5f(*, path, label, go, cap, chosen, root, out, first_run_all, seed, only, topics_path, from_5d, from_5e,
-              baseline, _resumed, _gate) -> int:
+              baseline, _resumed, _gate, batch: bool = False, api=None, sleep=time.sleep) -> int:
     """cli bench-whole --test 5f (issue 1350; §2.6, The whole-text writer's bench, round 5f): see the section's head.
     The estimate prints first; nothing is sent without --go and --cap, refused above it or past the day's room, no call
     starts that could take the run past it, a paid --go needs a passed rehearsal of the same command, and --resume
     continues a run, adding the items it did not run, as for every bench-whole run. A --topics file that fails to load,
-    an application the copy doesn't hold and a baseline record missing each refuse before anything is sent."""
+    an application the copy doesn't hold and a baseline record missing each refuse before anything is sent. With `batch`
+    (issue 1385), write_text_onecall's calls go through the bench's own batches at the batch price (`_run_5f`), and a
+    resume of a batched run continues in batch."""
     from jobagent import refresh
     from jobagent import topics as topics_file
     from jobagent.agents import tailor
@@ -9176,7 +9261,7 @@ def _bench_5f(*, path, label, go, cap, chosen, root, out, first_run_all, seed, o
                     print(f"bench-whole --resume {label}: every item is clean; nothing to run, nothing sent", file=out)
                     return 0
                 kept_steps = {k: kept_steps.get(k, set()) | v for k, v in resumed_steps.items()}
-            guess = estimate_5f(items, pol, materials, seen, units=units, kept=kept_steps)
+            guess = estimate_5f(items, pol, materials, seen, units=units, kept=kept_steps, batch=batch)
             no_room = refresh.budget_refusal(src, guess["expected"]["dollars"], "the run expects to spend", bound="about")
         finally:
             src.close()
@@ -9197,9 +9282,12 @@ def _bench_5f(*, path, label, go, cap, chosen, root, out, first_run_all, seed, o
         if not baseline and (bare := [it["item"] for it in items if it["item"] in RESEARCH_5F]):
             print(f"  {', '.join(bare)}: no baseline without --baseline", file=out)
         print_broken(broken, out)
+        batched = (", write_text_onecall's at the batch price, through the bench's own batches; Jev's at once over the "
+                   "gateway" if batch else "")
         print(f"  about {e['calls']:,.1f} calls and {e['output']:,.0f} output tokens, Jev's voice rules beside them, "
               f"about ${e['dollars']:.2f}; at most {w['calls']:,.0f} calls, {w['output']:,.0f} output, "
-              f"${at_most(guess):.2f} (the writer asked twice, every reply at its max_tokens, nothing cached)", file=out)
+              f"${at_most(guess):.2f} (the writer asked twice, every reply at its max_tokens, nothing cached){batched}",
+              file=out)
         print_first(first, out)
         if not go:
             print("nothing sent: run again with --go --cap <dollars> to spend it", file=out)
@@ -9232,14 +9320,15 @@ def _bench_5f(*, path, label, go, cap, chosen, root, out, first_run_all, seed, o
             run["chosen"] = {**(run.get("chosen") or {}), **chosen}
             run["baseline"] = bool(run.get("baseline") or baseline)
             run.setdefault("resumes", []).append({
-                "at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "batch": batch,
                 "estimate": {"expected": round(e["dollars"], 4), "at_most": at_most(guess), "cap": cap},
                 "texts": [f"{c}/{it['item']}" for it, c in units], "spent_before": run.get("spent", 0)})
+            run["batch"] = bool(run.get("batch") or batch)
         else:
             folder.mkdir(parents=True)
             seed = random.SystemRandom().randrange(2 ** 32) if seed is None else seed
             run = {"kind": "whole", "test": "5f", "label": label, "source": str(path), "source_user_version": version,
-                   "batch": False, "lines": THINKING_5D, "from_5d": from_5d, "from_5e": from_5e, "baseline": baseline,
+                   "batch": batch, "lines": THINKING_5D, "from_5d": from_5d, "from_5e": from_5e, "baseline": baseline,
                    "topics": {"path": str(framed_path or topics_file.TOPICS), "given": topics_path, "sha256": sha},
                    "models": {writer.ONECALL_PROMPT: pol["models"][writer.WRITE_PROMPT]},
                    "columns": {BASE_COLUMN: "write_text_onecall on config/topics.yaml",
@@ -9260,21 +9349,22 @@ def _bench_5f(*, path, label, go, cap, chosen, root, out, first_run_all, seed, o
             steps = Steps(folder, scratch, steps_saved, out, named=True)
             run_cap = math.inf if rehearsal is not None else spent_before + cap
             with llm.overlaid({llm.SPEND_CAP: run_cap}):
-                results = {}
-                for it, column in units:
-                    results[(column, it["item"])] = _letter_5f(scratch, it, materials[column], topics_of[column],
-                                                               corpus, reader, column, steps, old.get(it["item"])
-                                                               if column == BASE_COLUMN else None, f_hash)
-                    if steps.broken or _stop_reason((results[(column, it["item"])].get("failure") or {}).get("reason")):
-                        break
+                results, refused = _run_5f(
+                    units, lambda it, column: _letter_5f(scratch, it, materials[column], topics_of[column], corpus,
+                                                         reader, column, steps, old.get(it["item"])
+                                                         if column == BASE_COLUMN else None, f_hash),
+                    steps, scratch, pol, cap=run_cap, batch=batch, resumed=_resumed is not None,
+                    api=api if api is not None else RehearsedBatches() if rehearsal is not None else None, sleep=sleep,
+                    out=out)
                 for (column, item), entry in list(results.items()):
                     if (got := steps.entry(column, item)) is not None:
                         results[(column, item)] = got
                 for (column, item), rec in steps.records.items():   # a resume's clean letters, from their records
                     if rec.get("clean") and (column, item) not in results:
                         results[(column, item)] = rec["entry"]
-                stop = next((s for s in (_stop_reason((r.get("failure") or {}).get("reason")) for r in results.values())
-                             if s), None) or (steps.broken[0] if steps.broken else None)
+                stop = refused or next((s for s in (_stop_reason((r.get("failure") or {}).get("reason"))
+                                                    for r in results.values()) if s), None) \
+                    or (steps.broken[0] if steps.broken else None)
                 every = {it["item"]: it for it in items}
                 if _resumed is not None:             # the items an earlier stage ran, read again for the page
                     earlier = [i for i in run["items"] if i not in every]
