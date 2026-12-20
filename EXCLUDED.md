@@ -469,6 +469,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_api_model_lock_405.py`: fails on the example data (tests/test_api_model_lock_405.py)
 - `tests/test_api_slow_log.py`: fails on the example data (tests/test_api_slow_log.py)
 - `tests/test_api_speed.py`: holds his own text
+- `tests/test_api_tailor_rejected.py`: holds his own text
 - `tests/test_applications_budget_880.py`: fails on the example data (tests/test_applications_budget_880.py)
 - `tests/test_applications_contract_480.py`: fails on the example data (tests/test_applications_contract_480.py)
 - `tests/test_apply.py`: holds his own text

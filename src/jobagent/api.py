@@ -1527,11 +1527,35 @@ def tailorable(conn, posting: dict) -> tuple:
 
 def tailor_anyway(conn, posting: dict) -> int:
     """POST /api/postings/{id}/tailor-anyway (§2.6, §5; build 7.6): a posting the knockout check sent back to triaged is
-    tailored with the check skipped, its knockout kept and marked skipped; refused for a posting with no knockout."""
+    tailored with the check skipped, its knockout kept and marked skipped; refused for a posting with no knockout. A
+    rejected posting goes to tailor_rejected (issue 1398)."""
+    if posting["state"] == "rejected":
+        return tailor_rejected(conn, posting)
     if not (posting.get("knockout") or {}).get("items"):
         raise HTTPException(409, "This posting has no knockout; tailor it as usual.")
     job_id = select(conn, posting, None, states=tailorable(conn, posting), anyway=True)
     db.update(conn, "posting", posting["id"], {"knockout": {**posting["knockout"], "skipped": db.now(conn)}})
+    return job_id
+
+
+NOT_A_SKIP = "This posting is rejected with no skip to set aside; it can't be tailored."   # §5, issue 1398
+
+
+def tailor_rejected(conn, posting: dict) -> int:
+    """Tailor anyway on a rejected posting (§5, issue 1398; Robin, Dec 19), inside the caller's transaction: a skip goes
+    back to triaged, kept_at now so no pick archives it again (§2.5), its verdict and rationale kept, and is tailored as
+    POST /api/tailor would, past a knockout too, in one click. A blocked one, rule 1's hard stops, is refused with its
+    reason; Override re-triages a false block. An archived one is refused as every tailor refuses it."""
+    refuse_archived(posting)
+    if posting["triage_verdict"] == "blocked":
+        raise HTTPException(409, f"Blocked, {posting['triage_rationale'] or 'by a hard stop'}")
+    if posting["triage_verdict"] != "skip":
+        raise HTTPException(409, NOT_A_SKIP)
+    db.update(conn, "posting", posting["id"], {"state": "triaged", "kept_at": db.now(conn)})
+    knocked = (posting.get("knockout") or {}).get("items")
+    job_id = select(conn, db.get(conn, "posting", posting["id"]), None, states=TAILORABLE, anyway=bool(knocked))
+    if knocked:
+        db.update(conn, "posting", posting["id"], {"knockout": {**posting["knockout"], "skipped": db.now(conn)}})
     return job_id
 
 
