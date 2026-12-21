@@ -52,7 +52,6 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/... (a name holding his details, 140)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 141)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 142)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 143)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 15)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 16)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 17)`: named after his work or a company he applied to
@@ -824,7 +823,6 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_tonight_sort_1081.py`: holds his own text
 - `tests/test_topics.py`: holds his own text
 - `tests/test_topics_706.py`: holds his own text
-- `tests/test_topics_only_for.py`: fails on the example data (tests/test_topics_only_for.py::test_the_file_of_dec_18_loads_with_ai_tools_for_form_answers_only)
 - `tests/test_topics_withdrawn.py`: holds his own text
 - `tests/test_travis_setup_889.py`: fails on the example data (tests/test_travis_setup_889.py::test_the_script_parses_and_is_executable)
 - `tests/test_travis_skip_889.py`: fails on the example data (tests/test_travis_skip_889.py)
@@ -845,7 +843,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_word_copies.py`: fails on the example data (tests/test_word_copies.py)
 - `tests/test_work_lines_742.py`: holds his own text
 - `tests/test_work_reads_742.py`: holds his own text
-- `tests/test_work_regression_970.py`: fails on the example data (tests/test_work_regression_970.py::test_the_three_topics_are_gone_or_on_again_in_his_file)
+- `tests/test_work_regression_970.py`: holds his own text
 - `tests/test_work_rules_806.py`: holds his own text
 - `tests/test_workday_394.py`: holds his own text
 - `tests/test_workspace_450.py`: holds his own text
@@ -905,7 +903,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tools/replay_selection.py`: replays the runner's merges into dev
 - `tools/selection_report.py`: reports the runner's merges into dev
 - `tools/test_times.py`: reads the server's test times
-- `ui/... (a name holding his details, 144)`: named after his work or a company he applied to
+- `ui/... (a name holding his details, 143)`: named after his work or a company he applied to
 - `ui/sample/activity.json`: holds his own text
 - `ui/sample/activity@off.json`: holds his own text
 - `ui/sample/activity@paused.json`: holds his own text

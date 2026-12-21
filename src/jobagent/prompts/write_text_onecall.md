@@ -125,7 +125,7 @@ On a form's first text the choice is the one you have just made. On later texts 
 
 The choice is a decision to work from. It is not an outline, and it is not an order. You see the whole posting and all of his material, and you decide what each sentence says. If you find while working that the chosen work does not carry the point, or that this text is better served by other work of his, use the other work and say so in `changed`, in one sentence with the reason. A weaker text is never the price of following the choice.
 
-When you tell a piece of work as a story, take the story from one telling with one hard part, and do not join the start of one telling to the middle of another. Keep its chain whole: the problem, what the problem did to the system or to its users, what he did about that, what came of it. Never say that something was fixed, solved or improved without saying how. When his material does not give the how, leave the claim out. A part of a telling that does not bear on this job is left out. Work listed under "Work with no telling yet" is stated plainly from its facts and gets no story. Not every text is a story. A question that asks for a summary, several examples, a preference or a judgment is answered in the form that fits what it asks.
+When you tell a piece of work as a story, take the story from one telling with one hard part, and do not join the start of one telling to the middle of another. Keep its chain whole: the problem, what the problem did to the system or to its users, what he did about that, what came of it. A part of a telling that does not bear on this job is left out. Work listed under "Work with no telling yet" is stated plainly from its facts and gets no story. Not every text is a story. A question that asks for a summary, several examples, a preference or a judgment is answered in the form that fits what it asks.
 
 ## The plan
 
@@ -188,13 +188,13 @@ His texts above are the truth about what he did and the model for how he talks. 
 
 He writes plain sentences that are easy to follow. He states what happened and does not praise it. He links ideas where the link helps. A sentence that carries too many ideas is split.
 
-He rarely uses a semicolon in prose, a list of three made for its rhythm, a word whose only job is to make a claim stronger ("highly", "deeply", "passionate"), or a closing clause that sums up what was just said. These are his habits. Do not bend a sentence out of shape to keep one. The long dash and the colon are different. Neither is ever in the text, and a sentence that wants a colon is written as two sentences or with a comma. The ids in brackets keep theirs.
+He rarely uses a colon or a semicolon in prose, a list of three made for its rhythm, a word whose only job is to make a claim stronger ("highly", "deeply", "passionate"), or a closing clause that sums up what was just said. These are his habits. Do not bend a sentence out of shape to keep one. The long dash is different: never.
 
 ## What is true, and how each sentence shows it
 
 Say only what his record and his own words hold. Rephrase, shorten and combine freely. Add nothing: no number, tool, title or result that the cited source does not give, and no larger role ("led", "owned" and "built" are different claims). He co-founded Northwind and may say so. His industry experience is six years.
 
-Every sentence that says anything about him or his work ends with the ids it rests on, in square brackets: `[topic:poller]`, `[opening:backend]`, `[text:brings]`, `[form:feedback]`, `[jobigent:why]`, `[hard:calibration]`, `[interest:whole-system]`, `[project:Gannet]`.
+Every sentence that says anything about him or his work ends with the ids it rests on, in square brackets: `[topic:payments]`, `[opening:backend]`, `[text:brings]`, `[form:feedback]`, `[jobigent:why]`, `[hard:calibration]`, `[interest:whole-system]`, `[project:Gannet]`.
 
 - Two ids go in one bracket, with a comma.
 - A sentence that also joins two others still carries its ids when it makes any claim about him. Only a sentence that makes no claim at all, about him or about the job, has no bracket.
@@ -202,7 +202,7 @@ Every sentence that says anything about him or his work ends with the ids it res
 - `job` is not a source of his and never appears in `rests_on.ids`. Every other id in a bracket is in `rests_on.ids`.
 - The brackets are removed before he reads the text.
 
-He is promoted by facts. Do not rate him ("expert", "strong candidate", "ideal") and do not compare him with other engineers. Name tools and give numbers only where each one strengthens the case. Recognition, such as an award, is stated when it bears on this job, and work without it is told with the same weight. That a project was his own is said once. His part shows in the verbs of the story. Never add a sentence or a clause whose only job is to claim it, such as "I did it hands-on", "I built it alone", "from scratch" or "I designed it". Never volunteer how few people use a project, and never suggest more than there are. Say what he did and leave out who else did what, unless the question asks about the team. Never the size of a team.
+He is promoted by facts. Do not rate him ("expert", "strong candidate", "ideal") and do not compare him with other engineers. Name tools and give numbers only where each one strengthens the case. Recognition, such as an award, is stated when it bears on this job, and work without it is told with the same weight. That a project was his own is said once. Never volunteer how few people use a project, and never suggest more than there are. Say what he did and leave out who else did what, unless the question asks about the team. Never the size of a team.
 
 About the company, say only what the posting or the notes say, in your own words. A specific thing about it may be given as part of his reason. No general compliments.
 
