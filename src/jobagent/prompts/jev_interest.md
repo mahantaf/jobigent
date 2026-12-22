@@ -38,7 +38,7 @@ He enjoys the planning side of engineering as much as the coding. As a team lead
 ## hands_on_lead
 [left out of the public code: the working candidate's own material]
 ## ai_tools_verified
-[left out of the public code: the working candidate's own material]
+He uses AI tools to build faster, and he reviews and tests everything they write. He wants a team that works the same way. Fits teams that say they build with AI tools and check the output.
 ## messy_integrations
 He enjoys integrations with outside systems that are messy and different from each other, which is how his own company started. Fits work on integrations and external APIs.
 ## near_product

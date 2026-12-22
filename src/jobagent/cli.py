@@ -3915,23 +3915,27 @@ def units(*, python: str | Path = VENV_PYTHON, root: str | Path = db.ROOT, env_f
     return out
 
 
-OPS_SCRIPT = Path("scripts") / "ops_runner.py"      # the ops runner, from the live checkout (issue 1111)
+OPS_SCRIPT = Path("scripts") / "ops_runner.py"      # the ops runner's code, read from ~/jobagent-dev (issue 1416)
 OPS_UNIT = "jobagent-ops.service"
+OPS_CODE = "jobagent-dev"                            # the checkout its code runs from, beside the live one (issue 1416)
 
 
 def ops_unit(root: str | Path) -> dict[str, str]:
-    """{OPS_UNIT: its text} for the live checkout once it holds scripts/ops_runner.py, else {} (issue 1111;
-    docs/server.md, Ops runner): the ops runner on the system python3, standard library only, as the build runner is.
-    KillMode=process: a restart leaves a `cli` operation's tmux session running, and the runner reads it back."""
+    """{OPS_UNIT: its text}, written by the live checkout's install-schedule once ~/jobagent-dev holds
+    scripts/ops_runner.py, else {} (issues 1111 and 1416; docs/server.md, Ops runner): the ops runner on the system
+    python3, standard library only, as the build runner is, its code and working folder ~/jobagent-dev's, so a merge
+    into dev that changes it reaches it at once; what it reads and runs on live is unchanged. KillMode=process: a
+    restart leaves a `cli` operation's tmux session running, and the runner reads it back."""
     root = Path(root)
     instance = instance_of(root)
-    if instance is None or not instance[2] or not (root / OPS_SCRIPT).is_file():
+    code = root.parent / OPS_CODE
+    if instance is None or not instance[2] or not (code / OPS_SCRIPT).is_file():
         return {}
     home = root.parent
     return {OPS_UNIT: "\n".join([
         UNIT_HEADER, "[Unit]", "Description=jobagent: the ops runner, server operations from issues in jobagent-ops",
-        "StartLimitIntervalSec=0", "", "[Service]", "Type=simple", f"WorkingDirectory={home}",
-        f"ExecStart=/usr/bin/python3 {root / OPS_SCRIPT}", 'Environment="PYTHONUNBUFFERED=1"',
+        "StartLimitIntervalSec=0", "", "[Service]", "Type=simple", f"WorkingDirectory={code}",
+        f"ExecStart=/usr/bin/python3 {code / OPS_SCRIPT}", 'Environment="PYTHONUNBUFFERED=1"',
         f'Environment="PATH={home}/.local/bin:/usr/local/bin:/usr/bin:/bin"', "Restart=always",
         f"RestartSec={THROTTLE_SECONDS}", "KillMode=process", "TimeoutStopSec=60", "SyslogIdentifier=jobagent-ops", "",
         "[Install]", "WantedBy=default.target"]) + "\n"}
@@ -3968,6 +3972,14 @@ def started_units(names) -> list[str]:
     names = list(names)
     return [n for n in names if n.endswith(".service") and n.removesuffix(".service") + ".timer" not in names] + \
            [n for n in names if n.endswith(".timer")]
+
+
+def _unchanged(path: Path, text: str) -> bool:
+    """Whether a unit's file already holds this text."""
+    try:
+        return path.read_text(encoding="utf-8") == text
+    except OSError:
+        return False
 
 
 def _systemctl(args: list[str], run: Callable) -> str | None:
@@ -4010,8 +4022,9 @@ def install_systemd(*, units_dir: str | Path = SYSTEMD_USER, env_file: str | Pat
     """install-schedule on Linux (§8): write this checkout's systemd user units and (re)start them, as
     install_schedule does the LaunchAgents on macOS. Refuses, writing and starting nothing, on a checkout that is
     neither ~/jobagent nor ~/jobagent-dev, a missing venv Python or env file, or a worker or a uvicorn up that isn't
-    the unit's own. Stops every active unit first, worker first, and stops there at the first that won't stop; then
-    writes, reloads, and enable --now each, a failure tried once more a second later and named at the end."""
+    the unit's own. Stops every active unit first, worker first, and stops there at the first that won't stop, but the
+    ops runner's while its unit file is unchanged, since its code is ~/jobagent-dev's (issue 1416); then writes,
+    reloads, and enable --now each, a failure tried once more a second later and named at the end."""
     db_path = db.DEFAULT_PATH if db_path is None else db_path   # read when called, so a test's fence covers it (issue 358)
     out = out or sys.stdout
     answers = answers or api_answers
@@ -4051,10 +4064,13 @@ def install_systemd(*, units_dir: str | Path = SYSTEMD_USER, env_file: str | Pat
     if host is None:
         print(f"note: no tailnet name from tailscale status, so the console answers only as {API_HOST}", file=out)
     written = units(python=python, root=root, env_file=env_file, console_host=host)
-    written.update(ops_unit(root))                   # live, on the server: the ops runner (issue 1111)
+    written.update(ops_unit(root))                   # live, on the server: the ops runner, dev's code (#1111, #1416)
     order = started_units(written)
+    units_dir = Path(units_dir)
     stopped = []
     for unit in order:                               # worker first: a stuck worker leaves every unit as it was
+        if unit == OPS_UNIT and _unchanged(units_dir / unit, written[unit]):
+            continue                                 # its code is dev's: restarted by the build runner, not here (#1416)
         if not _active(unit, run):
             continue
         if error := _systemctl(["stop", unit], run):
@@ -4063,7 +4079,6 @@ def install_systemd(*, units_dir: str | Path = SYSTEMD_USER, env_file: str | Pat
                   f"{', '.join(stopped) or 'none'}; re-run it", file=out)
             return 1
         stopped.append(unit)
-    units_dir = Path(units_dir)
     units_dir.mkdir(parents=True, exist_ok=True)
     for name, text in written.items():
         path = units_dir / name

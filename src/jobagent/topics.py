@@ -306,7 +306,8 @@ left out of the public code: the working candidate's own material
     out, seen = [], set()
     facts = {f.get("id") for p in ledger.get("projects") or [] for f in p.get("facts") or []}
     projects = {p.get("id") for p in ledger.get("projects") or []}
-    told = {pid for t in data.get("topics") or [] if isinstance(t, dict) for pid in t.get("projects") or []}
+    told = {pid for t in data.get("topics") or [] if isinstance(t, dict) and t.get("enabled", True) is not False
+            for pid in t.get("projects") or []}   # a topic that is off tells nothing (hot 6, Dec 21)
     for e in entries:
         if not isinstance(e, dict) or not set(e) >= WITHDRAWN_KEYS or set(e) - WITHDRAWN_KEYS - WITHDRAWN_OPTIONAL \
                 or not isinstance(e["telling"], str) or not isinstance(e["facts"], list) \
