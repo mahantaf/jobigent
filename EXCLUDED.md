@@ -796,7 +796,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_settings_outside.py`: fails on the example data (tests/test_settings_outside.py::test_the_knob_is_listed_under_everything_else_off_when_absent)
 - `tests/test_settings_outside_zdr.py`: fails on the example data (tests/test_settings_outside_zdr.py::test_the_knob_is_listed_under_everything_else_true_when_absent)
 - `tests/test_settings_own_db.py`: fails on the example data (tests/test_settings_own_db.py)
-- `tests/test_setup_timers_stay_on.py`: fails on the example data (tests/test_setup_timers_stay_on.py::test_live_install_schedule_is_followed_by_no_timer_command[a)
+- `tests/test_setup_timers_stay_on.py`: fails on the example data (tests/test_setup_timers_stay_on.py::test_the_script_names_no_timer_to_turn_off)
 - `tests/test_shopify_420.py`: fails on the example data (tests/test_shopify_420.py)
 - `tests/test_skills_rows.py`: holds his own text
 - `tests/test_skip_blocked_nowhere.py`: fails on the example data (tests/test_skip_blocked_nowhere.py)
