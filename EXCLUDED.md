@@ -842,6 +842,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_small_fixes_599.py`: holds his own text
 - `tests/test_small_fixes_611.py`: fails on the example data (tests/test_small_fixes_611.py)
 - `tests/test_split_swap.py`: holds his own text
+- `tests/test_start_stop.py`: fails on the example data (tests/test_start_stop.py::test_a_stop_ends_the_wait_with_no_transaction_open_and_nothing_changed)
 - `tests/test_stories.py`: holds his own text
 - `tests/test_successfactors_418.py`: holds his own text
 - `tests/test_sweep_638.py`: holds his own text
@@ -903,7 +904,6 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/ui/test_extension_on_proof.py`: fails on the example data (tests/ui/test_extension_on_proof.py)
 - `tests/ui/test_fill_words_472.py`: fails on the example data (tests/ui/test_fill_words_472.py::test_the_bridge_expects_the_manifest_s_exact_version_and_the_console_s_limit)
 - `tests/ui/test_fixtures_460.py`: fails on the example data (tests/ui/test_fixtures_460.py::test_every_route_a_query_reads_has_a_fixture)
-- `tests/ui/test_fixtures_492.py`: fails on the example data (tests/ui/test_fixtures_492.py::test_the_lists_planned_entry_names_issue_835)
 - `tests/ui/test_form_built_1169.py`: fails on the example data (tests/ui/test_form_built_1169.py)
 - `tests/ui/test_form_fixtures_473.py`: fails on the example data (tests/ui/test_form_fixtures_473.py::test_tonight_s_answers_card_names_the_job_s_fields)
 - `tests/ui/test_form_marks_713.py`: holds his own text

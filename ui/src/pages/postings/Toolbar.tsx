@@ -8,9 +8,8 @@
 
 import { type ReactNode, useId, useState } from "react";
 import { Chip } from "../../kit/Chip";
-import type { PostingCounts } from "../../api/planned";
 import {
-  ARCHIVE_HOVER, FACETS, type FacetGroup, type Filters, HAS_NOTE, HAS_NOTE_HOVER, NO_FILTERS, type Order, SORT_BY, type Tab,
+  ARCHIVE_HOVER, FACETS, type FacetGroup, type Filters, HAS_NOTE, HAS_NOTE_HOVER, NO_FILTERS, type Order, type PostingCounts, SORT_BY, type Tab,
   type View, choices, filtersOn,
   sortValue, verdictChips,
 } from "./model";

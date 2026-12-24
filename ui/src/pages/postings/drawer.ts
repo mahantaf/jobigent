@@ -8,11 +8,11 @@
 // groups of Stopped by rules, each with its name and what its rule tests.
 
 import type {
-  EvidenceFields, Gate1Group, Gate1Row, PostingDetail, RequirementRow, ScoreAccount, ScoringPart, ScoringRow,
+  EvidenceFields, PostingDetail, RequirementRow, ScoreAccount, ScoringPart, ScoringRow,
 } from "../../api/planned";
 import { requirementText } from "../../kit/plain";
 import { STAGES } from "../../kit/Track";
-import { fullDate, shortDate } from "./model";
+import { type Gate1Group, type Gate1Row, fullDate, shortDate } from "./model";
 import { localTime } from "../../kit/time";
 
 // --------------------------------------------------------------- the head

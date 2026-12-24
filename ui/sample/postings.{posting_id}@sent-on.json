@@ -70,6 +70,8 @@
   "pending_job": {
     "id": 9802,
     "kind": "triage_posting",
+    "kind_said": "triage",
+    "kind_title_said": "Triage",
     "state": "queued",
     "stopping": false,
     "night": false,
@@ -99,6 +101,7 @@
   "requirement_list_previous": [],
   "sections": {},
   "work": {},
+  "deadline_read": {},
   "jd_text": "Tidewell is hiring a software engineer in Dublin to work on our billing services.",
   "page_application_id": null,
   "review_score": null,

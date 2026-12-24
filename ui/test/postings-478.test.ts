@@ -3,7 +3,7 @@
 // header's order, the Link cell, a row's words and what it may offer, and Archive selected's and Triage all's toasts.
 
 import { describe, expect, it } from "vitest";
-import type { PostingCounts } from "../src/api/planned";
+import type { PostingCounts } from "../src/pages/postings/model";
 import {
   NO_FILTERS, NOT_READ_OFF, NOT_READ_TONIGHT, anywayWords, archivedWords, ariaSort, choices, lastPollWords, clicked, filtersOn,
   filtersQuery, linkLabel, linksOf, listQuery, nightReads, offersAnyway, queuedWords, settled, startSize, verdictChips,

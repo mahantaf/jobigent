@@ -17,7 +17,6 @@
 
 import { type ReactNode, useRef } from "react";
 import { Link, useLocation } from "react-router";
-import type { PostingRow, PostingSort } from "../../api/planned";
 import { Fit, Pill, Tag, type Tone, PRIORITY_HOVER } from "../../kit/Marks";
 import { NoteMark } from "../../kit/Notes";
 import { followTitle } from "../../kit/rowClick";
@@ -27,7 +26,8 @@ import { ClosedTag } from "./OpenCheck";
 import { pageReviewWords } from "./links";
 import { NightCancelButton, RestoreButton, RowMenu, TailorAnywayButton, TailorButton, TriageButton, UnarchiveButton } from "./Actions";
 import {
-  COLUMNS, type Filters, FROM_ROW, type Order, RULE_TAGS, VERDICT_WORDS, ariaSort, checkWord, clicked, fullDate,
+  COLUMNS, type Filters, FROM_ROW, type Order, type PostingRow, type PostingSort, RULE_TAGS, VERDICT_WORDS, ariaSort,
+  checkWord, clicked, fullDate,
   knockoutWords, linksOf, nightTailor, notRead, offersAnyway, settled, shortDate, stateWords, tailorsAnyway, whyOf,
 } from "./model";
 

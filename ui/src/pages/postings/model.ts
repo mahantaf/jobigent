@@ -7,8 +7,24 @@
 // tick, Archive or menu item on an applied posting or one with a sent application; the check's word after a fit, and a
 // knockout's words and whether Tailor anyway is offered (issue 931), on a rejected skip too (issue 1441).
 
-import type { PostingCounts, PostingRow, PostingSort, PostingsPage, PostingsQuery } from "../../api/planned";
+import type { components, paths } from "../../api/schema";
 import { localTime } from "../../kit/time";
+
+// --------------------------------------------------------------- the reads' types, schema.ts's own (issue 1611)
+
+type Schemas = components["schemas"];
+export type PostingRow = Schemas["PostingRow"];
+export type PostingCounts = Schemas["PostingCounts"];
+export type PostingsPage = Schemas["Postings"];
+/** GET /api/postings' query: the filters, the archived set, the sort, the page, and a posting to open. */
+export type PostingsQuery = NonNullable<paths["/api/postings"]["get"]["parameters"]["query"]>;
+export type PostingSort = NonNullable<PostingsQuery["sort"]>;
+/** The query's filters alone, which GET /api/triage-all takes too. */
+export type PostingFilters = Omit<PostingsQuery, "archived" | "sort" | "dir" | "page" | "size" | "open">;
+export type Gate1Row = Schemas["Gate1Row"];
+export type Gate1Panel = Schemas["Gate1Panel"];
+export type Gate1Page = Schemas["Gate1Page"];
+export type Gate1Group = keyof Schemas["Gate1Totals"];
 
 // --------------------------------------------------------------- the tabs
 
@@ -132,8 +148,7 @@ export function filtersQuery(tab: Exclude<Tab, "rules">, f: Filters): PostingsQu
 /** The list's query: the filters, the archived set, the order, the page and its size, and a posting to open. */
 export function listQuery(tab: Exclude<Tab, "rules">, f: Filters, order: Order, page: number, size: number,
                           open: number | null): PostingsQuery {
-  const query: PostingsQuery = { ...filtersQuery(tab, f), sort: order.sort, dir: order.dir, page,
-                                 size: size as 25 | 50 | 100 };
+  const query: PostingsQuery = { ...filtersQuery(tab, f), sort: order.sort, dir: order.dir, page, size };
   if (f.view === "archived") query.archived = true;
   if (open !== null) query.open = open;
   return query;

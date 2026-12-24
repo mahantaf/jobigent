@@ -1,5 +1,5 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Routes not served yet; Sample data), issue 460: the
-// planned list and the queries marked planned agree, none planned since issue 487, and a served route's failures are
+// planned list and the queries marked planned agree, none planned since issue 1611, and a served route's failures are
 // its own (a planned route's 404 is ui/test/planned-404-487.test.ts's); in sample mode every read answers from its
 // fixture and sends nothing, a variant is chosen by `?sample=<variant>`, and a write changes nothing.
 
@@ -45,7 +45,7 @@ describe("a planned route", () => {
     for (const q of Object.values(QUERIES)) {
       if ("planned" in q) expect(plannedBy(q.path, "get")).toBe(q.planned);
     }
-    expect(Object.keys(PLANNED).every((path) => path.startsWith("/api/"))).toBe(true);
+    expect(PLANNED).toEqual({});
   });
 
   it("a served route's 404 and its other failures are its own refusals", async () => {

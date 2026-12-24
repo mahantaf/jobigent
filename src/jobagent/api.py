@@ -20,6 +20,7 @@ POST or PATCH only with a JSON Content-Type, which no other website can send
 without a CORS preflight that fails (§5).
 """
 
+import asyncio
 import datetime as dt
 import difflib
 import functools
@@ -28,6 +29,7 @@ import inspect
 import json
 import os
 import re
+import signal
 import sys
 import threading
 import time
@@ -3634,6 +3636,19 @@ NO_TELEMETRY = ({"telemetry": {"tracing": False, "metrics": False, "logs": False
                 if "telemetry" in inspect.signature(FastAPI.__init__).parameters else {})
 
 
+def server_stopping() -> bool:
+    """Has uvicorn been told to stop? Its SIGTERM handler only sets should_exit on its Server, which nothing reads until
+    the startup ends, so a start that waits asks here (§1, issue 1614). False under any other server or handler."""
+    server = getattr(signal.getsignal(signal.SIGTERM), "__self__", None)
+    return getattr(server, "should_exit", False) is True
+
+
+def migrate_at_start(path, stop) -> None:
+    """The API's migrate, its connection opened, used and closed in the calling thread (§1, issue 1614)."""
+    with closing(db.connect(path)) as conn:
+        db.migrate(conn, stop=stop)
+
+
 def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DIST,
                backups: Path | None = None) -> FastAPI:
     """The API. `backups`, the folder the backup writes drive-status in, is by default the one beside the database's
@@ -3641,8 +3656,15 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
     db_path = db.DEFAULT_PATH if db_path is None else db_path   # read when called: a test's fence covers it (issue 358)
     @asynccontextmanager
     async def lifespan(app):
-        with closing(db.connect(app.state.db_path)) as conn:   # the API runs migrate on start (§1)
-            db.migrate(conn)
+        ended = threading.Event()                      # set when this start is over, so a canceled one leaves no thread waiting
+        try:                                           # the API runs migrate on start, off the event loop (§1, issue 1614)
+            await asyncio.to_thread(migrate_at_start, app.state.db_path, lambda: ended.is_set() or server_stopping())
+        except db.Stopped as e:
+            print(e, flush=True)                       # nothing is served yet: end by the signal, as uvicorn's own stop does
+            signal.signal(signal.SIGTERM, signal.SIG_DFL)
+            signal.raise_signal(signal.SIGTERM)
+        finally:
+            ended.set()
         yield
         app.state.watch.close()
 

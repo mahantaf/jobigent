@@ -11,12 +11,14 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { send } from "../api/client";
-import type { PostingNote } from "../api/planned";
 import { afterAction } from "../api/queries";
+import type { components } from "../api/schema";
 import { Button } from "./Button";
 import { LIFE, clearToasts, toast } from "./Toast";
 import "./kit.css";
 import { localTime } from "./time";
+
+type PostingNote = components["schemas"]["PostingNote"];
 
 /** A note as the box draws it: a posting's own, or one an application lists as written on its posting. */
 export type BoxNote = PostingNote & { readonly written_on?: "application" | "posting" };

@@ -380,7 +380,7 @@ function Body({ p, from }: { p: PostingDetail; from: string }) {
         <p className="pd-line" data-why="">{p.verdict_line ?? p.triage_rationale}</p>
       ) : null}
       {page !== null ? <CvBlock applicationId={page} score={p.review_score ?? null} verdict={p.review_verdict ?? null} /> : null}
-      {page !== null ? <FormQuestions applicationId={page} from={from} focus={opensAtForm(location.state)} /> : null}
+      {page !== null ? <FormQuestions applicationId={page} from={from} focus={opensAtForm(location.state) ? location.key : null} /> : null}
       {role ? (
         <Block title="The role" k="role">
           <p className="pd-line">{role}</p>
@@ -443,7 +443,7 @@ export function PostingDrawer({ id, onClose, from = "/postings" }: PostingDrawer
   const [shown, setShown] = useState<number | null>(id);
   if (id !== null && id !== shown) setShown(id);
   const read = useQuery({ ...queryOptions("posting", { postingId: shown ?? 0 }), enabled: shown !== null });
-  const p = read.data;
+  const p = read.data as PostingDetail | undefined;          // its open parts typed (planned.ts)
   const title = p ? p.title ?? "No title" : read.error ? "This posting" : "Loading the posting";
   const sub = p ? p.company ?? "No company" : undefined;
   const full = p ? fullPageOf(p) : null;

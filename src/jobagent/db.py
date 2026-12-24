@@ -20,6 +20,7 @@ import statistics
 import threading
 import time
 from collections import Counter
+from collections.abc import Callable
 from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
@@ -1138,11 +1139,16 @@ def _committed(conn: sqlite3.Connection):
         raise
 
 
-def _begin_migration(conn: sqlite3.Connection, done: int | None) -> bool:
+class Stopped(Exception):
+    """A start told to stop while it waited for the write lock: no transaction is open (§1, issue 1614)."""
+
+
+def _begin_migration(conn: sqlite3.Connection, done: int | None, stop: Callable[[], bool] | None = None) -> bool:
     """A migration's BEGIN IMMEDIATE (§1, issue 1558). While another connection holds the write lock it tries again
     every MIGRATION_TRY seconds, saying so once in the log, and returns False, with no transaction open, once the
     database is at `done` or past it: another start's migration did the work. Past MIGRATION_WAIT seconds it raises
-    the lock's error, naming the wait; a patient connection, the worker's, waits on (§1, Transactions)."""
+    the lock's error, naming the wait; a patient connection, the worker's, waits on (§1, Transactions). `stop`, the
+    API's, is asked between tries only, and once true raises Stopped (issue 1614)."""
     timeout = conn.execute("PRAGMA busy_timeout").fetchone()[0]
     began = None
     while True:
@@ -1163,12 +1169,15 @@ def _begin_migration(conn: sqlite3.Connection, done: int | None) -> bool:
         elif busy_clock() - began >= MIGRATION_WAIT and not isinstance(conn, Patient):
             raise sqlite3.OperationalError(f"database is locked: another process still held the write lock after"
                                            f" {MIGRATION_WAIT} s, so this start did not migrate") from error
+        if stop is not None and stop():
+            raise Stopped("migrate: told to stop while waiting for the database's write lock, so this start did not migrate")
         busy_sleep(MIGRATION_TRY)
         if done is not None and conn.execute("PRAGMA user_version").fetchone()[0] >= done:
             return False
 
 
-def migrate(conn: sqlite3.Connection, *, pages: str | Path | None = None, latex: str | Path | None = None, checks: dict | None = None) -> int:
+def migrate(conn: sqlite3.Connection, *, pages: str | Path | None = None, latex: str | Path | None = None, checks: dict | None = None,
+            stop: Callable[[], bool] | None = None) -> int:
     """Apply every migration past user_version. Safe to re-run, and safe for two
     processes at once: user_version is re-read under BEGIN IMMEDIATE. Returns the
     version the database ends at. A broken reference rolls back and raises
@@ -1179,19 +1188,19 @@ def migrate(conn: sqlite3.Connection, *, pages: str | Path | None = None, latex:
     until it can. `pages`, `latex` and `checks` are where it finds pages, the bank and
     resume-checks.yaml (the live service's own by default). A database already at the
     code's version, with no step owed, takes no write lock; one that isn't waits for the
-    lock as _begin_migration says."""
+    lock as _begin_migration says, and ends that wait with Stopped once `stop` returns true."""
     while True:
-        version = _migrate_sql(conn)
+        version = _migrate_sql(conn, stop)
         if version >= len(MIGRATIONS):
             break
-        _data_step(conn, version, pages=pages, latex=latex, checks=checks)
+        _data_step(conn, version, pages=pages, latex=latex, checks=checks, stop=stop)
     if conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'owed_step'").fetchone():
         for (name,) in conn.execute("SELECT name FROM owed_step").fetchall():
             number = next((n for n, step in DATA_STEPS.items() if step == name), None)
             if number is None or name not in STEPS:   # no migration knows it: kept and logged, and the services still start
                 print(f"owed step {name!r}: no migration knows it, so it stays owed and this start goes on", flush=True)
                 continue
-            _data_step(conn, number, pages=pages, latex=latex, checks=checks, owed=True)
+            _data_step(conn, number, pages=pages, latex=latex, checks=checks, owed=True, stop=stop)
     return version
 
 
@@ -1203,7 +1212,7 @@ def _known_version(conn: sqlite3.Connection) -> int:
     return version
 
 
-def _migrate_sql(conn: sqlite3.Connection) -> int:
+def _migrate_sql(conn: sqlite3.Connection, stop: Callable[[], bool] | None = None) -> int:
     """Every SQL migration past user_version, in one transaction, up to the next data step; none, and no write
     lock, when the database is already at the code's version. Returns the
     user_version its own transaction stopped at, never one read after its COMMIT: by then another process may
@@ -1212,7 +1221,7 @@ def _migrate_sql(conn: sqlite3.Connection) -> int:
         return version                                 # nothing to do, found with no write lock (issue 1558)
     conn.execute("PRAGMA foreign_keys = OFF")          # a no-op inside a transaction (§1)
     try:
-        if not _begin_migration(conn, len(MIGRATIONS)):   # its own, never joined: foreign keys must be off
+        if not _begin_migration(conn, len(MIGRATIONS), stop):   # its own, never joined: foreign keys must be off
             return _known_version(conn)                # another start migrated it while this one waited
         with _committed(conn):
             version = first = _known_version(conn)     # read again under the lock
@@ -1232,7 +1241,8 @@ def _migrate_sql(conn: sqlite3.Connection) -> int:
     return version
 
 
-def _data_step(conn: sqlite3.Connection, number: int, *, pages=None, latex=None, checks=None, owed: bool = False) -> None:
+def _data_step(conn: sqlite3.Connection, number: int, *, pages=None, latex=None, checks=None, owed: bool = False,
+               stop: Callable[[], bool] | None = None) -> None:
     """MIGRATIONS[number]'s data step (§1), STEPS[DATA_STEPS[number]]: its read with no lock held (migration 21's
     reading no input at all when no older review exists); then one short transaction that re-reads user_version, writes nothing if another process moved it past
     `number`, else writes the step's result and moves it to number + 1. When the checks can't run it changes no row,
@@ -1242,7 +1252,7 @@ def _data_step(conn: sqlite3.Connection, number: int, *, pages=None, latex=None,
     read, write, said = STEPS[name]
     plan = read(conn, pages=pages, latex=latex, checks=checks)
     wrote = 0
-    if not _begin_migration(conn, None if owed else number + 1):
+    if not _begin_migration(conn, None if owed else number + 1, stop):
         return                                         # another start ran it while this one waited
     with _committed(conn):
         if owed:

@@ -11,14 +11,15 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
 import { get } from "../../api/client";
-import type { Gate1Group, Gate1Page, Gate1Panel, Gate1Row } from "../../api/planned";
 import { queryOptions } from "../../api/queries";
 import { Button } from "../../kit/Button";
 import { followTitle } from "../../kit/rowClick";
 import { toast } from "../../kit/Toast";
 import { GROUPS, groupSummary, joined } from "./drawer";
 import { SendToModel } from "./PostingDrawer";
-import { FROM_ROW, fullDate, linksOf, saidOf, shortDate } from "./model";
+import {
+  FROM_ROW, type Gate1Group, type Gate1Page, type Gate1Panel, type Gate1Row, fullDate, linksOf, saidOf, shortDate,
+} from "./model";
 
 interface More {
   readonly rows: readonly Gate1Row[];

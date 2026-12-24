@@ -8,8 +8,7 @@
 // a pile's price, the triage's range times the postings that go to the model.
 
 import { get, send, type Reply } from "../api/client";
-import type { PostingFilters } from "../api/planned";
-import type { components } from "../api/schema";
+import type { components, paths } from "../api/schema";
 import { money } from "../frame/words";
 
 type Schemas = components["schemas"];
@@ -131,10 +130,13 @@ export function withQuote<B extends object>(body: B | undefined, quoted: QuoteIn
 /** What a pile or Triage all would queue, before anything is spent: GET /api/triage-all's forecast. */
 export type PileForecast = Reply<"/api/triage-all">;
 
+/** What GET /api/triage-all takes: a pile's kind and group, or the list's filters. */
+type PileQuery = NonNullable<paths["/api/triage-all"]["get"]["parameters"]["query"]>;
+
 /** The pile's question, as `kind`, `group` and `added_by` name it (none of them: every posting not read yet), or
  * Postings' Triage all's, over the list's filters (issue 798). The read is free; it is the only GET of the paid route,
  * so it lives beside PAID. */
-export function pileQuestion(query: { kind?: string; group?: string; added_by?: string } | PostingFilters): Promise<PileForecast> {
+export function pileQuestion(query: { kind?: string; group?: string; added_by?: string } | PileQuery): Promise<PileForecast> {
   return get(PAID["triage-all"].path, { query: query as never });
 }
 

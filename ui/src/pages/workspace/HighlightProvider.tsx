@@ -174,11 +174,20 @@ export function HighlightProvider({ applicationId, proofs, page = null, narrow, 
     setFoundState(on);
     const was = asked.current;
     asked.current = null;
-    if (was === null || !sameTarget(latest.current.pinned, was.target) || !lacks(on, was.keys)) return;
+    if (was === null || !sameTarget(latest.current.pinned, was.target)) return;
+    const keys = bulletsOf(was.target, latest.current.proofs);   // the page just drawn's, which may not be the one pressed on
+    if (keys.length === 0) {                           // nothing there proves it: no bullet to scroll to or to show
+      setScrollTo(null);
+      return;
+    }
+    if (!lacks(on, keys)) {
+      if (keys.join() !== was.keys.join()) bringIntoSight(keys);
+      return;
+    }
     keep(null);                                        // nothing to mark: the sheet says why, as a pick would now
     setScrollTo(null);
-    setSheet({ ...was, show: false });
-  }, [keep]);
+    setSheet({ ...was, keys, show: false });
+  }, [bringIntoSight, keep]);
 
   if (sheet !== null) last.current = sheet;
   const shown = sheet ?? last.current;

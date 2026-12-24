@@ -10,9 +10,10 @@ import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeQueryClient } from "../src/api/queries";
 import { currentToast } from "../src/kit/Toast";
+import { dateWords } from "../src/kit/time";
 import { NightlyRun } from "../src/pages/tonight/NightlyRun";
 import {
-  NIGHTLY_OFF, NO_NIGHT_BUDGET, type Nightly, type Row, type TonightRead, backlogWords, clock12, dateWords, filledAt, grouped, headline,
+  NIGHTLY_OFF, NO_NIGHT_BUDGET, type Nightly, type Row, type TonightRead, backlogWords, clock12, filledAt, grouped, headline,
   isEmpty, nextRunWords, nightlyBody, nightlyLine, rowView,
 } from "../src/pages/tonight/model";
 import full from "../sample/tonight.json";

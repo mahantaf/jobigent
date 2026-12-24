@@ -42,8 +42,7 @@ describe("the queries", () => {
     expect(QUERIES.application).toMatchObject({ everyMs: 3_000, while: "running-or-filling", waitForLast: true,
                                                 onOpen: true, onFocus: "always", afterAction: true });
     expect("planned" in QUERIES.application || "planned" in QUERIES.job).toBe(false);   // connected by issue 489
-    expect(QUERIES.postings).toMatchObject({ planned: 835 });   // typed from schema.ts (issue 492) but for issue 835's fields
-    for (const q of [QUERIES.posting, QUERIES.postingCost, QUERIES.gate1]) expect(q).toMatchObject({ planned: 831 });
+    expect(Object.values(QUERIES).filter((q) => "planned" in q)).toEqual([]);     // nothing planned since issue 1611
     for (const q of [QUERIES.alarms, QUERIES.estimates, QUERIES.costs, QUERIES.cost, QUERIES.daily, QUERIES.job,
                      QUERIES.funnel, QUERIES.kinds,     // Insights' two (issue 484)
                      QUERIES.applications,              // Applications' (issue 480)

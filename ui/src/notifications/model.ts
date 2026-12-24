@@ -7,7 +7,7 @@
 
 import type { components } from "../api/schema";
 import type { IconName } from "../frame/icons";
-import { localTime, parseTime } from "../kit/time";
+import { daysAgo, localTime, parseTime } from "../kit/time";
 
 export type Notification = components["schemas"]["Notification"];
 export type Notifications = components["schemas"]["Notifications"];
@@ -76,8 +76,7 @@ export function timeWords(at: string, now: Date = new Date()): string {
   const when = parseTime(at);
   if (when === null) return at;
   const clock = localTime(when, { hour: "numeric", minute: "2-digit" }) ?? "";
-  const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  const days = Math.round((day(now) - day(when)) / 86_400_000);
+  const days = daysAgo(when, now);
   if (days <= 0) return clock;
   if (days === 1) return `Yesterday, ${clock}`;
   if (days < 7) return `${localTime(when, { weekday: "short" })}, ${clock}`;

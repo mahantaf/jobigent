@@ -18,7 +18,6 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { get } from "../../api/client";
-import type { PostingRow, PostingsPage, PostingsQuery } from "../../api/planned";
 import { queryOptions } from "../../api/queries";
 import { STILL_LOADING, STILL_LOADING_MS } from "../../frame/PageLoad";
 import { Button } from "../../kit/Button";
@@ -30,7 +29,7 @@ import { RulesTab } from "./Rules";
 import {
   DEFAULT_ORDER, type Filters, FROM_ROW, NO_FILTERS, NOTE_PARAM, type Order, SIZES, TABS, type Tab, emptyWords, filtersOn,
   filtersQuery, isTab, lastPollWords, listQuery, matchable, nightReads, pagesOf, rangeWords, rememberTab, rememberedTab, skippedCount,
-  startSize, tabOf,
+  type PostingRow, type PostingsPage, type PostingsQuery, startSize, tabOf,
 } from "./model";
 import { PostingsTable, takesTick } from "./Table";
 import { Toolbar } from "./Toolbar";

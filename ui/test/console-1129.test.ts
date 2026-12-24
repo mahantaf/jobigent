@@ -4,7 +4,7 @@
 // fill's questions left out of Yours to do.
 
 import { describe, expect, it } from "vitest";
-import type { PostingRow } from "../src/api/planned";
+import type { PostingRow } from "../src/pages/postings/model";
 import { readMatches, unarchiveAsks } from "../src/add/rules";
 import {
   NOT_READ_ARCHIVED, NOT_READ_COPY, NOT_READ_EXPIRED, NOT_READ_OFF, NOT_READ_TONIGHT, unarchiveFree, unarchivedToast,

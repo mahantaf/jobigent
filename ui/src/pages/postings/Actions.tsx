@@ -13,7 +13,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { SAMPLE_WRITE, UNREACHABLE, inSample, send } from "../../api/client";
-import type { PostingFilters, PostingRow } from "../../api/planned";
 import { afterAction } from "../../api/queries";
 import { Icon } from "../../frame/icons";
 import { Ask } from "../../kit/Ask";
@@ -25,7 +24,7 @@ import { toast } from "../../kit/Toast";
 import { LET_CHOOSE, TAILOR_LINE, VERSION_LABEL, VERSIONS, cancelTitle, tailorBody } from "../tonight/rows";
 import { DOWNLOAD_CV, downloadCv } from "./links";
 import {
-  ARCHIVED, ARCHIVE_HOVER, NIGHT_CANCELLED, TAILOR_NOW, TAILOR_NOW_HOVER, TAILOR_QUEUED, TRIAGE_HOVER, TRIAGE_LINE, TRIAGE_QUEUED, anywayWords, archivedWords, nameOf, notRead, plural,
+  type PostingFilters, type PostingRow, ARCHIVED, ARCHIVE_HOVER, NIGHT_CANCELLED, TAILOR_NOW, TAILOR_NOW_HOVER, TAILOR_QUEUED, TRIAGE_HOVER, TRIAGE_LINE, TRIAGE_QUEUED, anywayWords, archivedWords, nameOf, notRead, plural,
   queuedWords, saidOf, settled, triageAllLines, unarchiveFree, unarchivedToast,
 } from "./model";
 

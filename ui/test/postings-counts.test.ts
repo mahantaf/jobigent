@@ -4,7 +4,7 @@
 // the night run" for a night tailor alone, never for a night review or revise of a page that is there.
 
 import { afterEach, describe, expect, it } from "vitest";
-import type { PostingRow } from "../src/api/planned";
+import type { PostingRow } from "../src/pages/postings/model";
 import { stateWords } from "../src/pages/postings/model";
 import { type Page, button, click, fill, fixture, open } from "./harness";
 

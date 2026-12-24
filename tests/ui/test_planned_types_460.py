@@ -1,8 +1,8 @@
 """
 Issue 460: routes not served yet, typed (docs/architecture.md §6, Proof, the new interface: Routes not served yet).
 The interface's own `tsc` checks scratch files against ui/src/api/: with planned.ts as it is, every route is typed
-from schema.ts, GET /api/tonight and GET /api/estimates among them since issue 487 connected them, but for the
-entries it holds (the workspace's two, issue 468; Postings' two, issue 478); with a copy of ui/src/api/ whose
+from schema.ts, GET /api/tonight and GET /api/estimates among them since issue 487 connected them, and Postings' four
+since issue 1611; with a copy of ui/src/api/ whose
 planned.ts holds an entry, a path in both schema.ts and planned.ts is typed from planned.ts and a planned one from
 planned.ts; and a path in neither fails the build. Slow: it needs node and the interface's packages, which the build
 fixture installs.
@@ -33,6 +33,10 @@ SERVED = '''
 export const tonight: Equal<Reply<"/api/tonight">, components["schemas"]["Tonight"]> = true;
 export const estimates: Equal<Reply<"/api/estimates">, components["schemas"]["Estimates"]> = true;
 export const served: Equal<Reply<"/api/alarms">, components["schemas"]["Alarms"]> = true;
+export const postings: Equal<Reply<"/api/postings">, components["schemas"]["Postings"]> = true;
+export const posting: Equal<Reply<"/api/postings/{posting_id}">, components["schemas"]["PostingDetail"]> = true;
+export const cost: Equal<Reply<"/api/postings/{posting_id}/cost">, components["schemas"]["ApplicationCost"]> = true;
+export const rules: Equal<Reply<"/api/gate-1">, components["schemas"]["Gate1"]> = true;
 export async function read() {
   const estimates = await get("/api/estimates");
   const low: number | null = estimates.tailor_resume.low;
@@ -67,7 +71,7 @@ def with_entries(folder):
     for name in ("client.ts", "schema.ts"):
         shutil.copyfile(SRC / name, folder / name)
     text = (SRC / "planned.ts").read_text(encoding="utf-8")
-    # Its two lists, whatever they hold (issue 468 plans two of the workspace's), become ENTRIES alone.
+    # Its two lists, whatever they hold, become ENTRIES alone.
     text, typed = re.subn(r"export interface Planned \{(?:\}|\n.*?\n\})", lambda _: ENTRIES, text, count=1, flags=re.S)
     text, listed = re.subn(r"never \} \} = \{(?:\};|\n.*?\n\};)",
                           lambda _: 'never } } = {\n  "/api/estimates": { get: 910 },\n  "/api/later": { get: 900 },\n};',

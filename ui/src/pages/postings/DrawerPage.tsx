@@ -44,16 +44,18 @@ function answerOf(q: { text?: string | null; edit?: { text?: string | null } | n
   return q.edit?.text ?? q.text ?? null;
 }
 
-/** Form questions: what the form asks and what is drafted, read-only; the Form tab edits them. */
+/** Form questions: what the form asks and what is drafted, read-only; the Form tab edits them. `focus` is the press of a
+ * row's Questions that asked for it, its address's own key, or null: each press comes here once, the drawer already open
+ * or not (issue 1611). */
 export function FormQuestions({ applicationId, from, focus }: { readonly applicationId: number; readonly from: string;
-                                                               readonly focus: boolean }) {
+                                                               readonly focus: string | null }) {
   const read = useQuery(queryOptions("application", { applicationId }));
   const box = useRef<HTMLElement>(null);
-  const done = useRef(false);
+  const done = useRef<string | null>(null);
   const data: Read | undefined = read.data;
-  useEffect(() => {                                       // a row's Questions: here once, after the drawer's own focus
-    if (!focus || done.current || (data === undefined && read.error === null)) return undefined;
-    done.current = true;
+  useEffect(() => {                                       // a row's Questions: here once a press, after the drawer's own focus
+    if (focus === null || done.current === focus || (data === undefined && read.error === null)) return undefined;
+    done.current = focus;
     const timer = window.setTimeout(() => {
       const el = box.current;
       if (el === null) return;

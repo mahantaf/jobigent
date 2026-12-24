@@ -173,10 +173,7 @@ export const ENTRY_WORDS: Record<Entry["key"], string> = {
 
 export const RECORDED = "Recorded as sent.";
 
-/** Today in the browser's time zone, as the sent route takes it: "2026-11-24". */
-export function today(now: Date = new Date()): string {
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-}
+export { today } from "../../kit/time";                 // what the sent route takes, beside the words that say it
 
 // --------------------------------------------------------------- Skip and Restore
 

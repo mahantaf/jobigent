@@ -77,12 +77,11 @@ export const QUERIES = {
   notifications: { key: ["notifications"], path: "/api/notifications", everyMs: 30_000, while: "always",
                    whileVisible: true, waitForLast: true, onOpen: true, onFocus: "always", staleMs: null,
                    afterAction: true },
-  // Postings' list, typed from schema.ts (issue 492) but for the fields issue 835 adds.
-  postings: { key: ["postings"], path: "/api/postings", ...ON_DEMAND, planned: 835 },
-  // The posting's drawer and Stopped by rules (issue 479), served with no model until issue 831.
-  posting: { key: ["postings", "one"], path: "/api/postings/{posting_id}", ...ON_DEMAND, planned: 831 },
-  postingCost: { key: ["postings", "cost"], path: "/api/postings/{posting_id}/cost", ...ON_DEMAND, planned: 831 },
-  gate1: { key: ["gate-1"], path: "/api/gate-1", ...ON_DEMAND, planned: 831 },
+  // Postings' list (issue 492), the posting's drawer and Stopped by rules (issue 479).
+  postings: { key: ["postings"], path: "/api/postings", ...ON_DEMAND },
+  posting: { key: ["postings", "one"], path: "/api/postings/{posting_id}", ...ON_DEMAND },
+  postingCost: { key: ["postings", "cost"], path: "/api/postings/{posting_id}/cost", ...ON_DEMAND },
+  gate1: { key: ["gate-1"], path: "/api/gate-1", ...ON_DEMAND },
   // Search and jump's one search across the console, its words in the key; asked as he types, never again by itself
   // (issue 999).
   search: { key: ["search"], path: "/api/search", everyMs: null, while: null, whileVisible: false, waitForLast: false,

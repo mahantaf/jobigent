@@ -20,64 +20,10 @@ export interface Route<Issue extends number, R, Path = never, Query = never, Bod
   reply: R;
 }
 
-// --------------------------------------------------------------- Postings' list (issue 478; typed in schema.ts by issue
-// 657, connected by issue 492): schema.ts's reply, with the fields issue 835 adds and doesn't serve yet
+type Schemas = components["schemas"];
 
-/** A filter of the Postings list, as GET /api/postings and GET /api/triage-all take it (§5); the second is typed in
- * schema.ts since issue 484, and Postings asks it through paid.ts's pileQuestion (issue 798). */
-export interface PostingFilters {
-  state?: "discovered" | "triaged" | "queued" | "tailored" | "applied" | "rejected" | "expired";
-  verdict?: "apply" | "consider" | "skip" | "blocked" | "untriaged";
-  company?: string;
-  q?: string;
-  decided_by?: "model" | "gate_1" | "none";
-  location_read?: "us" | "unclear" | "non_us" | "outside_us" | "none";
-  score_check?: "verdict_score_mismatch" | "check_lowered_verdict";
-  evidence_read?: "checked" | "pending" | "unchecked" | "nothing_to_check" | "off" | "none";
-  added_by?: "you" | "poller";
-  hide_skipped?: boolean;
-  hide_skip_blocked?: boolean;
-  /** Only the postings with at least one live note: the toolbar's Has a note (issue 700), served by issue 835. */
-  has_note?: boolean;
-}
-
-export type PostingSort = "company" | "title" | "fit" | "verdict" | "state" | "added" | "updated";
-
-/** GET /api/postings' query: the filters, the archived set, the sort, the page, and a posting to open. */
-export interface PostingsQuery extends PostingFilters {
-  archived?: boolean;
-  sort?: PostingSort;
-  dir?: "asc" | "desc";
-  page?: number;
-  size?: 25 | 50 | 100;
-  open?: number;
-}
-
-/** A row of the list: schema.ts's `PostingRow`, and the first line of the newest of his live notes, or null (issue
- * 835): the note icon's hover until then says only "Has a note" (issue 700). */
-export type PostingRow = Schemas["PostingRow"] & { note_first?: string | null };
-
-/** Each counted group's values and their counts, over every filter but the group's own (§5): schema.ts's, and the
- * postings matching every other filter that have a live note (issue 835); absent until it is served, and the toolbar
- * draws Has a note only once it is here (issue 700). */
-export type PostingCounts = Schemas["PostingCounts"] & { has_note?: number };
-
-/** GET /api/postings: one page (§5), schema.ts's `Postings` with its rows and counts as above. */
-export type PostingsPage = Omit<Schemas["Postings"], "rows" | "counts"> & { rows: PostingRow[]; counts: PostingCounts };
-
-// --------------------------------------------------------------- the drawer's and Stopped by rules' reads (issue 479,
-// served untyped: issue 831)
-
-/** One of a lead's copies, the same job at another location (issue 194, §5): Split makes it a posting of its own. */
-export interface PostingCopy {
-  id: number;
-  url: string;
-  location: string | null;
-  state: string;
-  first_seen: string | null;
-  last_seen: string | null;
-  on_board: boolean;
-}
+// --------------------------------------------------------------- the drawer's open parts (issue 479; the rest of its read
+// typed in schema.ts since issue 831, connected by issue 1611)
 
 /** A part of a requirement row that lost credit, or a row that did, in `score_account` (§5): its reason in words. */
 export interface ScoreLoss {
@@ -176,11 +122,11 @@ export interface Knockout {
   skipped?: string | null;
 }
 
-/** GET /api/postings/{posting_id}: the posting with its company and text (§5, Response shapes: posting): the list's row
- * as schema.ts types it (the API builds both with one function), its text, its triage's open parts as the drawer reads
- * them, and his notes. */
-export interface PostingDetail extends PostingRow {
-  jd_text: string | null;
+/** GET /api/postings/{posting_id} as the drawer reads it: schema.ts's PostingDetail, served since issue 831, with the
+ * parts the contract leaves open typed: its triage's fields and scoring, where the fit lost points, the evidence check's
+ * two and the knockout (connected, issue 1611). */
+export interface PostingDetail extends Omit<Schemas["PostingDetail"], "triage_fields" | "triage_scoring" | "score_account" |
+  "evidence_fields" | "evidence_scoring" | "knockout"> {
   triage_fields: Open & {
     actually_about?: string;
     title_misleading?: boolean;
@@ -192,53 +138,7 @@ export interface PostingDetail extends PostingRow {
   evidence_fields: Open & EvidenceFields;
   evidence_scoring: Open & EvidenceScoring;
   knockout: Open & Knockout;
-  /** His notes on the posting, newest first (issue 699). */
-  notes: PostingNote[];
-  /** The posting's newest application when it has a page, where Open full page goes; null with none (issue 892). */
-  page_application_id: number | null;
 }
-
-/** One of his notes on a posting (issue 699). */
-export type PostingNote = Schemas["PostingNote"];
-
-/** GET /api/postings/{posting_id}/cost: what every job of the posting cost, by step, the shape of an application's. */
-export type PostingCost = Schemas["ApplicationCost"];
-
-/** One posting gate 1 decided, as GET /api/gate-1 lists it: its own lean shape (§5). */
-export interface Gate1Row {
-  id: number;
-  company: string | null;
-  title: string | null;
-  location: string | null;
-  url: string;
-  last_seen: string | null;
-  triage_rationale: string | null;
-  triage_verdict: "skip" | "blocked";
-  state: string;
-  triage_at: string | null;
-  gate_1_reason: string | null;
-  links: Schemas["GroupLink"][];
-  copies: PostingCopy[];
-  by_hand_priority?: number;
-}
-
-/** Gate 1's groups: the hard stops' blocks, then its skips by rule (`db.GATE_1_GROUPS`). */
-export type Gate1Group = "blocks" | "citizenship" | "outside_us" | "short_term" | "title" | "off_field";
-
-/** GET /api/gate-1: each group's latest 50, its total and the cursor of its next page. */
-export type Gate1Panel = Record<Gate1Group, Gate1Row[]> & {
-  totals: Record<Gate1Group, number>;
-  next: Record<Gate1Group, string | null>;
-};
-
-/** GET /api/gate-1 with `group` and `after`: that group's next 50. */
-export interface Gate1Page {
-  rows: Gate1Row[];
-  total: number;
-  next: string | null;
-}
-
-type Schemas = components["schemas"];
 
 /** Why the writer left a question to him (docs/architecture.md §2.6, The form questions, The writer's marks; issue
  * 713): its card's sentence is marks.ts's, by this code. `no_working_source` is never a card: it is the cause of an
@@ -477,31 +377,16 @@ export interface JobRead extends Omit<Schemas["Job"], "result"> {
   result?: JobResult | null;
 }
 
-/** Every planned route, by its path as schema.ts would name it, then by method. Issue 487 connected GET /api/tonight
- * (issue 409) and the ranges on GET /api/estimates (issue 410); issue 488 the workspace, and issue 489 the two routes
- * that waited for issue 654, the application's read with `built` and GET /api/jobs/{job_id}, beside Compare and the
- * form. Postings' list, GET /api/postings, has its model since issue 657 and is typed from it (issue 492), its entry kept
- * here only for the fields issue 835 adds, `note_first` on a row and `has_note` in its counts and its query; GET
- * /api/triage-all has its model since issue 484. The drawer's reads, GET /api/postings/{posting_id} and its cost, and
- * Stopped by rules' GET /api/gate-1, are served with no model, typed here until issue 831 adds theirs (issue 479). The
- * next page issue whose route isn't served yet, or is served with no model, adds its entry here,
+/** Every planned route, by its path as schema.ts would name it, then by method: none since issue 1611, which connected
+ * Postings' list, its drawer's two reads and Stopped by rules' GET /api/gate-1, the last that waited (issues 831 and 835
+ * serve them). The next page issue whose route isn't served yet, or is served with no model, adds its entry here,
  * `"/api/<path>": { get: Route<issue, Reply> }`, and to PLANNED below. */
-export interface Planned {
-  "/api/postings": { get: Route<835, PostingsPage, never, PostingsQuery> };
-  "/api/postings/{posting_id}": { get: Route<831, PostingDetail> };
-  "/api/postings/{posting_id}/cost": { get: Route<831, PostingCost> };
-  "/api/gate-1": { get: Route<831, Gate1Panel | Gate1Page, never, { group?: Gate1Group; after?: string }> };
-}
+export interface Planned {}
 
 /** The same entries at run time: each planned route's methods and the issue serving each. The type holds the two
  * lists to one another: a path or method missing from either fails the build. */
 export const PLANNED: { readonly [P in keyof Planned]: { readonly [M in keyof Planned[P]]: Planned[P][M] extends
-  Route<infer I, unknown, unknown, unknown, unknown> ? I : never } } = {
-  "/api/postings": { get: 835 },
-  "/api/postings/{posting_id}": { get: 831 },
-  "/api/postings/{posting_id}/cost": { get: 831 },
-  "/api/gate-1": { get: 831 },
-};
+  Route<infer I, unknown, unknown, unknown, unknown> ? I : never } } = {};
 
 /** The issue that serves a method of a path, or null when the API serves it already. */
 export function plannedBy(path: string, method: string): number | null {

@@ -11,9 +11,8 @@ import { tailorsAnyway } from "../postings/model";
 
 type Schemas = components["schemas"];
 export type TonightRead = Schemas["Tonight"];
-/** A row as GET /api/tonight sends it, and `note_first`, the first line of its newest note, not served yet (issue
- * 835): its note icon says "Has a note" alone until it comes (issue 700). */
-export type Row = Schemas["Row"] & { note_first?: string | null };
+/** A row as GET /api/tonight sends it. */
+export type Row = Schemas["Row"];
 /** A need as GET /api/tonight sends it, and `changes`, how many changes a revised page waiting holds: not served yet (a
  * backend issue adds it to contract.Need), so the page is built on it now and draws it when it comes. */
 export type Need = Schemas["Need"] & { changes?: number };
@@ -65,15 +64,6 @@ export function headline(read: Pick<TonightRead, "headline">): { needs: string; 
     readyNone: ready === 0,
   };
 }
-
-/** The date over the headline, in the browser's time zone: "Tuesday, November 24". */
-export function dateWords(now: Date): string {
-  return `${DAYS[now.getDay()]}, ${MONTHS[now.getMonth()]} ${now.getDate()}`;     // by hand, as grouped() is
-}
-
-const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
-                "November", "December"];
 
 // --------------------------------------------------------------- a row
 

@@ -35,3 +35,26 @@ export function localDate(at: string | number | Date | null | undefined, timeZon
   if (year === null) return "";
   return `${year}-${localTime(at, { month: "2-digit" }, timeZone)}-${localTime(at, { day: "2-digit" }, timeZone)}`;
 }
+
+// --------------------------------------------------------------- a day in the browser's own zone, put together by hand,
+// since an Intl formatter made on each call costs a slow machine tens of milliseconds a page
+
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+                "November", "December"];
+
+/** A day in full words: "Tuesday, November 24", the date over Tonight's headline. */
+export function dateWords(now: Date): string {
+  return `${DAYS[now.getDay()]}, ${MONTHS[now.getMonth()]} ${now.getDate()}`;
+}
+
+/** Today as the sent route takes it: "2026-11-24". */
+export function today(now: Date = new Date()): string {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+/** How many calendar days `when` is before `now`: 0 the same day, 1 yesterday, less than 0 a later day. */
+export function daysAgo(when: Date, now: Date): number {
+  const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  return Math.round((day(now) - day(when)) / 86_400_000);
+}

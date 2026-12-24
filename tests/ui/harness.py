@@ -23,6 +23,7 @@ as `applications.{application_id}.cost.json`, and a variant after an @, as `acti
 `{"$refusal": {"status": ..., "body": ...}}` answers that refusal.
 """
 
+import contextlib
 import functools
 import json
 import re
@@ -249,6 +250,11 @@ class Kept:
         self.manager, self.playwright, self.launched = None, None, {}
 
     def launch(self, kind: str):
+        if kind in self.launched:
+            try:                                      # a real round trip: is_connected() stays true once the driver is killed
+                self.launched[kind].new_context().close()
+            except Exception:                         # one that died: this test starts anew, and no later one fails for it
+                self.stop()
         if self.manager is None:
             if self.start is None:
                 from playwright.sync_api import sync_playwright
@@ -276,11 +282,9 @@ class Kept:
         self.manager, self.playwright, self.launched, self.keep = None, None, {}, False
         if manager is None:
             return
-        try:
-            for browser in launched.values():
-                browser.close()
-        finally:
-            manager.__exit__(None, None, None)
+        for end in (*(browser.close for browser in launched.values()), lambda: manager.__exit__(None, None, None)):
+            with contextlib.suppress(Exception):      # one already gone
+                end()
 
 
 KEPT = Kept()
