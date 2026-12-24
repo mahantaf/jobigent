@@ -1,84 +1,8 @@
 #!/usr/bin/env python3
 """
 select_tests.py: the tests a change needs, from the test map (issue 680; docs/build-guide.md, Test selection;
-docs/server.md, Runner). Standard library only.
 
-    python tools/select_tests.py              # prints the tests to run, one a line, or `all`
-    python tools/select_tests.py --run        # runs pytest -x -q -m '' on them; pytest's exit status. Never the whole
-                                              # suite (issue 1107): on `all`, or past 1,000 selected tests, only the
-                                              # test files the change added or changed, tests/test_<module>.py of each
-                                              # Python module it changed, and tests/test_architecture.py; the rest is
-                                              # left to Travis, and it says so
-    python tools/select_tests.py --map PATH   # another map than ~/.cache/jobagent/test-map.json
-    python tools/select_tests.py --json       # the choice as JSON, with `selected`, how many of the map's tests it
-                                              # names: what the runner reads to update the map (issue 848), and
-                                              # `expected_seconds`, from the times file (issue 883)
-    python tools/select_tests.py --times PATH # another times file than ~/.cache/jobagent/test-times.json
-    python tools/select_tests.py --since COMMIT
-                                              # the change against COMMIT, a commit after the map's: what the runner
-                                              # passes for a batch, its dev head (issue 1435); --run's default is the
-                                              # merge base with origin/dev where that is after the map's commit
-    python tools/select_tests.py --shard I/N [--selection FILE]
-                                              # the I-th of N fixed, disjoint slices of a selection's test files (the
-                                              # JSON .github/workflows/checks.yml unpacks), or of every test file with no
-                                              # FILE, one a line: one matrix job's share on GitHub Actions (issue 1258)
-
-The map (tests/coverage_map.py) names the commit it was made at, and the change is every file that differs between
-that commit and this worktree as it stands: committed, staged, unstaged and untracked (not ignored), so it is run before
-a commit as well as after. With --since (issue 1435), and for --run where origin/dev's merge base is after the map's
-commit, the change is what differs between that later commit and the worktree, and the map still says which tests ran
-which code: a file of the change that also changed between the map's commit and it is taken from the map's commit, as
-without it, since the map's entries for it are of that version. What dev merged after the map, which passed its own
-checks, isn't selected again; a test that began to run a function in that code isn't tied to it until the next night's
-map, and the whole suite, each night and before each release, runs it. Each changed file adds:
-
-  a Python file                      every test that ran a line of it; under src/, tools/ or scripts/, by function
-                                     (issue 884): its parse at the map's commit beside its parse now, each function
-                                     whose own code changed or that is gone adds the tests that ran it, a new function
-                                     adds nothing but for a new method, which adds the tests that ran its class (issue
-                                     937), and a new top-level def shadowing a name the module reads, a change to the
-                                     module's code that runs on import (imports, top-level calls, decorators) or a
-                                     file that doesn't parse adds every test that ran a line of it, less a test whose
-                                     only lines of it are its module code, one that only imported it (issue 1218), but
-                                     for a file deleted, with the tests of what reads each name whose binding changed
-                                     (issue 1435) (tools/code_scopes.py); a def nested in a function is that
-                                     function's own code.
-                                     A change to the module's names alone (constants, tables, the docstring, a class
-                                     body outside its methods) adds the tests of what reads each name, by function,
-                                     in it, in the modules that import it and in the test files (issue 1051, Readers)
-  a test file (tests/**/test_*.py)   itself, and every test that ran a line of it (one that imports it)
-  any other file                     every test that opened it, and the tests of the functions that read it: those
-                                     whose code names it in a string, followed by name (issue 1051, Readers.config);
-                                     where a Python file outside tests/ whose code opened it names it nowhere, by the
-                                     scopes the map saw on the stack as it was opened (issue 1218): nothing for a read
-                                     afresh, a cached scope's callers, a kept result's readers, and every test that ran
-                                     the file for a read on import or where the map has no scopes; and every test that
-                                     ran a file that names it as it is imported
-  any file                           every test that started a subprocess in or on a folder holding it (ui/'s build)
-  a file added or removed            every test that listed its folder
-  a helper under tests/              every test that ran it, and the test files that import it or name it (issue 1251)
-
-A file that isn't Python and that the map has no entry for (issue 1251) is never `all`: a prompt, or any other such file
-under src/, tools/ or scripts/, adds each test file naming its stem as a word (`read_outside` for
-src/jobagent/prompts/read_outside.md), whole, and the tests that ran the code naming it, by function where the map keeps
-functions; a file under config/ adds tests/test_<module>.py of each module under src/, tools/ or scripts/ that names it;
-a doc (under docs/, or a .md or .rst anywhere but the prompts and config/) adds nothing.
-
-tests/test_architecture.py always runs. The browser tests, the ones that use tests/ui/harness.py's `browsers`, run
-untraced (issue 884): the map marks them `browser` and they run when a file under ui/, static/ or extension/ changed,
-src/jobagent/api.py or src/jobagent/contract.py, a file one of them opened, or their own test file. A changed or new Python file under src/, tools/ or scripts/ that the map
-lacks (issue 883) adds every test file that imports it by its dotted name (`jobagent.mindset`, `from jobagent import
-mindset`, `import runner` for a tool or script) or names its file (`src/jobagent/mindset.py`, "mindset.py"), on top of
-the tests the other changed files select. It answers `all` when there is no map or it can't be read, the map's commit
-isn't in this repository, or a conftest.py, pyproject.toml or tests/coverage_map.py changed: since issue 1251 those three
-are the only changes that select everything. A test the map has never seen, in a file that runs, runs too
-(tests/coverage_map.py, --select-from).
-
-`needs` in the JSON is what the selection needs past Python on Travis and GitHub Actions, `node` and `chromium` (`needs`,
-issue 1218, carried by issue 1435).
-`expected_seconds` in the JSON is the selection's tests' seconds added up, from each test's last time in the times file
-tests/coverage_map.py keeps, a test with no time counted at the median (tools/test_times.py, `expected`): the seconds one
-process would take, before xdist shares them among its workers.
+left out of the public code: the working candidate's own material
 """
 
 from __future__ import annotations
@@ -854,15 +778,7 @@ def used_code(path: Path, names: set[str]) -> str | None:
 
 
 def needs(files: list[str], ids: list[str], tmap: dict, root: Path = ROOT) -> list[str]:
-    """What the selection needs past Python on Travis and GitHub Actions (issue 1218, carried by issue 1435; .travis.yml
-    and .github/workflows/checks.yml): `node`, Node and the interface's
-    packages, when a selected test file is under tests/ui/, or the code its selected tests can run (`used_code`; a
-    file run whole, all of it) names node, npm or npx in quotes, `ui_dist`, vitest or `browsers`, or a selected test is
-    a browser test or started a subprocess in extension/ (issue 1435: one handed ui/ is git's or the public export's
-    copy, and ui's npm runs from tests/ui/); `chromium`, Playwright's browser, when that code names
-    playwright, chromium or `browsers`, or a selected test is a browser test or ran a scope, under src/, tools/ or
-    scripts/, whose code names sync_playwright or async_playwright, the browser's start. An empty list: the selection
-    needs neither, and neither installs either."""
+    """left out of the public code: the working candidate's own material"""
     whole = set(files)
     by_file: dict[str, set[str]] = {}
     for i in ids:

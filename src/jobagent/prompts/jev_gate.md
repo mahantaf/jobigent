@@ -15,8 +15,9 @@ A block, in this order and nothing else:
 Keys: skip (yes: skip at a clear yes; no: skip at a clear no), rule (the gate 1 rule its reason is filed under),
 label (the words of its reason), python (the Python rule, terms or families it stands beside, or none), unless
 (another block whose answer must be a clear no for the skip), except_company (companies Python never skips at),
-helps (the block that reads this one), group and kind (roles.py's names, read at 0.5), since (where the category
-comes from: Robin's words or the rule, with the issue).
+except_title (words of the title Python's family keeps it at, its `unless`: the block never skips a title holding
+one, as a whole word in any case, a final s allowed; issue 1658), helps (the block that reads this one), group and
+kind (roles.py's names, read at 0.5), since (where the category comes from: Robin's words or the rule, with the issue).
 
 Only the instructions and the two criteria are sent, and a block's hash covers those three alone. Every block decides
 by default; policy.jev_gate may set a block that reads the description to report, where its answer is only kept, or
@@ -253,7 +254,8 @@ Examples: "Frontend Engineer", "Full Stack Engineer", "Software Engineer, Web".
 - rule: off_field
 - label: associate
 - python: off_field associate
-- since: Robin, Nov 18 (#189): associate
+- except_title: engineer, developer, programmer, SWE, SDE
+- since: Robin, Nov 18 (#189): associate; Dec 24 (#1658): Associate in front of an engineering title is a level, not a field, so those titles go to triage
 ## instructions
 Does `title` give the level Associate?
 ## true

@@ -191,7 +191,8 @@ OFF_FIELD = {
         "anywhere": ("iOS", "Android", "mobile", "React Native", "Swift"),
         "role": (), "unless": (), "companies": ()},
     "lead": {"label": "lead", "anywhere": ("lead", "leader", "leadership"), "role": (), "unless": (), "companies": ()},
-    "associate": {"label": "associate", "anywhere": ("associate",), "role": (), "unless": (), "companies": ()},
+    "associate": {"label": "associate", "anywhere": ("associate",), "role": (),
+                  "unless": ("engineer", "developer", "programmer", "SWE", "SDE"), "companies": ()},
     "phd": {
         "label": "PhD or postdoc",
         "anywhere": ("PhD", "Ph.D", "postdoc", "post doc", "postdoctoral", "post doctoral"),

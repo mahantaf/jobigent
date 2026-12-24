@@ -28,7 +28,7 @@ import { toast } from "../../kit/Toast";
 import { focusAfter, leave } from "./Cards";
 import { NOT_BUILT } from "./needs";
 import {
-  type Action, type Filled, LANE_HINTS, LANE_TITLES, type Lane, type Row, type RunningJob, checkWord, grouped, noFit,
+  type Action, type Filled, LANE_HINTS, LANE_TITLES, type Lane, type Row, type RunningJob, NO_SCORE, checkWord, grouped,
   reviewWords, rowView,
 } from "./model";
 import { useOpenAdd } from "../../add/Add";
@@ -76,10 +76,16 @@ function Title({ row }: { readonly row: Row }) {
   );
 }
 
-/** The evidence check's word after the fit or No fit, soft (§17.2, issue 932); nothing for a checked posting. */
+/** The evidence check's word after the fit or No score, soft (§17.2, issue 932); nothing for a checked posting. */
 function CheckWord({ row }: { readonly row: Row }) {
   const word = checkWord(row);
   return word === null ? null : <>{" "}<span className="soft" data-check="">{word}</span></>;
+}
+
+/** The row's fit, or No score, soft, when it has none (issue 1657); Not read yet for one not read and with no page. */
+function FitOrNone({ row }: { readonly row: Row }) {
+  if (row.triage_verdict === null && row.resume_path === null) return <span className="soft">Not read yet</span>;
+  return row.triage_score === null ? <span className="soft">{NO_SCORE}</span> : <Fit value={row.triage_score} />;
 }
 
 /** The tailor's warning where the row's review shows (§6, the classic queue's review cell; issue 932), whole. */
@@ -200,8 +206,7 @@ function PageRow({ lane, drawn, filled, jobs }: RowProps) {
       </div>
       <div className="tn-trk"><Track at={view.at} /></div>
       <div className="tn-state">
-        {row.triage_score !== null ? <p className="tn-fit" data-fit=""><Fit value={row.triage_score} /><CheckWord row={row} /></p>
-          : noFit(row) ? <p className="tn-fit" data-fit=""><span className="soft">No fit</span><CheckWord row={row} /></p> : null}
+        <p className="tn-fit" data-fit=""><FitOrNone row={row} /><CheckWord row={row} /></p>
         {view.busy ? <Job progress={view.busy} /> : null}
         {view.queued ? <p className="soft" data-queued="">{view.queued}</p> : null}
         {view.busy || view.queued ? null : (
@@ -241,9 +246,7 @@ function PostRow({ lane, drawn, filled, jobs }: RowProps) {
         <Title row={row} />
       </div>
       <div className="tn-trk">
-        {row.triage_verdict === null ? <span className="soft">Not read yet</span>
-          : row.triage_score === null ? <span>{noFit(row) ? <span className="soft">No fit</span> : null}<CheckWord row={row} /></span>
-            : <span><Fit value={row.triage_score} /><CheckWord row={row} /></span>}
+        <span><FitOrNone row={row} /><CheckWord row={row} /></span>
       </div>
       <div className="tn-state">
         {view.busy ? <Job progress={view.busy} /> : null}

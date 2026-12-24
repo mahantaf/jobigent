@@ -30,19 +30,18 @@ from types import SimpleNamespace
 from typing import Callable, TextIO
 
 from jobagent import db, jobs, llm, mindset, roles, worker, writer
-from jobagent.agents import extract, review, tailor, tailor_facts, triage
-from jobagent.verify import ledger, page_read, requirement_eval, review_calibration, review_checks, review_inputs, review_score, review_suite
+from jobagent.agents import extract, review, tailor, triage
+from jobagent.verify import ledger, requirement_eval, review_calibration, review_checks, review_inputs, review_score, review_suite
 from jobagent.verify import pdf, review_typed
 
 BENCH_DIR = db.ROOT / "out" / "bench"
 SUITE = db.ROOT / "tests" / "fixtures" / "review" / "suite" / "suite.json"   # the review's fixed suite (§2.6, Calibration)
-ENGINES = ("v1", "v2")                               # the review engines review-suite runs (build 7.3)
-V2_OUT = 600                                         # a v2 call's expected output with no past calls: closed answers and a line each
+TYPED_OUT = 600                                      # a typed review call's expected output with no past calls: closed answers and a line each
 MIN_SOURCE_VERSION = 8                               # a source this old has every column read here (§2.6)
 CHARS_PER_TOKEN = 3                                  # the estimate's input count: an over-estimate for English
 HISTORY_ROWS = 50                                    # the latest calls an expected output averages
 LABEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
-READERS = ("entailment_judge", "rewrite_judge", "page_read", "page_read_judge")   # what a tailor pass calls besides itself (§2.6)
+READERS = ("entailment_judge", "rewrite_judge")      # what a tailor pass calls besides itself (§2.6)
 CHECK_CHARS, TITLE_CHARS, ERROR_CHARS = 70, 32, 48   # where a check's name, a title and a failed page's error are cut (§2.6)
 MAIN = "main"                                        # live's branch: no bench runs from a checkout on it (§2.6)
 POSTING_COLUMNS = ("id", "company_id", "url", "title", "location", "source", "jd_text", "variant", "state", "triage_verdict")
@@ -159,10 +158,10 @@ def history(path: str | Path, src: sqlite3.Connection) -> dict:
     if Path(db.DEFAULT_PATH).is_file() and Path(db.DEFAULT_PATH).resolve() != Path(path).resolve():
         opened = db.read_only(db.DEFAULT_PATH)
         sources.append(opened)
-    out = {"tailor_resume": {}, **{p: {} for p in READERS}, "recruiter_review": {}, "passes": None, "per_tailor_call": {}}
+    out = {"tailor_resume": {}, **{p: {} for p in READERS}, "passes": None, "per_tailor_call": {}}
     try:
         for conn in sources:
-            for prompt in ("tailor_resume", *READERS, "recruiter_review"):
+            for prompt in ("tailor_resume", *READERS):
                 out[prompt] = out[prompt] or _usage(conn, prompt)
             out["passes"] = out["passes"] or _mean_passes(conn)
             out["per_tailor_call"] = out["per_tailor_call"] or _per_tailor_call(conn)
@@ -178,25 +177,20 @@ def _tokens(text: str) -> int:
 
 def reader_calls(corpus: tailor.Corpus) -> dict:
     """The most calls of each reader one tailor pass makes, as the tailor makes them: a judge on the summary and one per
-    sentence for a waiver, one before-and-after judge with rewrites on, and a reader and a judge on the page unless page_read is skip (§2.6)."""
+    sentence for a waiver, and one before-and-after judge with rewrites on (§2.6)."""
     sentences = max((len(ledger.SENTENCES.split(ledger.plain(e["summary"]))) for e in corpus.exemplars.values()), default=0)
-    read = 0 if llm.policy()["page_read"] == "skip" else 1
-    return {"entailment_judge": 1 + sentences, "rewrite_judge": 1 if tailor.rewrites_enabled() else 0, "page_read": read, "page_read_judge": read}
+    return {"entailment_judge": 1 + sentences, "rewrite_judge": 1 if tailor.rewrites_enabled() else 0}
 
 
 def reader_input(corpus: tailor.Corpus) -> dict:
     """The tokens of each reader's longest prompt: every page project's facts and the longest
-    summary for the judge, every bullet of the longest exemplar rewritten for the before-and-after judge,
-    and the longest page for the page read (§2.6)."""
+    summary for the judge, and every bullet of the longest exemplar rewritten for the before-and-after judge (§2.6)."""
     longest = max((text for _, text in corpus.bank.values()), key=len, default="")
     summary = max((ledger.plain(e["summary"]) for e in corpus.exemplars.values()), key=len, default="")
     most = max((sum(len(ids) for _, ids in e["roles"]) for e in corpus.exemplars.values()), default=0)
     fields = {"entailment_judge": {"project_facts": tailor.facts_block(corpus, corpus.page_projects(), summary=True),
                                    "text": summary, "restatement": "none"},
-              "rewrite_judge": {"rewrites": tailor.facts_block(corpus, corpus.page_projects()) + longest * (2 * most)},
-              "page_read": {"page": max((page_read.page_view(e["src"], corpus.bank_src, corpus.bank)[0] for e in corpus.exemplars.values()), key=len, default="")},
-              "page_read_judge": {"facts": tailor.facts_block(corpus, corpus.page_projects(), summary=True),
-                                  "takeaways": longest * (review_inputs.TAKEAWAYS * 4)}}   # the summary's and three roles' takeaways, none longer than a bullet
+              "rewrite_judge": {"rewrites": tailor.facts_block(corpus, corpus.page_projects()) + longest * (2 * most)}}
     return {p: _tokens("".join(llm.fill(llm.load(p)[1], fields[p]))) for p in READERS}
 
 
@@ -252,86 +246,6 @@ def estimate_tailor(cases: list[dict], pol: dict, model: str, judge_model: str, 
             "worst": priced(most, ceilings, worst_calls)}
 
 
-FACTS_REPLY_SHARE = 0.5                             # a facts reply's expected share of max_tokens, with no past calls: the first
-                                                     # A/B run's 15 replies averaged 8,135 of 16,000, thinking included (Nov 9)
-FACTS_BULLETS = (16, 24)                             # written bullets a facts page judges: expected, and at most (§2.6, The facts mode)
-
-
-def facts_judge_input(corpus: tailor.Corpus) -> tuple[int, int]:
-    """The tokens of the facts mode's longest judge prompts: a bullet's, its project's facts whole and the longest bank
-    bullet; the summary's, every page project's facts and the longest exemplar summary (§2.6, The facts mode)."""
-    _, body = llm.load("entailment_judge")
-    longest = max((text for _, text in corpus.bank.values()), key=len, default="")
-    bullet = max((_tokens("".join(llm.fill(body, {"project_facts": tailor.facts_block(corpus, [p]), "text": longest, "restatement": "none"})))
-                  for p in corpus.page_projects()), default=0)
-    summary = max((ledger.plain(e["summary"]) for e in corpus.exemplars.values()), key=len, default="")
-    whole = _tokens("".join(llm.fill(body, {"project_facts": tailor.facts_block(corpus, corpus.page_projects(), summary=True),
-                                             "text": summary, "restatement": "none"})))
-    return bullet, whole
-
-
-def review_page_estimate(pol: dict, page_tokens: int, jd_tokens: int, seen: dict) -> dict:
-    """One typed review of a bench page, before the page exists: each call it makes at the page and the posting's
-    length, the voted ones three times; worst at every try and max_tokens, with requirement extraction's worst, since the
-    scratch posting may extract its list again (§2.6, build 7.6)."""
-    out = {}
-    for worst in (False, True):
-        calls = dollars = output = 0.0
-        for prompt in review_typed_calls():
-            rates = llm.price(pol, llm.knob(pol, "models", prompt))
-            ceiling = llm.knob(pol, "max_tokens", prompt)
-            reply = ceiling if worst else min(seen.get(prompt, {}).get("tokens_out", V2_OUT), ceiling)
-            n = (review.VOTES if prompt in TYPED_VOTED else 1) * (review.KEYED_TRIES if worst else 1)
-            inp = page_tokens + jd_tokens + _tokens(llm.load(prompt)[1]) + schema_tokens(prompt)
-            calls, output = calls + n, output + n * reply
-            dollars += n * (inp * rates["input"] + reply * rates["output"]) / 1_000_000
-        out["worst" if worst else "expected"] = {"calls": calls, "output": output, "dollars": dollars}
-    return out
-
-
-def review_typed_calls() -> tuple:
-    return llm.TYPED_CALLS
-
-
-def estimate_facts(cases: list[dict], pol: dict, model: str, judge_model: str, seen: dict, corpus: tailor.Corpus,
-                   review_on: bool = False) -> dict:
-    """What a facts-mode bench run would send and cost (§2.6, The facts mode): the tailor_facts prompt as estimate_tailor
-    prices tailor_resume's, and the judges, one per written bullet and one on the summary. The judges run only on a
-    page whose other layers passed: expected once a posting, on the pass that lands, at past judge output where there is
-    any; worst on every pass (the check of 7b35b3d). Expected at the mean passes and FACTS_BULLETS[0] bullets, worst at
-    every pass, FACTS_BULLETS[1] bullets and max_tokens. With `review_on`, a typed review of each page besides."""
-    prices, judge = llm.price(pol, model), llm.price(pol, judge_model)
-    ceiling, judge_ceiling = llm.knob(pol, "max_tokens", "tailor_facts"), llm.knob(pol, "max_tokens", "entailment_judge")
-    _, body = llm.load("tailor_facts")
-    parts = [llm.fill(body, case) for case in cases]
-    fixed = _tokens(parts[0][0]) if parts else 0
-    plain = sum(_tokens(p[1]) for p in parts)
-    write = prices["input"] * llm.CACHE_1H_FACTOR if pol["cache_ttl"].get("tailor_facts") == "1h" else prices["cache_write"]
-    most = pol["tailor_passes"]
-    mean = min(seen.get("passes") or most, most)
-    bullet_in, summary_in = facts_judge_input(corpus)
-    page_tokens = max((_tokens(page_read.page_view(e["src"], corpus.bank_src, corpus.bank)[0]) for e in corpus.exemplars.values()), default=0)
-
-    def priced(passes: float, out: int, judged: int, judge_out: int, worst: bool) -> dict:
-        calls = len(cases) * passes
-        judging = calls if worst else len(cases)     # the passes the judges run on: every one at worst, the landing one expected
-        revision = len(cases) * max(passes - 1, 0) * out
-        readers = judging * (judged * (bullet_in * judge["input"] + judge_out * judge["output"])
-                             + summary_in * judge["input"] + judge_out * judge["output"])
-        dollars = (fixed * write + max(calls - 1, 0) * fixed * prices["cache_read"] + (passes * plain + revision) * prices["input"]
-                   + calls * out * prices["output"] + readers) / 1_000_000
-        guess = {"calls": calls + judging * (1 + judged), "output": calls * out + judging * (judged + 1) * judge_out, "dollars": dollars}
-        if review_on:
-            for case in cases:
-                one = review_page_estimate(pol, page_tokens, _tokens(case["jd"]), seen)["worst" if worst else "expected"]
-                guess = {k: guess[k] + one[k] for k in guess}
-        return guess
-
-    usual = min(seen.get("tailor_facts", {}).get("tokens_out", ceiling * FACTS_REPLY_SHARE), ceiling)
-    judge_usual = min(seen.get("entailment_judge", {}).get("tokens_out", judge_ceiling / 4), judge_ceiling)
-    return {"fixed": fixed, "plain": plain, "mean_passes": mean,
-            "expected": priced(mean, usual, FACTS_BULLETS[0], judge_usual, False),
-            "worst": priced(most, ceiling, FACTS_BULLETS[1], judge_ceiling, True)}
 
 
 def extracted_first(postings: list[dict], pol: dict) -> list[dict]:
@@ -352,42 +266,12 @@ def with_extraction(guess: dict, postings: list[dict], pol: dict) -> dict:
                                                for k in ("expected", "worst")}}
 
 
-def facts_cases(postings: list[dict], corpus: tailor.Corpus) -> list[dict]:
-    """The tailor_facts prompt's fields for each posting, its list as the scratch copy holds it (§2.6, The facts mode)."""
-    fixed = tailor_facts.prompt_fields(corpus)
-    out = []
-    for p in postings:
-        listed = {**p, "requirement_list": p.get("requirements") or []}
-        out.append({**fixed, **tailor_facts.posting_fields(corpus, listed, p["company"])})
-    return out
-
-
-def facts_page_file(folder: Path, conn: sqlite3.Connection, outcome: dict) -> Path:
-    """What one facts-mode posting left, beside its PDF and .tex: the order and its reason, the bullets with their facts,
-    and every layer's result, landed or parked (§2.6, The facts mode)."""
-    job = db.get(conn, "job", outcome["job_id"])
-    result = job["result"] or {}
-    detail = result.get("detail") or {}
-    reply = result.get("last_reply") or detail.get("last_reply") or {}
-    layers = result.get("layers") or detail.get("passes") or []
-    work = Path(folder) / "work" / f"job-{outcome['job_id']}"
-    page = {"posting_id": outcome["posting_id"], "title": outcome["title"], "outcome": outcome["outcome"], "reason": outcome["reason"],
-            "pdf": outcome.get("pdf"), "tex": result.get("tex_path") or (str(sorted(work.glob("*.tex"))[-1]) if work.is_dir() and any(work.glob("*.tex")) else None),
-            "order": reply.get("order"), "order_reason": reply.get("order_reason"),
-            "bullets": result.get("bullets") or (layers[-1].get("bullets") if layers else []), "summary": reply.get("summary"),
-            "skills": reply.get("skills"), "phrases": reply.get("phrases"), "review_score": result.get("review_score"),
-            "review_verdict": result.get("review_verdict"), "layers": layers}
-    (Path(folder) / "pages").mkdir(exist_ok=True)
-    path = Path(folder) / "pages" / f"posting-{outcome['posting_id']}.json"
-    path.write_text(json.dumps(page, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    return path
-
-
-REPLY_MODELS = {"recruiter_review": lambda: review.ReviewReply, "posting_requirements": lambda: review.PostingRequirementsReply,
-                "review_requirements": lambda: review.StatusReply, "review_soft": lambda: review.SoftReply, "review_traits": lambda: review.YesNoReply,
-                "review_consistency": lambda: review.PairsReply, "review_fixes": lambda: review.FixesReply,
-                **{p: (lambda: review.YesNoReply) for p in review.ITEM_PROMPTS},
-                "item_outcome": lambda: review.QuotedReply, "item_ownership": lambda: review.QuotedReply,
+# The typed review's reply models (§2.6, The review, typed): its answers reason before they answer, so nothing is left out
+# and its calls send the full wording and schema whatever policy.brief says (#133; issue 1135).
+TYPED_REPLY_MODELS = {"review_requirements": lambda: review.TypedReply, "review_soft": lambda: review.SoftReply,
+                      "review_consistency": lambda: review.TypedPairsReply, "item_clear": lambda: review.TypedYesNoReply,
+                      "review_fixes": lambda: review.FixesReply}
+REPLY_MODELS = {"posting_requirements": lambda: review.PostingRequirementsReply, **TYPED_REPLY_MODELS,
                 "requirement_lines": lambda: extract.LinesReply, "requirement_lines_check": lambda: extract.CheckReply,
                 "requirement_items": lambda: extract.ItemsReply, "requirement_core_check": lambda: extract.CoreReply,
                 "requirement_split": lambda: extract.SplitReply}
@@ -396,13 +280,6 @@ REPLY_MODELS = {"recruiter_review": lambda: review.ReviewReply, "posting_require
 def schema_tokens(prompt: str) -> int:
     """The input a prompt's sent schema adds to each call, 0 for a prompt sent with none (§3)."""
     return _tokens(json.dumps(llm.output_schema(REPLY_MODELS[prompt]()))) if prompt in llm.STRUCTURED else 0
-
-
-# The typed review's reply models (§2.6, The review, typed): its answers reason before they answer, so nothing is left out
-# and its calls send the full wording and schema whatever policy.brief says (#133; issue 1135).
-TYPED_REPLY_MODELS = {"review_requirements": lambda: review.TypedReply, "review_soft": lambda: review.SoftReply,
-                      "review_consistency": lambda: review.TypedPairsReply, "item_clear": lambda: review.TypedYesNoReply,
-                      "review_fixes": lambda: review.FixesReply}
 
 
 def _sent_model(name: str, replies: dict):
@@ -436,29 +313,6 @@ def thinking_refusal(pol: dict, prompt: str, model: str | None, effort: str | No
     if thinking == "between_tools" and effort not in llm.BETWEEN_TOOLS_EFFORTS:
         return f"{prompt} pins between_tools, which the API takes only at effort {', '.join(llm.BETWEEN_TOOLS_EFFORTS)}: effort {effort or 'unset'} is refused"
     return None
-
-
-def estimate_review(fields: list[dict], pol: dict, model: str, repeat: int, seen: dict, unlisted: list[str] = ()) -> dict:
-    """What a bench-review run would send and cost (§2.6): every filled prompt at the plain
-    input price, the review having no cache mark; output at the mean of past calls, worst at max_tokens.
-    `unlisted` holds the text of each posting with no list, which costs one posting_requirements call,
-    on its own model, at a quarter of max_tokens, worst at max_tokens; a field still unfilled reads as its posting."""
-    prices, ceiling = llm.price(pol, model), llm.knob(pol, "max_tokens", "recruiter_review")
-    _, body = llm.load("recruiter_review")
-    tokens_in = sum(_tokens("".join(llm.fill(body, {**f, "requirements": f.get("requirements") or f["jd"]}))) + schema_tokens("recruiter_review")
-                    for f in fields)
-    calls = len(fields) * repeat
-    mean = min(seen["recruiter_review"].get("tokens_out", ceiling / 4), ceiling)
-    list_prices = llm.price(pol, llm.knob(pol, "models", "posting_requirements")) if unlisted else None
-    list_ceiling = llm.knob(pol, "max_tokens", "posting_requirements")
-    _, list_body = llm.load("posting_requirements")
-    list_in = sum(_tokens("".join(llm.fill(list_body, {"jd": jd}))) + schema_tokens("posting_requirements") for jd in unlisted)
-
-    def priced(out_tokens: float, list_out: float) -> dict:
-        lists = (list_in * list_prices["input"] + len(unlisted) * list_out * list_prices["output"]) if unlisted else 0
-        return {"calls": calls + len(unlisted), "output": calls * out_tokens + len(unlisted) * list_out,
-                "dollars": (repeat * tokens_in * prices["input"] + calls * out_tokens * prices["output"] + lists) / 1_000_000}
-    return {"input": repeat * tokens_in + list_in, "expected": priced(mean, list_ceiling / 4), "worst": priced(ceiling, list_ceiling)}
 
 
 # Requirement extraction's estimate (build 7.5): the expected count reads these shares until past runs measure them.
@@ -866,8 +720,8 @@ def failures_by_check(passes: list[dict]) -> dict:
 
 def _copy_posting(conn: sqlite3.Connection, posting: dict, route: bool, listed: bool = False) -> None:
     """The posting and its company in the scratch database, under their own ids, queued whatever
-    the real one's state or verdict. With route, no variant, so the model chooses (§2.6). With `listed`, as the
-    facts mode asks, its requirement list too, which its prompt reads."""
+    the real one's state or verdict. With route, no variant, so the model chooses (§2.6). With `listed`, its
+    requirement list too, as live has it."""
     company_id = posting["company_id"]
     if company_id is not None and conn.execute("SELECT 1 FROM company WHERE id = ?", (company_id,)).fetchone() is None:
         db.insert(conn, "company", {"id": company_id, "name": posting["company"]})
@@ -935,23 +789,20 @@ def bench_tailor(posting_ids: list[int], *, model: str, effort: str, label: str,
                  first_run_all: bool = False) -> int:
     """Run the tailor loop with the review off on each posting (§2.6): any posting with a
     JD, whatever its state or verdict. Refusals print a reason and return 1; a no sends nothing.
-    `mode` overlays policy.tailor_mode for this run, the policy's by default; `--model` and `--effort` are the mode's
-    own prompt's. `cap` refuses a run whose at-most is above it, before asking. `review_pages`, the facts mode's
-    --review, runs the typed review on each page as a scorecard (§2.6, The facts mode)."""
+    It runs the bank mode alone: the facts mode, given by `mode` or by the policy, and its `review_pages` are refused
+    (issue 1635). The page read is retired too, so the run skips it whatever the policy says, as its estimate does.
+    `cap` refuses a run whose expected cost is above it, before asking."""
     root, pol = Path(root), llm.policy()
     mode = mode or llm.tailor_mode(pol)
     selected = select or llm.tailor_select(pol)
-    prompt = "tailor_facts" if mode == "facts" else tailor.PLAN_PROMPT if selected == "plan" else "tailor_resume"
+    prompt = tailor.PLAN_PROMPT if selected == "plan" else "tailor_resume"
     if refused := (_refusal(pol, label, root, [(model, effort), (judge_model, judge_effort)], path)
-                   or (f"mode {mode!r}: bench-tailor reads {' or '.join(llm.TAILOR_MODES)}" if mode not in llm.TAILOR_MODES else None)
-                   or ("--review goes with --mode facts" if review_pages and mode != "facts" else None)
+                   or (f"mode {mode!r}: bench-tailor runs the bank mode alone, since the facts mode is retired" if mode != "bank" else None)
+                   or ("--review is retired with the facts mode: run bench-review --engine typed on this run's pages" if review_pages else None)
                    or (f"select {select!r}: bench-tailor reads {' or '.join(llm.TAILOR_SELECTS)}" if select and select not in llm.TAILOR_SELECTS else None)
-                   or ("--select goes with --mode bank" if select and mode != "bank" else None)
                    or ("policy.tailor_select is version: bench-tailor reads variant or plan; pass --select"
-                       if mode == "bank" and not select and selected == "version" else None)   # issue 640
-                   or ("; ".join(f"policy lacks {e}" for e in llm.facts_entry_errors(pol)) if mode == "facts" else None)
+                       if not select and selected == "version" else None)   # issue 640
                    or ("; ".join(f"policy lacks {e}" for e in llm.plan_entry_errors(pol)) if prompt == tailor.PLAN_PROMPT else None)
-                   or ("; ".join(f"policy lacks {e}" for e in llm.typed_entry_errors(pol)) if review_pages else None)
                    or thinking_refusal(pol, prompt, model, effort) or thinking_refusal(pol, "entailment_judge", judge_model, judge_effort)):
         print(refused, file=out)
         return 1
@@ -986,24 +837,19 @@ def bench_tailor(posting_ids: list[int], *, model: str, effort: str, label: str,
     judge = judge_model or llm.knob(pol, "models", "entailment_judge")
     measure = root / ".measure"                      # outside any run: a no leaves the label free
     switched = {} if rewrites is None else {"rewrites": rewrites}   # policy.rewrites otherwise; the prompt and the estimate read it too (§2.6)
-    switched["tailor_mode"] = mode
+    switched.update(tailor_mode=mode, page_read="skip")   # the page read is retired: neither priced nor sent (issue 1635)
     if select:                                       # policy.tailor_select for this run alone (Robin, Nov 10)
         switched["tailor_select"] = select
     with tailor_out(measure), llm.overlaid(switched):
         corpus = tailor.Corpus()
-        if mode == "facts":
-            cases = facts_cases(postings, corpus)
-            guess = estimate_facts(cases, pol, model, judge, seen, corpus, review_on=review_pages)
-        else:
-            cases = tailor_cases(postings, corpus, route, prompt == tailor.PLAN_PROMPT)
-            guess = estimate_tailor(cases, pol, model, judge, seen, corpus, prompt)
+        cases = tailor_cases(postings, corpus, route, prompt == tailor.PLAN_PROMPT)
+        guess = estimate_tailor(cases, pol, model, judge, seen, corpus, prompt)
         guess = with_extraction(guess, postings, llm.policy())
         rewrites_used = tailor.rewrites_enabled()
         select_used = llm.tailor_select()
     rewrites_said = f", rewrites {'on' if rewrites_used else 'off'}, selection {select_used}"
     print(f"bench-tailor {label}: {len(postings)} postings, mode {mode}, {prompt} on {model} {effort}, entailment_judge on {judge}"
-          f"{f' {judge_effort}' if judge_effort else ''}, the review {'typed, a scorecard' if review_pages else 'off'}"
-          f"{rewrites_said if mode == 'bank' else ''}", file=out)
+          f"{f' {judge_effort}' if judge_effort else ''}, the review off{rewrites_said}", file=out)
     print(f"  fixed part about {guess['fixed']:,} tokens; {guess['mean_passes']:.2f} passes a posting expected, from past jobs", file=out)
     _print_estimate(guess, out)
     print_first(first, out)
@@ -1028,14 +874,12 @@ def bench_tailor(posting_ids: list[int], *, model: str, effort: str, label: str,
     run = {"kind": "tailor", "label": label, "source": str(path), "source_user_version": version, "at_most": at_most(guess),
            "expected": round(expected, 4), "spend_cap": stop_at,
            "config": {"model": model, "effort": effort, "judge_model": judge_model, "judge_effort": judge_effort,
-                      "judge_used": judge, "route": route, "rewrites": rewrites_used, "mode": mode, "review": review_pages,
-                      "select": select_used,
+                      "judge_used": judge, "route": route, "rewrites": rewrites_used, "mode": mode, "select": select_used,
                       "cap": cap},
-           "prompt_hashes": _prompt_hashes(prompt, "entailment_judge", "rewrite_judge", "page_read", "page_read_judge"),
+           "prompt_hashes": _prompt_hashes(prompt, *READERS),
            "postings": [{"posting_id": p["id"], "title": p["title"], "jd": p["jd_text"], "requirements": p["requirements"]} for p in postings],
            "results": [], "first_run": first}
-    overlay = {**switched, "spend_cap": stop_at, "review_in_tailor": review_pages,
-               **({"review_engine": "typed"} if review_pages else {}),
+    overlay = {**switched, "spend_cap": stop_at, "review_in_tailor": False,
                "models": {prompt: model, **({"entailment_judge": judge_model} if judge_model else {})},
                "effort": {prompt: effort, **({"entailment_judge": judge_effort} if judge_effort else {})}}
     scratch = scratch_db(folder)      # its own new file: the one it migrates
@@ -1046,8 +890,6 @@ def bench_tailor(posting_ids: list[int], *, model: str, effort: str, label: str,
         with tailor_out(folder), llm.overlaid(overlay):
             for posting in postings:
                 outcome = run_posting(scratch, posting, route, True)   # its list and the list's source, as live has them (the first A/B run)
-                if mode == "facts":
-                    outcome["page_file"] = str(facts_page_file(folder, scratch, outcome))
                 run["results"].append(outcome)
                 _write_run(folder, run)
                 why = f" ({outcome['reason']})" if outcome["reason"] else ""   # Python 3.11: no quote of the f-string inside it
@@ -1191,61 +1033,6 @@ def pages_from_runs(files: list[str | Path], posting_ids: list[int] | None) -> l
     return pages
 
 
-def pages_from_cases(file: str | Path) -> list[dict]:
-    """The calibration cases, `expect` kept out of the fields (§2.6, §3)."""
-    pages = []
-    for line in Path(file).read_text(encoding="utf-8").splitlines():
-        if line.strip():
-            case = json.loads(line)
-            expect = case.pop("expect", {})
-            items = case.pop("requirement_items", [])
-            bullets, unmatched = review_inputs.resolve_bullets(review_inputs.parse_page_bullets(case["page_bullets"]),
-                                                               tailor.CONFIG / "latex" / "bullets.tex")   # a case keeps no IDs: the bank's, by text
-            pages.append({"page": f"case/{expect.get('name', len(pages) + 1)}", "tailor_label": None, "posting_id": None, "items": items,
-                          "bullets": bullets, "unmatched": unmatched, "bank": bank_source(tailor.CONFIG / "latex"),
-                          "fields": {**case, "requirements": review_inputs.requirements_field(items)}})
-    return pages
-
-
-def review_once(conn: sqlite3.Connection, fields: dict, items: list[dict], vote: int = 1, page: list[dict] | None = None,
-                latex: Path | None = None, title: str | None = None, frozen: bool = False) -> dict:
-    """One review into the scratch database, against the posting's list: score, verdict and coverage, or the error,
-    with what it cost and the llm_call it wrote, whenever it wrote one; a review that scores writes its review_item
-    rows there, `vote` its repeat, each bullet's read under its bank ID from `page`, the page's bullets resolved in
-    its own bank, or under its page key without one (§1, §2.6). The score is v1's on the reply as the page's
-    checks in code correct it (`corrected`, beside the model's `reply`), the bank and ledger in `latex`, today's by
-    default, `title` the posting's, `frozen` for a frozen bank, today's words counting beside its own (build 7.2)."""
-    before = conn.execute("SELECT max(id) FROM llm_call").fetchone()[0] or 0
-    outcome = {"score": None, "verdict": None, "coverage": None, "error": None, "gut_call": None}
-    started = time.monotonic()
-    try:
-        page = page or review_inputs.parse_page_bullets(fields["page_bullets"])
-        for attempt in range(1, review.REVIEW_ATTEMPTS + 1):   # a reply that won't parse, validate or join: asked again once (§2.6)
-            try:
-                reply = llm.call("recruiter_review", conn=conn, job_id=None, reply=review.ReviewReply, jd=fields["jd"], requirements=fields["requirements"],
-                                 skim_view=fields["skim_view"], page_bullets=fields["page_bullets"], resume_text=fields["resume_text"],
-                                 bank=fields["bank"], selections=fields["selections"], pinned=fields["pinned"], target_traits=fields["target_traits"])
-                whole = review.joined_reply(reply, items, page)
-                break
-            except (review.Unjoined, *review.UNPARSED):
-                if attempt == review.REVIEW_ATTEMPTS:
-                    raise
-        review.log_items(conn, reply, whole, page, fields, posting_id=None, vote=vote)
-        fixed, checks = review.checked(whole, fields, page, items, latex or tailor.CONFIG / "latex", title, strict=not frozen,
-                                       also=(tailor.CONFIG / "latex",) if frozen else ())   # today's words beside a frozen bank's
-        computed = review_score.score(fixed)
-        outcome.update(score=computed["score"], verdict=computed["verdict"], coverage=computed["parts"]["coverage"],
-                       gut_call=whole["gut_call"]["interview"], reply=whole, corrected=fixed, checks=checks, llm_call_id=reply.llm_call_id)
-    except Exception as e:                           # recorded, and the run goes on
-        outcome["error"] = error_said(conn, e)
-        outcome["stop"] = getattr(e, "reason", None)
-    row = conn.execute("SELECT id, tokens_out FROM llm_call WHERE id > ? ORDER BY id DESC LIMIT 1", (before,)).fetchone()
-    calls, cost = _spent_since(conn, before)         # every call it made, a reply asked again or stopped included (issue 896)
-    outcome.update(seconds=round(time.monotonic() - started, 1), cost=cost, calls=calls,
-                   tokens_out=row["tokens_out"] if row else None, llm_call_id=row["id"] if row else None)
-    return outcome
-
-
 def gap(repeats: list[dict]) -> float | None:
     """The highest score less the lowest, over one page's repeats: None with fewer than two scores (§2.6)."""
     scores = [r["score"] for r in repeats if r["score"] is not None]
@@ -1255,118 +1042,41 @@ def gap(repeats: list[dict]) -> float | None:
 @keeps_replies
 def bench_review(*, model: str | None, effort: str | None, repeat: int, label: str, path: str | Path, runs: list[str | Path] = (),
                  posting_ids: list[int] | None = None, cases: str | Path | None = None, root: str | Path = BENCH_DIR,
-                 engine: str = "v1", cap: float | None = None, ask: Callable[[], bool] = lambda: False, out: TextIO,
+                 engine: str = "typed", cap: float | None = None, ask: Callable[[], bool] = lambda: False, out: TextIO,
                  first_run_all: bool = False) -> int:
-    """Score each page with recruiter_review `repeat` times (§2.6). The database is read only for past calls. With
-    `engine` "typed", live's typed review instead (bench_review_typed, issue 195). A recruiter_review that has never
-    answered goes to the first posting's pages alone, unless `first_run_all` (issue 890)."""
+    """Review each page `repeat` times with live's typed review (bench_review_typed, issue 195). The v1 engine and its
+    --cases, --model and --effort are refused before anything is read (engine_refusal, issue 1635)."""
     if refused := engine_refusal(engine, model, effort, cases, cap):
         print(refused, file=out)
         return 1
-    if engine == "typed":
-        return bench_review_typed(repeat=repeat, label=label, path=path, runs=runs, posting_ids=posting_ids, cap=cap, root=root, ask=ask,
-                                  out=out, first_run_all=first_run_all)
-    root, pol = Path(root), llm.policy()
-    if refused := _refusal(pol, label, root, [(model, effort)], path) or thinking_refusal(pol, "recruiter_review", model, effort):
-        print(refused, file=out)
-        return 1
-    if repeat < 1:
-        print("--repeat must be 1 or more", file=out)
-        return 1
-    try:
-        pages = pages_from_runs(list(runs), posting_ids) + (pages_from_cases(cases) if cases else [])
-        review_checks.ready(tailor.CONFIG / "latex")  # the checks in code, before any call (§2.6)
-    except (OSError, ValueError) as e:
-        print(e, file=out)
-        return 1
-    if not pages:
-        print("no page to score: nothing sent", file=out)
-        return 1
-    pages, first = first_run(pages, ["recruiter_review"], path=path, root=root, everything=first_run_all, out=out,
-                             name=_page_name, key=lambda p: p["posting_id"])
-    if (src := _source(path, out)) is None:
-        return 1
-    try:
-        seen = history(path, src)
-        lists = {}                                   # posting id -> its one list, so every page of it is scored against the same items
-        for page in pages:
-            if page["posting_id"] is not None:
-                lists[page["posting_id"]] = lists.get(page["posting_id"]) or page["items"] or source_items(src, page["posting_id"])
-    finally:
-        src.close()
-    unlisted = {p["posting_id"]: p["fields"]["jd"] for p in pages if p["posting_id"] is not None and not lists[p["posting_id"]]}
-    guess = estimate_review([p["fields"] for p in pages], pol, model, repeat, seen, list(unlisted.values()))
-    print(f"bench-review {label}: {len(pages)} pages, {repeat} each, recruiter_review on {model} {effort}", file=out)
-    _print_estimate(guess, out)
-    print_first(first, out)
-    if not ask():
-        print("nothing sent", file=out)
-        return 0
-    folder = root / label
-    folder.mkdir(parents=True)
-    run = {"kind": "review", "label": label, "source": str(path), "at_most": at_most(guess), "config": {"model": model, "effort": effort, "repeat": repeat},
-           "prompt_hashes": _prompt_hashes("recruiter_review", "posting_requirements"),
-           "schema_hashes": schema_hashes("recruiter_review", "posting_requirements"), "requirements": {}, "pages": [],
-           "first_run": first}
-    scratch = scratch_db(folder)
-    llm.connection_failures = 0
-    try:
-        db.migrate(scratch)
-        run["created_at"] = db.now(scratch)
-        with llm.overlaid({"spend_cap": at_most(guess), "models": {"recruiter_review": model}, "effort": {"recruiter_review": effort}}):
-            list_errors: dict[int, str] = {}
-            for posting_id, jd in unlisted.items():
-                try:
-                    lists[posting_id] = review.quoted_requirements(jd, conn=scratch, job_id=None).fields["items"]
-                except Exception as e:               # its pages record the error, and the run goes on
-                    list_errors[posting_id] = f"no requirement list: {error_said(scratch, e)}"
-                    print(f"  posting {posting_id}: {list_errors[posting_id]}", file=out)
-            run["requirements"] = {str(pid): items for pid, items in lists.items()}
-            for page in pages:
-                repeats, stop = [], None
-                items = lists.get(page["posting_id"], page["items"])
-                fields = {**page["fields"], "requirements": review_inputs.requirements_field(items)}
-                while len(repeats) < repeat and not stop:
-                    repeats.append(review_once(scratch, fields, items, len(repeats) + 1, page["bullets"], title=page.get("title")) if items else
-                                   {"score": None, "verdict": None, "coverage": None, "error": list_errors.get(page["posting_id"], "no requirement list"), "gut_call": None, "seconds": 0, "cost": 0, "tokens_out": None})
-                    stop = _stop_reason(repeats[-1].pop("stop", None))
-                run["pages"].append({k: page[k] for k in ("page", "tailor_label", "posting_id")}
-                                    | {"repeats": repeats, "gap": gap(repeats), "unmatched_bullets": page["unmatched"], "bank": page["bank"]})
-                _write_run(folder, run)
-                print(f"  {page['page']}: " + ", ".join(f"{r['score']} {r['verdict']}" if r["error"] is None else r["error"] for r in repeats)
-                      + f"; gap {gap(repeats)}" + (f"; {page['unmatched']} bullets matched no bank text" if page["unmatched"] else ""), file=out)
-                if stop:
-                    print(f"stopped: {stop}; {folder / 'run.json'} has what ran", file=out)
-                    run["stopped"] = stop
-                    _write_run(folder, run, final=True)
-                    return 1
-    finally:
-        scratch.close()
-    _write_run(folder, run, final=True)
-    print(f"results in {folder / 'run.json'}", file=out)
-    return 0
+    return bench_review_typed(repeat=repeat, label=label, path=path, runs=runs, posting_ids=posting_ids, cap=cap, root=root, ask=ask,
+                              out=out, first_run_all=first_run_all)
 
 
 # ---------------------------------------------------------------- bench-review --engine typed (§2.6, issue 195)
 
 
-REVIEW_ENGINES = ("v1", "typed")                     # what bench-review reviews with: v1's recruiter_review, or live's typed review
+RETIRED_ENGINES = ("v1", "v2")                       # the review engines no bench runs any more, still offered by cli.py (issue 1635)
+
+
+def retired_said(engine: str, command: str, runs: tuple = ("typed",)) -> str | None:
+    """Why `command` won't run this engine, in one sentence, or None for one of `runs` (issue 1635)."""
+    if engine in runs:
+        return None
+    why = "that review engine is retired" if engine in RETIRED_ENGINES else "there is no such engine"
+    return f"--engine {engine}: {why}, so pass {command} --engine {' or '.join(runs)}"
 
 
 def engine_refusal(engine: str, model: str | None, effort: str | None, cases, cap: float | None) -> str | None:
-    """Why bench-review won't run these flags together, or None (issue 195): v1 needs --model and --effort and takes no
-    --cap, as before; typed takes the policy's models and efforts, so it refuses both, and reads pages from --from only."""
-    if engine not in REVIEW_ENGINES:
-        return f"--engine {engine!r}: bench-review reads {' or '.join(REVIEW_ENGINES)}"
-    if engine == "v1":
-        if model is None or effort is None:
-            return "--engine v1 needs --model and --effort, recruiter_review's"
-        return "--cap goes with --engine typed" if cap is not None else None
+    """Why bench-review won't run these flags together, or None (issue 195): it runs the typed review alone, which takes
+    the policy's models and efforts, so it refuses both, and reads pages from --from only."""
+    if said := retired_said(engine, "bench-review"):
+        return said
     if model is not None or effort is not None:
         return ("refused: --engine typed uses the policy's models and efforts for its prompts, as live's review does; "
                 "drop --model and --effort, and put any other in a --policy FILE")
     if cases:
-        return "--cases goes with --engine v1: the typed review reads a posting's list from --db, and a case has no posting"
+        return "--cases is retired with the v1 engine: the typed review reads a posting's list from --db, and a case has no posting"
     if cap is not None and cap <= 0:
         return "--cap must be above 0"
     return None
@@ -1663,142 +1373,18 @@ def bench_review_typed(*, repeat: int, label: str, path: str | Path, runs: list[
 # ---------------------------------------------------------------- review-suite (§2.6, Calibration)
 
 
-def suite_summary(pages: list[dict], repeats: dict[str, list[dict]]) -> dict:
-    """Each suite page's runs (n, mean, SD) and the suite's separation, from the scores that landed (§2.6)."""
-    scores = {p["name"]: [r["score"] for r in repeats.get(p["name"], []) if r["score"] is not None] for p in pages}
-    return {"pages": {p["name"]: {"kind": p["kind"], "gate": p["gate"], **review_suite.page_stats(scores[p["name"]])} for p in pages},
-            **review_suite.separation(scores, {p["name"]: p["kind"] for p in pages})}
-
-
-def suite_lines(summary: dict) -> list[str]:
-    """The suite's table, a row per page with its runs, mean, SD, gap from the good page and separation, then the
-    pooled SD and the headline in words; a gap is always printed, a weak page's beside the bad pages' (§2.6)."""
-    fmt = lambda v: "-" if v is None else str(v) if isinstance(v, str) else f"{v:.2f}"
-    rows = [["page", "kind", "runs", "mean", "SD", "gap", "separation"]]
-    for name, s in summary["pages"].items():
-        rows.append([name, s["kind"], str(s["n"]), fmt(s["mean"]), fmt(s["sd"]), fmt(summary["gaps"].get(name)),
-                     fmt(summary["separations"].get(name)) if s["kind"] == "bad" else ""])
-    return _table(rows) + [f"pooled run SD {fmt(summary['pooled_sd'])}; {summary['said']}"]
-
-
 @keeps_replies
 def review_suite_run(*, engine: str, runs: int, label: str, path: str | Path, suite: str | Path = SUITE, model: str | None = None,
                      effort: str | None = None, root: str | Path = BENCH_DIR, ask: Callable[[], bool] = lambda: False, out: TextIO,
                      bank_from: str | None = None, fresh_bank: bool = False, cap: float | None = None, pages: int | None = None,
                      first_run_all: bool = False) -> int:
-    """Review every page of the fixed suite `runs` times, as bench-review does, the repeats going round the pages in
-    turn so a run that stops leaves each page with nearly as many, and report each page's mean and SD and the
-    separations (§2.6, The fixed suite). The model, effort and thinking are the policy's unless given; the database is
-    read only for past calls. Writes out/bench/<label>/run.json, kind "suite". Engine typed measures the live review's
-    swing instead (typed_suite_run, issue 168); `cap` and `pages` are its own."""
-    root, pol = Path(root), llm.policy()
-    if engine == "typed":
-        return typed_suite_run(runs=runs, label=label, path=path, suite=suite, model=model, effort=effort, root=root, ask=ask, out=out,
-                               bank_from=bank_from, fresh_bank=fresh_bank, cap=cap, pages=pages, first_run_all=first_run_all)
-    if engine not in ENGINES:
-        print(f"engine {engine!r}: only {', '.join((*ENGINES, 'typed'))} runs", file=out)
-        return 1
-    if cap is not None or pages is not None:
-        print("--cap and --pages go with --engine typed", file=out)
-        return 1
-    if engine == "v2":
-        return v2_suite_run(runs=runs, label=label, path=path, suite=suite, model=model, effort=effort, root=root, ask=ask, out=out,
-                            bank_from=bank_from, fresh_bank=fresh_bank, first_run_all=first_run_all)
-    if bank_from or fresh_bank:
-        print("--bank-from and --fresh-bank are the v2 engine's: v1 has no bank cache", file=out)
-        return 1
-    model = model or llm.knob(pol, "models", "recruiter_review")
-    effort = effort or (pol.get("effort") or {}).get("recruiter_review")
-    if refused := _refusal(pol, label, root, [(model, effort)], path) or thinking_refusal(pol, "recruiter_review", model, effort):
+    """Review every page of the fixed suite `runs` times with live's typed review and report its swing (typed_suite_run,
+    issue 168). The v1 and v2 engines are refused before anything is read (issue 1635)."""
+    if refused := retired_said(engine, "review-suite"):
         print(refused, file=out)
         return 1
-    if runs < 1:
-        print("--runs must be 1 or more", file=out)
-        return 1
-    try:
-        pages = review_suite.load_suite(suite)
-        for latex in {p["latex"] for p in pages}:
-            review_checks.ready(latex, strict=False)   # the checks in code, before any call; a frozen bank's ledger (§2.6)
-    except (OSError, ValueError, KeyError) as e:
-        print(f"{suite}: {e}", file=out)
-        return 1
-    if (src := _source(path, out)) is None:
-        return 1
-    try:
-        seen = history(path, src)
-    finally:
-        src.close()
-    filled = {p["name"]: {**p["fields"], "requirements": review_inputs.requirements_field(p["items"])} for p in pages}
-    bullets = {p["name"]: review_inputs.resolve_bullets(review_inputs.parse_page_bullets(p["fields"]["page_bullets"]), p["latex"] / "bullets.tex")
-               for p in pages}
-    sent, first = first_run(pages, ["recruiter_review"], path=path, root=root, everything=first_run_all, out=out,
-                            unit="page", name=lambda p: f"page {p['name']}")
-    guess = estimate_review([filled[p["name"]] for p in sent], pol, model, runs, seen)
-    thinking = (pol.get("thinking") or {}).get("recruiter_review")
-    print(f"review-suite {label}: {len(sent)} pages, {runs} runs each, engine {engine}, recruiter_review on {model} "
-          f"{effort or 'the model default effort'}, thinking {thinking or 'the model default'}", file=out)
-    _print_estimate(guess, out)
-    print_first(first, out)
-    for name, (_, unmatched) in bullets.items():
-        if unmatched:
-            print(f"  {name}: {unmatched} bullet{'' if unmatched == 1 else 's'} matched no bank text and keep their page keys", file=out)
-    if not ask():
-        print("nothing sent", file=out)
-        return 0
-    folder = root / label
-    folder.mkdir(parents=True)
-    run = {"kind": "suite", "label": label, "source": str(path), "at_most": at_most(guess),
-           "config": {"engine": engine, "model": model, "effort": effort, "thinking": thinking, "runs": runs, "suite": str(suite)},
-           "suite_sha256": review_suite.sha(suite), "prompt_hashes": _prompt_hashes("recruiter_review"),
-           "schema_hashes": schema_hashes("recruiter_review"),
-           "pages": [{"page": p["name"], "kind": p["kind"], "gate": p["gate"], "unmatched_bullets": bullets[p["name"]][1],
-                      "bank": bank_source(p["latex"]), "repeats": []} for p in pages], "first_run": first}
-    repeats = {p["name"]: entry["repeats"] for p, entry in zip(pages, run["pages"])}
-    scratch = scratch_db(folder)
-    llm.connection_failures = 0
-    stop = None
-    try:
-        db.migrate(scratch)
-        run["created_at"] = db.now(scratch)
-        overlay = {"spend_cap": at_most(guess), "models": {"recruiter_review": model}, **({"effort": {"recruiter_review": effort}} if effort else {})}
-        with llm.overlaid(overlay):
-            for vote in range(1, runs + 1):          # round the pages, a repeat of each, then the next
-                for page in sent:
-                    done = repeats[page["name"]]
-                    done.append(review_once(scratch, filled[page["name"]], page["items"], vote, bullets[page["name"]][0], page["latex"],
-                                            title=page["title"], frozen=True))
-                    stop = _stop_reason(done[-1].pop("stop", None))
-                    for entry in run["pages"]:
-                        entry["gap"] = gap(entry["repeats"])
-                    run["summary"] = suite_summary(pages, repeats)
-                    _write_run(folder, run)
-                    if stop:
-                        break
-                if stop:
-                    break
-    finally:
-        scratch.close()
-    for name, done in repeats.items():
-        print(f"  {name}: " + (", ".join(f"{r['score']}" if r["error"] is None else r["error"] for r in done) or "no run"), file=out)
-    for line in suite_lines(run["summary"]):
-        print(line, file=out)
-    if stop:
-        run["stopped"] = stop
-        left_out(run)
-    _write_run(folder, run, final=True)
-    if stop:
-        print(f"stopped: {stop}; the table is what ran, and {folder / 'run.json'} has it", file=out)
-        return 1
-    print(f"results in {folder / 'run.json'}", file=out)
-    return 0
-
-
-def left_out(run: dict) -> None:
-    """A stopped suite run's pages it never sent marked `left_out`, so a reader tells a page left out from one whose
-    repeats failed (issue 1135)."""
-    for entry in run["pages"]:
-        if not entry["repeats"]:
-            entry["left_out"] = True
+    return typed_suite_run(runs=runs, label=label, path=path, suite=suite, model=model, effort=effort, root=Path(root), ask=ask, out=out,
+                           bank_from=bank_from, fresh_bank=fresh_bank, cap=cap, pages=pages, first_run_all=first_run_all)
 
 
 # ---------------------------------------------------------------- review-suite --engine typed: the review's swing (§2.6, issue 168)
@@ -1944,7 +1530,7 @@ def typed_suite_run(*, runs: int, label: str, path: str | Path, suite: str | Pat
               "drop --model and --effort, and put any other in a --policy FILE", file=out)
         return 1
     if bank_from or fresh_bank:
-        print("--bank-from and --fresh-bank are the v2 engine's: the typed review fills the bank once a run, as live caches it", file=out)
+        print("--bank-from and --fresh-bank are retired with the v2 engine: the typed review fills the bank once a run, as live caches it", file=out)
         return 1
     if missing := llm.typed_entry_errors(pol):
         print("the typed review needs these lines under policy: in config/profile.yaml or a --policy file:", file=out)
@@ -2279,312 +1865,7 @@ def blind(files: list[str | Path], folder: str | Path, *, rng: random.Random | N
     return key
 
 
-# ---------------------------------------------------------------- review-suite, engine v2 (§2.6, The review, v2; build 7.3)
-
-V2_SUITE_PROMPTS = (*review.PAGE_PROMPTS, *review.ITEM_PROMPTS)   # the suite asks no fixes: separation doesn't read them
-
-
-def bank_fills(path: Path) -> tuple[set, int]:
-    """(each (item hash, question, bank block hash) a bank in this scratch database holds a complete fill of, how many
-    bullet-and-question verdicts hold only an incomplete one): what --bank-from reads and refuses (§2.6, The review, v2)."""
-    src = db.read_only(path)
-    try:
-        rows = [dict(r) for r in src.execute(
-            "SELECT r.item_hash, r.factor, r.model, r.prompt_hash, r.page_hash, c.thinking, c.effort, r.vote FROM review_item r"
-            " JOIN llm_call c ON c.id = r.llm_call_id WHERE r.scope = 'bank' ORDER BY r.id")]
-    finally:
-        src.close()
-    groups: dict = {}
-    for r in rows:
-        if r["factor"].endswith(review.MODEL):      # the model's own answers beside corrected votes: no fill of their own
-            continue
-        groups.setdefault(tuple(r[k] for k in ("item_hash", "factor", "model", "prompt_hash", "page_hash", "thinking", "effort")), []).append(r)
-    full = lambda g: len(review.fill_votes(g)) == review.VOTES
-    complete = {(k[0], k[1], k[4]) for k, g in groups.items() if full(g)}   # item hash, question, bank block hash
-    return complete, sum(1 for g in groups.values() if not full(g))
-
-
-def bank_blocks(path: Path) -> set:
-    """The bank blocks' hashes an earlier run's bank verdicts were given under (§2.6)."""
-    src = db.read_only(path)
-    try:
-        return {h for (h,) in src.execute("SELECT DISTINCT page_hash FROM review_item WHERE scope = 'bank'")}
-    finally:
-        src.close()
-
-
-def estimate_v2(pages: list[dict], pol: dict, runs: int, seen: dict, bank: str = "first", complete: set | None = None,
-                bank_groups: int = 1) -> dict:
-    """What a v2 suite run would send and cost, counting every call it can make (§2.6, The review, v2). Per page and run:
-    the three page questions three times, the page block written to the cache once and read by the others, the part below
-    the mark at the input price; the bullet questions three times over the page's own items (its summary sentences and
-    any rewrite). The bank's bullets are asked once per bank, four questions three times over the fixed bank context: in
-    the first run (`bank` "first"), in every run ("fresh", --fresh-bank), or with --bank-from ("cached") in the first run
-    for each question any page's bank bullet lacks a complete fill of in the source, `complete`: the refill of every
-    bullet the source holds no complete verdict for. Expected at
-    past calls' mean output, else V2_OUT; no question is asked more than three times (Robin, Nov 7). Worst, the run's
-    spending cap: every page filling its bank as if alone, every vote at its most calls (review.KEYED_TRIES: asked, asked
-    again, its missing keys alone), every reply at
-    max_tokens. `bank_groups` is how many calls one vote of a bank fill takes: calibration judges its labelled bullets in
-    one call per role section of the bank block (review.block_groups), each with the whole block."""
-    tally = {"expected": {"calls": 0.0, "output": 0.0, "dollars": 0.0}, "worst": {"calls": 0.0, "output": 0.0, "dollars": 0.0}}
-
-    def add(prompt: str, inp: int, calls: float, cached: bool, worst: bool) -> None:
-        rates = llm.price(pol, llm.knob(pol, "models", prompt))
-        body = _tokens(llm.load(prompt)[1]) + schema_tokens(prompt)
-        ceiling = llm.knob(pol, "max_tokens", prompt)
-        out = ceiling if worst else min(seen.get(prompt, {}).get("tokens_out", V2_OUT), ceiling)
-        first = rates["cache_write"] if cached else rates["input"]
-        dollars = (inp * first + (calls - 1) * inp * (rates["cache_read"] if cached else rates["input"])
-                   + calls * body * rates["input"] + calls * out * rates["output"]) / 1_000_000
-        t = tally["worst" if worst else "expected"]
-        t["calls"], t["output"], t["dollars"] = t["calls"] + calls, t["output"] + calls * out, t["dollars"] + dollars
-
-    banks_filled: set = set()
-    for run in range(1, runs + 1):
-        for page in pages:
-            fields, bullets, latex = page["fields"], page["bullets"], page["latex"]
-            keyed = review_inputs.keyed_items(fields, bullets)
-            block = _tokens(review_inputs.page_block(fields, keyed))
-            for worst in (False, True):
-                votes = review.VOTES * review.KEYED_TRIES if worst else review.VOTES
-                for prompt in review.PAGE_PROMPTS:
-                    add(prompt, block, votes, True, worst)
-            entries = review.item_entries(keyed, bullets, review_checks.bank_of(latex), set(), review.block_ids(review_inputs.bank_block(latex)))
-            own = [e for e in entries if e["scope"] == "page"]
-            factors = {f for e in own for f in review.item_factors(e)}
-            context = _tokens(review_inputs.role_block([("", [{"key": e["ask_key"], "text": e["text"]} for e in entries])]))
-            for prompt, factor in review.ITEM_PROMPTS.items():
-                if factor in factors:
-                    add(prompt, context, review.VOTES, False, False)
-                    add(prompt, context, review.VOTES * review.KEYED_TRIES, False, True)
-            block_hash = review_score.text_hash(review_inputs.bank_block(latex))   # complete only under the block this run uses
-            missing = bank == "cached" and run == 1 and complete is not None and any(
-                (e["hash"], f, block_hash) not in complete for e in entries if e["scope"] == "bank" for f in review.item_factors(e))
-            fills = bank == "fresh" or (bank == "first" and run == 1) or missing
-            if fills:
-                bank_tokens = _tokens(review_inputs.bank_block(latex))
-                for prompt in review.ITEM_PROMPTS:
-                    first = (run, str(latex)) not in banks_filled   # the run's first fill of this bank: in sections when grouped
-                    if first:
-                        add(prompt, bank_tokens, review.VOTES * bank_groups, True, False)
-                    add(prompt, bank_tokens, review.VOTES * review.KEYED_TRIES * (bank_groups if first else 1), True, True)
-                banks_filled.add((run, str(latex)))
-    tokens_in = sum(_tokens(review_inputs.page_block(p["fields"], review_inputs.keyed_items(p["fields"], p["bullets"]))) for p in pages)
-    return {"input": tokens_in * runs, **tally}
-
-
-def copy_bank(source: Path, scratch: sqlite3.Connection) -> int:
-    """An earlier v2 run's bank verdicts, with the calls they name, into this run's scratch database (§2.6): how
-    --bank-from reuses a filled cache. Returns how many verdicts."""
-    src = db.read_only(source)
-    try:
-        rows = [dict(r) for r in src.execute("SELECT * FROM review_item WHERE scope = 'bank'")]
-        call_ids = sorted({r["llm_call_id"] for r in rows})
-        calls = [dict(r) for r in src.execute(f"SELECT * FROM llm_call WHERE id IN ({', '.join('?' * len(call_ids))})", call_ids)] if call_ids else []
-    finally:
-        src.close()
-    with db.transaction(scratch):
-        for c in calls:
-            scratch.execute(f"INSERT INTO llm_call ({', '.join(c)}) VALUES ({', '.join('?' * len(c))})", list(c.values()))
-        for r in rows:
-            r.pop("id")
-            scratch.execute(f"INSERT INTO review_item ({', '.join(r)}) VALUES ({', '.join('?' * len(r))})", list(r.values()))
-    return len(rows)
-
-
-def bank_stamp(config: dict, hashes: dict) -> dict:
-    """What a run's bank verdicts were given under, per bullet question: model, prompt hash, thinking mode and effort."""
-    return {p: {"model": (config.get("models") or {}).get(p), "prompt_hash": hashes.get(p), "thinking": (config.get("thinking") or {}).get(p),
-                "effort": (config.get("efforts") or {}).get(p)} for p in review.ITEM_PROMPTS}
-
-
-def bank_from_refusal(root: Path, bank_from: str, banks: set[str], stamp: dict | None = None, blocks: set | None = None) -> str | None:
-    """Why --bank-from can't be read: no such v2 suite run, one resolved against another bank, or one whose bank verdicts
-    were given under another model, prompt, thinking mode or effort than this run would give them (§2.6)."""
-    folder = root / bank_from
-    try:
-        run = json.loads((folder / "run.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return f"--bank-from {bank_from}: no run.json in {folder}"
-    if run.get("kind") != "suite" or (run.get("config") or {}).get("engine") != "v2" or not (folder / "scratch.db").is_file():
-        return f"--bank-from {bank_from}: not a v2 suite run with its scratch database"
-    theirs = {p.get("bank") for p in run.get("pages", [])}
-    if theirs != banks:
-        return f"--bank-from {bank_from}: its pages read the bank {', '.join(sorted(map(str, theirs)))}, and these read {', '.join(sorted(banks))}"
-    if stamp is not None:
-        made = bank_stamp(run.get("config") or {}, run.get("prompt_hashes") or {})
-        differ = [f"{p} {k}" for p in stamp for k in stamp[p] if made[p][k] != stamp[p][k]]
-        if differ:
-            return f"--bank-from {bank_from}: its bank verdicts were given under another {', '.join(differ)}"
-    if blocks is not None and (other := bank_blocks(folder / "scratch.db") - blocks):
-        return f"--bank-from {bank_from}: its bank verdicts were given under another bank block ({', '.join(sorted(other))})"
-    _, incomplete = bank_fills(folder / "scratch.db")
-    if incomplete:                                   # a stopped fill: every verdict must be three votes of one fill
-        return f"--bank-from {bank_from}: {incomplete} bank verdict{'' if incomplete == 1 else 's'} hold fewer than three votes of one fill"
-    return None
-
-
-def review_once_v2(conn: sqlite3.Connection, page: dict, since: int = 0) -> dict:
-    """One v2 review of a suite page into the scratch database: the score, its pessimistic and optimistic readings, the
-    verdict, the gates and the uncertain items, or the error, with its calls and what they cost (§2.6)."""
-    before = conn.execute("SELECT max(id) FROM llm_call").fetchone()[0] or 0
-    outcome = {"score": None, "pessimistic": None, "optimistic": None, "verdict": None, "gates": [], "uncertain": None, "coverage": None, "error": None}
-    started = time.monotonic()
-    try:
-        stored = review.review_v2(conn, None, fields=page["fields"], page=page["bullets"], items=page["items"], latex=page["latex"],
-                                  title=page["title"], posting_id=None, strict=False, also=(tailor.CONFIG / "latex",), fixes=False, since=since)
-        c = stored["computed"]
-        outcome.update(score=c["score"], pessimistic=c["pessimistic"], optimistic=c["optimistic"], verdict=c["verdict"],
-                       gates=sorted({g["gate"] for g in c["gates"]}), uncertain=c["uncertain"], coverage=c["parts"]["coverage"],
-                       votes=stored["reply"]["votes"], corrected=stored["corrected"], checks=stored["checks"], llm_call_ids=stored["llm_call_ids"])
-    except Exception as e:                           # recorded, and the run goes on
-        outcome["error"] = error_said(conn, e)
-        outcome["stop"] = getattr(e, "reason", None)
-    rows = conn.execute("SELECT count(*), COALESCE(SUM(COALESCE(cost, timeout_cost, 0)), 0) FROM llm_call WHERE id > ?", (before,)).fetchone()
-    outcome.update(seconds=round(time.monotonic() - started, 1), calls=rows[0], cost=rows[1])
-    return outcome
-
-
-def gate_hits(pages: list[dict], repeats: dict[str, list[dict]]) -> dict:
-    """For each bad suite page, in how many of its scored repeats it was caught: its named gate tripped, or, for the page
-    with a planted required item, which is no gate since build 7.4 (Robin, Nov 6), its review named that item missing
-    (§2.6, The fixed suite)."""
-    out = {}
-    for p in pages:
-        if p["kind"] != "bad":
-            continue
-        done = [r for r in repeats[p["name"]] if r["score"] is not None]
-        if p["gate"]:
-            hit = sum(p["gate"] in r["gates"] for r in done)
-        else:
-            planted = ((p.get("plant") or {}).get("add_requirement") or {}).get("text")
-            hit = sum(any(q.get("text") == planted and q.get("where") == "missing" for q in (r.get("corrected") or {}).get("requirements", []))
-                      for r in done)
-        out[p["name"]] = f"{hit} of {len(done)}"
-    return out
-
-
-@keeps_replies
-def v2_suite_run(*, runs: int, label: str, path: str | Path, suite: str | Path, model: str | None, effort: str | None, root: Path,
-                 ask: Callable[[], bool], out: TextIO, bank_from: str | None, fresh_bank: bool, first_run_all: bool = False) -> int:
-    """review-suite --engine v2: each suite page reviewed `runs` times by the v2 engine, its bullets' verdicts cached by
-    their text's hash across runs (or re-judged each run with --fresh-bank, or read from an earlier v2 run with
-    --bank-from), the repeats going round the pages; each page's mean and SD, the separations and whether each bad
-    page tripped its named gate (§2.6, The review, v2). `model` and `effort`, given, apply to every v2 prompt."""
-    pol = llm.policy()
-    if missing := llm.v2_entry_errors(pol):
-        print("the v2 review needs these lines under policy: in config/profile.yaml:", file=out)
-        for line in missing:
-            print(f"  {line}", file=out)
-        return 1
-    models = {p: model or llm.knob(pol, "models", p) for p in V2_SUITE_PROMPTS}
-    efforts = {p: effort or (pol.get("effort") or {}).get(p) for p in V2_SUITE_PROMPTS}
-    if refused := _refusal(pol, label, root, [(models[p], efforts[p]) for p in V2_SUITE_PROMPTS], path) or next(
-            (r for p in V2_SUITE_PROMPTS if (r := thinking_refusal(pol, p, models[p], efforts[p]))), None):
-        print(refused, file=out)
-        return 1
-    if runs < 1:
-        print("--runs must be 1 or more", file=out)
-        return 1
-    if bank_from and fresh_bank:
-        print("--bank-from and --fresh-bank: choose one", file=out)
-        return 1
-    try:
-        loaded = review_suite.load_suite(suite)
-        for latex in {p["latex"] for p in loaded}:
-            review_checks.ready(latex, strict=False)
-    except (OSError, ValueError, KeyError) as e:
-        print(f"{suite}: {e}", file=out)
-        return 1
-    pages = []
-    for p in loaded:
-        bullets, unmatched = review_inputs.resolve_bullets(review_inputs.parse_page_bullets(p["fields"]["page_bullets"]), p["latex"] / "bullets.tex")
-        pages.append({**p, "fields": {**p["fields"], "requirements": review_inputs.requirements_field(p["items"])}, "bullets": bullets, "unmatched": unmatched})
-    banks = {bank_source(p["latex"]) for p in pages}
-    stamp = bank_stamp({"models": models, "efforts": efforts, "thinking": {p: (pol.get("thinking") or {}).get(p) for p in V2_SUITE_PROMPTS}},
-                       _prompt_hashes(*review.ITEM_PROMPTS))
-    blocks = {review_score.text_hash(review_inputs.bank_block(p["latex"])) for p in pages}
-    if bank_from and (refused := bank_from_refusal(root, bank_from, banks, stamp, blocks)):
-        print(refused, file=out)
-        return 1
-    sent, first = first_run(pages, review.PAGE_PROMPTS if bank_from else V2_SUITE_PROMPTS, path=path, root=root,
-                            everything=first_run_all, out=out, unit="page", name=lambda p: f"page {p['name']}")
-    if (src := _source(path, out)) is None:
-        return 1
-    try:
-        seen = {p: _usage(src, p) for p in V2_SUITE_PROMPTS}
-    finally:
-        src.close()
-    overlay = {"models": models, "effort": {p: e for p, e in efforts.items() if e}}
-    with llm.overlaid(overlay):
-        guess = estimate_v2(sent, llm.policy(), runs, seen, "cached" if bank_from else "fresh" if fresh_bank else "first",
-                            bank_fills(root / bank_from / "scratch.db")[0] if bank_from else None)
-    print(f"review-suite {label}: {len(sent)} pages, {runs} runs each, engine v2, {', '.join(sorted(set(models.values())))}, "
-          f"thinking {', '.join(sorted({str((pol.get('thinking') or {}).get(p) or 'the model default') for p in V2_SUITE_PROMPTS}))}"
-          + (f", the bank's verdicts from {bank_from}" if bank_from else ", the bank judged afresh each run" if fresh_bank
-             else ", the bank's verdicts judged in the first run and reused"), file=out)
-    _print_estimate(guess, out)
-    print_first(first, out)
-    if not ask():
-        print("nothing sent", file=out)
-        return 0
-    folder = root / label
-    folder.mkdir(parents=True)
-    run = {"kind": "suite", "label": label, "source": str(path), "at_most": at_most(guess),
-           "config": {"engine": "v2", "models": models, "efforts": efforts, "thinking": {p: (pol.get("thinking") or {}).get(p) for p in V2_SUITE_PROMPTS},
-                      "runs": runs, "suite": str(suite), "bank_from": bank_from, "fresh_bank": fresh_bank},
-           "suite_sha256": review_suite.sha(suite), "prompt_hashes": _prompt_hashes(*V2_SUITE_PROMPTS),
-           "schema_hashes": schema_hashes(*V2_SUITE_PROMPTS),
-           "pages": [{"page": p["name"], "kind": p["kind"], "gate": p["gate"], "unmatched_bullets": p["unmatched"],
-                      "bank": bank_source(p["latex"]), "repeats": []} for p in pages], "first_run": first}
-    repeats = {p["name"]: entry["repeats"] for p, entry in zip(pages, run["pages"])}
-    scratch = scratch_db(folder)
-    llm.connection_failures = 0
-    stop = None
-    try:
-        db.migrate(scratch)
-        run["created_at"] = db.now(scratch)
-        if bank_from:
-            print(f"  {copy_bank(root / bank_from / 'scratch.db', scratch)} bank verdicts read from {bank_from}", file=out)
-        with llm.overlaid({**overlay, "spend_cap": at_most(guess)}):
-            for vote in range(1, runs + 1):
-                since = (scratch.execute("SELECT max(id) FROM llm_call").fetchone()[0] or 0) if fresh_bank else 0
-                for page in sent:
-                    done = repeats[page["name"]]
-                    done.append(review_once_v2(scratch, page, since))
-                    stop = _stop_reason(done[-1].pop("stop", None))
-                    for entry in run["pages"]:
-                        entry["gap"] = gap(entry["repeats"])
-                    run["summary"] = {**suite_summary(pages, repeats), "gate_hits": gate_hits(pages, repeats)}
-                    _write_run(folder, run)
-                    if stop:
-                        break
-                if stop:
-                    break
-    finally:
-        scratch.close()
-    for name, done in repeats.items():
-        print(f"  {name}: " + (", ".join(f"{r['score']} ({r['pessimistic']} to {r['optimistic']}) {r['verdict']}"
-                                         + (f" gates {'+'.join(r['gates'])}" if r["gates"] else "") if r["error"] is None else r["error"]
-                                         for r in done) or "no run"), file=out)
-    for line in suite_lines(run["summary"]):
-        print(line, file=out)
-    for name, hits in run["summary"]["gate_hits"].items():
-        caught = "its gate tripped" if next(p for p in pages if p["name"] == name)["gate"] else "its missing item was named"
-        print(f"  {name}: {caught} in {hits} runs", file=out)
-    if stop:
-        run["stopped"] = stop
-        left_out(run)
-    _write_run(folder, run, final=True)
-    if stop:
-        print(f"stopped: {stop}; the table is what ran, and {folder / 'run.json'} has it", file=out)
-        return 1
-    print(f"results in {folder / 'run.json'}", file=out)
-    return 0
-
-
-# ---------------------------------------------------------------- calibrate-review (§2.6, Calibration of v2; build 7.4)
+# ---------------------------------------------------------------- calibrate-review (§2.6, The review, typed: Calibration)
 
 CALIBRATION_DIR = db.ROOT / "out" / "calibration"
 PAIRS = db.ROOT / "tests" / "fixtures" / "review" / "pairs"
@@ -2615,185 +1896,27 @@ def calibration_inputs(pairs_dir: Path = PAIRS, labels_dir: Path = LABELS, only:
     return pages, labels, {b["id"]: b["text"] for b in bank_json}, latex
 
 
-def rescored_run(run: dict, pages: list[dict], latex: Path) -> tuple[dict, list[str]]:
-    """A calibration run's stored pages and bank verdicts judged and scored again with no call, under the scoring in force:
-    every vote corrected again from the model's own answer and quote by today's rules (review.rejudged), the checks
-    recomputed, the score and verdict from review_score.score_v2, never the stored ones (§2.6, build 7.4). Returns (the
-    run, notes on what couldn't be corrected again)."""
-    by_id = {p["id"]: p for p in pages}
-    notes, out = [], []
-    for entry in run["pages"]:
-        page = by_id.get(entry["id"])
-        if not entry.get("view") or page is None:    # a failed page: no score, named in the report
-            out.append({**entry, "computed": None})
-            continue
-        view, kept = review.rejudged(entry["view"], fields=page["fields"], page=page["bullets"], items=page["items"], latex=page["latex"],
-                                     title=page["title"], also=(tailor.CONFIG / "latex",))
-        if kept:
-            notes.append(f"{entry['id']}: stored without the model's own answers, so kept as stored: {', '.join(kept)}")
-        out.append({**entry, "view": view, "computed": review_score.score_v2(view), "votes": review.calls_summary(view)})
-    bank = review.rejudged_bank(run.get("bank") or {}, bank=review_checks.bank_of(latex), latex=latex)
-    return {**run, "pages": out, "bank": bank}, notes
-
-
-def write_calibration(folder: Path, run: dict, labels: dict, texts: dict, pages: list[dict] | None = None, latex: Path | None = None) -> dict:
-    """The report from a run's stored pages and bank verdicts, written beside them: report.json, report.md and
-    disagreements.md, every page judged and scored again under the scoring in force when `pages` are given (rescored_run).
-    Makes no call (§2.6)."""
-    notes = []
-    if pages is not None:
-        run, notes = rescored_run(run, pages, latex)
-        notes = ["Every page's votes were corrected again by today's rules and its score and verdict recomputed from them; no stored "
-                 "score or verdict is reused. Consistency pairs keep their stored tallies: a pair whose quote failed was never kept.", *notes]
-    report = review_calibration.build(run["pages"], labels, run["bank"], texts)
-    report["unanswered"] = review_calibration.unanswered(run)
-    report["scoring"] = review_score.scoring_v2()
-    report["notes"] = notes
-    (folder / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1, default=str) + "\n", encoding="utf-8")
-    _report_md(folder, review_calibration.report_md(report, run["label"]), run)
-    (folder / "disagreements.md").write_text(review_calibration.disagreements_md(report), encoding="utf-8")
-    return report
-
-
-def write_v1_calibration(folder: Path, run: dict, labels: dict, texts: dict, pages: list[dict], beside: str | None, root: Path) -> dict:
-    """v1's report from its stored pages, the printed bullets joined from the frozen pairs, and, with `beside`, a v2
-    calibration run's report set beside it on the rows both answered (§2.6, build 7.4). Makes no call."""
-    printed = {p["id"]: p for p in pages}
-    stored = []
-    for e in run["pages"]:
-        if e["id"] not in printed:
-            continue
-        page = printed[e["id"]]
-        if e.get("reply"):                            # corrected and scored again from the model's own reply, by today's code
-            fixed, checks = review.checked(e["reply"], page["fields"], page["bullets"], page["items"], page["latex"], page["title"],
-                                           strict=False, also=(tailor.CONFIG / "latex",))
-            e = {**e, "corrected": fixed, "checks": checks, "computed": review_score.score(fixed)}
-        stored.append({**e, "printed": page["bullets"], "texts": page["texts"], "kinds": page["kinds"]})
-    report = review_calibration.v1_build(stored, labels, texts)
-    report["scoring"] = {"engine": "v1", "weights": review_score.WEIGHTS, "lines": [review_score.SEND, review_score.REVISE]}
-    report["notes"] = ["Every page's reply was corrected again by today's checks and scored by today's v1 scoring; no stored score is reused."]
-    if beside:
-        v2 = json.loads((root / beside / "report.json").read_text(encoding="utf-8"))
-        report["extra_lines"].append("\n".join(review_calibration.side_by_side(report, v2, beside)))
-        report["beside"] = beside
-    (folder / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1, default=str) + "\n", encoding="utf-8")
-    _report_md(folder, review_calibration.report_md(report, run["label"]), run)
-    (folder / "disagreements.md").write_text(review_calibration.disagreements_md(report), encoding="utf-8")
-    return report
-
-
-@keeps_replies
-def calibrate_v1(*, label: str | None, path: str | Path | None, root: Path, ask: Callable[[], bool], out: TextIO, from_label: str | None,
-                 beside: str | None, pages: list[dict], labels: dict, texts: dict, first: dict | None = None) -> int:
-    """v1 on the same 38 frozen pages and labels as v2's calibration, one recruiter_review call a page, read into the
-    same measures by review_calibration.v1_build; --beside LABEL sets a v2 calibration run beside it (Robin, Nov 6)."""
-    pol = llm.policy()
-    if beside and not (root / beside / "report.json").is_file():
-        print(f"--beside {beside}: no report.json in {root / beside}", file=out)
-        return 1
-    if from_label:
-        folder = root / from_label
-        try:
-            run = json.loads((folder / "run.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            print(f"--from {from_label}: no run.json in {folder}", file=out)
-            return 1
-        write_v1_calibration(folder, run, labels, texts, pages, beside, root)
-        print(f"report recomputed from {folder / 'run.json'}, no call made: {folder / 'report.md'}", file=out)
-        return 0
-    if label is None or path is None:
-        print("--label and --db are needed for a run (or --from LABEL to recompute one)", file=out)
-        return 1
-    model = llm.knob(pol, "models", "recruiter_review")
-    effort = (pol.get("effort") or {}).get("recruiter_review")
-    if refused := _refusal(pol, label, root, [(model, effort)], path) or thinking_refusal(pol, "recruiter_review", model, effort):
-        print(refused, file=out)
-        return 1
-    try:
-        for latex in {p["latex"] for p in pages}:
-            review_checks.ready(latex, strict=False)
-    except (OSError, ValueError) as e:
-        print(e, file=out)
-        return 1
-    if (src := _source(path, out)) is None:
-        return 1
-    try:
-        seen = history(path, src)
-    finally:
-        src.close()
-    guess = estimate_review([p["fields"] for p in pages], pol, model, 1, seen)
-    print(f"calibrate-review {label}: {len(pages)} frozen pages, 1 run, engine v1, recruiter_review on {model} "
-          f"{effort or 'the model default effort'}" + (f", beside {beside}" if beside else ""), file=out)
-    _print_estimate(guess, out)
-    print_first(first or {}, out)
-    if not ask():
-        print("nothing sent", file=out)
-        return 0
-    folder = root / label
-    folder.mkdir(parents=True)
-    run = {"kind": "calibration", "label": label, "source": str(path), "at_most": at_most(guess), "runs": 1,
-           "config": {"engine": "v1", "model": model, "effort": effort, "thinking": (pol.get("thinking") or {}).get("recruiter_review")},
-           "prompt_hashes": _prompt_hashes("recruiter_review"), "schema_hashes": schema_hashes("recruiter_review"), "pages": [],
-           "first_run": first or {}}
-    scratch = scratch_db(folder)
-    llm.connection_failures = 0
-    stop = None
-    try:
-        db.migrate(scratch)
-        run["created_at"] = db.now(scratch)
-        with llm.overlaid({"spend_cap": at_most(guess)}):
-            for page in pages:
-                got = review_once(scratch, page["fields"], page["items"], 1, page["bullets"], page["latex"], title=page["title"], frozen=True)
-                stop = _stop_reason(got.pop("stop", None))
-                run["pages"].append({"id": page["id"], "title": page["title"], "bank": page["latex"].name, "error": got["error"],
-                                     **({"reply": got["reply"], "corrected": got["corrected"], "checks": got["checks"],
-                                         "computed": review_score.score(got["corrected"])} if got["error"] is None else {}),
-                                     "cost": got["cost"], "llm_call_id": got["llm_call_id"]})
-                _write_run(folder, run)
-                if stop:
-                    break
-    finally:
-        scratch.close()
-    with contextlib.closing(db.read_only(folder / "scratch.db")) as done:
-        run["spent"] = done.execute("SELECT COALESCE(SUM(COALESCE(cost, timeout_cost, 0)), 0) FROM llm_call").fetchone()[0]
-    if stop:
-        run["stopped"] = stop
-    _write_run(folder, run, final=True)
-    report = write_v1_calibration(folder, run, labels, texts, pages, beside, root)
-    for name, q in report["questions"].items():
-        print(f"  {name}: {q.get('standing')}" + (f", kappa {q['kappa']} {q['interval']}" if "kappa" in q else ""), file=out)
-    print(f"spent ${run['spent']:.2f}; {folder / 'report.md'} and {folder / 'disagreements.md'}", file=out)
-    if stop:
-        print(f"stopped: {stop}; the report covers what ran", file=out)
-        return 1
-    return 0
-
-
 @keeps_replies
 def calibrate_review_run(*, engine: str, runs: int, label: str | None, path: str | Path | None, root: str | Path = CALIBRATION_DIR,
                          ask: Callable[[], bool] = lambda: False, out: TextIO, from_label: str | None = None,
                          pairs_dir: Path = PAIRS, labels_dir: Path = LABELS, only: set | None = None, beside: str | None = None,
                          lists: str | None = None, cap: float | None = None, core_from: str | None = None,
                          model: str | None = None, fallback: str | None = None, first_run_all: bool = False) -> int:
-    """cli calibrate-review: v2 on the 38 frozen pairs and the 56 labelled bank bullets, against Robin's labels, question
-    by question; or v1 on the same pairs (calibrate_v1); or typed (calibrate_typed); or jev, Jev beside a stored typed
-    run (calibrate_jev, issue 233); or with --from, the report again from a run's stored answers, with no call. It
-    changes no knob (§2.6, Calibration of v2)."""
-    root, pol = Path(root), llm.policy()
-    if engine not in (*ENGINES, "typed", "jev"):
-        print(f"engine {engine!r}: calibrate-review reads v2, v1, typed or jev", file=out)
+    """cli calibrate-review: the typed review on the 38 frozen pairs against Robin's labels (calibrate_typed); or jev, Jev
+    beside a stored typed run (calibrate_jev, issue 233); or with --from, the report again from a run's stored answers,
+    with no call. The v1 and v2 engines are refused before anything is read (issue 1635). It changes no knob (§2.6)."""
+    root = Path(root)
+    if refused := retired_said(engine, "calibrate-review", ("typed", "jev")):
+        print(refused, file=out)
         return 1
     if (model is not None or fallback is not None) and engine != "jev":
         print("--model and --fallback go with --engine jev", file=out)
         return 1
-    if engine == "jev" and (beside or lists or core_from):
-        print("--beside, --lists and --core-from don't go with --engine jev", file=out)
+    if beside:
+        print("--beside is retired with the v1 engine: it set a v2 run beside v1's", file=out)
         return 1
-    if beside and engine != "v1":
-        print("--beside sets a v2 run beside v1's: it goes with --engine v1", file=out)
-        return 1
-    if cap is not None and engine not in ("typed", "jev"):
-        print("--cap goes with --engine typed or jev", file=out)
+    if engine == "jev" and (lists or core_from):
+        print("--lists and --core-from don't go with --engine jev", file=out)
         return 1
     if core_from is not None and (engine != "typed" or not from_label):
         print("--core-from goes with --engine typed and --from", file=out)
@@ -2803,126 +1926,21 @@ def calibrate_review_run(*, engine: str, runs: int, label: str | None, path: str
               "count twice in every measure and interval", file=out)
         return 1
     try:
-        pages, labels, texts, labelled = calibration_inputs(Path(pairs_dir), Path(labels_dir), only)
+        pages, labels, _, _ = calibration_inputs(Path(pairs_dir), Path(labels_dir), only)
     except (OSError, ValueError, KeyError) as e:
         print(f"calibration inputs: {e}", file=out)
         return 1
     first = {}
     if not from_label and label is not None and (path is not None or engine == "jev"):   # a run that calls (issue 890)
-        sends = {"v1": ["recruiter_review"], "jev": [JEV_PROMPT], "typed": list(FIRST_TYPED)}.get(
-            engine, [*review.PAGE_PROMPTS, *review.ITEM_PROMPTS])
+        sends = [JEV_PROMPT] if engine == "jev" else FIRST_TYPED
         pages, first = first_run(pages, sends, path=path, root=root, everything=first_run_all, out=out, unit="page",
                                  name=lambda p: f"page {p['name']}",
                                  rest="the same command under a new --label, which reads its answer and runs every page")
-    if engine == "v1":
-        return calibrate_v1(label=label, path=path, root=root, ask=ask, out=out, from_label=from_label, beside=beside,
-                            pages=pages, labels=labels, texts=texts, first=first)
     if engine == "jev":                              # issue 233
         return calibrate_jev(label=label, root=root, ask=ask, out=out, from_label=from_label, pages=pages, model=model,
                              fallback=fallback, cap=cap, first=first)
-    if engine == "typed":                            # build 7.6
-        return calibrate_typed(label=label, path=path, root=root, ask=ask, out=out, from_label=from_label, pages=pages, labels=labels,
-                               lists=lists, cap=cap, core_from=core_from, first=first)
-    if from_label:                                   # the report again, from what a run stored: no call
-        folder = root / from_label
-        try:
-            run = json.loads((folder / "run.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            print(f"--from {from_label}: no run.json in {folder}", file=out)
-            return 1
-        write_calibration(folder, run, labels, texts, pages, labelled)
-        print(f"report recomputed from {folder / 'run.json'}, no call made: {folder / 'report.md'}", file=out)
-        return 0
-    if label is None or path is None:
-        print("--label and --db are needed for a run (or --from LABEL to recompute one)", file=out)
-        return 1
-    if missing := llm.v2_entry_errors(pol):
-        print("the v2 review needs these lines under policy: in config/profile.yaml:", file=out)
-        for line in missing:
-            print(f"  {line}", file=out)
-        return 1
-    prompts = (*review.PAGE_PROMPTS, *review.ITEM_PROMPTS)
-    models = {p: llm.knob(pol, "models", p) for p in prompts}
-    efforts = {p: (pol.get("effort") or {}).get(p) for p in prompts}
-    if refused := _refusal(pol, label, root, [(models[p], efforts[p]) for p in prompts], path) or next(
-            (r for p in prompts if (r := thinking_refusal(pol, p, models[p], efforts[p]))), None):
-        print(refused, file=out)
-        return 1
-    try:
-        for latex in {p["latex"] for p in pages}:
-            review_checks.ready(latex, strict=False)
-    except (OSError, ValueError) as e:
-        print(e, file=out)
-        return 1
-    if (src := _source(path, out)) is None:
-        return 1
-    try:
-        seen = {p: _usage(src, p) for p in prompts}
-    finally:
-        src.close()
-    labelled_groups = [g for g in review.block_groups(review_inputs.bank_block(labelled)) if g & set(labels["bank"])]
-    guess = estimate_v2(pages, pol, runs, seen, "first", bank_groups=len(labelled_groups))
-    print(f"calibrate-review {label}: {len(pages)} frozen pages, {runs} run{'' if runs == 1 else 's'}, and the {len(labels['bank'])} "
-          f"labelled bank bullets in the {labelled.name} bank, engine v2, {', '.join(sorted(set(models.values())))}", file=out)
-    _print_estimate(guess, out)
-    print_first(first, out)
-    if not ask():
-        print("nothing sent", file=out)
-        return 0
-    folder = root / label
-    folder.mkdir(parents=True)
-    run = {"kind": "calibration", "label": label, "source": str(path), "at_most": at_most(guess), "runs": runs,
-           "config": {"engine": "v2", "models": models, "efforts": efforts, "thinking": {p: (pol.get("thinking") or {}).get(p) for p in prompts}},
-           "prompt_hashes": _prompt_hashes(*prompts), "schema_hashes": schema_hashes(*prompts), "pages": [], "bank": {},
-           "first_run": first}
-    scratch = scratch_db(folder)
-    llm.connection_failures = 0
-    stop = None
-    try:
-        db.migrate(scratch)
-        run["created_at"] = db.now(scratch)
-        with llm.overlaid({"spend_cap": at_most(guess)}):
-            try:                                     # the labelled bullets, every one, in the bank their labels were made on
-                judged = review.judge_bank(scratch, None, latex=labelled, ids=sorted(labels["bank"]), also=(tailor.CONFIG / "latex",))
-                judged.pop("_calls", None)
-                run["unanswered"] = judged.pop("_unanswered", [])
-                run["bank"] = judged
-            except Exception as e:
-                stop = getattr(e, "reason", None) or f"{type(e).__name__}: {e}"
-            for n in range(1, runs + 1):
-                for page in pages if not stop else []:
-                    entry = {"id": page["id"], "run": n, "title": page["title"], "bank": page["latex"].name, "texts": page["texts"],
-                             "kinds": page["kinds"], "error": None}
-                    try:
-                        stored = review.review_v2(scratch, None, fields=page["fields"], page=page["bullets"], items=page["items"], latex=page["latex"],
-                                                  title=page["title"], posting_id=None, strict=False, also=(tailor.CONFIG / "latex",),
-                                                  fixes=False, keep_view=True)
-                        entry.update(votes=stored["reply"]["votes"], computed=stored["computed"], view=stored["view"], calls=stored["calls"],
-                                     unanswered=stored.get("unanswered", []))
-                    except Exception as e:           # recorded, and the run goes on unless it was the cap or the connection
-                        entry["error"] = error_said(scratch, e)
-                        stop = _stop_reason(getattr(e, "reason", None))
-                    run["pages"].append(entry)
-                    _write_run(folder, run)
-                    if stop:
-                        break
-                if stop:
-                    break
-    finally:
-        scratch.close()
-    with contextlib.closing(db.read_only(folder / "scratch.db")) as done:
-        run["spent"] = done.execute("SELECT COALESCE(SUM(COALESCE(cost, timeout_cost, 0)), 0) FROM llm_call").fetchone()[0]
-    if stop:
-        run["stopped"] = stop
-    _write_run(folder, run, final=True)
-    report = write_calibration(folder, run, labels, texts, pages, labelled)
-    for name, q in report["questions"].items():
-        print(f"  {name}: {q.get('standing')}" + (f", kappa {q['kappa']} {q['interval']}" if "kappa" in q else ""), file=out)
-    print(f"spent ${run['spent']:.2f}; {folder / 'report.md'} and {folder / 'disagreements.md'}", file=out)
-    if stop:
-        print(f"stopped: {stop}; the report covers what ran", file=out)
-        return 1
-    return 0
+    return calibrate_typed(label=label, path=path, root=root, ask=ask, out=out, from_label=from_label, pages=pages, labels=labels,
+                           lists=lists, cap=cap, core_from=core_from, first=first)
 
 
 # ---------------------------------------------------------------- eval-requirements (§2.6, Requirement extraction, build 7.5)
@@ -3253,7 +2271,7 @@ FIXES_HIGH = ("  the estimate counts three votes a question, as the calibration 
 def estimate_typed(pages: list[dict], pol: dict, seen: dict, filled: set = frozenset()) -> dict:
     """What a typed calibration run would send and cost (§2.6, build 7.6): per page, the requirement and consistency
     questions three times and review_soft and review_fixes once, the page block cached; item_clear three times over the
-    page's own bullets; each bank's clarity fill once per family. Expected at past calls' mean output, else V2_OUT; worst,
+    page's own bullets; each bank's clarity fill once per family. Expected at past calls' mean output, else TYPED_OUT; worst,
     every vote at its most calls and every reply at max_tokens. `filled`, each (latex, letter) whose bank verdicts a cache
     already holds, so no fill is counted for it (bench-review --engine typed, issue 195)."""
     tally = {"expected": {"calls": 0.0, "output": 0.0, "dollars": 0.0}, "worst": {"calls": 0.0, "output": 0.0, "dollars": 0.0}}
@@ -3264,7 +2282,7 @@ def estimate_typed(pages: list[dict], pol: dict, seen: dict, filled: set = froze
         if prompt in ("review_requirements", "review_soft", "review_fixes"):   # each fills the codebook's slot, read fresh (0151)
             body += _tokens(review.codebook())
         ceiling = llm.knob(pol, "max_tokens", prompt)
-        out = ceiling if worst else min(seen.get(prompt, {}).get("tokens_out", V2_OUT), ceiling)
+        out = ceiling if worst else min(seen.get(prompt, {}).get("tokens_out", TYPED_OUT), ceiling)
         first = rates["cache_write"] if cached else rates["input"]
         dollars = (inp * first + (calls - 1) * inp * (rates["cache_read"] if cached else rates["input"])
                    + calls * body * rates["input"] + calls * out * rates["output"]) / 1_000_000

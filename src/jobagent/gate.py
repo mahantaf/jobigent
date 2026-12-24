@@ -5,6 +5,7 @@ the queue) and §3 (Decisions: a prompt of blocks).
 a posting's state, `{company, title, location}` or, for the second call, `{description}`, with the key lines Python
 reads (what a yes or a clear no skips, the gate 1 rule its reason is filed under, its label, where it comes from).
 Nothing else lists the categories, and nothing is generated from the file. A new category to filter is one block added to it, never a word list in Python (Robin, Nov 23, 1:14 PM).
+The words a block's `except_title` lists are the registry's own, read here (issue 1658).
 
 There is no model call here: `llm.decide` asks Jev, and this module reads what came back. `problems` is the guard a
 block's wording must pass before anything is asked; `read` decides from the answers; `score` sets Jev's decisions
@@ -37,7 +38,8 @@ TAIL = 10_000
 CUT = " [...] "
 MODES = ("report", "add")                            # policy.jev_gate's modes for a description block; absent is add (issue 612)
 NOT_STATED = "not stated"                            # an empty location as the state says it: never outside the US
-KEYS = ("skip", "rule", "label", "python", "unless", "except_company", "helps", "group", "kind", "since", "weight")
+KEYS = ("skip", "rule", "label", "python", "unless", "except_company", "except_title", "helps", "group", "kind", "since",
+        "weight")
 RULE_ORDER = ("citizenship", "outside_us", "short_term", "off_target", "not_engineering", "off_field")   # gate 1's (§2.4)
 OPENERS = ("Is", "Does", "Do", "Are")
 NEGATIONS = re.compile(r"\b(?:not|no|never|none|without|except|unless|neither|nor)\b|n't\b", re.I)
@@ -215,8 +217,14 @@ def problems(blocks: list[dict] | None = None) -> list[str]:
                     out.append(f"{said}: its label is block {labels[meta['label']]!r}'s too")
                 labels[meta["label"]] = name
         else:
-            out += [f"{said}: only a block that skips has {k}" for k in ("unless", "except_company", "rule", "label")
-                    if k in meta]
+            out += [f"{said}: only a block that skips has {k}"
+                    for k in ("unless", "except_company", "except_title", "rule", "label") if k in meta]
+        if "except_title" in meta:
+            words = [w.strip() for w in meta["except_title"].split(",")]
+            if field(b) != "title":
+                out.append(f"{said}: except_title is for a block that reads `title`")
+            if not all(w.isascii() and w.isalpha() for w in words) or len({w.casefold() for w in words}) != len(words):
+                out.append(f"{said}: except_title lists single words of letters, separated by commas, none twice")
         if "unless" in meta and ids.get(meta["unless"], {}).get("meta", {}).get("helps") != name:
             out.append(f"{said}: unless {meta['unless']!r} must name a block that helps it")
         if "helps" in meta and ids.get(meta["helps"], {}).get("meta", {}).get("unless") != name:
@@ -232,7 +240,9 @@ def read(answers: dict, posting_state: dict, threshold: float = FLOOR, blocks: l
          added: dict | None = None) -> dict | None:
     """The first block, in the file's order, that rejects the posting from Jev's answers, or None (§2.4). A `skip: yes`
     block fires at or above `threshold`, never under FLOOR; a `skip: no` block at or under CLEAR_NO; with `unless`, only
-    when that block's answer is at or under CLEAR_NO too; with `except_company`, never at a company it lists; never on
+    when that block's answer is at or under CLEAR_NO too; with `except_company`, never at a company it lists; with
+    `except_title`, never on a title holding one of its words, a whole word in any case, a final s allowed, as gate 1
+    reads its family's `unless` (issue 1658: Associate Software Engineer is kept, Research Associate is not); never on
     an empty field, so no location is never outside the US. A block that reads the description fires only when
     `added` (`adding()`'s, read from the policy when None) holds it, at its threshold there (issue 551). A missing
     answer decides nothing, and is never a 0 or a 1. {block, rule, label, value, unless_value, rationale}: the rationale
@@ -262,6 +272,9 @@ def read(answers: dict, posting_state: dict, threshold: float = FLOOR, blocks: l
             if other is None or other > CLEAR_NO or meta["unless"] not in by_id:
                 continue
         if company and company in {c.strip().casefold() for c in meta.get("except_company", "").split(",") if c.strip()}:
+            continue
+        words = [w.strip() for w in meta.get("except_title", "").split(",") if w.strip()]
+        if words and re.search(r"(?<!\w)(?:" + "|".join(map(re.escape, words)) + r")s?(?!\w)", asked, re.I):
             continue
         values = f"{value:.2f}" + (f", {other:.2f}" if other is not None else "")
         return {"block": b["id"], "rule": meta["rule"], "label": meta["label"], "value": value, "unless_value": other,

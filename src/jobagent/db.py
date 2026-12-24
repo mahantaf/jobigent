@@ -4540,8 +4540,8 @@ def queue_page(conn: sqlite3.Connection, pol: dict, *, q: str | None = None, var
     filters, the sort and the page over the placed rows, and the lookups for the page's rows alone. q: words in the
     company or the title, as the Postings search reads them. review: the latest application's review verdict, or
     none. tailored: its latest application has a page. by_hand: its company is on policy.by_hand_companies.
-    hide_skip_blocked: no skip or blocked verdict, as the console's tables ask (issue 396). The sort: place, the queue's
-    own order, or a column, a missing value last either way and ties in the queue's own order. A page past the last is
+    hide_skip_blocked: no skip or blocked verdict (issue 396), but a posting he selected, in SELECTED_STATES, always
+    stays: choosing it overrides the verdict (issue 1657). The sort: place, the queue's own order, or a column, a missing value last either way and ties in the queue's own order. A page past the last is
     the last. {rows, total, all, page, size}: total the rows passing the filters, all the whole queue."""
     placed = queue_places(conn, pol)[0]              # placed, never shaped: only the page's rows are (issue 1389)
     ids = [r["id"] for r in placed]
@@ -4558,7 +4558,8 @@ def queue_page(conn: sqlite3.Connection, pol: dict, *, q: str | None = None, var
                 and (not review or (a.get("review_verdict") or NONE) == review)
                 and (not tailored or bool(a.get("resume_path")) == (tailored == "yes"))
                 and (not by_hand or ("by_hand_priority" in p) == (by_hand == "yes"))
-                and (not hide_skip_blocked or p.get("triage_verdict") not in ("skip", "blocked")))
+                and (not hide_skip_blocked or p["state"] in SELECTED_STATES
+                     or p.get("triage_verdict") not in ("skip", "blocked")))
 
     rows = [p for p in placed if passes(p)]
     if sort == "place":

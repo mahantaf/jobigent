@@ -1,6 +1,6 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Tonight, the workspace and Add; docs/console/parity.md,
 // What is missing, F2; issue 932), in jsdom: what the classic console did on Tonight's row, in the workspace and in
-// Add that Proof lacked. The check word after the fit and No fit; "Asking for fixes"; a submit's line and Live view on
+// Add that Proof lacked. The check word after the fit and No score; "Asking for fixes"; a submit's line and Live view on
 // its row; the knockout and Tailor anyway; Skip beside a tailor in motion; Record as sent asking the day; the Priority
 // tag's hover and a listed company's page with no server fill; the tailor's warning; the night that takes nothing and
 // Turn it on; the chain's line with the tailor's estimate; Revise on a page with no review; Cancel last in the
@@ -124,7 +124,7 @@ afterEach(() => {
 // --------------------------------------------------------------- Tonight's row
 
 describe("Tonight's row", () => {
-  it("says the check word after the fit and after No fit, and No fit for a model's reply with no score", () => {
+  it("says the check word after the fit and after No score, and No score for a model's reply with none", () => {
     const base = rowOf(READ, 1311);
     expect(checkWord({ unchecked_because: "nothing_to_check", evidence_read: "unchecked" })).toBe("Nothing to check");
     expect(checkWord({ unchecked_because: "off", evidence_read: "unchecked" })).toBe("Check off");
@@ -140,11 +140,11 @@ describe("Tonight's row", () => {
     const at = (id: number) => el.querySelector<HTMLElement>(`[data-row="${id}"] .tn-trk`)!.textContent!;
     expect(at(1)).toContain("74%");
     expect(at(1)).toMatch(/unchecked$/);
-    expect(at(2)).toBe("No fit Nothing to check");
+    expect(at(2)).toBe("No score Nothing to check");
     expect(at(3)).toMatch(/80% Check off$/);
     expect(el.querySelector(`[data-row="4"] [data-check]`)).toBeNull();
     const page = lane("almost", [{ ...rowOf(READ, 1203), unchecked_because: "nothing_to_check", triage_score: null }]);
-    expect(page.querySelector("[data-fit]")!.textContent).toBe("No fit Nothing to check");
+    expect(page.querySelector("[data-fit]")!.textContent).toBe("No score Nothing to check");
   });
 
   it("words a review that only asks for the page's fixes as Asking for fixes", () => {

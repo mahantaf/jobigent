@@ -170,7 +170,7 @@ export function reviewWords(row: Row): { score: string; after: string[] } | null
   return { score, after };
 }
 
-/** The evidence check's word after a row's fit or its No fit (§17.2; the classic console's checkWord, issue 932):
+/** The evidence check's word after a row's fit or its No score (§17.2; the classic console's checkWord, issue 932):
  * "Nothing to check" when there was no part to rule, "Check off" when the check ended with policy.evidence_check
  * false, "unchecked" for a reply the check never read; null for a checked one, or one with no check to speak of. */
 export function checkWord(row: Pick<Row, "unchecked_because" | "evidence_read">): string | null {
@@ -179,10 +179,8 @@ export function checkWord(row: Pick<Row, "unchecked_because" | "evidence_read">)
   return row.evidence_read === "unchecked" ? "unchecked" : null;
 }
 
-/** The fit's place when the triage scored nothing: "No fit" for a model's reply, nothing for gate 1's or none. */
-export function noFit(row: Pick<Row, "triage_verdict" | "triage_score" | "decided_by">): boolean {
-  return row.triage_verdict !== null && row.triage_score === null && row.decided_by !== "gate_1";
-}
+/** The fit's place on a row with no fit, whatever its verdict and whoever decided it (issue 1657). */
+export const NO_SCORE = "No score";
 
 // --------------------------------------------------------------- the one filled button
 

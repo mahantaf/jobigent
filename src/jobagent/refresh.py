@@ -659,8 +659,9 @@ def rebuild_one(conn: sqlite3.Connection, corpus: tailor.Corpus, row: dict, *, a
 
 def current_macros(tex: str) -> tuple[str, list[str]]:
     """An older page's .tex with each macro a release removed replaced by today's (RETIRED), and the row's line for it:
-    a C or D page tailored before issue 558 opens with `\\cvheader{\\contactNoScholar}`, which no longer compiles, and
-    prints Scholar, the website and GitHub like every page now."""
+
+left out of the public code: the working candidate's own material
+"""
     lines = []
     for old, new in RETIRED.items():
         if old in tex:

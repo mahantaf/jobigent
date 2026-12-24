@@ -1,15 +1,13 @@
 """
-The review's fixed suite, the frozen pairs Robin labels, his labels, and the
-separation the suite is measured by. Implements docs/architecture.md §2.6
-("Calibration", build 7.1).
+The review's fixed suite, the frozen pairs Robin labels, and his labels.
+Implements docs/architecture.md §2.6 ("Calibration", build 7.1).
 
 The suite is a few pages, each run many times after any rubric or model change
 (the Nov 3 research's first change): the full page, the weakened page, and
 known-bad variants of the full page, each built here from real bank text by one
 planted change: a required item nothing on the page proves, one number tripled,
 and a role's end date moved so it overlaps the next role. What the suite tracks
-is separation: how far the known-good page's mean sits from the known-bad pages'
-means, in units of the review's own run-to-run SD.
+is the typed review's swing from run to run (bench.typed_suite_run).
 
 The frozen pairs are the 38 page-posting pairs exactly as Robin labelled them:
 each page's .tex and PDF, the posting's text and the requirement list he
@@ -23,7 +21,6 @@ either checkout's own data/pipeline.db (CLAUDE.md).
 
 import hashlib
 import json
-import math
 import re
 import shutil
 import statistics
@@ -33,7 +30,7 @@ from pathlib import Path
 from jobagent.verify import review_score
 
 PAGE_FIELDS = ("skim_view", "resume_text", "page_bullets")   # the page as the review reads it: where a planted change goes
-KINDS = ("good", "weak", "bad")                      # a suite page's kind: separation is good against bad (§2.6)
+KINDS = ("good", "weak", "bad")                      # a suite page's kind (§2.6)
 PLANTS = ("add_requirement", "replace")              # the one change a variant plants in its base
 
 
@@ -86,7 +83,7 @@ def plant(base: dict, change: dict) -> dict:
 def load_suite(path: str | Path) -> list[dict]:
     """The suite's pages, in order, each {name, kind, gate, base, plant, names, latex, title, fields, items}: a base
     as frozen, or a variant planted from its base; `names` what a planted item names, `latex` the bank
-    snapshot the pages print from, and `title` the posting's title (build 7.2), kept out of the prompt's fields. The fields are the recruiter_review prompt's but `requirements`,
+    snapshot the pages print from, and `title` the posting's title (build 7.2), kept out of the fields. The fields are the page's and the posting's but `requirements`,
     which the run fills from `items` (§2.6)."""
     suite = json.loads(Path(path).read_text(encoding="utf-8"))
     bank = (Path(path).parent / suite["latex"]).resolve()     # the bank the pages print from: their bullets' IDs (§1)
@@ -106,76 +103,18 @@ def load_suite(path: str | Path) -> list[dict]:
                       "plant": spec.get("plant"), "names": spec.get("names", []), "latex": bank, "title": bases[spec["base"]]["title"],
                       **{k: page[k] for k in ("fields", "items")}})
     if sum(p["kind"] == "good" for p in pages) != 1 or not any(p["kind"] == "bad" for p in pages):
-        raise ValueError("a suite needs one good page and a bad one: separation is between them")
+        raise ValueError("a suite needs one good page and a bad one")
     return pages
 
 
-DIGITS = 2                                           # every mean, SD, gap and separation is rounded to 2 decimals (§2.6)
-UNBOUNDED = "unbounded"                              # a positive gap over a pooled SD of 0
-UNBOUNDED_BELOW = "-unbounded"                       # a negative gap over a pooled SD of 0
-MIN_RUNS = 2                                         # the runs a page needs for an SD, and a pair of pages for a separation
+DIGITS = 2                                           # every mean and SD is rounded to 2 decimals (§2.6)
+MIN_RUNS = 2                                         # the runs a page needs for an SD
 
 
 def page_stats(scores: list[float]) -> dict:
     """One page's runs: n, mean and SD (None under two scores) (§2.6)."""
     return {"n": len(scores), "mean": round(statistics.fmean(scores), DIGITS) if scores else None,
             "sd": round(statistics.stdev(scores), DIGITS) if len(scores) >= MIN_RUNS else None}
-
-
-def pooled_sd(scores: dict[str, list[float]]) -> float | None:
-    """sqrt(Σ(n−1)s² / Σ(n−1)) over every page with two runs or more; None with no such page (§2.6)."""
-    runs = [s for s in scores.values() if len(s) >= MIN_RUNS]
-    if not runs:
-        return None
-    return math.sqrt(sum((len(s) - 1) * statistics.variance(s) for s in runs) / sum(len(s) - 1 for s in runs))
-
-
-def ratio(gap: float, pooled: float) -> float | str:
-    """A gap over the pooled SD: 0 for no gap, unbounded either way over an SD of 0 (§2.6). Zero, unbounded and
-    the sign are read from the gap rounded to 2 decimals, as it is printed, so float noise is never a gap."""
-    gap = round(gap, DIGITS)
-    if gap == 0:
-        return 0.0
-    if round(pooled, DIGITS) == 0:                   # an SD that prints as 0.00 is no spread
-        return UNBOUNDED if gap > 0 else UNBOUNDED_BELOW
-    return round(gap / pooled, DIGITS)
-
-
-def rank(value: float | str) -> float:
-    return math.inf if value == UNBOUNDED else -math.inf if value == UNBOUNDED_BELOW else value
-
-
-def separation(scores: dict[str, list[float]], kinds: dict[str, str]) -> dict:
-    """The suite's measure (§2.6), with the one good page `good`:
-
-    gaps         the good page's mean less each other page's, for every page with a score; always given
-    pooled_sd    over every page with two runs or more (pooled_sd), None with none
-    separations  for each bad page, its gap over the pooled SD, only when the good page and it each have two
-                 runs or more: 0 for no gap, "unbounded" (or "-unbounded") over an SD of 0, else None
-    headline     the smallest of the separations given, None when none is
-    said         the headline in words, or why there is none
-
-    A weak page's gap is printed beside the others and is never one of the bad pages'."""
-    (good,) = [n for n, k in kinds.items() if k == "good"]
-    means = {n: statistics.fmean(s) for n, s in scores.items() if s}
-    pooled = pooled_sd(scores)
-    gaps = {n: round(means[good] - means[n], DIGITS) for n in kinds if n != good and n in means and good in means}
-    separations = {}
-    for name, kind in kinds.items():
-        if kind != "bad":
-            continue
-        enough = pooled is not None and len(scores.get(good, [])) >= MIN_RUNS and len(scores.get(name, [])) >= MIN_RUNS
-        separations[name] = ratio(means[good] - means[name], pooled) if enough else None
-    given = [v for v in separations.values() if v is not None]
-    headline = min(given, key=rank) if given else None
-    if headline is not None:
-        said = f"separation {headline}, the smallest of the bad pages'"
-    elif pooled is None:
-        said = "one run per page: no SD and no separation"
-    else:
-        said = f"no separation: {good} and no bad page have two runs each"
-    return {"good": good, "pooled_sd": round(pooled, DIGITS) if pooled is not None else None, "gaps": gaps,
-            "separations": separations, "headline": headline, "said": said}
 
 
 # ---------------------------------------------------------------- the frozen pairs

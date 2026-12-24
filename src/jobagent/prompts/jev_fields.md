@@ -42,7 +42,7 @@ The city or place where the applicant lives now, as a text or location box: "Loc
 ## linkedin
 A link to the applicant's LinkedIn profile: "LinkedIn Profile", "LinkedIn URL".
 ## github
-A link to the applicant's GitHub profile: "GitHub", "GitHub Profile", "GitHub URL".
+[left out of the public code: the working candidate's own material]
 ## website
 A text box for a link to the applicant's own personal site or portfolio: "Website", "Portfolio", "Other Website", "Personal site". A company's or employer's website, Twitter or another social network is none_of_these; a portfolio asked as a file is other_attachment.
 ## school
