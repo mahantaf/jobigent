@@ -1,8 +1,8 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Settings; docs/console/settings.md). One knob's control:
 // a switch for a yes or no, its words beside it and never a double negative; a menu where the knob has choices; a field
-// for a number or a word, saved when he leaves it or presses Enter. Beside it where its value comes from, and while the
-// console's value holds, the file's and Reset. A refusal is the API's sentence under the row, and the control goes back
-// to the value in force. What he is typing is never replaced by a refresh.
+// for a number or a word, saved when he leaves it or presses Enter, only once he has typed in it. Beside it where its
+// value comes from, and while the console's value holds, the file's and Reset. A refusal is the API's sentence under
+// the row, and the control goes back to the value in force. What he is typing is never replaced by a refresh.
 
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { Button } from "../../kit/Button";
@@ -31,9 +31,14 @@ export function Control({ row, label, actions }: { readonly row: SettingRow; rea
   const current = useRef(row);
   current.current = row;
   const sent = useRef(false);
-  // A newer read draws the field again, unless he is typing in it; the reply to what he sent always does.
+  const typed = useRef(false);                           // he has typed since the field was last drawn
+  const redraw = (to: string) => {
+    typed.current = false;
+    setDraft(to);
+  };
+  // A newer read draws the field again, focused or not, unless he is typing in it; the reply to what he sent always does.
   useEffect(() => {
-    if (document.activeElement !== field.current || sent.current) setDraft(shown(row));
+    if (sent.current || !typed.current || document.activeElement !== field.current) redraw(shown(row));
     sent.current = false;
   }, [row]);
 
@@ -60,12 +65,14 @@ export function Control({ row, label, actions }: { readonly row: SettingRow; rea
     );
   }
   const commit = () => {
-    if (sent.current || draft.trim() === shown(row).trim()) return;   // once, though leaving it for the question blurs it
+    if (sent.current || !typed.current) return;          // once, though leaving it for the question blurs it
+    typed.current = false;
+    if (draft.trim() === shown(row).trim()) return;
     sent.current = true;
     void actions.save(row, parsed(row, draft)).then((saved) => {
       if (!saved) {                                      // refused, or the question put away: the value in force again
         sent.current = false;
-        setDraft(shown(current.current));
+        redraw(shown(current.current));
       }
     });
   };
@@ -74,14 +81,14 @@ export function Control({ row, label, actions }: { readonly row: SettingRow; rea
       e.preventDefault();                                // its keypress would press the question's button
       commit();
     }
-    if (e.key === "Escape") setDraft(shown(row));
+    if (e.key === "Escape") redraw(shown(row));
   };
   const number = row.kind === "int" || row.kind === "number";
   return (
     <input ref={field} className="input set-input" aria-label={label} data-control=""
            type={number ? "number" : "text"} inputMode={number ? "decimal" : undefined}
            step={row.kind === "int" ? 1 : number ? "any" : undefined} value={draft}
-           onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={enter} />
+           onChange={(e) => { typed.current = true; setDraft(e.target.value); }} onBlur={commit} onKeyDown={enter} />
   );
 }
 

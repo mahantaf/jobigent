@@ -24,6 +24,7 @@ import empty from "../sample/tonight@empty.json";
 import long from "../sample/tonight@long.json";
 import off from "../sample/tonight@off.json";
 import ready from "../sample/tonight@ready.json";
+import { answer, settle } from "./settle";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -60,10 +61,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function settle(): Promise<void> {
-  for (let i = 0; i < 8; i++) await act(async () => { await Promise.resolve(); });
-}
-
 function shown(read: TonightRead, leaving: ReadonlySet<string> = new Set()): Shown[] {
   return read.needs.map((need, i) => ({ key: needKey(need, i), need, leaving: leaving.has(needKey(need, i)) }));
 }
@@ -95,7 +92,7 @@ function stubFetch(reply: (url: string) => [number, unknown] = () => [200, { ok:
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
     sent.push([url, init.method ?? "GET", init.body === undefined ? undefined : JSON.parse(String(init.body))]);
     const [status, body] = reply(url);
-    return new Response(JSON.stringify(body), { status });
+    return answer(body, status);
   }));
   return sent;
 }

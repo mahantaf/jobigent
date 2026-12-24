@@ -5,7 +5,6 @@
 // table, what each step cost beside what it was quoted, each step opening to its jobs, calls and prompts (issue 931); Drop's reasons; and the words of previous and next at the
 // ends. Every word is the API's `*_said` or this file's.
 
-import type { JobRead } from "../../api/planned";
 import type { components } from "../../api/schema";
 import { money } from "../../frame/words";
 import { STAGES } from "../../kit/Track";
@@ -17,7 +16,6 @@ export type Read = Schemas["Workspace"];
 export type Built = Schemas["Built"];
 export type ShownLine = Schemas["ShownLine"];
 export type ShownPass = Schemas["ShownPass"];
-export type { JobRead };
 export type PageView = Schemas["PageView"];
 export type Cost = Schemas["ApplicationCost"];
 export type StepCost = Schemas["StepCost"];
@@ -46,6 +44,12 @@ export function tabOf(named: string | undefined, narrow: boolean): AnyTab {
   return tab === "page" && !narrow ? "review" : tab;
 }
 
+/** The workspace's heading: the job title, as every expanded posting opens with it (issue 1460), else the company; null
+ * with neither. */
+export function headingOf(of: { readonly title?: string | null; readonly company?: string | null }): string | null {
+  return of.title || of.company || null;
+}
+
 /** The address of a workspace's tab: `/page/12/review`. */
 export function addressOf(applicationId: number, tab: AnyTab): string {
   return `/page/${applicationId}/${tab}`;
@@ -69,10 +73,14 @@ export function tabOfKey(key: string): Tab | null {
 
 // --------------------------------------------------------------- Back
 
-/** Where Back goes and its name: the page it came from ("Back to Tonight"), else Tonight. */
+/** Back's name when he came from another workspace, which has no name of its own here. */
+export const BACK_TO_PAGE = "Back to the page you came from";
+
+/** Where Back goes and its name: the page it came from ("Back to Tonight"), another workspace among them, else Tonight. */
 export function backOf(from: unknown): { to: string; label: string } {
   const names: Record<string, string> = { tonight: "Tonight", postings: "Postings", applications: "Applications" };
   const part = typeof from === "string" ? from.split("/")[1] ?? "" : "";
+  if (part === "page") return { to: from as string, label: BACK_TO_PAGE };
   const name = names[part];
   return name !== undefined ? { to: from as string, label: `Back to ${name}` } : { to: "/tonight", label: "Back to Tonight" };
 }

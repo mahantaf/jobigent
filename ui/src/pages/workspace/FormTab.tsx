@@ -21,7 +21,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { SAMPLE_WRITE, UNREACHABLE, send } from "../../api/client";
-import type { JobRead } from "../../api/planned";
 import { afterAction, queryOptions } from "../../api/queries";
 import { Ask } from "../../kit/Ask";
 import { Button } from "../../kit/Button";
@@ -344,7 +343,7 @@ function YoursToDo({ read, yours: all }: { readonly read: Read; readonly yours: 
   // the parked fill's questions are drawn once, in its answers card: left out of the lists below while it is parked
   // (issue 1129); the card reads the same job, so this is one request
   const job = useQuery({ ...queryOptions("job", { jobId: parked ?? 0 }), enabled: parked !== null });
-  const named = parked !== null ? parkedFields(job.data as JobRead | undefined) : [];
+  const named = parked !== null ? parkedFields(job.data) : [];
   const flags = withoutParked(asked(read.form.flags), named);
   const forYou = withoutParked(asked(read.form.yours), named);
   const atSubmit = withoutParked(asked(read.form.at_submit), named);

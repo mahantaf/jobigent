@@ -9,12 +9,13 @@
 // (moment 4): it fades and moves 16 px right in 160 ms, its box collapses from 120 ms in 220 ms, the count changes at
 // once, focus goes to the next card's first button, or the section's heading, and only then is the page asked for again
 // (so the read lands after the collapse, not in it). The list shows 8 and "Show all 14". The section starts closed, its
-// count in its heading, and Show opens it (issue 1085).
+// count in its heading, and Show opens it (issue 1085); Show is the page's filled button when nothing else holds it, and a
+// card still leaving when he presses Hide is gone at once (issue 1458).
 // Watch's alarms use the same buttons (ActionButtons). No code, id or job kind is ever drawn.
 
 import { PRIORITY_HOVER } from "../../kit/Marks";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { SAMPLE_WRITE, UNREACHABLE, send } from "../../api/client";
 import { afterAction } from "../../api/queries";
@@ -242,11 +243,13 @@ function Tags({ priority }: { readonly priority: number | undefined }) {
 interface CardProps {
   readonly shown: Shown;
   readonly filled: boolean;
+  /** The cards fading now, by key: Needs takes one out when Hide lets it go, and asks for the page again itself. */
+  readonly fading: RefObject<Set<string>>;
   readonly onCleared: (key: string) => void;
   readonly onGone: (key: string) => void;
 }
 
-function Card({ shown, filled, onCleared, onGone }: CardProps) {
+function Card({ shown, filled, fading, onCleared, onGone }: CardProps) {
   const { key, need, leaving } = shown;
   const ref = useRef<HTMLLIElement>(null);
   const started = useRef(false);
@@ -255,12 +258,17 @@ function Card({ shown, filled, onCleared, onGone }: CardProps) {
     const el = ref.current;
     if (!leaving || started.current || el === null) return;
     started.current = true;
+    const going = fading.current;
+    going.add(key);
     leave(el, () => {
-      focusAfter(el);
-      onGone(key);
+      if (!going.delete(key)) return;                     // Hide let it go, and the page was asked for again then
+      if (el.isConnected) {
+        focusAfter(el);
+        onGone(key);
+      }
       void afterAction(client);
     });
-  }, [leaving, key, onGone, client]);
+  }, [leaving, key, fading, onGone, client]);
   const retried = retriedWords(need);
   const [answering, setAnswering] = useState(false);
   return (
@@ -316,8 +324,21 @@ export function Needs({ shown, count, filled, all, onAll, open, onOpen, onCleare
       else focusHeading();
     });
   }, []);
+  const client = useQueryClient();
+  const fading = useRef(new Set<string>());
+  useEffect(() => {
+    // Closed, no card is drawn to finish leaving: those on their way out are gone now, and the page is asked for again
+    // (issue 1458), whether he pressed Hide during the fade or before the API answered.
+    const left = open ? [] : shown.filter((s) => s.leaving);
+    if (left.length === 0) return;
+    for (const s of left) {
+      fading.current.delete(s.key);                       // its fade asks for nothing more as it ends
+      onGone(s.key);
+    }
+    void afterAction(client);
+  }, [open, shown, onGone, client]);
   const toggle = (
-    <Button kind="outlined" size="sm" aria-expanded={open} onClick={() => onOpen(!open)} data-needs-toggle="">
+    <Button kind={!open && filled.at === "needs" ? "filled" : "outlined"} size="sm" aria-expanded={open} onClick={() => onOpen(!open)} data-needs-toggle="">
       {open ? NEEDS_HIDE : NEEDS_SHOW}
     </Button>
   );
@@ -328,7 +349,8 @@ export function Needs({ shown, count, filled, all, onAll, open, onOpen, onCleare
           <ul className="tn-list tn-cards">
             {drawn.length === 0 ? <li className="tn-need tn-card soft" data-none="">Nothing else needs you.</li> : null}
             {drawn.map((s) => (
-              <Card key={s.key} shown={s} filled={filled.at === "need" && filled.key === s.key} onCleared={onCleared} onGone={onGone} />
+              <Card key={s.key} shown={s} filled={filled.at === "need" && filled.key === s.key} fading={fading}
+                    onCleared={onCleared} onGone={onGone} />
             ))}
           </ul>
           {count > NEEDS_SHOWN ? (

@@ -9,7 +9,7 @@ import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react"
 import { Segmented } from "../Segmented";
 import { type Column, type Row, Table } from "../Table";
 import { Chart } from "./Chart";
-import { type ChartSpec, amount } from "./scale";
+import { type ChartSpec, amount, keysOf } from "./scale";
 import "./charts.css";
 
 const VIEWS = [{ key: "chart", label: "Chart" }, { key: "table", label: "Table" }] as const;
@@ -18,12 +18,13 @@ const VIEWS = [{ key: "chart", label: "Chart" }, { key: "table", label: "Table" 
 export function tableOf(spec: ChartSpec): { columns: Column[]; rows: Row[] } {
   const first: Column = { key: "label", label: spec.heading };
   const unit = spec.unit;
+  const keys = keysOf("cats" in spec ? spec.cats : spec.rows.map((r) => r.label));
   switch (spec.form) {
     case "columns": {
       const one = spec.series.length === 1;
       const columns = [first, ...spec.series.map((s, j) => ({ key: `s${j}`, label: s.name, align: "right" as const }))];
       const rows = spec.cats.map((cat, i) => ({
-        key: cat,
+        key: keys[i]!,
         cells: Object.fromEntries([
           ["label", spec.hollow?.index === i ? `${cat} (${spec.hollow.note})` : cat],
           ...spec.series.map((s, j) => [`s${j}`, amount(s.values[i] ?? 0, unit)]),
@@ -34,15 +35,15 @@ export function tableOf(spec: ChartSpec): { columns: Column[]; rows: Row[] } {
     case "line":
       return {
         columns: [first, { key: "v", label: spec.title, align: "right" }],
-        rows: spec.cats.map((cat, i) => ({ key: cat, cells: { label: cat, v: amount(spec.values[i] ?? 0, unit) } })),
+        rows: spec.cats.map((cat, i) => ({ key: keys[i]!, cells: { label: cat, v: amount(spec.values[i] ?? 0, unit) } })),
       };
     case "bars":
     case "dots": {
       const notes = spec.rows.some((r) => r.note);
       return {
         columns: [first, { key: "v", label: spec.title, align: "right" }, ...(notes ? [{ key: "note", label: "Note" }] : [])],
-        rows: spec.rows.map((r) => ({
-          key: r.label,
+        rows: spec.rows.map((r, i) => ({
+          key: keys[i]!,
           cells: { label: r.label, v: amount(r.value, unit), ...(notes ? { note: r.note ?? "" } : {}) },
         })),
       };
@@ -51,8 +52,8 @@ export function tableOf(spec: ChartSpec): { columns: Column[]; rows: Row[] } {
       return {
         columns: [first, ...spec.series.map((name, j) => ({ key: `s${j}`, label: name, align: "right" as const })),
                   { key: "total", label: "In all", align: "right" }],
-        rows: spec.rows.map((r) => ({
-          key: r.label,
+        rows: spec.rows.map((r, i) => ({
+          key: keys[i]!,
           cells: Object.fromEntries([
             ["label", r.label],
             ...spec.series.map((_, j) => [`s${j}`, amount(r.parts[j] ?? 0, unit)]),

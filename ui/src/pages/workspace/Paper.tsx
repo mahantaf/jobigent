@@ -17,7 +17,7 @@ import { Dialog } from "../../kit/Dialog";
 import { Segmented } from "../../kit/Segmented";
 import { type Box, findBullets } from "./find";
 import { printed } from "./highlight";
-import { useHighlight, useTargetProps } from "./HighlightProvider";
+import { AS_TEXT, useHighlight, useTargetProps } from "./HighlightProvider";
 import { NO_TEXT, type PageView, versionWords } from "./model";
 import { type Doc, drawPage, openDoc, pdfBytes } from "./pdf";
 
@@ -127,6 +127,10 @@ function FoundSheets({ doc, width, page }: { readonly doc: Doc; readonly width: 
     if (doc.numPages === drawn.current.size && [...drawn.current.values()].every((w) => w === at)) setReady(at);
   }, [doc]);
   const { setFound: tell } = hl;
+  useLayoutEffect(() => {                              // a new width: every sheet must say it is drawn at it again,
+    drawn.current.clear();                             // so a width left and come back to never reads the other's text
+    setReady(null);
+  }, [doc, width]);
   useLayoutEffect(() => {
     if (ready === null || ready !== width) return;
     const sheets = Array.from(box.current?.querySelectorAll<HTMLElement>(".ws-sheet") ?? []);
@@ -134,7 +138,6 @@ function FoundSheets({ doc, width, page }: { readonly doc: Doc; readonly width: 
     setFound({ width, boxes });
     tell(new Set(boxes.keys()));
   }, [ready, width, page, tell]);
-  useEffect(() => () => tell(null), [tell]);
   const now = found !== null && found.width === width ? found.boxes : null;
   useScrollToMarked(now !== null);
   return (
@@ -246,7 +249,7 @@ export function Paper({ applicationId, pageKey, page, variant, company, phone }:
   const words = versionWords(variant, doc?.numPages ?? null);
   const hl = useHighlight();
   const { setFound } = hl;
-  useEffect(() => { if (asText) setFound(null); }, [asText, setFound]);
+  useEffect(() => { if (asText) setFound(AS_TEXT); }, [asText, page, setFound]);
   return (
     <div className="ws-paper" data-paper="">
       <div className="ws-paper-hd">

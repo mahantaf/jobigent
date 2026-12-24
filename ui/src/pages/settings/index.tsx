@@ -4,14 +4,14 @@
 // up to the frame's figure, the engines and the rest, the token limits and the fixed limits; Last changes; and This
 // browser, the extension and the theme, above the "Install on your phone" card (issue 486). One read, GET
 // /api/settings, on open, on focus when older than 30 s and after an action, never on a timer. A change saves at once
-// with PUT /api/settings/{knob}, but a raised limit and a changed model, which ask first; Reset sends its POST; each
+// with PUT /api/settings/{knob}, the night's budget and window with PUT /api/nightly (issue 1502), but a raised limit and a changed model, which ask first; Reset sends its POST; each
 // reply is the page drawn again. A refusal is the API's sentence under its row, and the control goes back to the value
 // in force. The start check's refusal of the policy in force shows above everything. File keys show only with "Show
 // file keys" on. Everything is keyed, so a refresh keeps scroll, focus, the open fold and what he typed.
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useState } from "react";
-import { send } from "../../api/client";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { get, send } from "../../api/client";
 import { QUERIES, queryOptions } from "../../api/queries";
 import { STILL_LOADING, STILL_LOADING_MS } from "../../frame/PageLoad";
 import { Button } from "../../kit/Button";
@@ -25,9 +25,12 @@ import { Advanced } from "./Advanced";
 import { Browser } from "./Browser";
 import { Install } from "./Install";
 import { Knob, type KnobActions } from "./Knob";
+import { Night, type SaveNight } from "./Night";
+import type { Nightly } from "../tonight/model";
 import {
-  type ModelRow, type SettingChange, type SettingRow, type SettingsRead, modelEstimate, nameOf, pricesOf, raiseQuestion,
-  raises, savedWords, valueWords,
+  type ModelRow, NAMES, NIGHT_KNOB, type NightPatch, type SettingChange, type SettingRow, type SettingsNight,
+  type SettingsRead, modelEstimate, nameOf, nightBody, nightOf, nightSavedWords, pricesOf, raiseQuestion, raises,
+  raisesNight, savedWords, valueWords,
 } from "./model";
 import "./settings.css";
 import { localTime } from "../../kit/time";
@@ -35,6 +38,8 @@ import { localTime } from "../../kit/time";
 type Asking =
   | { readonly kind: "raise"; readonly row: SettingRow; readonly value: unknown; readonly done: (ok: boolean) => void }
   | { readonly kind: "model"; readonly row: SettingRow; readonly model: ModelRow; readonly value: unknown;
+      readonly done: (ok: boolean) => void }
+  | { readonly kind: "night"; readonly was: number; readonly value: number; readonly patch: NightPatch;
       readonly done: (ok: boolean) => void };
 
 function rowsOf(read: SettingsRead, key: string): (SettingRow | ModelRow)[] {
@@ -93,6 +98,14 @@ function Page({ read }: { readonly read: SettingsRead }) {
   const back = useMutation({ mutationFn: (knob: string) =>
     send("post", "/api/settings/{knob}/reset", { path: { knob } }) as Promise<SettingsRead> });
 
+  // The switch's four are saved together, so the three he didn't change are read from it now, never from an old read:
+  // a switch turned off on another page stays off.
+  const nightly = useMutation({ mutationFn: async (patch: NightPatch) => {
+    const body = nightBody(await get("/api/nightly"), patch);
+    if (typeof body === "string") throw new Error(body);
+    return send("put", "/api/nightly", { body }) as Promise<Nightly>;
+  } });
+
   const drawn = (reply: SettingsRead) => client.setQueryData(QUERIES.settings.key, reply);
   const said = (knob: string, sentence: string | null) => setRefused((r) => {
     const { [knob]: _, ...rest } = r;
@@ -109,6 +122,36 @@ function Page({ read }: { readonly read: SettingsRead }) {
       said(row.knob, e instanceof Error ? e.message : String(e));
       return false;
     }
+  };
+
+  const sendNight = async (patch: NightPatch): Promise<void> => {
+    const night: SettingsNight = nightOf(await nightly.mutateAsync(patch));
+    client.setQueryData<SettingsRead>(QUERIES.settings.key, (was) => was && { ...was, nightly: night });
+    toast(nightSavedWords(night));
+  };
+  // One field at a time: leaving one for the other never has two saves each keeping the other's old value.
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
+  const saveNight: SaveNight = (patch) => {
+    const next = saving.current.then(async () => {
+      try {
+        if (patch.budget !== undefined) {
+          const now = await get("/api/nightly");
+          const body = nightBody(now, patch);
+          if (typeof body !== "string" && now.budget !== null && raisesNight(now.budget, body.budget)) {
+            const { budget: value } = body;
+            const was = now.budget;
+            const saved = await new Promise<boolean>((done) => setAsking({ kind: "night", was, value, patch, done }));
+            return { saved, why: null };
+          }
+        }
+        await sendNight(patch);
+        return { saved: true, why: null };
+      } catch (e) {
+        return { saved: false, why: e instanceof Error ? e.message : String(e) };
+      }
+    });
+    saving.current = next;
+    return next;
   };
 
   const models = rowsOf(read, "models") as ModelRow[];
@@ -147,9 +190,13 @@ function Page({ read }: { readonly read: SettingsRead }) {
     if (asking === null) return;
     setError(null);
     try {
-      drawn(await put.mutateAsync({ knob: asking.row.knob, value: asking.value }));
-      said(asking.row.knob, null);
-      toast(savedWords(asking.row, asking.value));
+      if (asking.kind === "night") {
+        await sendNight(asking.patch);
+      } else {
+        drawn(await put.mutateAsync({ knob: asking.row.knob, value: asking.value }));
+        said(asking.row.knob, null);
+        toast(savedWords(asking.row, asking.value));
+      }
       close(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -179,7 +226,9 @@ function Page({ read }: { readonly read: SettingsRead }) {
         <h2 id="set-h-spending">Spending</h2>
         <p className="set-line">Dollars a UTC day and a night. Raising a limit asks first.</p>
         <div className="set-rows">
-          {spending.filter((r) => !r.knob.startsWith("token_ceiling.")).map((r) => <Knob key={r.knob} row={r} actions={actions} />)}
+          {spending.filter((r) => !r.knob.startsWith("token_ceiling.")).map((r) => r.knob === NIGHT_KNOB
+            ? <Night key={r.knob} night={read.nightly} row={r} keys={keys} save={saveNight} />
+            : <Knob key={r.knob} row={r} actions={actions} />)}
         </div>
       </section>
       <Advanced models={models} other={knobs(rowsOf(read, "other"))}
@@ -191,11 +240,12 @@ function Page({ read }: { readonly read: SettingsRead }) {
       <Dialog open={asking !== null} onClose={() => close(false)} error={error} onEdit={() => setError(null)}
               data-k={asking?.kind === "model" ? "change-model" : "raise-limit"}
               title={asking === null ? "" : asking.kind === "raise" ? raiseQuestion(asking.row, asking.value)
+                : asking.kind === "night" ? `Raise ${NAMES[NIGHT_KNOB]} to ${valueWords(NIGHT_KNOB, asking.value)}?`
                 : `Run ${asking.model.prompt} on ${valueWords("", asking.value)}?`}
               footer={(
                 <>
                   <Button kind="quiet" onClick={() => close(false)}>Not now</Button>
-                  <Button kind="filled" waiting={put.isPending} onClick={() => void confirm()} data-go="">
+                  <Button kind="filled" waiting={put.isPending || nightly.isPending} onClick={() => void confirm()} data-go="">
                     {asking?.kind === "model" ? "Change the model" : asking?.value === null ? "Remove it" : "Raise it"}
                   </Button>
                 </>
@@ -204,6 +254,11 @@ function Page({ read }: { readonly read: SettingsRead }) {
           <>
             <p className="dlg-line">{`It is ${valueWords(asking.row.knob, asking.row.value)} now.`}</p>
             <p className="dlg-line">{asking.row.line}</p>
+          </>
+        ) : asking.kind === "night" ? (
+          <>
+            <p className="dlg-line">{`It is ${valueWords(NIGHT_KNOB, asking.was)} now.`}</p>
+            <p className="dlg-line">Dollars per night for overnight jobs, saved on the Nightly switch.</p>
           </>
         ) : (
           <>

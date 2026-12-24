@@ -31,6 +31,7 @@ pytestmark = pytest.mark.slow
 
 ROUTE = "/api/applications/{application_id}"
 BASE = json.loads((SAMPLE / "applications.{application_id}.json").read_text(encoding="utf-8"))
+TITLE = BASE["title"]                    # the workspace's heading, the company under it (issue 1460)
 CONFIGS = [(1440, "light", False), (1024, "light", True)]      # full motion, and reduced (issue 1109)
 IDS = ["1440-light", "1024-light-reduced"]
 TALL = "#view { min-height: 3200px; }"
@@ -41,6 +42,7 @@ PAGE_TWO = ["Projects", "Quillmark, an open source linter",
             "Wrote a linter for configuration files that 300 repositories run in their CI."]
 PANE = "[data-workspace][data-settled] [data-tab-body=review]"
 FOUND = "[data-paper] [data-found]"
+LIVE_PANEL = ".live-panel"
 LEFT_OUT = {"e": "E2"}                  # a bullet the PDF doesn't print as the page view has it: no mark, its text on a tap
 # every animation with an end over: the page and its tab have faded in
 STILL_ANIMATIONS = """() => document.getElementById('view')?.dataset.phase === 'showing' && document.getAnimations()
@@ -245,18 +247,18 @@ def test_previous_and_next_at_each_end_and_the_keys(harness):
     neighbours(h)
     page = h.open("#/tonight", wait="#view [data-page]")
     page.evaluate("location.hash = '#/page/302/review'")
-    settled(page, "Larkspur Health")
+    settled(page, TITLE)
     page.wait_for_selector(".ws-sheet.drawn")
     page.keyboard.press("]")
     page.wait_for_url("**#/page/309/review")
-    settled(page, "Meridian Rail")
-    assert motion.focused(page) == "H1:Meridian Rail"
+    settled(page, "Software Engineer, Scheduling")
+    assert motion.focused(page) == "H1:Software Engineer, Scheduling"
     page.keyboard.press("]")
     toast(page, "That was the last one in Tonight's order.")
     page.keyboard.press("[")
-    settled(page, "Larkspur Health")
+    settled(page, TITLE)
     page.keyboard.press("[")
-    settled(page, "Brightwater")
+    settled(page, "Backend Engineer, Billing")
     page.keyboard.press("[")
     toast(page, "That was the first one in Tonight's order.")
     assert page.url.endswith("#/page/301/review")
@@ -297,6 +299,38 @@ def test_a_reload_reopens_the_tab_and_the_page_is_asked_once_across_tabs(harness
     page.wait_for_selector(DRAWN)
     assert page.url.endswith("#/page/302/history")
     assert page.locator("[role=tab][aria-selected=true]").inner_text() == "History"
+
+
+def test_tonights_live_view_opens_once_and_neither_a_reload_nor_back_opens_it_again(harness):
+    """Issue 1442: the mark Tonight's Live view leaves in the history entry goes once the panel has opened."""
+    h = make(harness)
+    tonight = json.loads((SAMPLE / "tonight@actions.json").read_text(encoding="utf-8"))
+    rows = {r["id"]: r for lane in ("ready", "almost", "moving", "to_tailor", "to_look") for r in tonight[lane]}
+    rows[1202].update(submit_said="Submit queued", submit_live=True)
+    h.answer("GET", "/api/tonight", tonight)
+    h.answer("GET", ROUTE, fixture="submit-queued")
+    h.answer("GET", ROUTE + "/live", fixture="queued")
+    page = h.open("#/tonight", wait="#view [data-page]")
+    sent = writes(page)
+    page.click("#view [data-row='1202'] [data-live-view]")
+    page.wait_for_selector(LIVE_PANEL)
+    page.wait_for_function("() => history.state?.usr && !('live' in history.state.usr)")
+    assert page.evaluate("history.state.usr") == {"from": "/tonight"}        # Back still names Tonight
+    page.reload()
+    page.wait_for_selector(DRAWN)
+    page.wait_for_load_state("networkidle")
+    drawn(page)
+    assert page.url.endswith("#/page/302/form") and page.locator(LIVE_PANEL).count() == 0
+    page.evaluate("location.hash = '#/applications'")                       # away, and Back to it
+    page.wait_for_selector(DRAWN, state="detached")
+    page.go_back()
+    page.wait_for_selector(DRAWN)
+    page.wait_for_load_state("networkidle")
+    drawn(page)
+    assert page.locator(LIVE_PANEL).count() == 0
+    page.click("[data-bar-button=live_view]")                               # the bar's own Live view still opens it
+    page.wait_for_selector(LIVE_PANEL)
+    assert sent == []                                                       # and no Submit was sent
 
 
 def test_a_refresh_moves_nothing(harness):
@@ -352,14 +386,14 @@ def check_2(harness, width, theme, reduced):
     left = page.evaluate("scrollY")
     # Shift Enter, the row's own step (Fill the form): Enter opens the posting's drawer over Tonight (issue 892)
     frames = motion.record(page, lambda: page.keyboard.press("Shift+Enter"), 520)
-    ghost_free(frames, "Larkspur Health", reduced=reduced)
+    ghost_free(frames, TITLE, reduced=reduced)
     travel = [f["tx"] for f in frames]
     if not reduced:
         assert min(travel) >= -0.1, "forward enters from the right"
         load_retry.within(max(travel), 11.4, 12.6, said="forward, the page's entry from the right, in px")
     assert all(abs(f["ty"]) < 0.1 for f in frames), "it slides, it doesn't rise"
     assert page.url.endswith("#/page/302/form")
-    motion.no_lost_focus(page, "H1:Larkspur Health")
+    motion.no_lost_focus(page, f"H1:{TITLE[:40]}")
     page.evaluate("""() => { window.__flashed = []; const animate = HTMLElement.prototype.animate;
         HTMLElement.prototype.animate = function (...a) { window.__flashed.push(this.dataset.k || this.tagName); return animate.apply(this, a); }; }""")
     frames = motion.record(page, lambda: page.click("[data-back]"), 520)
@@ -388,7 +422,7 @@ def check_3(harness, width, theme, reduced):
     track = {"head": ".ws-head-wrap", "pane": "[data-pane]", "paper": "[data-page-column]"}
     before = page.evaluate("document.querySelector('[data-page-column]')?.getBoundingClientRect().left ?? null")
     frames = motion.record(page, lambda: page.keyboard.press("]"), 420, track)
-    settled(page, "Meridian Rail")
+    settled(page, "Software Engineer, Scheduling")
     heads = [f["tr"]["head"] for f in frames if f["tr"].get("head")]
     lefts = [b["left"] for b in heads]
     travel = max(lefts) - min(lefts)
@@ -410,7 +444,7 @@ def check_3(harness, width, theme, reduced):
         papers = [f["tr"]["paper"] for f in frames if f["tr"].get("paper")]
         assert {round(p["left"], 1) for p in papers} == {round(before, 1)}, "the paper never slides"
         assert min(p["op"] for p in papers) < 0.5, "the paper fades"
-    motion.no_lost_focus(page, "H1:Meridian Rail")
+    motion.no_lost_focus(page, "H1:Software Engineer, Scheduling")
     assert page.evaluate("scrollY") == 0
 
 

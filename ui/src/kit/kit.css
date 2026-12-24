@@ -15,24 +15,25 @@
 .btn:hover { border-color: var(--ink-2); }
 .btn:active { transform: translateY(calc(var(--m) * 1px)); }
 /* colored by what it does (issue 1075): the accent the view's one step, safe an optional step that spends nothing,
-   stop one that destroys, paid one that opens the Ask, at any rank */
+   stop one that destroys, paid one that opens the Ask, at any rank; a waiting one, or one
+   that can't be used, takes none of the colors under the pointer, by :where() so no rule outranks another by it (issue 1462) */
 .btn.outlined { background: var(--safe-soft); border-color: var(--safe-line); color: var(--safe); }
-.btn.outlined:hover:not(:disabled) { border-color: var(--safe); }
+.btn.outlined:hover:not(:disabled):where(:not([aria-busy="true"])) { border-color: var(--safe); }
 .btn.filled { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.btn.filled:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.btn.filled:hover:where(:not(:disabled):not([aria-busy="true"])) { background: var(--accent-hover); border-color: var(--accent-hover); }
 .btn.tonal { background: var(--accent-soft); border-color: transparent; color: var(--accent-strong); }
-.btn.tonal:hover { border-color: var(--accent); }
+.btn.tonal:hover:where(:not(:disabled):not([aria-busy="true"])) { border-color: var(--accent); }
 .btn.ink { background: var(--ink); border-color: var(--ink); color: var(--ground); }
 .btn.quiet { background: transparent; border-color: transparent; color: var(--ink-2); }
-.btn.quiet:hover { background: var(--sunken); color: var(--ink); }
+.btn.quiet:hover:where(:not(:disabled):not([aria-busy="true"])) { background: var(--sunken); color: var(--ink); }
 .btn.danger { background: var(--stop-soft); border-color: var(--stop); color: var(--stop); }
-.btn.danger:hover:not(:disabled) { border-color: var(--ink-2); }
+.btn.danger:hover:not(:disabled):where(:not([aria-busy="true"])) { border-color: var(--ink-2); }
 .btn.paid { background: var(--paid-soft); border-color: var(--paid-line); color: var(--paid); }
-.btn.paid:hover:not(:disabled) { border-color: var(--paid); }
+.btn.paid:hover:not(:disabled):where(:not([aria-busy="true"])) { border-color: var(--paid); }
 .btn.quiet.paid { background: transparent; border-color: transparent; }
-.btn.quiet.paid:hover:not(:disabled) { background: var(--paid-soft); }
+.btn.quiet.paid:hover:not(:disabled):where(:not([aria-busy="true"])) { background: var(--paid-soft); }
 .btn.filled.paid { background: var(--paid-fill); border-color: var(--paid-line); color: var(--paid-fill-ink); }
-.btn.filled.paid:hover:not(:disabled) { border-color: var(--paid-fill-ink); }
+.btn.filled.paid:hover:not(:disabled):where(:not([aria-busy="true"])) { border-color: var(--paid-fill-ink); }
 .btn.sm { height: 30px; padding: 0 var(--sp-10); font-size: var(--t-xs); }
 .btn.icon { width: 36px; padding: 0; }
 .btn.sm.icon { width: 30px; }
@@ -59,6 +60,7 @@
 .pill.line { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); }
 .tag { display: inline-flex; align-items: center; height: 18px; padding: 0 var(--sp-6); border-radius: 5px; font-size: 11px;
        font-weight: 650; color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line); white-space: nowrap; }
+.tag.prio { color: var(--priority); box-shadow: inset 0 0 0 1px var(--priority); background: var(--priority-weak); }
 .fit { display: inline-flex; align-items: center; gap: var(--sp-8); white-space: nowrap; font-weight: 600;
        font-size: var(--t-sm); color: var(--ink); }
 .fit .unit { font-size: var(--t-xs); color: var(--ink-3); font-weight: 600; }

@@ -26,6 +26,7 @@ import { NightNothing } from "../src/pages/tonight/NightlyRun";
 import { LIVE_OPENS, RowsContext, type Rows } from "../src/pages/tonight/RowActions";
 import { cancelTitle, skippable, stepOf, today } from "../src/pages/tonight/rows";
 import { Header, pageCancelable } from "../src/pages/workspace/Header";
+import { type Fill, useFill } from "../src/pages/workspace/FillBar";
 import { BY_HAND_LINE, WATCH_HERE, byHandHead, headWithFill } from "../src/pages/workspace/fill";
 import { FormLine, LOOKING_LINE } from "../src/pages/workspace/FormLine";
 import { FormTab } from "../src/pages/workspace/FormTab";
@@ -37,6 +38,7 @@ import actions from "../sample/tonight@actions.json";
 import working from "../sample/applications.{application_id}@working.json";
 import fillSearch from "../sample/applications.{application_id}@fill-search.json";
 import fillGreenhouse from "../sample/applications.{application_id}@fill-greenhouse.json";
+import submitQueued from "../sample/applications.{application_id}@submit-queued.json";
 import formFull from "../sample/applications.{application_id}@form-full.json";
 import noReview from "../sample/applications.{application_id}@revise-no-review.json";
 
@@ -156,7 +158,7 @@ describe("Tonight's row", () => {
   });
 
   it("a submit queued or running shows its line and Live view, which opens the workspace's live view", () => {
-    const row: Row = { ...rowOf(READ, 1202), submit_said: "Submit queued" };
+    const row: Row = { ...rowOf(READ, 1202), submit_said: "Submit queued", submit_live: true };
     const view = rowView(row);
     expect(view.queued).toBe("Submit queued");
     expect(view.live).toBe(true);
@@ -167,6 +169,19 @@ describe("Tonight's row", () => {
     expect(where).toBe(`/page/${row.application_id}/form`);
     expect(state).toEqual(LIVE_OPENS);
     expect(rowView(rowOf(READ, 1202)).live).toBeUndefined();
+  });
+
+  it("offers Live view only while there is one to see: none for a submit parked, or in a window on his Mac", () => {
+    for (const said of ["Submit is waiting in Needs you", "A window is open on your Mac."]) {
+      const row: Row = { ...rowOf(READ, 1202), submit_said: said, submit_live: false };
+      expect(rowView(row).queued).toBe(said);
+      expect(rowView(row).live).toBe(false);
+      const el = lane("moving", [row]);
+      expect(el.querySelector("[data-queued]")!.textContent).toBe(said);
+      expect(el.querySelector("[data-live-view]")).toBeNull();
+      act(() => root!.unmount());
+      box!.remove();
+    }
   });
 
   it("a knockout: its tag with each reason on hover, and Tailor anyway asking first", async () => {
@@ -363,6 +378,43 @@ describe("the workspace", () => {
     const last = [...document.querySelectorAll<HTMLElement>("[role=menu]:not(.out) [role=menuitem]")].at(-1)!;
     expect(last.textContent).toBe("Stopping");
     expect(last.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("Cancel is offered for the job queued beside a running form fill, which no Cancel stops", () => {
+    const job = R(working).jobs[0]!;
+    const fill = { ...job, id: 50, kind: "fill_application", kind_said: "form fill", state: "running" } as typeof job;
+    const review = { ...job, id: 49, state: "queued" } as typeof job;
+    const picked = { id: 49, kind: "review_resume", said: "review", running: false, stopping: false };
+    expect(pageCancelable({ jobs: [fill, review] })).toEqual(picked);
+    expect(pageCancelable({ jobs: [review, fill] })).toEqual(picked);
+    expect(pageCancelable({ jobs: [{ ...fill, state: "queued" } as typeof job] })?.id).toBe(50);   // not started: it stops
+    expect(pageCancelable({ jobs: [fill] })).toBeNull();
+  });
+
+  it("the live view's mark leaves the address's state once it has opened, and the page it came from stays", () => {
+    let seen: Fill | null = null;
+    const Bar = ({ read }: { read: Read | undefined }) => {
+      seen = useFill(read, 302, () => {});
+      return null;
+    };
+    const client = makeQueryClient();
+    box = document.createElement("div");
+    document.body.append(box);
+    root = createRoot(box);
+    const at = (read: Read | undefined) => act(() => root!.render(h(QueryClientProvider, { client },
+      h(MemoryRouter, { initialEntries: [{ pathname: "/page/302/form", state: LIVE_OPENS }] }, h(Bar, { read }), h(Where)))));
+    at(undefined);
+    expect(state).toEqual(LIVE_OPENS);                               // not opened yet: the mark waits for the read
+    expect(seen!.live).toBeNull();
+    at(R(submitQueued));
+    expect(seen!.live).toEqual({ open: true, start: false, n: 1 });
+    expect(where).toBe("/page/302/form");
+    expect(state).toEqual({ from: "/tonight" });
+    act(() => root!.unmount());
+    root = createRoot(box);
+    at(R(submitQueued));                                             // the read already here as the page opens
+    expect(seen!.live).toEqual({ open: true, start: false, n: 1 });
+    expect(state).toEqual({ from: "/tonight" });
   });
 
   it("Postings' Cancel asks Tonight's question", () => {

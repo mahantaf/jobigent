@@ -1,6 +1,6 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Postings; docs/console/postings.md). The Postings
 // table (the plan's R2, §4.2, §4.15, §7.1 moment 16 and §17.5): Tick, Company, Role, Fit, Why, Verdict, State, Added,
-// Updated, Link, the row's Triage and Tailor and its menu (Tailor anyway on a knockout, its "knockout" tag beside the
+// Updated, Link, the row's Triage and Tailor and its menu (Tailor anyway on a knockout or a rejected skip, its "knockout" tag beside the
 // company, and the check's word after the fit: "unchecked", "Nothing to check" or "Check off", issue 931), each row two lines high and keyed, so a refresh keeps scroll,
 // focus, an open menu and the ticks. Sorting is the server's: a header's click asks for its order, its arrow and
 // aria-sort following what is on screen. From 761 to 1279 px Updated and Link fold away (the posting's drawer holds
@@ -28,7 +28,7 @@ import { pageReviewWords } from "./links";
 import { NightCancelButton, RestoreButton, RowMenu, TailorAnywayButton, TailorButton, TriageButton, UnarchiveButton } from "./Actions";
 import {
   COLUMNS, type Filters, FROM_ROW, type Order, RULE_TAGS, VERDICT_WORDS, ariaSort, checkWord, clicked, fullDate,
-  knockoutWords, linksOf, nightTailor, notRead, settled, shortDate, stateWords, tailorsAnyway, whyOf,
+  knockoutWords, linksOf, nightTailor, notRead, offersAnyway, settled, shortDate, stateWords, tailorsAnyway, whyOf,
 } from "./model";
 
 /** A click anywhere on a row follows its role's link (issue 859). */
@@ -102,7 +102,7 @@ function Actions({ row, filters, name }: { row: PostingRow; filters: Filters; na
   else if (nightTailor(row)) buttons = <><TailorButton row={row} now /><NightCancelButton row={row} /></>;   // issue 945
   else if (notRead(row)) {
     buttons = <><TriageButton row={row} /><TailorButton row={row} />{tailorsAnyway(row) ? <TailorAnywayButton row={row} /> : null}</>;
-  } else if (tailorsAnyway(row)) buttons = <TailorAnywayButton row={row} />;
+  } else if (offersAnyway(row)) buttons = <TailorAnywayButton row={row} />;
   return (
     <>
       <div className="ps-act-row">

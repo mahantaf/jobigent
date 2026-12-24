@@ -1415,9 +1415,9 @@ def watch(form, deadline: float, live: "Live | None" = None) -> str:
                 live.frame(form.page)
             form.page.wait_for_timeout(poll)
         except Exception:                             # closed only when the page is closed or the browser gone (§2.7)
-            if time.monotonic() >= deadline:          # the watchdog ended a blocked call at the deadline
-                return "timed_out"
-            if gone(form):
+            if time.monotonic() >= deadline or getattr(form, "watchdog_fired", False):   # the watchdog ended a call at
+                return "timed_out"                    # the deadline: its own record, since its timer's clock and
+            if gone(form):                            # time.monotonic() need not agree to the microsecond (issue 1439)
                 return "closed"
             time.sleep(poll / 1000)                   # the navigation after his click, say: wait one poll, look again
 
@@ -1608,6 +1608,7 @@ def kill_browser(form) -> None:
     from another thread, so this is the one thing the watchdog does (§2.7)."""
     import os
     import signal
+    form.watchdog_fired = True                        # before the kill: the wait reads it as the deadline (issue 1439)
     pid = getattr(form, "driver_pid", None)
     if pid:
         try:
@@ -1910,13 +1911,16 @@ def submit_job(conn, application_id: int) -> dict | None:
 
 def submit_jobs(conn) -> dict:
     """Every application's submit still to finish, as `submit_job` finds each, by application id, in one query for the
-    Applications list, never one per row (issue 880)."""
+    Applications list and Tonight's rows, never one per row (issue 880); each with its application's `submitted_at` and
+    `answers`, still JSON, which `submit_view`'s checks read (issue 1442)."""
     out = {}
-    for j in conn.execute(f"""SELECT id, state, json_extract(result, '$.reason') AS reason,
-                                     json_extract(result, '$.{jobs.PROGRESS}') AS progress,
-                                     json_extract(payload, '$.application_id') AS application_id FROM job
-                              WHERE kind = 'fill_application' AND state IN ({', '.join('?' * len(db.PENDING))})
-                              AND json_type(payload, '$.submit') = 'true' ORDER BY id DESC""", db.PENDING):
+    for j in conn.execute(f"""SELECT j.id, j.state, json_extract(j.result, '$.reason') AS reason,
+                                     json_extract(j.result, '$.{jobs.PROGRESS}') AS progress,
+                                     json_extract(j.payload, '$.application_id') AS application_id,
+                                     a.submitted_at, a.answers
+                              FROM job j LEFT JOIN application a ON a.id = json_extract(j.payload, '$.application_id')
+                              WHERE j.kind = 'fill_application' AND j.state IN ({', '.join('?' * len(db.PENDING))})
+                              AND json_type(j.payload, '$.submit') = 'true' ORDER BY j.id DESC""", db.PENDING):
         out.setdefault(j["application_id"], j)       # the newest, as submit_job's LIMIT 1
     return out
 
@@ -1950,6 +1954,24 @@ def submit_view(conn, application: dict, pending: dict | None = None) -> dict:
             "confirmation": bool((answers.get("confirmation") or {}).get("screenshot") or (answers.get("confirmation") or {}).get("text")),
             "confirmation_page": confirmation_page(answers), "left": left,
             "screen": screen, "browser": browser, **(fill_count(job) if running else {})}
+
+
+def row_submit(conn, application_id: int | None, submits: dict) -> dict:
+    """What Tonight's row says of its page's submit (§5, GET /api/tonight), from `submit_view` over `submit_jobs`' one
+    read: `submit_said`, its line, None with no submit still to finish, on a sent application and while an ended window
+    asks "Did it go through?"; `submit_live`, whether there is a live view to see, by the rule the workspace's bar uses
+    (fill.ts's fromRead): a submit queued, held or running, never one parked in Needs you, a form filled in his browser,
+    or one whose window is open on his Mac (issue 1442)."""
+    job = submits.get(application_id)
+    if job is None:
+        return {"submit_said": None, "submit_live": False}
+    view = submit_view(conn, {"id": application_id, "submitted_at": job["submitted_at"],
+                              "answers": json.loads(job["answers"] or "{}")}, submits)
+    if view["pending"] is None or view["ask"]:
+        return {"submit_said": None, "submit_live": False}
+    window = view["screen"] and view["waiting"] is not None
+    return {"submit_said": view["line"],
+            "submit_live": view["pending"] != "needs_input" and view["browser"] != "filled" and not window}
 
 
 def fill_count(job) -> dict:

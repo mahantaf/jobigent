@@ -9,7 +9,8 @@ that carries one on a seeded scratch database and validates its reply here, extr
 
 What the new console reads is typed field by field. A deep free-form part is an open object, `dict[str, Any]`, as §6
 lists: an alarm's `data`, a review's fixes in GET /api/applications/:id/fixes (`fixes` and `gaps`), and the posting
-POST /api/postings/:id/unarchive answers with (issue 672). A key a route sends only sometimes is optional here, with no
+POST /api/postings/:id/unarchive answers with (issue 672), and the extractor's view and the list it replaced, which
+only GET /api/postings/:id carries (issue 831). A key a route sends only sometimes is optional here, with no
 default sent.
 """
 
@@ -910,6 +911,7 @@ class ListedPosting(Closed):
     copies: list[GroupCopy]
     has_text: bool
     note_count: int                                   # the posting's live notes (issue 699)
+    note_first: str | None                            # its newest live note's first line, trimmed (issue 835)
 
 
 class Row(ListedPosting):
@@ -939,6 +941,7 @@ class Row(ListedPosting):
     place_refused_said: PlaceSaid | None
     knockout: Open                                    # its mark and Tailor anyway on the row (issue 932)
     submit_said: str | None                           # a submit still to finish, in the fill bar's words (issue 932)
+    submit_live: bool                                 # there is a live view of it to see (issue 1442)
 
 
 class Need(Closed):
@@ -990,6 +993,21 @@ class TonightBacklog(Closed):
     nights: int | None
 
 
+class NightRequests(Closed):
+    """The night's batch requests: answered, and stored or sent and not yet answered (issue 1503)."""
+    read: int
+    to_read: int
+
+
+class NightDeferred(Closed):
+    """The night's jobs put off for one reason (llm.night_deferred, issue 1503): `until`, when they may all run, null
+    while they wait for a batch's answer and not for a time."""
+    reason: str
+    said: str
+    jobs: int
+    until: str | None
+
+
 class NightlyTonight(Closed):
     """What tonight's run still takes (GET /api/nightly's `tonight`); its progress only while the run is on."""
     start: str
@@ -1004,15 +1022,22 @@ class NightlyTonight(Closed):
     read: int = sometimes()
     to_read: int = sometimes()
     spent: float = sometimes()
+    reserved: float = sometimes()
+    requests: NightRequests = sometimes()
+    deferred: list[NightDeferred] = sometimes()
 
 
-class Nightly(Closed):
-    """The Nightly switch, as GET /api/nightly gives it."""
+class NightlySwitch(Closed):
+    """The Nightly switch alone, as GET /api/settings carries it (issue 1502): `saved` false until it is first saved."""
     on: bool
     start: str
     end: str
     budget: float | None
     saved: bool
+
+
+class Nightly(NightlySwitch):
+    """The Nightly switch, as GET /api/nightly gives it."""
     tonight: NightlyTonight
 
 
@@ -1067,8 +1092,10 @@ class SettingChange(Closed):
 
 class Settings(Closed):
     """GET /api/settings, and the reply of PUT /api/settings/{knob} and its reset: every knob under `policy:` in its
-    group, the last changes, and the start check's words for the policy in force, empty when it passes (§6, §7)."""
+    group, the Nightly switch, the last changes, and the start check's words for the policy in force, empty when it
+    passes (§6, §7)."""
     groups: list[SettingGroup]
+    nightly: NightlySwitch
     changes: list[SettingChange]
     errors: list[str]
 
@@ -1111,7 +1138,8 @@ class PostingRow(ListedPosting):
 class PostingCounts(Closed):
     """The summary's counts (db.GROUPS, §6): each group's values over every filter but the group's own, each value and its
     postings; a company by its name; Score check by flag; the postings just under the line; and gate 1's skips over
-    every filter but the verdict, Decided by and the two that hide skips, what Skipped by rules lists (issue 931)."""
+    every filter but the verdict, Decided by and the two that hide skips, what Skipped by rules lists (issue 931); and the
+    postings with a live note over every other filter (issue 835)."""
     verdict: dict[str, int]
     decided_by: dict[str, int]
     location_read: dict[str, int]
@@ -1121,6 +1149,7 @@ class PostingCounts(Closed):
     score_check: dict[str, int]
     just_under: int
     skipped: int
+    has_note: int                                     # the postings with a live note, over every other filter (#835)
 
 
 class PollGate(Closed):
@@ -1731,6 +1760,202 @@ class PostingNotes(Closed):
     note_count: int
 
 
+# ------------------------------------------------------------- GET /api/postings/:id (the drawer, issue 831)
+
+class SectionBlock(Closed):
+    """One block of the posting's text and the label Jev gave it; `p` null for an answer with no probabilities."""
+    heading: str
+    label: str                                        # an option of jev_sections.md
+    p: float | None
+    probabilities: dict[str, float]
+
+
+class PostingSections(Closed):
+    """`sections`: the posting's sections as Jev labelled them (posting_sections.read, §2.6; issue 708). Every key is
+    optional, since it is `{}` before the read; a read sends them all, `whole` only when not `readable`."""
+    blocks: list[SectionBlock] = sometimes()
+    readable: bool = sometimes()
+    about_company: str = sometimes()
+    about_role: str = sometimes()
+    responsibilities: str = sometimes()
+    working_there: str = sometimes()
+    requirements: str = sometimes()
+    whole: str = sometimes()                          # only a posting with no readable sections
+    model: str = sometimes()
+    prompt_hash: str = sometimes()
+    llm_call_id: int = sometimes()
+    at: str = sometimes()
+
+
+class WorkLine(Closed):
+    """One line of the role's work, labelled and ranked (questions.read_work)."""
+    key: str
+    text: str
+    section: str
+    label: Literal["core", "supporting", "general"]
+    p: float
+    probabilities: dict[str, float]
+    rank: int
+
+
+class WorkCall(Closed):
+    """The call that read the lines."""
+    model: str
+    prompt_hash: str
+    llm_call_id: int
+    at: str
+
+
+class LineEvidence(Closed):
+    """Which of his topics answers one line (questions.evidence); `topic` null when none does."""
+    topic: str | None
+    best: str | None
+    p: float
+    strength: float = sometimes()                     # a read from before issue 806 has none
+    none: float
+    answered: bool
+    ranked: list[list[str | float]]                   # the first three, each [topic, p]
+    probabilities: dict[str, float]
+    llm_call_id: int
+    prompt_hash: str
+
+
+class WorkDomain(Closed):
+    """The company's field (questions.domain); `topic` null for a field that is none of his."""
+    option: str
+    topic: str | None
+    p: float
+    probabilities: dict[str, float]
+    llm_call_id: int
+    prompt_hash: str
+
+
+class PostingWork(Closed):
+    """`work`: the role's work (§2.6, The form questions; issue 742), each part sent once it is read, `{}` before."""
+    lines: list[WorkLine] = sometimes()
+    work: WorkCall = sometimes()
+    evidence: dict[str, LineEvidence] = sometimes()   # by the line's key
+    evidence_hash: str = sometimes()
+    domain: WorkDomain = sometimes()
+
+
+class DeadlineLine(Closed):
+    """One date the description gives, with Jev's answer (deadline.judge)."""
+    key: str
+    date: str
+    words: str
+    above: str
+    below: str
+    choice: Literal["apply_by", "not_final", "start_or_event", "other"] | None
+    probabilities: dict[str, float]
+    counts: bool
+    unsure: bool
+    resolved: str | None = sometimes()                # only a line that counts or is unsure: the date Python read
+    why: str | None = sometimes()                     # beside it: why Python read none
+
+
+class DeadlineArchive(Closed):
+    """The archive a passed deadline made (deadline.archive_one)."""
+    at: str
+    deadline: str
+    reason: str
+
+
+class DeadlineRead(Closed):
+    """`deadline_read`: the deadline read (deadline.read_posting, §2.3; issue 1377). Every key is optional, since it is
+    `{}` before the read; a read sends `at`, `lines`, `left_out` and `deadline`, and its call's keys when one was made."""
+    at: str = sometimes()
+    lines: list[DeadlineLine] = sometimes()
+    left_out: int = sometimes()
+    errors: list[str] = sometimes()                   # only lines whose words the description lacks
+    model: str = sometimes()                          # with prompt_hash and llm_call_id, only when a line was asked
+    prompt_hash: str = sometimes()
+    llm_call_id: int = sometimes()
+    deadline: str | None = sometimes()
+    archived: DeadlineArchive = sometimes()           # only once it archived the posting
+
+
+class PostingDetail(PostingRow):
+    """GET /api/postings/:id (§5, Response shapes: posting; issue 831): the posting the drawer reads, built by the
+    function that builds a Postings row (api.with_row_items, api.with_pages), with what only the posting's own
+    detail carries (db.POSTING_LARGE): its stored text and HTML; the model reads kept on it, the posting's sections,
+    the role's work and the deadline read typed (issue 1496), the extractor's view and the list it replaced open (§6),
+    each `{}` or `[]` before any read; and his notes on it, newest first (issue 699)."""
+    jd_text: str | None
+    jd_html: str | None
+    requirement_extraction: Open
+    requirement_list_previous: list[Open]
+    sections: PostingSections
+    work: PostingWork
+    deadline_read: DeadlineRead
+    notes: list[PostingNote]
+
+
+# ------------------------------------------------------------- GET /api/gate-1 (Stopped by rules, issue 831)
+
+class Gate1Row(Closed):
+    """A posting gate 1 decided, in the panel's lean shape (db._GATE_1_ROW): a hard stop's block or a rule's skip,
+    its reason's code, and its group (db.with_copies, issue 194)."""
+    id: int
+    company: str | None
+    title: str | None
+    location: str | None
+    url: str
+    last_seen: str
+    triage_rationale: str | None
+    triage_verdict: Literal["skip", "blocked"]
+    state: Literal[db.POSTING_STATES]
+    triage_at: str | None
+    gate_1_reason: str | None
+    links: list[GroupLink]
+    copies: list[GroupCopy]
+    by_hand_priority: int = sometimes()               # only a listed company's row (issue 375)
+
+
+class Gate1Totals(Closed):
+    """Each group's count of postings (db.GATE_1_GROUPS, the blocks first)."""
+    blocks: int
+    citizenship: int
+    outside_us: int
+    short_term: int
+    title: int
+    off_field: int
+
+
+class Gate1Next(Closed):
+    """Each group's cursor for its next page, `<triage_at>|<id>`, null when there is none."""
+    blocks: str | None
+    citizenship: str | None
+    outside_us: str | None
+    short_term: str | None
+    title: str | None
+    off_field: str | None
+
+
+class Gate1Panel(Closed):
+    """GET /api/gate-1: the hard stops' blocks, then gate 1's skips by rule, each group its latest db.GATE_1_PAGE,
+    with every group's total and next cursor (§5, issue 171)."""
+    blocks: list[Gate1Row]
+    citizenship: list[Gate1Row]
+    outside_us: list[Gate1Row]
+    short_term: list[Gate1Row]
+    title: list[Gate1Row]
+    off_field: list[Gate1Row]
+    totals: Gate1Totals
+    next: Gate1Next
+
+
+class Gate1Page(Closed):
+    """GET /api/gate-1?group=&after=: one group's next page, its total and the cursor after it."""
+    rows: list[Gate1Row]
+    total: int
+    next: str | None
+
+
+class Gate1(RootModel[Gate1Panel | Gate1Page]):
+    """GET /api/gate-1: the panel, or with `group` and `after` that group's next page."""
+
+
 # Each typed route, by its path, and its model: api.py attaches these, and the contract test calls every one (§6).
 # ------------------------------------------------------------- the You page (issue 454)
 
@@ -2032,6 +2257,9 @@ ROUTES: dict[str, type[BaseModel]] = {
     "/api/postings/{posting_id}/lift": Lifted,
     "/api/postings/{posting_id}/unarchive": Unarchived,
     "/api/search": Search,                            # Search and jump (issue 999)
+    "/api/postings/{posting_id}": PostingDetail,      # the drawer's two reads and Stopped by rules' (issue 831)
+    "/api/postings/{posting_id}/cost": ApplicationCost,
+    "/api/gate-1": Gate1,
 }
 
 

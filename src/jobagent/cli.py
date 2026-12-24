@@ -1524,7 +1524,8 @@ def rename_companies_cmd(*, yes: bool = False, given: list[str] | None = None, p
     """cli rename-companies (issue 1002, §2.3): every company whose name is a URL or a host (ats/names.is_url_name),
     each with the name it would take: his `--name ID=NAME`, else a search platform's site's own company or the name
     its page gives (ats/names.site_name, one page read a site, no model call); one that none names is listed for his
-    answer. A name another company already holds (case-insensitive, as db.company_by_name finds one) is left as it is
+    answer, and a site that gave no answer (a timeout, a network failure) as not read this time, to run again (issue
+    1496). A name another company already holds (case-insensitive, as db.company_by_name finds one) is left as it is
     and the pair printed: two rows are never merged. A dry run unless --yes, which renames in one transaction. It never
     migrates."""
     path = db.DEFAULT_PATH if path is None else path   # read when called, so a test's fence covers it (issue 358)
@@ -1550,12 +1551,20 @@ def rename_companies_cmd(*, yes: bool = False, given: list[str] | None = None, p
                     continue
                 if reader is None:
                     reader = stack.enter_context(ats.client())
-                found = ats_names.site_name(reader, r["ats"], r["ats_slug"]) if r["ats"] and r["ats_slug"] else None
+                try:
+                    found = ats_names.site_name(reader, r["ats"], r["ats_slug"]) if r["ats"] and r["ats_slug"] else None
+                except ats.BoardError as e:          # nothing answered: this site alone is left for another run
+                    found, r["unread"] = None, str(e)
                 r["new"], r["from"] = found if found else (None, None)
-        renamed, left, unnamed = [], [], []
+        renamed, left, unnamed, unread = [], [], [], []
         with (db.transaction(conn) if yes else contextlib.nullcontext()):
             taken = {r["name"].casefold(): r["id"] for r in rows}
             for r in named:
+                if "unread" in r:
+                    unread.append(r)
+                    print(f"#{r['id']} {r['name']}\n  not read this time ({r['unread']}): run it again, or give it with"
+                          f" --name {r['id']}=NAME", file=out)
+                    continue
                 if r["new"] is None:
                     unnamed.append(r)
                     print(f"#{r['id']} {r['name']}\n  no name read: give it with --name {r['id']}=NAME", file=out)
@@ -1576,7 +1585,8 @@ def rename_companies_cmd(*, yes: bool = False, given: list[str] | None = None, p
         conn.close()
     plural = lambda n: "y" if n == 1 else "ies"
     print(f"{'renamed' if yes else 'would rename'} {len(renamed)} compan{plural(len(renamed))}; {len(unnamed)} need"
-          f" your name; {len(left)} left as {'it is' if len(left) == 1 else 'they are'}", file=out)
+          f" your name; {len(left)} left as {'it is' if len(left) == 1 else 'they are'}"
+          f"{f'; {len(unread)} not read this time' if unread else ''}", file=out)
     if not yes:
         print("dry run: nothing written; --yes renames", file=out)
     return 0

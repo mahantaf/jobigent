@@ -25,6 +25,7 @@ import {
 import { KEYS, items, useTonightKeys } from "../src/pages/tonight/keys";
 import actions from "../sample/tonight@actions.json";
 import full from "../sample/tonight.json";
+import { answer, settle } from "./settle";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -77,10 +78,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function settle(): Promise<void> {
-  for (let i = 0; i < 8; i++) await act(async () => { await Promise.resolve(); });
-}
-
 function buttons(el: ParentNode): string[] {
   return [...el.querySelectorAll<HTMLButtonElement>("button")].map((b) => b.textContent!.trim());
 }
@@ -101,7 +98,7 @@ function stubFetch(reply: (url: string, method: string) => [number, unknown] = (
     const method = init.method ?? "GET";
     sent.push([url, method, init.body === undefined ? undefined : JSON.parse(String(init.body))]);
     const [status, body] = reply(url, method);
-    return new Response(JSON.stringify(body), { status });
+    return answer(body, status);
   }));
   return sent;
 }

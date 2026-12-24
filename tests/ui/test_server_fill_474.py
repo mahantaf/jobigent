@@ -18,7 +18,7 @@ import zlib
 
 import pytest
 
-from tests.ui.harness import SAMPLE, browsers, harness  # noqa: F401 (fixtures)
+from tests.ui.harness import SAMPLE, browsers, harness, still  # noqa: F401 (fixtures)
 from tests.ui.test_fill_bar_472 import BAR, HEAD, FAKE, bar, buttons, wait_bar, words
 from tests.ui.test_workspace import ROUTE, make, sideways, toast, writes
 
@@ -51,6 +51,7 @@ def live(variant: str = "") -> dict:
 def server(harness, width: int = 1440, theme: str = "light", engine: str = "chromium"):
     """A harness whose live view's pictures and the confirmation's are answered, each ask counted."""
     h = make(harness, width, theme, engine=engine)
+    h.page.clock.install()                                                   # runs on as ever; passes() moves it ahead
     h.frames, h.shots = [], []
 
     def frame(route):
@@ -69,9 +70,17 @@ def server(harness, width: int = 1440, theme: str = "light", engine: str = "chro
 def opened(h, variant: str, tab: str = "review"):
     h.answer("GET", ROUTE, fixture=variant)
     page = h.open(f"#/page/302/{tab}", wait="[data-workspace][data-settled]")
-    page.wait_for_timeout(250)
+    still(page)
     h.sent = writes(page)
     return page
+
+
+def passes(page, ms: int) -> None:
+    """`ms` of the page's own clock pass, a quarter second at a time, each timer firing and each answer it asked for
+    arriving, with no real wait of that length (issue 1597)."""
+    for left in range(ms, 0, -250):
+        page.clock.run_for(min(left, 250))
+        page.wait_for_timeout(20)
 
 
 def posts(h, path: str) -> list:
@@ -95,7 +104,7 @@ def open_live(page, h) -> dict:
     page.click("dialog[data-k=submit] [data-go]")
     page.wait_for_selector(PANEL)
     page.wait_for_function("() => document.querySelector('[data-live-stage]')")
-    page.wait_for_timeout(300)
+    still(page)
     sent = posts(h, "/api/applications/302/submit")
     assert len(sent) == 1, sent
     return sent[0]
@@ -131,6 +140,7 @@ def test_the_server_s_fill_its_question_and_its_rows(harness):
 
     before = h.asked("GET", ROUTE)
     h.answer("GET", ROUTE, fixture="server-filled")                          # asked again every 3 s while it runs
+    passes(page, 3000)
     wait_bar(page, "server_filled", timeout=6000)
     assert h.asked("GET", ROUTE) > before
     assert page.locator(f"{BAR} [data-tone=yours]").count() == 1               # amber: his turn
@@ -138,9 +148,11 @@ def test_the_server_s_fill_its_question_and_its_rows(harness):
                            "Left for you: Security code from your email; I agree to the privacy policy.")
     assert buttons(page) == ["See the form"]
     assert page.inner_text(HEAD) == "Submit in the live view"
-    page.wait_for_timeout(3500)                                              # nothing moves by itself: no timer
+    passes(page, 3500)                                              # nothing moves by itself: no timer
+    page.wait_for_timeout(200)
     settled = h.asked("GET", ROUTE)
-    page.wait_for_timeout(3500)
+    passes(page, 3500)
+    page.wait_for_timeout(200)
     assert h.asked("GET", ROUTE) == settled
     page.click(f"{BAR} [data-bar-button=see_form]")
     page.wait_for_url("**#/page/302/form")
@@ -184,20 +196,22 @@ def test_submit_s_question_and_the_live_view_from_queued_to_the_confirmation(har
     page.wait_for_selector("[data-live-img]")
     page.wait_for_function("() => document.querySelector('[data-live-img]').complete")
     asks = h.asked("GET", LIVE)
-    page.wait_for_timeout(1600)                                              # every half second, one picture
+    passes(page, 1600)                                              # every half second, one picture
     assert h.asked("GET", LIVE) >= asks + 2
     assert h.frames == ["/api/applications/302/live/frame?n=12"]
     assert page.inner_text("[data-live-ends]").startswith("Open until ")
     h.answer("GET", LIVE, {**live(), "frame": 13})                           # the counter moves: a new picture
     page.wait_for_function("() => document.querySelector('[data-live-img]').src.endsWith('n=13')")
-    page.wait_for_timeout(700)
+    passes(page, 700)
+    page.wait_for_timeout(200)
     assert h.frames == ["/api/applications/302/live/frame?n=12", "/api/applications/302/live/frame?n=13"]
 
     h.answer("POST", "/api/applications/{application_id}/live/input", live())
     img = page.locator("[data-live-img]").bounding_box()                     # a tap, scaled to the page's pixels
     page.mouse.click(img["x"] + img["width"] / 2, img["y"] + img["height"] / 4)
     page.fill("[data-live-text]", "418 266")                                 # Send types into the field last tapped
-    page.wait_for_timeout(1100)                                              # refreshes move no typed text
+    passes(page, 1100)                                              # refreshes move no typed text
+    page.wait_for_timeout(200)
     assert page.input_value("[data-live-text]") == "418 266"
     page.click("[data-live-send]")
     page.click("[data-live-key=Tab]")

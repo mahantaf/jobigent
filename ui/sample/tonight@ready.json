@@ -102,11 +102,13 @@
       "copies": [],
       "has_text": true,
       "note_count": 0,
+      "note_first": null,
       "form_page": null,
       "place_refused_said": null,
       "by_hand_priority": 1,
       "knockout": {},
-      "submit_said": null
+      "submit_said": null,
+      "submit_live": false
     },
     {
       "id": 1209,
@@ -200,10 +202,12 @@
       "copies": [],
       "has_text": true,
       "note_count": 0,
+      "note_first": null,
       "form_page": null,
       "place_refused_said": null,
       "knockout": {},
-      "submit_said": null
+      "submit_said": null,
+      "submit_live": false
     }
   ],
   "almost": [
@@ -299,10 +303,12 @@
       "copies": [],
       "has_text": true,
       "note_count": 0,
+      "note_first": null,
       "form_page": null,
       "place_refused_said": null,
       "knockout": {},
-      "submit_said": null
+      "submit_said": null,
+      "submit_live": false
     },
     {
       "id": 1210,
@@ -396,10 +402,12 @@
       "copies": [],
       "has_text": true,
       "note_count": 0,
+      "note_first": null,
       "form_page": null,
       "place_refused_said": null,
       "knockout": {},
-      "submit_said": null
+      "submit_said": null,
+      "submit_live": false
     },
     {
       "id": 1211,
@@ -493,10 +501,12 @@
       "copies": [],
       "has_text": true,
       "note_count": 0,
+      "note_first": null,
       "form_page": null,
       "place_refused_said": null,
       "knockout": {},
-      "submit_said": null
+      "submit_said": null,
+      "submit_live": false
     }
   ],
   "moving": [
@@ -601,10 +611,12 @@
       "copies": [],
       "has_text": true,
       "note_count": 0,
+      "note_first": null,
       "form_page": null,
       "place_refused_said": null,
       "knockout": {},
-      "submit_said": null
+      "submit_said": null,
+      "submit_live": false
     },
     {
       "id": 1212,
@@ -707,10 +719,12 @@
       "copies": [],
       "has_text": true,
       "note_count": 0,
+      "note_first": null,
       "form_page": null,
       "place_refused_said": null,
       "knockout": {},
-      "submit_said": null
+      "submit_said": null,
+      "submit_live": false
     },
     {
       "id": 1213,
@@ -813,10 +827,12 @@
       "copies": [],
       "has_text": true,
       "note_count": 0,
+      "note_first": null,
       "form_page": null,
       "place_refused_said": null,
       "knockout": {},
-      "submit_said": null
+      "submit_said": null,
+      "submit_live": false
     }
   ],
   "to_tailor": [
@@ -912,10 +928,12 @@
       "copies": [],
       "has_text": true,
       "note_count": 0,
+      "note_first": null,
       "form_page": null,
       "place_refused_said": null,
       "knockout": {},
-      "submit_said": null
+      "submit_said": null,
+      "submit_live": false
     },
     {
       "id": 1314,
@@ -1009,11 +1027,13 @@
       "copies": [],
       "has_text": true,
       "note_count": 0,
+      "note_first": null,
       "form_page": null,
       "place_refused_said": null,
       "by_hand_priority": 3,
       "knockout": {},
-      "submit_said": null
+      "submit_said": null,
+      "submit_live": false
     }
   ],
   "to_look": [
@@ -1113,10 +1133,12 @@
       "copies": [],
       "has_text": true,
       "note_count": 0,
+      "note_first": null,
       "form_page": null,
       "place_refused_said": null,
       "knockout": {},
-      "submit_said": null
+      "submit_said": null,
+      "submit_live": false
     },
     {
       "id": 1322,
@@ -1210,10 +1232,12 @@
       "copies": [],
       "has_text": true,
       "note_count": 0,
+      "note_first": null,
       "form_page": null,
       "place_refused_said": null,
       "knockout": {},
-      "submit_said": null
+      "submit_said": null,
+      "submit_live": false
     }
   ],
   "to_look_count": 2,

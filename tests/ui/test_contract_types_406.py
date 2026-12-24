@@ -100,9 +100,12 @@ def test_the_checked_in_types_are_what_the_script_makes(ui_dist, tmp_path):
 @pytest.mark.slow
 @pytest.mark.nightly
 def test_the_vitest_tests_pass(ui_dist, tmp_path):
-    """Vitest, once, offline (ui/node_modules is the fixture's, from npm's cache): each failing test named."""
+    """Vitest, once, offline (ui/node_modules is the fixture's, from npm's cache): each failing test named. In
+    the vmForks pool a worker makes jsdom's code once and each file still gets a window and modules of its own; making it
+    again for each of the 71 files took over half the run (issue 1598)."""
     report = tmp_path / "vitest.json"
-    done = subprocess.run(["npm", "--prefix", str(UI), "run", "test", "--", "--reporter=json", f"--outputFile={report}"],
+    done = subprocess.run(["npm", "--prefix", str(UI), "run", "test", "--", "--pool=vmForks", "--reporter=json",
+                           f"--outputFile={report}"],
                           cwd=UI, capture_output=True, text=True, timeout=300)
     assert report.is_file(), f"Vitest wrote no report:\n{(done.stdout + done.stderr)[-3000:]}"
     results = json.loads(report.read_text(encoding="utf-8"))

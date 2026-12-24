@@ -19,6 +19,14 @@ import { vi } from "vitest";
 import { AddHost } from "../src/add/Add";
 import { makeQueryClient } from "../src/api/queries";
 import { Toaster, clearToasts } from "../src/kit/Toast";
+import * as activity from "../src/pages/activity";
+import * as applications from "../src/pages/applications";
+import * as insights from "../src/pages/insights";
+import * as postings from "../src/pages/postings";
+import * as settings from "../src/pages/settings";
+import * as tonight from "../src/pages/tonight";
+import * as workspace from "../src/pages/workspace";
+import * as you from "../src/pages/you";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -48,15 +56,27 @@ export function matches(template: string, path: string): boolean {
   return new RegExp(`^${pattern}$`).test(path);
 }
 
+/** Each page's route, lazy as the app's are, but its module loaded with this file: imported inside `open`, a page's
+ * files took their time from the first test's 5 s and from `until`'s 3 s (issue 1498). */
 const PAGES: RouteObject[] = [
-  { path: "tonight", lazy: () => import("../src/pages/tonight") },
-  { path: "tonight/posting/:id", lazy: () => import("../src/pages/tonight") },
-  { path: "postings", lazy: () => import("../src/pages/postings") },
-  { path: "postings/:id", lazy: () => import("../src/pages/postings") },
-  { path: "applications", lazy: () => import("../src/pages/applications") },
-  { path: "page/:applicationId/:tab", lazy: () => import("../src/pages/workspace") },
-  { path: "activity", lazy: () => import("../src/pages/activity") },
+  { path: "tonight", lazy: async () => tonight },
+  { path: "tonight/posting/:id", lazy: async () => tonight },
+  { path: "postings", lazy: async () => postings },
+  { path: "postings/:id", lazy: async () => postings },
+  { path: "applications", lazy: async () => applications },
+  { path: "page/:applicationId/:tab", lazy: async () => workspace },
+  { path: "activity", lazy: async () => activity },
+  { path: "settings", lazy: async () => settings },
+  { path: "insights/:tab", lazy: async () => insights },
+  { path: "you", lazy: async () => you },
 ];
+
+/** How long `open` waits for a page's first drawing, in ms: a file's first page is drawn cold, and on a busy machine that
+ * ran past `until`'s 3 s (issue 1563). A test that opens a page may take TEST_LIMIT, past Vitest's own 5 s, so the wait
+ * ends first, says what it waited for, and closes the page. */
+const FIRST_WAIT = 10_000;
+const TEST_LIMIT = 20_000;
+vi.setConfig({ testTimeout: TEST_LIMIT });
 
 type Sent = [method: string, path: string, body: unknown];
 
@@ -193,8 +213,10 @@ export class Page {
   }
 }
 
-/** The page at `address` (as `/applications`), `setup` run before it draws; resolved once its heading shows. */
-export async function open(address: string, setup: (p: Page) => void = () => {}, wait = "#view h1"): Promise<Page> {
+/** The page at `address` (as `/applications`), `setup` run before it draws; resolved once its heading shows. One that
+ * hasn't drawn within `limit` ms is closed, so the next test starts on an empty document. */
+export async function open(address: string, setup: (p: Page) => void = () => {}, wait = "#view h1",
+                           limit = FIRST_WAIT): Promise<Page> {
   stubBrowser();
   const p = new Page();
   setup(p);
@@ -220,9 +242,27 @@ export async function open(address: string, setup: (p: Page) => void = () => {},
   document.body.append(p.box);
   p.root = createRoot(p.box);
   act(() => p.root!.render(h(QueryClientProvider, { client: makeQueryClient() }, h(RouterProvider, { router: p.router! }))));
-  await p.until(() => document.querySelector(wait) !== null);
-  await p.idle();
+  try {
+    await p.until(() => document.querySelector(wait) !== null, limit);
+    await p.idle();
+  } catch (e) {
+    try { p.close(); } catch { /* the wait's own error is the one to read */ }
+    throw e;
+  }
   return p;
+}
+
+/** Holds back every answer to `method path` asked from now on, until the function it gives is called. */
+export function hold(method: string, path: string): () => void {
+  let release = () => {};
+  const gate = new Promise<void>((done) => { release = done; });
+  const answer = globalThis.fetch;
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
+    const reply = await answer(url, init);
+    if ((init.method ?? "GET").toUpperCase() === method && matches(path, String(url).split("?")[0]!)) await gate;
+    return reply;
+  });
+  return release;
 }
 
 /** A click on `el` or the first match of a selector, inside act, the promises it started let run: in a browser each

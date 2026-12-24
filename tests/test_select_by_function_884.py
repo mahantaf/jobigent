@@ -8,6 +8,7 @@ for a changed import; a browser test, untraced, is selected by its rule; an upda
 
 import importlib.util
 import json
+import shutil
 import subprocess
 import types
 from pathlib import Path
@@ -194,9 +195,10 @@ def git(cwd, *a) -> str:
     return subprocess.run(["git", "-C", str(cwd), *a], capture_output=True, text=True, check=True).stdout
 
 
-@pytest.fixture
-def repo(tmp_path):
-    root = tmp_path / "repo"
+@pytest.fixture(scope="module")
+def mapped_repo(tmp_path_factory):
+    """The repository at the map's commit, made once for the file (issue 1562)."""
+    root = tmp_path_factory.mktemp("mapped") / "repo"
     root.mkdir()
     git(root, "init", "-q", "-b", "dev")
     for name, text in FILES.items():
@@ -205,6 +207,12 @@ def repo(tmp_path):
     git(root, "add", "-A")
     git(root, *GITC, "commit", "-q", "-m", "mapped")
     return root
+
+
+@pytest.fixture
+def repo(mapped_repo, tmp_path):
+    """The test's own copy of it, to change."""
+    return shutil.copytree(mapped_repo, tmp_path / "repo")
 
 
 def a_map(root: Path) -> dict:
@@ -308,7 +316,8 @@ def test_a_browser_test_runs_when_its_own_file_changed(repo):
 def test_a_browser_test_doesn_t_run_for_other_python_code(repo):
     write(repo, "src/jobagent/db.py", "import os\n\ndef connect():\n    return 1\n")
     c = chosen(repo)
-    assert c["tests"] == sorted([TESTS[1], TESTS[4]]) and TESTS[5] not in c["tests"]
+    # TESTS[1] only imported db.py, its module code: an import-only dependency runs nothing (issue 1218)
+    assert c["tests"] == [TESTS[4]] and TESTS[5] not in c["tests"]
 
 
 # ---------------------------------------------------------------- tests/ui/conftest.py marks the browser tests

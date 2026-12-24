@@ -139,6 +139,22 @@ def test_lines_keep_a_pair_whose_lines_are_not_a_subset(tmp_path):
     assert "by line" in got["test_price_doubles"]["reason"]
 
 
+def test_line_sets_names_a_file_by_its_path_in_the_checkout_given(tmp_path, monkeypatch, capsys):
+    root = tree(tmp_path)
+    data = coverage.CoverageData(basename=str(tmp_path / "cov"))
+    data.set_context("tests/test_shop.py::test_price_doubles|run")
+    data.add_lines({str(root / "src" / "jobagent" / "shop.py"): [2, 3]})
+    data.write()
+    want = {"tests/test_shop.py::test_price_doubles": {("src/jobagent/shop.py", 2), ("src/jobagent/shop.py", 3)}}
+    assert test_audit.line_sets(tmp_path / "cov", root) == want
+    seen = []
+    monkeypatch.setattr(test_audit, "audit", lambda tmap, root, kinds, lines: seen.append(lines) or [])
+    (tmp_path / "map.json").write_text(json.dumps(a_map()))
+    assert test_audit.main(["--map", str(tmp_path / "map.json"), "--root", str(root),
+                            "--lines", str(tmp_path / "cov")]) == 0
+    assert seen == [want]
+
+
 def test_a_skipped_test_and_a_retired_prompt_are_listed(tmp_path):
     root = tree(tmp_path)
     (root / "src" / "jobagent" / "llm.py").write_text('RETIRED_PROMPTS = ("shop_list",)\nKNOB = "price_mode"\n')

@@ -1,5 +1,6 @@
 """
 The calibration sets built from the bank and the pages, for tools/build_eval_cases.py. Implements
+docs/architecture.md §2.6 and §3: page_read.jsonl, the five base variants and a database's landed
 
 left out of the public code: the working candidate's own material
 """

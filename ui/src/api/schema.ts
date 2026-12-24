@@ -1118,6 +1118,72 @@ export interface components {
       /** Cost */
       cost: number;
     };
+    /**
+     * DeadlineArchive
+     * @description The archive a passed deadline made (deadline.archive_one).
+     */
+    DeadlineArchive: {
+      /** At */
+      at: string;
+      /** Deadline */
+      deadline: string;
+      /** Reason */
+      reason: string;
+    };
+    /**
+     * DeadlineLine
+     * @description One date the description gives, with Jev's answer (deadline.judge).
+     */
+    DeadlineLine: {
+      /** Key */
+      key: string;
+      /** Date */
+      date: string;
+      /** Words */
+      words: string;
+      /** Above */
+      above: string;
+      /** Below */
+      below: string;
+      /** Choice */
+      choice: ("apply_by" | "not_final" | "start_or_event" | "other") | null;
+      /** Probabilities */
+      probabilities: {
+        [key: string]: number;
+      };
+      /** Counts */
+      counts: boolean;
+      /** Unsure */
+      unsure: boolean;
+      /** Resolved */
+      resolved?: string | null;
+      /** Why */
+      why?: string | null;
+    };
+    /**
+     * DeadlineRead
+     * @description `deadline_read`: the deadline read (deadline.read_posting, §2.3; issue 1377). Every key is optional, since it is
+     * `{}` before the read; a read sends `at`, `lines`, `left_out` and `deadline`, and its call's keys when one was made.
+     */
+    DeadlineRead: {
+      /** At */
+      at?: string;
+      /** Lines */
+      lines?: components["schemas"]["DeadlineLine"][];
+      /** Left Out */
+      left_out?: number;
+      /** Errors */
+      errors?: string[];
+      /** Model */
+      model?: string;
+      /** Prompt Hash */
+      prompt_hash?: string;
+      /** Llm Call Id */
+      llm_call_id?: number;
+      /** Deadline */
+      deadline?: string | null;
+      archived?: components["schemas"]["DeadlineArchive"];
+    };
     /** DropReasons */
     DropReasons: {
       /** Role */
@@ -1571,6 +1637,103 @@ export interface components {
       days_to_send: number | null;
     };
     /**
+     * Gate1
+     * @description GET /api/gate-1: the panel, or with `group` and `after` that group's next page.
+     */
+    Gate1: components["schemas"]["Gate1Panel"] | components["schemas"]["Gate1Page"];
+    /**
+     * Gate1Next
+     * @description Each group's cursor for its next page, `<triage_at>|<id>`, null when there is none.
+     */
+    Gate1Next: {
+      /** Blocks */
+      blocks: string | null;
+      /** Citizenship */
+      citizenship: string | null;
+      /** Outside Us */
+      outside_us: string | null;
+      /** Short Term */
+      short_term: string | null;
+      /** Title */
+      title: string | null;
+      /** Off Field */
+      off_field: string | null;
+    };
+    /**
+     * Gate1Page
+     * @description GET /api/gate-1?group=&after=: one group's next page, its total and the cursor after it.
+     */
+    Gate1Page: {
+      /** Rows */
+      rows: components["schemas"]["Gate1Row"][];
+      /** Total */
+      total: number;
+      /** Next */
+      next: string | null;
+    };
+    /**
+     * Gate1Panel
+     * @description GET /api/gate-1: the hard stops' blocks, then gate 1's skips by rule, each group its latest db.GATE_1_PAGE,
+     * with every group's total and next cursor (§5, issue 171).
+     */
+    Gate1Panel: {
+      /** Blocks */
+      blocks: components["schemas"]["Gate1Row"][];
+      /** Citizenship */
+      citizenship: components["schemas"]["Gate1Row"][];
+      /** Outside Us */
+      outside_us: components["schemas"]["Gate1Row"][];
+      /** Short Term */
+      short_term: components["schemas"]["Gate1Row"][];
+      /** Title */
+      title: components["schemas"]["Gate1Row"][];
+      /** Off Field */
+      off_field: components["schemas"]["Gate1Row"][];
+      totals: components["schemas"]["Gate1Totals"];
+      next: components["schemas"]["Gate1Next"];
+    };
+    /**
+     * Gate1Row
+     * @description A posting gate 1 decided, in the panel's lean shape (db._GATE_1_ROW): a hard stop's block or a rule's skip,
+     * its reason's code, and its group (db.with_copies, issue 194).
+     */
+    Gate1Row: {
+      /** Id */
+      id: number;
+      /** Company */
+      company: string | null;
+      /** Title */
+      title: string | null;
+      /** Location */
+      location: string | null;
+      /** Url */
+      url: string;
+      /** Last Seen */
+      last_seen: string;
+      /** Triage Rationale */
+      triage_rationale: string | null;
+      /**
+       * Triage Verdict
+       * @enum {string}
+       */
+      triage_verdict: "skip" | "blocked";
+      /**
+       * State
+       * @enum {string}
+       */
+      state: "discovered" | "triaged" | "queued" | "tailored" | "applied" | "rejected" | "expired";
+      /** Triage At */
+      triage_at: string | null;
+      /** Gate 1 Reason */
+      gate_1_reason: string | null;
+      /** Links */
+      links: components["schemas"]["GroupLink"][];
+      /** Copies */
+      copies: components["schemas"]["GroupCopy"][];
+      /** By Hand Priority */
+      by_hand_priority?: number;
+    };
+    /**
      * Gate1Skips
      * @description Gate 1's skips by rule (db.GATE_1_SKIP_LABELS).
      */
@@ -1585,6 +1748,24 @@ export interface components {
       off_target: number;
       /** Not Engineering */
       not_engineering: number;
+      /** Off Field */
+      off_field: number;
+    };
+    /**
+     * Gate1Totals
+     * @description Each group's count of postings (db.GATE_1_GROUPS, the blocks first).
+     */
+    Gate1Totals: {
+      /** Blocks */
+      blocks: number;
+      /** Citizenship */
+      citizenship: number;
+      /** Outside Us */
+      outside_us: number;
+      /** Short Term */
+      short_term: number;
+      /** Title */
+      title: number;
       /** Off Field */
       off_field: number;
     };
@@ -1921,6 +2102,34 @@ export interface components {
        */
       pending: "queued" | "running" | "done" | "failed" | "needs_input" | "dismissed" | "held" | "waiting";
     };
+    /**
+     * LineEvidence
+     * @description Which of his topics answers one line (questions.evidence); `topic` null when none does.
+     */
+    LineEvidence: {
+      /** Topic */
+      topic: string | null;
+      /** Best */
+      best: string | null;
+      /** P */
+      p: number;
+      /** Strength */
+      strength?: number;
+      /** None */
+      none: number;
+      /** Answered */
+      answered: boolean;
+      /** Ranked */
+      ranked: ((string | number)[])[];
+      /** Probabilities */
+      probabilities: {
+        [key: string]: number;
+      };
+      /** Llm Call Id */
+      llm_call_id: number;
+      /** Prompt Hash */
+      prompt_hash: string;
+    };
     /** LinkIn */
     LinkIn: {
       /** Url */
@@ -2132,6 +2341,21 @@ export interface components {
       /** Said */
       said: string;
     };
+    /**
+     * NightDeferred
+     * @description The night's jobs put off for one reason (llm.night_deferred, issue 1503): `until`, when they may all run, null
+     * while they wait for a batch's answer and not for a time.
+     */
+    NightDeferred: {
+      /** Reason */
+      reason: string;
+      /** Said */
+      said: string;
+      /** Jobs */
+      jobs: number;
+      /** Until */
+      until: string | null;
+    };
     /** NightParked */
     NightParked: {
       /** Job Id */
@@ -2154,6 +2378,16 @@ export interface components {
       reason_said: string | null;
       /** By Hand Priority */
       by_hand_priority?: number;
+    };
+    /**
+     * NightRequests
+     * @description The night's batch requests: answered, and stored or sent and not yet answered (issue 1503).
+     */
+    NightRequests: {
+      /** Read */
+      read: number;
+      /** To Read */
+      to_read: number;
     };
     /**
      * NightUntaken
@@ -2214,6 +2448,22 @@ export interface components {
       budget?: number | null;
     };
     /**
+     * NightlySwitch
+     * @description The Nightly switch alone, as GET /api/settings carries it (issue 1502): `saved` false until it is first saved.
+     */
+    NightlySwitch: {
+      /** On */
+      on: boolean;
+      /** Start */
+      start: string;
+      /** End */
+      end: string;
+      /** Budget */
+      budget: number | null;
+      /** Saved */
+      saved: boolean;
+    };
+    /**
      * NightlyTonight
      * @description What tonight's run still takes (GET /api/nightly's `tonight`); its progress only while the run is on.
      */
@@ -2242,6 +2492,11 @@ export interface components {
       to_read?: number;
       /** Spent */
       spent?: number;
+      /** Reserved */
+      reserved?: number;
+      requests?: components["schemas"]["NightRequests"];
+      /** Deferred */
+      deferred?: components["schemas"]["NightDeferred"][];
     };
     /**
      * NotStarted
@@ -2575,7 +2830,8 @@ export interface components {
      * PostingCounts
      * @description The summary's counts (db.GROUPS, §6): each group's values over every filter but the group's own, each value and its
      * postings; a company by its name; Score check by flag; the postings just under the line; and gate 1's skips over
-     * every filter but the verdict, Decided by and the two that hide skips, what Skipped by rules lists (issue 931).
+     * every filter but the verdict, Decided by and the two that hide skips, what Skipped by rules lists (issue 931); and the
+     * postings with a live note over every other filter (issue 835).
      */
     PostingCounts: {
       /** Verdict */
@@ -2610,6 +2866,227 @@ export interface components {
       just_under: number;
       /** Skipped */
       skipped: number;
+      /** Has Note */
+      has_note: number;
+    };
+    /**
+     * PostingDetail
+     * @description GET /api/postings/:id (§5, Response shapes: posting; issue 831): the posting the drawer reads, built by the
+     * function that builds a Postings row (api.with_row_items, api.with_pages), with what only the posting's own
+     * detail carries (db.POSTING_LARGE): its stored text and HTML; the model reads kept on it, the posting's sections,
+     * the role's work and the deadline read typed (issue 1496), the extractor's view and the list it replaced open (§6),
+     * each `{}` or `[]` before any read; and his notes on it, newest first (issue 699).
+     */
+    PostingDetail: {
+      /** Id */
+      id: number;
+      /** User Id */
+      user_id: number;
+      /** Company Id */
+      company_id: number | null;
+      /** Url */
+      url: string;
+      /** Title */
+      title: string | null;
+      /** Location */
+      location: string | null;
+      /** Remote */
+      remote: number | null;
+      /**
+       * Source
+       * @enum {string}
+       */
+      source: "poll" | "discovery" | "manual";
+      /** Jd Fetched At */
+      jd_fetched_at: string | null;
+      /** First Seen */
+      first_seen: string;
+      /** Last Seen */
+      last_seen: string;
+      /** Triage Verdict */
+      triage_verdict: ("apply" | "consider" | "skip" | "blocked") | null;
+      /** Triage Score */
+      triage_score: number | null;
+      /** Variant */
+      variant: string | null;
+      /** Triage Flags */
+      triage_flags: string[];
+      /** Triage Rationale */
+      triage_rationale: string | null;
+      /** Triage Model */
+      triage_model: string | null;
+      /** Triage Prompt Hash */
+      triage_prompt_hash: string | null;
+      /** Triage At */
+      triage_at: string | null;
+      /**
+       * State
+       * @enum {string}
+       */
+      state: "discovered" | "triaged" | "queued" | "tailored" | "applied" | "rejected" | "expired";
+      /** Triage Block Hash */
+      triage_block_hash: string | null;
+      /** Evidence Model */
+      evidence_model: string | null;
+      /** Evidence Prompt Hash */
+      evidence_prompt_hash: string | null;
+      /** Evidence At */
+      evidence_at: string | null;
+      /** Requirement List Model */
+      requirement_list_model: string | null;
+      /** Requirement List Prompt Hash */
+      requirement_list_prompt_hash: string | null;
+      /** State Changed At */
+      state_changed_at: string | null;
+      /** Archived At */
+      archived_at: string | null;
+      /** Requirement List Source */
+      requirement_list_source: ("triage" | "prompt" | "extractor") | null;
+      /** Apply Url */
+      apply_url: string | null;
+      /** Apply Url Source */
+      apply_url_source: string | null;
+      /** Poll Gate */
+      poll_gate: string | null;
+      /** Role Group */
+      role_group: string | null;
+      /** Role Kind */
+      role_kind: string | null;
+      /** Copy Of */
+      copy_of: number | null;
+      /** Kept At */
+      kept_at: string | null;
+      /** Open Checked At */
+      open_checked_at: string | null;
+      /** Open Result */
+      open_result: ("open" | "closed" | "unknown") | null;
+      /** Closed At */
+      closed_at: string | null;
+      /** Open Unknowns */
+      open_unknowns: number;
+      /** Published */
+      published: string | null;
+      /** Deadline */
+      deadline: string | null;
+      /** Deadline Source */
+      deadline_source: ("ats" | "description") | null;
+      /** Company */
+      company: string | null;
+      /** Wave */
+      wave: number | null;
+      /** Triage Pending */
+      triage_pending: ("queued" | "running" | "done" | "failed" | "needs_input" | "dismissed" | "held" | "waiting") | null;
+      /** Decided By */
+      decided_by: ("model" | "gate_1") | null;
+      /** Gate 1 Reason */
+      gate_1_reason: string | null;
+      /** Location Read */
+      location_read: string | null;
+      /**
+       * Added By
+       * @enum {string}
+       */
+      added_by: "you" | "poller";
+      /** Score Disagrees */
+      score_disagrees: boolean;
+      /** Score Check */
+      score_check: string[];
+      /** Review First */
+      review_first: string[];
+      /** Evidence Read */
+      evidence_read: string | null;
+      /** Unchecked Because */
+      unchecked_because: string | null;
+      /** Verdict Line */
+      verdict_line: string | null;
+      /** Just Under */
+      just_under: boolean;
+      /** Last Activity At */
+      last_activity_at: string;
+      /** Last Activity */
+      last_activity: string;
+      /** Last Activity Job State */
+      last_activity_job_state: ("queued" | "running" | "done" | "failed" | "needs_input" | "dismissed" | "held" | "waiting") | null;
+      /** Awaits Triage */
+      awaits_triage: boolean;
+      pending_job: components["schemas"]["PendingJob"] | null;
+      /** Triage Pending Said */
+      triage_pending_said: string | null;
+      /** Last Activity Said */
+      last_activity_said: string | null;
+      /** Unchecked Because Said */
+      unchecked_because_said: string | null;
+      /** Triage Flags Said */
+      triage_flags_said: string[];
+      /** Review First Said */
+      review_first_said: string[];
+      /** Sent */
+      sent: boolean;
+      /** By Hand Priority */
+      by_hand_priority?: number;
+      /** Fill Job Id */
+      fill_job_id: number | null;
+      /** Links */
+      links: components["schemas"]["GroupLink"][];
+      /** Copies */
+      copies: components["schemas"]["GroupCopy"][];
+      /** Has Text */
+      has_text: boolean;
+      /** Note Count */
+      note_count: number;
+      /** Note First */
+      note_first: string | null;
+      /** Triage Fields */
+      triage_fields: {
+        [key: string]: unknown;
+      };
+      /** Triage Scoring */
+      triage_scoring: {
+        [key: string]: unknown;
+      };
+      /** Score Account */
+      score_account: {
+        [key: string]: unknown;
+      } | null;
+      /** Requirement List */
+      requirement_list: {
+          [key: string]: unknown;
+        }[];
+      /** Knockout */
+      knockout: {
+        [key: string]: unknown;
+      };
+      /** Evidence Fields */
+      evidence_fields: {
+        [key: string]: unknown;
+      };
+      /** Evidence Scoring */
+      evidence_scoring: {
+        [key: string]: unknown;
+      };
+      /** Page Application Id */
+      page_application_id: number | null;
+      /** Review Score */
+      review_score: number | null;
+      /** Review Verdict */
+      review_verdict: string | null;
+      /** Jd Text */
+      jd_text: string | null;
+      /** Jd Html */
+      jd_html: string | null;
+      /** Requirement Extraction */
+      requirement_extraction: {
+        [key: string]: unknown;
+      };
+      /** Requirement List Previous */
+      requirement_list_previous: {
+          [key: string]: unknown;
+        }[];
+      sections: components["schemas"]["PostingSections"];
+      work: components["schemas"]["PostingWork"];
+      deadline_read: components["schemas"]["DeadlineRead"];
+      /** Notes */
+      notes: components["schemas"]["PostingNote"][];
     };
     /**
      * PostingNote
@@ -2813,6 +3290,8 @@ export interface components {
       has_text: boolean;
       /** Note Count */
       note_count: number;
+      /** Note First */
+      note_first: string | null;
       /** Triage Fields */
       triage_fields: {
         [key: string]: unknown;
@@ -2847,6 +3326,53 @@ export interface components {
       review_score: number | null;
       /** Review Verdict */
       review_verdict: string | null;
+    };
+    /**
+     * PostingSections
+     * @description `sections`: the posting's sections as Jev labelled them (posting_sections.read, §2.6; issue 708). Every key is
+     * optional, since it is `{}` before the read; a read sends them all, `whole` only when not `readable`.
+     */
+    PostingSections: {
+      /** Blocks */
+      blocks?: components["schemas"]["SectionBlock"][];
+      /** Readable */
+      readable?: boolean;
+      /** About Company */
+      about_company?: string;
+      /** About Role */
+      about_role?: string;
+      /** Responsibilities */
+      responsibilities?: string;
+      /** Working There */
+      working_there?: string;
+      /** Requirements */
+      requirements?: string;
+      /** Whole */
+      whole?: string;
+      /** Model */
+      model?: string;
+      /** Prompt Hash */
+      prompt_hash?: string;
+      /** Llm Call Id */
+      llm_call_id?: number;
+      /** At */
+      at?: string;
+    };
+    /**
+     * PostingWork
+     * @description `work`: the role's work (§2.6, The form questions; issue 742), each part sent once it is read, `{}` before.
+     */
+    PostingWork: {
+      /** Lines */
+      lines?: components["schemas"]["WorkLine"][];
+      work?: components["schemas"]["WorkCall"];
+      /** Evidence */
+      evidence?: {
+        [key: string]: components["schemas"]["LineEvidence"];
+      };
+      /** Evidence Hash */
+      evidence_hash?: string;
+      domain?: components["schemas"]["WorkDomain"];
     };
     /**
      * Postings
@@ -3340,6 +3866,8 @@ export interface components {
       has_text: boolean;
       /** Note Count */
       note_count: number;
+      /** Note First */
+      note_first: string | null;
       /** Resume Path */
       resume_path: string | null;
       /** Application Id */
@@ -3384,6 +3912,8 @@ export interface components {
       };
       /** Submit Said */
       submit_said: string | null;
+      /** Submit Live */
+      submit_live: boolean;
     };
     /** RunningJob */
     RunningJob: {
@@ -3548,6 +4078,22 @@ export interface components {
       matched: "name" | "text";
     };
     /**
+     * SectionBlock
+     * @description One block of the posting's text and the label Jev gave it; `p` null for an answer with no probabilities.
+     */
+    SectionBlock: {
+      /** Heading */
+      heading: string;
+      /** Label */
+      label: string;
+      /** P */
+      p: number | null;
+      /** Probabilities */
+      probabilities: {
+        [key: string]: number;
+      };
+    };
+    /**
      * SentIn
      * @description {date}: the day you sent an application by hand, or its correction, YYYY-MM-DD, not after today (§5).
      */
@@ -3630,11 +4176,13 @@ export interface components {
     /**
      * Settings
      * @description GET /api/settings, and the reply of PUT /api/settings/{knob} and its reset: every knob under `policy:` in its
-     * group, the last changes, and the start check's words for the policy in force, empty when it passes (§6, §7).
+     * group, the Nightly switch, the last changes, and the start check's words for the policy in force, empty when it
+     * passes (§6, §7).
      */
     Settings: {
       /** Groups */
       groups: components["schemas"]["SettingGroup"][];
+      nightly: components["schemas"]["NightlySwitch"];
       /** Changes */
       changes: components["schemas"]["SettingChange"][];
       /** Errors */
@@ -4078,6 +4626,65 @@ export interface components {
       wording: string;
     };
     /**
+     * WorkCall
+     * @description The call that read the lines.
+     */
+    WorkCall: {
+      /** Model */
+      model: string;
+      /** Prompt Hash */
+      prompt_hash: string;
+      /** Llm Call Id */
+      llm_call_id: number;
+      /** At */
+      at: string;
+    };
+    /**
+     * WorkDomain
+     * @description The company's field (questions.domain); `topic` null for a field that is none of his.
+     */
+    WorkDomain: {
+      /** Option */
+      option: string;
+      /** Topic */
+      topic: string | null;
+      /** P */
+      p: number;
+      /** Probabilities */
+      probabilities: {
+        [key: string]: number;
+      };
+      /** Llm Call Id */
+      llm_call_id: number;
+      /** Prompt Hash */
+      prompt_hash: string;
+    };
+    /**
+     * WorkLine
+     * @description One line of the role's work, labelled and ranked (questions.read_work).
+     */
+    WorkLine: {
+      /** Key */
+      key: string;
+      /** Text */
+      text: string;
+      /** Section */
+      section: string;
+      /**
+       * Label
+       * @enum {string}
+       */
+      label: "core" | "supporting" | "general";
+      /** P */
+      p: number;
+      /** Probabilities */
+      probabilities: {
+        [key: string]: number;
+      };
+      /** Rank */
+      rank: number;
+    };
+    /**
      * Worker
      * @description One lane's worker, or one triage slot (§2.1, Lanes).
      */
@@ -4506,6 +5113,7 @@ export interface operations {
         added_by?: ("you" | "poller") | null;
         hide_skipped?: boolean;
         hide_skip_blocked?: boolean;
+        has_note?: boolean;
       };
     };
     responses: {
@@ -4634,6 +5242,7 @@ export interface operations {
         added_by?: ("you" | "poller") | null;
         hide_skipped?: boolean;
         hide_skip_blocked?: boolean;
+        has_note?: boolean;
       };
     };
     responses: {
@@ -4807,7 +5416,7 @@ export interface operations {
       /** @description Successful Response */
       200: {
         content: {
-          "application/json": unknown;
+          "application/json": components["schemas"]["ApplicationCost"];
         };
       };
       /** @description Validation Error */
@@ -4855,7 +5464,7 @@ export interface operations {
       /** @description Successful Response */
       200: {
         content: {
-          "application/json": unknown;
+          "application/json": components["schemas"]["Gate1"];
         };
       };
       /** @description Validation Error */
@@ -4948,7 +5557,7 @@ export interface operations {
       /** @description Successful Response */
       200: {
         content: {
-          "application/json": unknown;
+          "application/json": components["schemas"]["PostingDetail"];
         };
       };
       /** @description Validation Error */

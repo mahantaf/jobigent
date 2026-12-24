@@ -15,6 +15,7 @@ import { Ask } from "../../kit/Ask";
 import { Button } from "../../kit/Button";
 import { Fold } from "../../kit/Fold";
 import { Pill, Tag } from "../../kit/Marks";
+import { unescaped } from "../../kit/plain";
 import { Job, unknownProgress } from "../../kit/Progress";
 import { toast } from "../../kit/Toast";
 import { QUEUED_AGAIN } from "../tonight/needs";
@@ -85,7 +86,7 @@ function Verdict({ card, read }: { readonly card: Card; readonly read: Read }) {
         ) : null}
         {verdict ? <Pill tone={verdict.tone}>{verdict.said}</Pill> : null}
         {card.borderline ? <span data-row="borderline"><Tag title={card.borderline}>borderline</Tag></span> : null}
-        {flags.map((f) => <span key={f} data-flag=""><Tag>{f}</Tag></span>)}
+        {flags.map((f) => <span key={f} data-flag=""><Tag>{unescaped(f)}</Tag></span>)}
       </div>
       {card.held ? <p data-row="held" data-means="">{card.held}</p> : verdict ? <p data-means="">{verdict.means}</p> : null}
       {card.borderline ? <p className="soft xs">{card.borderline}</p> : null}
@@ -99,7 +100,7 @@ function Verdict({ card, read }: { readonly card: Card; readonly read: Read }) {
 /** One requirement: where the page proves it and the quote; pointed at and picked when a bullet proves it. */
 function RequirementRow({ q, i, list }: { readonly q: Requirement; readonly i: number; readonly list: List }) {
   const hl = useHighlight();
-  const id = requirementId(list, q);
+  const id = requirementId(list, q, i);
   const on = hl.marks.requirements.has(id);
   const t = useTargetProps({ kind: "requirement", id }, q.requirement, on);
   return (
@@ -233,6 +234,7 @@ function Scorecard({ card, read, openTab }: { readonly card: Card; readonly read
       <One line={card.projected} row="projected" />
       {card.engine === "typed" ? <One line={card.summaryCopy} row="summary_copy" /> : null}
       <Lines lines={card.ruledTwo} row="ruled_two" />
+      <Lines lines={card.credentialPairs} row="credential_pairs" />
       <div className="ws-block" data-row="reads">
         <One line={card.title} row="title" soft={false} />
         <One line={card.level} row="level" soft={false} />
@@ -254,7 +256,7 @@ export function ReviewTab({ read, openTab }: { readonly read: Read; readonly ope
       <div className="ws-row">
         {read.review.score !== null ? <span className="rv-score" data-row="score">{pageScore(read.review.score)}</span> : null}
         {verdictOf(read.review.verdict) ? <Pill tone={verdictOf(read.review.verdict)!.tone}>{verdictOf(read.review.verdict)!.said}</Pill> : null}
-        {read.review.flags_said.map((f) => <span key={f} data-flag=""><Tag>{f}</Tag></span>)}
+        {read.review.flags_said.map((f) => <span key={f} data-flag=""><Tag>{unescaped(f)}</Tag></span>)}
       </div>
       <p className="soft" data-no-card="">{NO_CARD}</p>
     </div>

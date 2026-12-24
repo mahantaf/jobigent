@@ -37,8 +37,8 @@ import { HistoryTab } from "./HistoryTab";
 import { proofsOf } from "./highlight";
 import { HighlightProvider } from "./HighlightProvider";
 import {
-  type AnyTab, NARROW_PX, type Neighbour, PHONE_PX, type Read, addressOf, backOf, pageKey, runningOrFilling, stepTo,
-  tabOf, tabOfKey, tabsOf,
+  type AnyTab, NARROW_PX, type Neighbour, PHONE_PX, type Read, addressOf, backOf, headingOf, pageKey, runningOrFilling,
+  stepTo, tabOf, tabOfKey, tabsOf,
 } from "./model";
 import { Paper } from "./Paper";
 import { PostingTab } from "./PostingTab";
@@ -71,7 +71,8 @@ function useMedia(query: string): boolean {
   return holds;
 }
 
-/** The company of an application from Tonight's read already in the query client, so the heading is right at once. */
+/** An application's heading, its title (issue 1460), from Tonight's read already in the query client, so it is right at
+ * once. */
 function useKnownName(applicationId: number): string | null {
   const client = useQueryClient();
   return useMemo(() => {
@@ -81,8 +82,10 @@ function useKnownName(applicationId: number): string | null {
       for (const lane of ["needs", "ready", "almost", "moving"]) {
         const rows = tonight[lane];
         if (!Array.isArray(rows)) continue;
-        const hit = rows.find((r: { application_id?: unknown }) => r.application_id === applicationId) as { company?: string } | undefined;
-        if (hit?.company) return hit.company;
+        const hit = rows.find((r: { application_id?: unknown }) => r.application_id === applicationId) as
+          { title?: string | null; company?: string | null } | undefined;
+        const heading = hit === undefined ? null : headingOf(hit);
+        if (heading !== null) return heading;
       }
     }
     return null;
@@ -126,7 +129,7 @@ function Workspace({ read, shownFor, tab, narrow, phone, swap, onSwapped, setTab
   const showPage = useCallback(() => setTab("page"), [setTab]);
   const pane = useOwnScroll(BESIDE);
   return (
-    <HighlightProvider applicationId={shownFor} proofs={proofs} narrow={narrow} showPage={showPage}>
+    <HighlightProvider applicationId={shownFor} proofs={proofs} page={read.page} narrow={narrow} showPage={showPage}>
       <div key={`h${shownFor}`} className={`ws-head-wrap${slide}`} onAnimationEnd={onSwapped}>
         <Header read={read} back={back} openTab={setTab} openNext={(to) => open(to, "r")}
                 openPosting={() => navigate(`/postings/${read.posting_id}`)} />

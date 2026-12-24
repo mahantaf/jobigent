@@ -22,6 +22,8 @@ export interface ToolbarProps {
   readonly filters: Filters;
   readonly onFilters: (f: Filters) => void;
   readonly counts: PostingCounts | undefined;
+  /** Skipped by rules' count, or null for none (`skippedCount`). */
+  readonly skipped: number | null;
   readonly order: Order;
   readonly onOrder: (o: Order) => void;
   /** Triage selected, Archive selected and Triage all, on the right. */
@@ -146,7 +148,7 @@ export function Toolbar(props: ToolbarProps) {
         <div className="chips ps-views" role="group" aria-label="Which postings">
           {VIEWS.map((v) => (
             <span key={v.view} title={v.hover}>
-              <Chip pressed={filters.view === v.view} count={v.view === "skipped" ? props.counts?.skipped ?? null : null}
+              <Chip pressed={filters.view === v.view} count={v.view === "skipped" ? props.skipped : null}
                     onPress={(p) => onFilters({ ...filters, view: p ? v.view : "live", verdict: null })}>{v.label}</Chip>
             </span>
           ))}

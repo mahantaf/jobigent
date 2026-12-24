@@ -20,6 +20,14 @@ describe("the queries", () => {
     expect(new Set(Object.values(QUERIES).map((q) => q.key.join("/"))).size).toBe(Object.keys(QUERIES).length);
   });
 
+  it("say waitForLast on every timer the query client runs, since it always skips a tick while an ask is out", () => {
+    const timed = Object.values(QUERIES).filter((q) => q.everyMs !== null);
+    // GET /api/meta is version.ts's own interval, which doesn't wait: the one timed entry that asks nothing on open
+    expect(timed.filter((q) => !q.onOpen)).toEqual([QUERIES.meta]);
+    expect(timed.filter((q) => q.onOpen && !q.waitForLast)).toEqual([]);
+    expect(QUERIES.meta.waitForLast).toBe(false);
+  });
+
   it("refresh as the plan's table says", () => {
     expect(QUERIES.activity).toMatchObject({ everyMs: 5_000, while: "activity", whileVisible: true, waitForLast: true,
                                              onFocus: "always", afterAction: true });

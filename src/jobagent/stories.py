@@ -1,5 +1,6 @@
 """
 The story bank: Robin's own stories, reasons and closing paragraphs, read from
+config/stories.yaml. Implements docs/architecture.md §2.7 (The story bank).
 
 left out of the public code: the working candidate's own material
 """

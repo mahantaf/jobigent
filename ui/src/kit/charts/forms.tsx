@@ -9,7 +9,7 @@
 import { type ReactNode } from "react";
 import {
   BAR_MOST, type BarsSpec, type ChartSpec, type ColumnsSpec, type DotsSpec, END_RADIUS, GAP, LABEL_SHARE, type LineSpec,
-  MINI_HIGH, MINI_LOW, type StackedSpec, amount, cut, figure, lower, measure, tick, ticks,
+  MINI_HIGH, MINI_LOW, type StackedSpec, amount, cut, figure, keysOf, lower, measure, tick, ticks,
 } from "./scale";
 import { Mark } from "./Mark";
 
@@ -23,6 +23,7 @@ const ROW = 30;               // px a row of bars
 const BAR = 16;               // px: a horizontal bar's thickness
 const DOT_ROW = 46;           // px a row of the log axis
 const PAD = 4;
+const LEAST = 2;              // px: the shortest hollow mark, so its dashed outline shows at zero (issue 1463)
 
 /** A column from the baseline up, its value end rounded. */
 function column(x: number, top: number, width: number, base: number, cls: string): ReactNode {
@@ -46,7 +47,7 @@ function rest(...parts: (string | undefined)[]): string {
 }
 
 /** Where each category's axis label goes, or none: thinned so no two touch, each kept inside the chart. */
-function catLabels(cats: readonly string[], centers: readonly number[], band: number, width: number, mini: boolean,
+function catLabels(cats: readonly string[], keys: readonly string[], centers: readonly number[], band: number, width: number, mini: boolean,
                    y: number): ReactNode[] {
   const widths = cats.map(measure);
   const out: ReactNode[] = [];
@@ -61,7 +62,7 @@ function catLabels(cats: readonly string[], centers: readonly number[], band: nu
   for (let i = 0; i < n; i += step) {
     const half = widths[i]! / 2;
     const x = Math.min(Math.max(centers[i]!, half + 1), width - half - 1);
-    out.push(<text key={`label-${cats[i]}`} className="l" x={x} y={y} textAnchor="middle">{cats[i]}</text>);
+    out.push(<text key={`label-${keys[i]}`} className="l" x={x} y={y} textAnchor="middle">{cats[i]}</text>);
   }
   return out;
 }
@@ -93,6 +94,7 @@ function columns(s: ColumnsSpec, W: number): Drawn {
   const band = w / n;
   const k = Math.max(1, s.series.length);
   const thick = Math.max(1, Math.min(mini ? 18 : BAR_MOST, (band * 0.7 - GAP * (k - 1)) / k));
+  const keys = keysOf(s.cats);
   const centers = s.cats.map((_, i) => L + band * i + band / 2);
   const body: ReactNode[] = [];
   if (!mini) {
@@ -110,10 +112,10 @@ function columns(s: ColumnsSpec, W: number): Drawn {
       ? amount(s.series[0]!.values[i] ?? 0, s.unit)
       : s.series.map((se) => `${amount(se.values[i] ?? 0, s.unit)} ${lower(se.name)}`).join(", ");
     body.push(
-      <Mark key={cat} id={cat} head={head} rest={rest(hollow ? s.hollow!.note : undefined, cat)}>
+      <Mark key={keys[i]} id={keys[i]!} head={head} rest={rest(hollow ? s.hollow!.note : undefined, cat)}>
         <rect className="hit" x={L + band * i + 1} y={T} width={Math.max(1, band - 2)} height={h} rx={4} />
         {s.series.map((se, j) => (
-          <g key={se.name}>{column(x0 + j * (thick + GAP), y(se.values[i] ?? 0), thick, base,
+          <g key={se.name}>{column(x0 + j * (thick + GAP), Math.min(y(se.values[i] ?? 0), hollow ? base - LEAST : base), thick, base,
                                    hollow ? "hollow" : s.series.length === 1 ? "s0" : `s${j + 1}`)}</g>
         ))}
       </Mark>,
@@ -123,7 +125,7 @@ function columns(s: ColumnsSpec, W: number): Drawn {
     body.push(<line key="limit" className="limit" x1={L} x2={W - R} y1={y(s.limit.value)} y2={y(s.limit.value)}
                     role="img" aria-label={`${s.limit.note}: ${amount(s.limit.value, s.unit)}`} />);
   }
-  body.push(...catLabels(s.cats, centers, band, W, mini, H - (mini ? 3 : 6)));
+  body.push(...catLabels(s.cats, keys, centers, band, W, mini, H - (mini ? 3 : 6)));
   return { height: H, body };
 }
 
@@ -137,10 +139,11 @@ function bars(s: BarsSpec, W: number): Drawn {
   const R = Math.max(0, ...s.rows.map((r) => measure(figure(r.value, s.unit)))) + 12;
   const w = Math.max(1, W - L - R);
   const max = Math.max(1, ...s.rows.map((r) => r.value));
+  const keys = keysOf(s.rows.map((r) => r.label));
   const body: ReactNode[] = [];
   s.rows.forEach((r, i) => {
     const top = PAD + i * ROW;
-    const long = r.value > 0 ? Math.max(2, (r.value / max) * w) : 0;
+    const long = r.value > 0 || r.hollow ? Math.max(LEAST, (r.value / max) * w) : 0;
     const words = [
       <text key="l" className="l" x={L - 8} y={top + 18} textAnchor="end">{cut(r.label, L - 12)}</text>,
       <text key="v" className="v" x={L + long + 6} y={top + 18}>{figure(r.value, s.unit)}</text>,
@@ -148,7 +151,7 @@ function bars(s: BarsSpec, W: number): Drawn {
     // A button holds no words of its own, so its name, its sentence, is all a screen reader hears; its words are drawn
     // over it and let the pointer through (issue 484).
     body.push(
-      <Mark key={r.label} id={r.label} head={amount(r.value, s.unit)} rest={rest(r.note, r.label)}
+      <Mark key={keys[i]} id={keys[i]!} head={amount(r.value, s.unit)} rest={rest(r.note, r.label)}
             {...(r.act ? { act: r.act } : {})}>
         <rect className="hit" x={0} y={top} width={W} height={ROW - GAP} rx={4} />
         {r.act ? null : words[0]}
@@ -156,7 +159,7 @@ function bars(s: BarsSpec, W: number): Drawn {
         {r.act ? null : words[1]}
       </Mark>,
     );
-    if (r.act) body.push(<g key={`words-${r.label}`} className="act-words" aria-hidden="true">{words}</g>);
+    if (r.act) body.push(<g key={`words-${keys[i]}`} className="act-words" aria-hidden="true">{words}</g>);
   });
   body.push(<line key="axis" className="axis" x1={L} x2={L} y1={PAD} y2={H - PAD} />);
   return { height: H, body };
@@ -177,6 +180,7 @@ function stacked(s: StackedSpec, W: number): Drawn {
   const R = Math.max(measure(tick(max, s.unit)) / 2, ...totals.map((t) => measure(figure(t, s.unit)))) + 12;
   const w = Math.max(1, W - L - R);
   const x = (v: number) => L + (v / max) * w;
+  const keys = keysOf(s.rows.map((r) => r.label));
   const body: ReactNode[] = [];
   tk.forEach((v) => {
     body.push(<line key={`g${v}`} className="grid" x1={x(v)} x2={x(v)} y1={STACK_TOP} y2={H - PAD} />);
@@ -196,7 +200,7 @@ function stacked(s: StackedSpec, W: number): Drawn {
     });
     const parts = r.parts.map((v, j) => `${figure(v, s.unit)} ${lower(s.series[j] ?? "")}`).join(", ");
     body.push(
-      <Mark key={r.label} id={r.label} head={amount(totals[i]!, s.unit)} rest={rest(parts, r.label)}>
+      <Mark key={keys[i]} id={keys[i]!} head={amount(totals[i]!, s.unit)} rest={rest(parts, r.label)}>
         <rect className="hit" x={0} y={top} width={W} height={ROW - GAP} rx={4} />
         <text className="l" x={L - 8} y={top + 18} textAnchor="end">{cut(r.label, L - 12)}</text>
         {pieces}
@@ -222,6 +226,7 @@ function dots(s: DotsSpec, W: number): Drawn {
   const w = Math.max(1, W - L - R);
   const x = (v: number) => L + (v <= 1 ? 0 : (Math.log10(v) / top) * w);
   const body: ReactNode[] = [];
+  const keys = keysOf(s.rows.map((r) => r.label));
   let free = -Infinity;                                  // where the last tick label shown ends
   for (let p = 0; p <= top; p++) {
     const v = 10 ** p;
@@ -234,7 +239,7 @@ function dots(s: DotsSpec, W: number): Drawn {
   s.rows.forEach((r, i) => {
     const y0 = DOTS_TOP + i * DOT_ROW;
     body.push(
-      <Mark key={r.label} id={r.label} head={amount(r.value, s.unit)} rest={rest(r.note, r.label)}>
+      <Mark key={keys[i]} id={keys[i]!} head={amount(r.value, s.unit)} rest={rest(r.note, r.label)}>
         <rect className="hit" x={0} y={y0} width={W} height={DOT_ROW - 4} rx={4} />
         <line className="grid" x1={L} x2={x(r.value)} y1={y0 + 16} y2={y0 + 16} />
         <text className="l" x={L - 12} y={y0 + 20} textAnchor="end">{cut(r.label, L - 16)}</text>
@@ -272,17 +277,18 @@ function line(s: LineSpec, W: number): Drawn {
   });
   body.push(<line key="axis" className="axis" x1={L} x2={W - R} y1={T + h} y2={T + h} />);
   body.push(<polyline key="ln" className="ln" points={s.values.map((v, i) => `${x(i)},${y(v)}`).join(" ")} />);
+  const keys = keysOf(s.cats);
   const band = n <= 1 ? w : (w - inset * 2) / (n - 1);
   s.cats.forEach((cat, i) => {
     const v = s.values[i] ?? 0;
     body.push(
-      <Mark key={cat} id={cat} head={amount(v, s.unit)} rest={cat}>
+      <Mark key={keys[i]} id={keys[i]!} head={amount(v, s.unit)} rest={cat}>
         <rect className="hit" x={x(i) - Math.min(22, band / 2)} y={T} width={Math.min(44, band)} height={h} rx={4} />
         <circle className="pt" cx={x(i)} cy={y(v)} r={5} />
       </Mark>,
     );
   });
-  body.push(...catLabels(s.cats, s.cats.map((_, i) => x(i)), band, W, false, H - 6));
+  body.push(...catLabels(s.cats, keys, s.cats.map((_, i) => x(i)), band, W, false, H - 6));
   return { height: H, body };
 }
 

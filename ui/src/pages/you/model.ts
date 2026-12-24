@@ -68,6 +68,18 @@ export const wordingsWords = (n: number): string => (n === 1 ? "Also confirmed f
   `Also confirmed for ${n} other wordings`);
 export const limitWords = (n: number): string => `At most ${n.toLocaleString("en-US")} characters`;
 
+/** A note he kept on this visit, and when its reply landed, by this browser's clock. */
+export interface KeptNote {
+  readonly note: ItemNote;
+  readonly at: number;
+}
+
+/** The kept notes a part's last read, landed at `readAt`, came before: a read that landed since holds each note he
+ * hasn't cleared, so a kept note it lacks was cleared in Watch, and none is kept past it (issue 1463). */
+export function stillKept(kept: readonly KeptNote[] = [], readAt: number): ItemNote[] {
+  return kept.filter((k) => k.at >= readAt).map((k) => k.note);
+}
+
 /** The notes beside an item: the read's own, then any he kept since that the read doesn't hold yet, oldest first. */
 export function notesOf(read: readonly ItemNote[], kept: readonly ItemNote[] = []): ItemNote[] {
   const ids = new Set(read.map((n) => n.id));

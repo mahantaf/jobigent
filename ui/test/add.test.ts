@@ -90,7 +90,7 @@ describe("the address", () => {
 });
 
 describe("the Posting tab", () => {
-  it("the link's check and its lines, and the refusals before anything is sent", async () => {
+  it("the link's check and its lines", async () => {
     const page = await adding();
     expect(said(HINT)).toMatch(/^Greenhouse, Lever and Ashby links work on their own/);
     await checked(page, "posting", "https://example.com/posting", "Greenhouse posting: read from the board, no description needed.");
@@ -98,6 +98,12 @@ describe("the Posting tab", () => {
     expect(document.querySelectorAll("[data-follow]")).toHaveLength(0);
     await checked(page, "board", "https://job-boards.greenhouse.io/northwind");
     await page.until(() => document.querySelector("[data-follow]") !== null);   // a board: follow it on the Company tab
+  });
+
+  // Apart from the lines above: each link checked waits out Add's typing delay, and seven in one test took half its 5 s
+  // on an idle machine (issue 1498).
+  it("the refusals before anything is sent, and a board's link followed on the Company tab", async () => {
+    const page = await adding();
     await checked(page, "linkedin", "https://www.linkedin.com/jobs/view/123", CHECKS.linkedin!.kind_said);
     await click("[data-k=add] [data-go]");                                  // LinkedIn with no text: refused, nothing sent
     await page.until(() => said("[data-k=add] [data-error]") === CHECKS.linkedin!.kind_said);

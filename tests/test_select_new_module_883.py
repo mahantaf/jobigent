@@ -8,7 +8,7 @@ git repository. No network.
 
 import pytest
 
-from tests.test_select_tests_680 import a_map, change, chosen, ran, repo   # noqa: F401  (repo: the fixture)
+from tests.test_select_tests_680 import a_map, change, chosen, mapped_repo, ran, repo   # noqa: F401  (repo: the fixture, and what it copies)
 
 IMPORTERS = {
     "tests/test_mindset_a.py": "from jobagent import mindset\n\ndef test_a(): pass\n",

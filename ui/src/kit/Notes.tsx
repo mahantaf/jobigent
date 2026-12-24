@@ -4,7 +4,8 @@
 // note" with the first line of the newest note when the row carries it; and PostingNotes, the note box under the
 // title: his notes newest first, each with when he wrote it, Add note, Edit and Delete. An empty note is never sent.
 // Delete hides the note at once with an Undo toast for its 7 s; the DELETE is sent when the toast's life ends, or at
-// once when the box goes (the drawer closes, the page changes), so Undo brings back the same note with its own time.
+// once when the box goes (the drawer closes, the page changes) or the tab is closed or reloaded (issue 1462), so Undo
+// brings back the same note with its own time.
 // Each write's reply, the posting's notes, redraws the box in place, and every list is asked again so its icon follows.
 
 import { useQueryClient } from "@tanstack/react-query";
@@ -13,7 +14,7 @@ import { send } from "../api/client";
 import type { PostingNote } from "../api/planned";
 import { afterAction } from "../api/queries";
 import { Button } from "./Button";
-import { LIFE, toast } from "./Toast";
+import { LIFE, clearToasts, toast } from "./Toast";
 import "./kit.css";
 import { localTime } from "./time";
 
@@ -151,9 +152,10 @@ export function PostingNotes({ postingId, notes, heading = "Notes" }: PostingNot
     void afterAction(client);
   };
 
-  const commit = (noteId: number) => {
+  const commit = (noteId: number, keepalive = false) => {
     pending.current.delete(noteId);
-    send("delete", "/api/postings/{posting_id}/notes/{note_id}", { path: { posting_id: postingId, note_id: noteId } })
+    send("delete", "/api/postings/{posting_id}/notes/{note_id}",
+         { path: { posting_id: postingId, note_id: noteId }, keepalive })
       .then((reply) => {
         onReply(reply);
         setHidden((was) => without(was, noteId));
@@ -166,12 +168,25 @@ export function PostingNotes({ postingId, notes, heading = "Notes" }: PostingNot
   const commitRef = useRef(commit);
   commitRef.current = commit;
 
-  // The box going (the drawer closed, the page changed) sends what its Undo still held.
-  useEffect(() => () => {
-    for (const [noteId, timer] of pending.current) {
-      window.clearTimeout(timer);
-      commitRef.current(noteId);
-    }
+  // The box going (the drawer closed, the page changed) sends what its Undo still held; so does the tab closed or
+  // reloaded, where the box never unmounts, its request kept alive past the page.
+  useEffect(() => {
+    const flush = (keepalive: boolean) => {
+      for (const [noteId, timer] of [...pending.current]) {
+        window.clearTimeout(timer);
+        commitRef.current(noteId, keepalive);
+      }
+    };
+    const onPageHide = () => {
+      if (pending.current.size === 0) return;
+      flush(true);
+      clearToasts();                                     // a page kept for Back would still offer an Undo that is over
+    };
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      flush(false);
+    };
   }, []);
 
   const onDelete = (note: BoxNote) => {

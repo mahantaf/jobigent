@@ -35,6 +35,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from jobagent import db, jobs
+from jobagent.verify import plain
 from jobagent.yamlio import load_yaml  # noqa: F401  llm.load_yaml, as callers name it
 
 if TYPE_CHECKING:                                    # the caller's reply model brings pydantic; the worker's start needn't
@@ -1679,7 +1680,10 @@ def night_progress(conn: sqlite3.Connection, pol: dict | None = None) -> dict | 
       one for each jobs.NIGHT_POLLER_BATCH of the poller's postings, counted up; at least 1;
     - `rounds`, `round` and the poller's batches still to come, the poller's postings the budget can reach beyond those
       queued and yours, in batches of jobs.NIGHT_POLLER_BATCH;
-    - `spent`, the night's dollars, as Activity's night's `spent` (spent_cost)."""
+    - `spent`, the night's dollars, as Activity's night's `spent` (spent_cost);
+    - `reserved`, the dollars its unanswered batch requests may still cost (outstanding), and `requests`, {read,
+      to_read}: the night's batch requests answered, and those stored or sent and not yet answered (issue 1503);
+    - `deferred`, its jobs put off and until when (night_deferred, issue 1503)."""
     pol = _policy_or_empty() if pol is None else pol
     t = tonight(conn, pol)
     if not t["open"] or t["queued_night"] != t["night"]:
@@ -1696,17 +1700,44 @@ def night_progress(conn: sqlite3.Connection, pol: dict | None = None) -> dict | 
     poller = db.night_poller_count(conn, start) if night_poller_said(pol) else 0
     ahead = live + ready + poller
     spent = spent_cost(conn, pol, night=start)
+    answered, out, reserved = _night_requests(conn, start)
+    left = t["budget"] - spent - reserved
     per_posting = posting_cost(conn)
-    if per_posting is None:
-        reach = ahead
-    else:
-        left = t["budget"] - spent - outstanding(conn, start)
-        reach = min(ahead, max(0, math.floor(left / per_posting)))
+    reach = ahead if per_posting is None else min(ahead, max(0, math.floor(left / per_posting)))
     batch = jobs.NIGHT_POLLER_BATCH
     round_ = max(1, (1 if yours else 0) + math.ceil(theirs / batch))
     more = min(poller, max(0, reach - live - ready))
     return {"round": round_, "rounds": round_ + math.ceil(more / batch), "read": read, "to_read": read + reach,
-            "spent": spent}
+            "spent": spent, "reserved": reserved, "requests": {"read": answered, "to_read": out},
+            "deferred": night_deferred(conn, start, room=left + reserved)}
+
+
+def _night_requests(conn: sqlite3.Connection, night: str) -> tuple[int, int, float]:
+    """The night's batch requests in one pass (issue 1503): how many a call answered, how many are out, stored or sent
+    and not yet answered, and the reserves of those out, as `outstanding` adds them."""
+    return tuple(conn.execute(
+        f"""SELECT COUNT(CASE WHEN state IN ('done', 'used') AND llm_call_id IS NOT NULL THEN 1 END),
+                   COUNT(CASE WHEN state IN {OUTSTANDING} THEN 1 END),
+                   COALESCE(SUM(CASE WHEN state IN {OUTSTANDING} THEN reserve END), 0)
+            FROM batch_request WHERE night_of = ?""", (night,)).fetchone())
+
+
+def night_deferred(conn: sqlite3.Connection, night: str, *, room: float) -> list[dict]:
+    """The overnight jobs a run put off that can't be claimed yet (§2.1 Budget, Connection errors; §5, Progress; issue
+    1503), one entry a reason, most jobs first: {reason, said, jobs, until}, `said` the reason in words
+    (plain.deferred_said) and `until` the time by which every one of them may run. A job the night's budget held while
+    requests were out (Defer.held) goes on the same night once their reserves free enough (lift_held), so while its own
+    reserve is at most `room`, the budget less what is spent, the reserves of the requests out not taken off, `until` is
+    None: an answer, not a time. One whose reserve is more can't go on tonight whatever is answered (issue 1557)."""
+    rows = conn.execute(
+        f"""SELECT reason, held, COUNT(*) AS jobs, MAX(run_after) AS until FROM (
+              SELECT json_extract(result, '$.reason') AS reason, run_after,
+                     COALESCE(json_extract(result, '$.night') = ? AND json_extract(result, '$.reserve') <= ?, 0) AS held
+              FROM job WHERE state = 'queued' AND overnight = 1 AND run_after > {db.NOW}
+                AND json_extract(result, '$.reason') IS NOT NULL)
+            GROUP BY reason, held ORDER BY jobs DESC, reason, held""", (night, room)).fetchall()
+    return [{"reason": r["reason"], "said": plain.deferred_said(r["reason"], held=bool(r["held"])), "jobs": r["jobs"],
+             "until": None if r["held"] else r["until"]} for r in rows]
 
 
 def _policy_or_empty() -> dict:

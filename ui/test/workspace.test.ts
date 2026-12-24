@@ -94,6 +94,46 @@ describe("the header's button does its step", () => {
   });
 });
 
+describe("the header and the bar as the read gives them (issue 1460)", () => {
+  it("heads the page with the job title, the company under it; with no title on file, the company", async () => {
+    const page = await opened();
+    expect(page.text("#view h1")).toBe(BASE.title);
+    expect(page.text("[data-head] .ws-sub")).toBe("Larkspur Health");
+    page.answer("GET", ROUTE, { ...BASE, title: null });
+    await goTo(page, 303);
+    expect(page.text("#view h1")).toBe("Larkspur Health");
+    expect(document.querySelector("[data-head] .ws-sub")).toBeNull();
+  });
+
+  it("a submit queued on a machine with a screen offers no Live view; with none it does", async () => {
+    const queued = fixture<Json>(ROUTE, "submit-queued");
+    const page = await opened("/page/302/review", (pg) => pg.answer("GET", ROUTE, { ...queued, submit: { ...queued.submit, screen: true } }));
+    await page.until(() => document.querySelector("[data-fill-bar]") !== null);
+    expect(page.$("[data-fill-bar]").textContent).toContain("Submit queued");
+    expect(page.$("[data-fill-bar]").textContent).toContain("The form opens in a window on your Mac when it starts.");
+    expect(document.querySelector("[data-bar-button]")).toBeNull();
+    page.answer("GET", ROUTE, queued);
+    await goTo(page, 303);
+    await page.until(() => document.querySelector("[data-bar-button=live_view]") !== null);
+  });
+
+  it("Draft one for me waits for a form job as the rest of the tab does, and not on a read with no pending", async () => {
+    const parked = fixture<Json>(ROUTE, "form-parked");
+    const { pending: _, ...form } = parked.form as Json;
+    const page = await opened("/page/302/form", (pg) => {
+      pg.answerFixture("GET", "/api/jobs/{job_id}", "form-parked");
+      pg.answer("GET", ROUTE, { ...parked, form });
+    });
+    const one = () => document.querySelector<HTMLButtonElement>("[data-parked] [data-draft-one]");
+    await page.until(() => one() !== null);
+    expect(one()!.disabled).toBe(false);
+    page.answer("GET", ROUTE, { ...parked, form: { ...form, pending: fixture<Json>(ROUTE, "form-pending").form.pending } });
+    await goTo(page, 303, "form");
+    await page.until(() => one() !== null);
+    expect(one()!.disabled).toBe(true);
+  });
+});
+
 describe("Posting and History", () => {
   it("Posting shows the verdict, fit, reason, role, flags and the stored text", async () => {
     const page = await opened("/page/302/posting");

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-validate.py — ATS, layout and accuracy assertions for a compiled CV.
+validate.py — ATS, layout and accuracy assertions for a compiled CV (docs/architecture.md §2.6).
 
 left out of the public code: the working candidate's own material
 """

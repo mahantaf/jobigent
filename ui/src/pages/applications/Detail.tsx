@@ -20,8 +20,8 @@ import { toast } from "../../kit/Toast";
 import { CallChips, Question, RecordDialog, SentDateDialog, OutcomeDialog, type Wrote, said } from "./Dialogs";
 import {
   type AppRow, DELETE_LINE, EMPTY, FILLED_LINE, NO_CALL, NO_CHANGES, NO_FIELDS, NO_TRACE, NOT_SENT, type Note, type SentCall,
-  TOASTS, UNSENT_LINE, canUnsend, droppedLines, historyLines, isFilled, outcomeTone, outcomeWord, sentCall, sentLine,
-  traceOf, undatedLine, versionWord, writtenWords,
+  TOASTS, UNSENT_LINE, canUnsend, confirmationAddress, droppedLines, historyLines, isFilled, outcomeTone, outcomeWord,
+  sentCall, sentLine, traceOf, undatedLine, versionWord, writtenWords,
 } from "./model";
 
 /** A note-route's write: its row redrawn, its toast, or its refusal toasted. */
@@ -158,6 +158,7 @@ function HowItWentOut({ row, onRow }: { readonly row: AppRow; readonly onRow: Wr
  * tab (issue 999); the confirmation page; the form as it was filled. */
 function SentLinks({ row, openConfirmation }: { readonly row: AppRow; readonly openConfirmation: () => void }) {
   const confirmation = row.submit.confirmation_page;
+  const stored = confirmationAddress(row);
   return (
     <ul className="ap-links" data-links="">
       <li>
@@ -167,9 +168,8 @@ function SentLinks({ row, openConfirmation }: { readonly row: AppRow; readonly o
       </li>
       {confirmation !== null ? (
         <li><Button kind="quiet" size="sm" onClick={openConfirmation} data-link="confirmation">The confirmation page</Button></li>
-      ) : row.submit.confirmation ? (
-        <li><a href={`/api/applications/${row.id}/screenshot?kind=confirmation`} target="_blank" rel="noopener"
-               data-link="confirmation">The confirmation page</a></li>
+      ) : stored !== null ? (
+        <li><a href={stored} target="_blank" rel="noopener" data-link="confirmation">The confirmation page</a></li>
       ) : null}
       {row.screenshot_path !== null ? (
         <li><a href={`/api/applications/${row.id}/screenshot`} target="_blank" rel="noopener" data-link="form">

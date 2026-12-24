@@ -8,7 +8,7 @@
 // above it; any other read that fails says so in its own part's place. Everything is keyed, so a refresh keeps scroll,
 // focus, an open fold, an open menu, typed text and a pinned highlight.
 
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
 import { queryOptions } from "../../api/queries";
 import { STILL_LOADING, STILL_LOADING_MS } from "../../frame/PageLoad";
@@ -66,8 +66,9 @@ function Page({ activity, now }: { readonly activity: ActivityRead; readonly now
   const [costDays, setCostDays] = useState(7);
   const [dailyDays, setDailyDays] = useState(14);
   const nightly = useQuery(queryOptions("nightly", { active: true }));
-  const costs = useQuery(queryOptions("costs", { query: { days: costDays } }));
-  const daily = useQuery(queryOptions("daily", { query: { days: dailyDays } }));
+  // The window drawn stays until the one he picked lands, so nothing on the page moves meanwhile (issue 1463).
+  const costs = useQuery({ ...queryOptions("costs", { query: { days: costDays } }), placeholderData: keepPreviousData });
+  const daily = useQuery({ ...queryOptions("daily", { query: { days: dailyDays } }), placeholderData: keepPreviousData });
   const n: Nightly | null = nightly.data ?? null;
   return (
     <div className="ac-body page-in" data-page="">

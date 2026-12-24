@@ -9,7 +9,7 @@
 // was quoted, each step opening to its prompts, a fixed line when it can't be read (issue 931). The requirement and
 // cost tables are cards on a phone. Its foot holds what the posting can do: Triage and Tailor on one no model has read,
 // Tailor now and Cancel on a tailor queued for the night run, which the head says it waits for (issue 945), Tailor
-// anyway on a knockout, Send to the model on one a rule stopped, Unarchive or Archive, a rounded red button (issue 1091). It reads
+// anyway on a knockout or a rejected skip (issue 1441), Send to the model on one a rule stopped, Unarchive or Archive, a rounded red button (issue 1091). It reads
 // GET /api/postings/{id} and its cost on open, on focus when older than 30 s and after an action, never on a timer, so a
 // refresh never moves its scroll, an open fold or focus. It traps focus; closing it goes back to #/postings and focus
 // to the row that opened it. Tonight opens the same drawer over itself at #/tonight/posting/:id (issue 892), and
@@ -31,7 +31,7 @@ import { Button } from "../../kit/Button";
 import { Drawer } from "../../kit/Drawer";
 import { ClosedTag, openCheckWords } from "./OpenCheck";
 import { Fit, Pill, Tag, type Tone } from "../../kit/Marks";
-import { PostingNotes } from "../../kit/Notes";
+import { type BoxNote, PostingNotes } from "../../kit/Notes";
 import { unescaped } from "../../kit/plain";
 import { toast } from "../../kit/Toast";
 import { Track } from "../../kit/Track";
@@ -46,8 +46,8 @@ import {
   lossLines, sendLines, sentOn, showsFit, stageOf, tableOpens, tableRows,
 } from "./drawer";
 import {
-  ARCHIVE_HOVER, RULE_TAGS, VERDICT_WORDS, fullDate, knockoutWords, linkLabel, nameOf, nightTailor, notRead, saidOf, settled,
-  tailorsAnyway,
+  ARCHIVED, ARCHIVE_HOVER, RULE_TAGS, VERDICT_WORDS, fullDate, knockoutWords, linkLabel, nameOf, nightTailor, notRead,
+  offersAnyway, saidOf, settled,
 } from "./model";
 import "./drawer.css";
 
@@ -261,6 +261,10 @@ function Lost({ p }: { p: PostingDetail }) {
   );
 }
 
+/** A reply with no notes: the same list on every render, since the note box takes a new one as a new read and drops the
+ * note he just wrote (issue 1462). */
+const NO_NOTES: readonly BoxNote[] = [];
+
 /** The flags in his words, what each tests: those to review first on a line of their own, then the rest. */
 function Flags({ p }: { p: PostingDetail }) {
   const first = p.review_first_said ?? [];
@@ -315,7 +319,7 @@ function Foot({ p }: { p: PostingDetail }) {
       toast(saidOf(e, UNREACHABLE));
       return;
     }
-    toast("Archived. Archived lists it.");
+    toast(ARCHIVED);
     void afterAction(client);
   };
   const parts: ReactNode[] = [];
@@ -323,7 +327,7 @@ function Foot({ p }: { p: PostingDetail }) {
   else {
     if (nightTailor(p)) parts.push(<TailorButton key="tn" row={p} now />, <NightCancelButton key="nc" row={p} />);   // #945
     if (notRead(p)) parts.push(<TriageButton key="t" row={p} />, <TailorButton key="tl" row={p} />);
-    if (tailorsAnyway(p)) parts.push(<TailorAnywayButton key="ka" row={p} />);
+    if (offersAnyway(p)) parts.push(<TailorAnywayButton key="ka" row={p} />);
     if (canSend(p)) parts.push(<SendToModel key="s" row={p} />);
     if (!settled(p)) {
       parts.push(<Button key="a" kind="danger" size="sm" className="pd-archive" title={ARCHIVE_HOVER}
@@ -338,7 +342,7 @@ function canSend(p: PostingDetail): boolean {
 }
 
 function hasFoot(p: PostingDetail): boolean {
-  return p.archived_at !== null || notRead(p) || canSend(p) || tailorsAnyway(p) || nightTailor(p) || !settled(p);
+  return p.archived_at !== null || notRead(p) || canSend(p) || offersAnyway(p) || nightTailor(p) || !settled(p);
 }
 
 function Body({ p, from }: { p: PostingDetail; from: string }) {
@@ -353,7 +357,7 @@ function Body({ p, from }: { p: PostingDetail; from: string }) {
   const open = openCheckWords(p);                      // the night's open check (§2.3, issue 1278)
   return (
     <div className="pd-body" data-drawer-body={p.id}>
-      <PostingNotes postingId={p.id} notes={p.notes ?? []} />
+      <PostingNotes postingId={p.id} notes={p.notes ?? NO_NOTES} />
       {archived ? <p className="pd-archived" data-archived="">{archived}</p> : null}
       <Where p={p} />
       <Track at={stageOf(p)} full />

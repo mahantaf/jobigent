@@ -15,7 +15,7 @@ import json
 import pytest
 
 from tests.ui import motion
-from tests.ui.harness import SAMPLE, browsers, harness  # noqa: F401 (fixtures)
+from tests.ui.harness import SAMPLE, browsers, harness, still  # noqa: F401 (fixtures)
 
 pytestmark = pytest.mark.slow
 
@@ -63,7 +63,7 @@ def named(page, selector: str) -> str:
 
 def menu_open(page):
     page.wait_for_selector(f"{MENU}:not(.out)")
-    page.wait_for_timeout(200)                                   # its 140 ms in
+    still(page)   # its 140 ms in
 
 
 def menu_gone(page):

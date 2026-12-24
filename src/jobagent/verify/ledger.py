@@ -1,5 +1,7 @@
 """
 Is every résumé bullet still backed by claims.yaml? The deterministic layer
+of the tailor's verifier, and the candidate block's checks. Implements
+docs/architecture.md §2.6 (layer 1) and §2.4.
 
 left out of the public code: the working candidate's own material
 """

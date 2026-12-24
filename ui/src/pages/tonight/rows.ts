@@ -171,10 +171,6 @@ export const ENTRY_WORDS: Record<Entry["key"], string> = {
   comments: "The review's comments", form: "See the form", record: "Record as sent", "download-cv": "Download the CV", archive: "Archive", cancel: "Cancel",
 };
 
-/** Archive's hover, as on every Archive (§6, issue 931), and its toast, as Postings says them. */
-export const ARCHIVE_HOVER = "Archived postings stay stored, so adding the same link again finds it.";
-export const ARCHIVED = "Archived. Archived lists it.";
-
 export const RECORDED = "Recorded as sent.";
 
 /** Today in the browser's time zone, as the sent route takes it: "2026-11-24". */

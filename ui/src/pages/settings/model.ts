@@ -6,12 +6,14 @@
 
 import type { components } from "../../api/schema";
 import { money } from "../../frame/words";
+import { type Nightly, type NightlyIn, nightlyBody, windowWords } from "../tonight/model";
 
 type Schemas = components["schemas"];
 export type SettingsRead = Schemas["Settings"];
 export type SettingRow = Schemas["SettingRow"];
 export type ModelRow = Schemas["ModelRow"];
 export type SettingChange = Schemas["SettingChange"];
+export type SettingsNight = Schemas["NightlySwitch"];
 export type GroupKey = Schemas["SettingGroup"]["key"];
 
 /** The knob a switch turns the other way round, so its words never say "not": "Nightly poll", on, is a pause off. */
@@ -132,6 +134,46 @@ export function raises(row: SettingRow, next: unknown): boolean {
 /** The question a raised limit asks: "Raise Most to spend in a day to $500.00?" */
 export function raiseQuestion(row: SettingRow, next: unknown): string {
   return next === null ? `Remove ${nameOf(row)}?` : `Raise ${nameOf(row)} to ${valueWords(row.knob, next)}?`;
+}
+
+// --------------------------------------------------------------- the night: the Nightly switch's budget and window (issue 1502)
+
+/** The knob whose place the night's control takes: read only while the switch was never saved. */
+export const NIGHT_KNOB = "nightly_budget";
+
+/** One field of the night's control, as he typed it. */
+export type NightPatch = Partial<Readonly<Record<"start" | "end" | "budget", string>>>;
+
+export function budgetText(budget: number | null): string {
+  return budget === null ? "" : String(budget);
+}
+
+/** The body that changes one field and keeps the other three as the switch has them now, or the refusing sentence. */
+export function nightBody(now: SettingsNight, patch: NightPatch): NightlyIn | string {
+  return nightlyBody(now.on, patch.start ?? now.start, patch.end ?? now.end, patch.budget ?? budgetText(now.budget));
+}
+
+/** A higher budget asks first; none in place of one doesn't, since a night with no budget runs nothing. */
+export function raisesNight(was: number | null, next: number | null | undefined): next is number {
+  return was !== null && next !== null && next !== undefined && next > was;
+}
+
+/** What the reply of PUT /api/nightly leaves in Settings' own read. */
+export function nightOf({ on, start, end, budget, saved }: Nightly): SettingsNight {
+  return { on, start, end, budget, saved };
+}
+
+export function nightSavedWords(n: SettingsNight): string {
+  const budget = n.budget === null ? "no budget" : `up to ${money(n.budget)}`;
+  return `The night is saved: ${windowWords(n)}, ${budget}.${n.on ? "" : " Nightly is off."}`;
+}
+
+/** Whose budget it is: the switch's once it was saved, else the policy's, and where that comes from. */
+export function nightSourceWords(n: SettingsNight, row: SettingRow | undefined): string {
+  if (n.saved) return "Saved on the Nightly switch. The budget in the profile isn't read any more.";
+  const from = n.budget === null ? "and the profile sets no budget"
+    : row?.source === "console" ? "so this is the budget set here before" : "so this is the budget in the profile";
+  return `The Nightly switch was never saved, ${from}. It is read only until you save the switch, here or on Activity.`;
 }
 
 /** Each change in plain words: "Most to spend in a day saved: $12.00." */

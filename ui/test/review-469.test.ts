@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { makeQueryClient } from "../src/api/queries";
 import type { Read } from "../src/pages/workspace/model";
 import {
-  ALL_DONE, NEW_PAGE_LINE, NO_CARD, NO_FIXES, NOT_REVIEWED, ROWS, RUNNING_WORDS, STOPPED, alreadyTrue, cardOf, lowers,
+  ALL_DONE, NEW_PAGE_LINE, NO_CARD, NO_FIXES, NOT_REVIEWED, ROWS, RUNNING_WORDS, STOPPED, alreadyTrue, cardOf, keysOf, lowers,
   lowerWords, pageScore, printedOf, stateOf, topFixes, waitingWords,
 } from "../src/pages/workspace/review";
 import { ReviewTab } from "../src/pages/workspace/ReviewTab";
@@ -154,13 +154,18 @@ describe("top fixes", () => {
     expect(opened).toEqual(["revise"]);
   });
 
-  it("an add is done when its bullet prints, a drop when its bullet doesn't, a swap when both are so", () => {
+  it("an add is done when its bullet prints, a drop when its bullet's bank ID doesn't", () => {
     const printed = printedOf(R(typed));
-    expect(alreadyTrue({ do: "Add", full: [{ label: "", text: "Wrote a linter for configuration files that 300 repositories run in their CI." }] }, printed)).toBe(true);
-    expect(alreadyTrue({ do: "Drop", full: [{ label: "", text: "A bullet the page never printed." }] }, printed)).toBe(true);
-    expect(alreadyTrue({ do: "Drop", full: [{ label: "", text: "Wrote a linter for configuration files that 300 repositories run in their CI." }] }, printed)).toBe(false);
-    expect(alreadyTrue({ do: "Move", full: [{ label: "", text: "Anything." }] }, printed)).toBe(false);
-    expect(alreadyTrue({ do: "Add", full: [{ label: "", text: "Anything." }] }, new Set())).toBe(false);
+    const keys = keysOf(R(typed));
+    const linter = "Wrote a linter for configuration files that 300 repositories run in their CI.";
+    const fix = (does: string, words: string, drops: string | null = null) => ({ do: does, full: [{ label: "", text: words }], drops });
+    expect(alreadyTrue(fix("Add", linter), printed, keys)).toBe(true);
+    expect(alreadyTrue(fix("Drop", linter, "Z9"), printed, keys)).toBe(true);               // its ID is off the page
+    expect(alreadyTrue(fix("Drop", "The bank's longer wording.", "Q1"), printed, keys)).toBe(false);   // printed, in other words
+    expect(alreadyTrue(fix("Drop", "A bullet the page never printed."), printed, keys)).toBe(false);   // no ID: can't be told
+    expect(alreadyTrue(fix("Move", "Anything."), printed, keys)).toBe(false);
+    expect(alreadyTrue(fix("Add", "Anything."), new Set(), new Set())).toBe(false);
+    expect(alreadyTrue(fix("Drop", "Anything.", "Z9"), new Set(), new Set())).toBe(false);  // a page with no view
     expect(lowers("−1.8 points: takes out")).toBe(true);
     expect(lowers("-0.4 points")).toBe(true);
     expect(lowers("+2.4 points")).toBe(false);

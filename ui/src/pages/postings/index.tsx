@@ -28,8 +28,9 @@ import { ArchiveSelected, TriageAll, TriageSelected } from "./Actions";
 import { PostingDrawer } from "./PostingDrawer";
 import { RulesTab } from "./Rules";
 import {
-  DEFAULT_ORDER, type Filters, FROM_ROW, NO_FILTERS, NOTE_PARAM, type Order, SIZES, TABS, type Tab, emptyWords, filtersQuery,
-  isTab, lastPollWords, listQuery, nightReads, pagesOf, rangeWords, rememberTab, rememberedTab, startSize, tabOf,
+  DEFAULT_ORDER, type Filters, FROM_ROW, NO_FILTERS, NOTE_PARAM, type Order, SIZES, TABS, type Tab, emptyWords, filtersOn,
+  filtersQuery, isTab, lastPollWords, listQuery, matchable, nightReads, pagesOf, rangeWords, rememberTab, rememberedTab, skippedCount,
+  startSize, tabOf,
 } from "./model";
 import { PostingsTable, takesTick } from "./Table";
 import { Toolbar } from "./Toolbar";
@@ -173,7 +174,7 @@ export function Component() {
       setStates((was) => {
         const now = was[listTab];
         if (now.typed !== typed || now.filters.q === typed) return was;
-        return { ...was, [listTab]: { ...now, filters: { ...now.filters, q: typed }, page: 1 } };
+        return { ...was, [listTab]: { ...now, filters: matchable({ ...now.filters, q: typed }), page: 1 } };
       });
       setTicked(new Set());
     }, SEARCH_WAIT_MS);
@@ -233,8 +234,18 @@ export function Component() {
   const tickedRows = rows.filter((r) => ticked.has(r.id));
   const clearTicks = () => setTicked(new Set());
   const counts = page?.counts;
+  // The filters the counts on screen were read with: while a new ask is out, still the last read's (issue 1459).
+  const filters = state?.filters ?? NO_FILTERS;
+  const readWith = useRef<Filters>(NO_FILTERS);
+  useEffect(() => {
+    if (page && !read.isPlaceholderData) readWith.current = filters;
+  }, [page, read.isPlaceholderData, filters]);
+  const countedWith = read.isPlaceholderData ? readWith.current : filters;
+  // The other tab's count is counted under this tab's filters, so it shows only while there are none (issue 1459).
+  const filtered = filtersOn(filters) > 0 || filtersOn(countedWith) > 0;
   const tabCount = (t: Tab): number | null => {
     if (t === "rules" || !counts || !state || state.filters.view !== "live") return null;
+    if (t !== listTab && filtered) return null;
     return counts.added_by[t] ?? 0;
   };
   const loading = read.isPlaceholderData ? "again" : page === undefined && read.error === null ? "first" : false;
@@ -250,9 +261,10 @@ export function Component() {
         <Toolbar tab={listTab} typed={state.typed} onType={(text) => update({ typed: text }, true)}
                  filters={state.filters} onFilters={(filters) => {
                    if (filters.note !== noted) setNoted(filters.note);
-                   update({ filters: { ...filters, note: false } });
+                   update({ filters: matchable({ ...filters, note: false }) });
                  }}
-                 counts={counts} order={state.order} onOrder={(order) => update({ order })}
+                 counts={counts}
+                 skipped={filters.view === "archived" ? null : skippedCount(counts, countedWith.view)} order={state.order} onOrder={(order) => update({ order })}
                  foldOpen={foldOpen} onFold={setFoldOpen} moreOpen={moreOpen} onMore={setMoreOpen}
                  actions={(
                    <>

@@ -266,13 +266,14 @@ export function readSpec(s: RoleStats): StackedSpec {
 
 export const READ_SUB = "Postings. Each bar is one kind, split by the model's verdict.";
 
-/** Not read yet, a hollow bar a kind with any; each bar, `act`, sends that kind's pile. */
-export function unreadSpec(s: RoleStats, ask: (kind: KindRow) => void): BarsSpec {
+/** Not read yet, a hollow bar a kind with any; each bar, `act`, sends that kind's pile, the kind `busy` names marked
+ * busy while its question is out. */
+export function unreadSpec(s: RoleStats, ask: (kind: KindRow) => void, busy: string | null = null): BarsSpec {
   return {
     form: "bars", title: "Not read yet, by kind", unit: { one: "posting not read yet", many: "postings not read yet" },
     heading: "Kind",
     rows: s.kinds.filter((k) => notRead(k) > 0).map((k) => ({
-      label: k.label, value: notRead(k), hollow: true, act: { words: "Send this pile to the model.", run: () => ask(k) },
+      label: k.label, value: notRead(k), hollow: true, act: { words: "Send this pile to the model.", run: () => ask(k), ...(busy === k.key ? { busy: true } : {}) },
     })),
   };
 }

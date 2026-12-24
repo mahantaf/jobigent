@@ -4,7 +4,8 @@
 // saves all four with PUT /api/nightly; turning it on with no budget is refused before anything is sent; any refusal,
 // the API's included, toasts its sentence and puts the switch back as it was saved; a save toasts "Nightly is on,
 // 10:00 PM to 9:00 AM." or "Nightly is off." and draws from the reply. Off, it says "Nightly is off: nothing runs
-// tonight." The hours are the machine's own, as the switch stores them.
+// tonight." The hours are the machine's own, as the switch stores them. While the run is on, its progress stands under
+// the line (NightProgress.tsx, issue 1503); Activity draws its own.
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useState } from "react";
@@ -15,9 +16,10 @@ import { Button } from "../../kit/Button";
 import { Switch } from "../../kit/Switch";
 import { toast } from "../../kit/Toast";
 import {
-  NIGHT_NOTHING, NIGHT_POLLER_ON, type Nightly, type NightlyIn, TURN_ON, money, nightNothing, nightlyBody, nightlyLine,
-  savedWords, windowWords,
+  NIGHT_NOTHING, NIGHT_POLLER_ON, type Nightly, type NightlyIn, TURN_ON, money, nightNothing, nightRunning, nightlyBody,
+  nightlyLine, savedWords, windowWords,
 } from "./model";
+import { NightProgress } from "./NightProgress";
 
 export interface NightlyRunProps {
   /** The switch as the last read gave it (GET /api/tonight's `tonight`, or GET /api/nightly). */
@@ -107,6 +109,7 @@ export function NightlyRun({ nightly, hours = false }: NightlyRunProps) {
           </p>
         ) : null}
         <p className="soft" data-line="" aria-live="polite">{nightlyLine(shown)}</p>
+        {!hours && on && nightRunning(saved) ? <NightProgress nightly={saved} /> : null}
         {hours ? null : <Link className="tn-link" to="/activity">Change hours and budget on Activity</Link>}
       </div>
     </section>

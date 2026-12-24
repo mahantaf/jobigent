@@ -5,7 +5,7 @@
 // when a dialog opens (Dialog calls clearToasts) or the page changes. `toast()` may be called from anywhere; the one
 // Toaster draws it.
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useLocation } from "react-router";
 import "./overlays.css";
 
@@ -70,15 +70,23 @@ const counted = new Set<() => void>();
 
 function countToasters(listener: () => void): () => void {
   counted.add(listener);
-  return () => counted.delete(listener);
+  return () => {
+    counted.delete(listener);
+  };
 }
 
 /** The toast, once a page: where it shows and for how long. Its region is always in the page, so a new toast is
  * read out. The frame holds one with `fallback`, drawn only on a page that holds none. */
 export function Toaster({ fallback = false }: { readonly fallback?: boolean } = {}) {
-  const others = useSyncExternalStore(countToasters, () => pageToasters, () => pageToasters);
-  useEffect(() => {
-    if (fallback) return;
+  // Counted, and followed by the frame's, in layout effects: the frame's region goes before the page that brings its own
+  // is painted, so the two are never in the page together to read one toast out twice (issue 1462).
+  const [others, setOthers] = useState(pageToasters);
+  useLayoutEffect(() => {
+    if (fallback) {
+      const follow = () => setOthers(pageToasters);
+      follow();
+      return countToasters(follow);
+    }
     pageToasters += 1;
     for (const listener of counted) listener();
     return () => {

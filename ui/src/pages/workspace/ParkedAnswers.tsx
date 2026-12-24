@@ -20,9 +20,9 @@ import { Field } from "../../kit/Field";
 import { toast } from "../../kit/Toast";
 import {
   ANSWER_FIRST, DRAFT_ONE, KEPT_WORDING, PARKED_LINE, PARKED_LOADING, REDRAFT_CONFIRM, REDRAFTING, REFERS, SAVE_ANSWERS,
-  USE_IT, type ParkedField, answeredWords, answersOf, draftOf, isWritten, liveCount, open, parkedFields, suggestionOf,
+  USE_IT, type ParkedField, answeredWords, answersOf, busy, draftOf, isWritten, liveCount, open, parkedFields, suggestionOf,
 } from "./form";
-import { type JobRead, type Read, runningOrFilling } from "./model";
+import { type Read, runningOrFilling } from "./model";
 import "./workspace.css";                             // its card on Tonight draws with the workspace's rules
 
 export const CHOOSE = "Choose one";
@@ -101,7 +101,7 @@ function Control({ field, read, value, onChange, onDraft }: {
       <div className="ws-row xs soft">
         <span data-count="" data-over={count.over ? "" : undefined} aria-live="polite">{count.said}</span>
         {draft && read && open(read) ? (
-          <Button kind="outlined" paid size="sm" onClick={() => onDraft(field)} disabled={read.form.pending !== null}
+          <Button kind="outlined" paid size="sm" onClick={() => onDraft(field)} disabled={busy(read)}
                   data-draft-one="">{DRAFT_ONE}</Button>
         ) : null}
       </div>
@@ -146,7 +146,7 @@ export function ParkedAnswers({ jobId, applicationId, company, read: given, onDo
     }
     return <p className="ws-parked soft" data-parked={jobId} role="status">{PARKED_LOADING}</p>;
   }
-  const fields = parkedFields(job.data as JobRead);   // `result` is open in the contract: planned.ts types it
+  const fields = parkedFields(job.data);
   // Until he types in a box, its text is the current read's: his edit, else the newest draft (one Draft one for me
   // paid for lands here), else the draft the fill parked with. Typed text is his and no read replaces it.
   const valueOf = (f: ParkedField) => {

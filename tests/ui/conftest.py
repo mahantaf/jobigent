@@ -14,6 +14,9 @@ it wasn't installed from the current ui/package-lock.json: a stamp file inside i
 `node` on the machine, as on the Mac, the tests that need the build skip. They are marked slow, so the default run
 never builds.
 
+The browsers of tests/ui/harness.py stay open from one module of this folder to the next while the next test uses them,
+and are stopped before any other test (`pytest_runtest_teardown`, issue 1598).
+
 A test that uses tests/ui/harness.py's `browsers` fixture is marked `browser` (issue 884): the test map runs it with
 coverage paused and selects it by rule, a change under ui/, static/ or extension/, to src/jobagent/api.py or
 src/jobagent/contract.py, to a file it opened, or to its own test file (tests/coverage_map.py; docs/build-guide.md,
@@ -142,6 +145,25 @@ def ui_dist() -> Path:
 def pytest_configure(config):
     config.addinivalue_line("markers", "browser: opens the interface in a browser through tests/ui/harness.py's "
                                        "browsers; the test map runs it untraced and selects it by rule (issue 884)")
+
+
+def uses_browsers(item) -> bool:
+    """A test of tests/ui that uses `browsers`: the ones whose teardown reaches the hook below."""
+    return (item is not None and Path(item.path).is_relative_to(ROOT / "tests" / "ui")
+            and BROWSER_FIXTURE in getattr(item, "fixturenames", ()))
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_teardown(item, nextitem):
+    """The browsers kept only for a next test of this folder that uses them. pytest, and an xdist worker, name the next
+    test before this one's teardown; after the last there is none, so nothing is left running."""
+    from tests.ui.harness import KEPT
+    KEPT.keep = uses_browsers(nextitem)
+    try:
+        return (yield)
+    finally:
+        if not uses_browsers(nextitem):
+            KEPT.stop()                                  # also when a kept one's next test skipped before asking for it
 
 
 def pytest_collection_modifyitems(config, items):

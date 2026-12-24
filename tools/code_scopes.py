@@ -34,9 +34,14 @@ Module-level names (issue 1051):
                            on import, each with the names it reads.
   compare_names(old, new)  where compare answers None for module code: (the scopes whose own code changed, the names
                            whose binding changed, and every name whose value reads one), or None when code that runs on
-                           import changed, moved or reads a changed name.
+                           import changed, moved or reads a changed name. A new top-level def or class under decorators
+                           that only wrap it (PURE: a dataclass, a context manager, a cache, a property, an overload)
+                           is a new name like any other, not code changed (issue 1218).
+  changed_names(old, new)  the names whose binding changed, or that a top-level statement changing them in place
+                           (`X[...] = ...`, `X.attr(...)`) names, whatever else did (issues 1435 and 1494).
   reading(tree, names, attrs)  the scopes, the module's names and whether its import-time code read them.
-  naming_file(tree, name)  the scopes and the module's names whose strings name a file, docstrings left out.
+  naming_file(tree, name)  the scopes and the module's names whose strings name a file, docstrings left out; with
+                           `word`, a pattern, the strings it is found in.
   cached(tree, scope), imported(tree, stem)  a cache in a scope's decorators; whether a module imports another, and
                            which of its names.
 """
@@ -139,6 +144,8 @@ def own(node: ast.AST) -> str:
         finally:
             node.decorator_list = saved
     memo = {id(child): _reduced(child) for child in children(node)}
+    if isinstance(node, ast.Module):                 # the fields alone: what is kept on the tree holds every def of it
+        node = ast.Module(body=node.body, type_ignores=node.type_ignores)
     copied = _Drop().visit(copy.deepcopy(node, memo))
     if isinstance(copied, ast.ClassDef):
         copied.decorator_list, copied.bases, copied.keywords = [], [], []
@@ -281,6 +288,37 @@ def _target_names(targets) -> list[str] | None:
     return names
 
 
+def _mutated(node) -> tuple[str, ...]:
+    """The names a statement changes in place (issue 1494): the name at the root of each item or attribute it assigns
+    or deletes (`X[...] = ...`, `X.attr += ...`, `del X[...]`), and of a call's receiver (`X.attr(...)`), through the
+    method calls chained on it (`X.setdefault(...).append(...)`, issue 1557)."""
+    if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call):
+        targets = [node.value.func]
+    elif isinstance(node, (ast.Assign, ast.Delete)):
+        targets = list(node.targets)
+    elif isinstance(node, (ast.AugAssign, ast.AnnAssign)):
+        targets = [node.target]
+    else:
+        return ()
+    names = []
+    while targets:
+        t = targets.pop(0)
+        if isinstance(t, (ast.Tuple, ast.List)):
+            targets = [*t.elts, *targets]
+            continue
+        root = t
+        while True:
+            if isinstance(root, (ast.Attribute, ast.Subscript, ast.Starred)):
+                root = root.value
+            elif isinstance(root, ast.Call) and isinstance(root.func, ast.Attribute):
+                root = root.func                     # a method's result; a plain function's is no name's own
+            else:
+                break
+        if root is not t and isinstance(root, ast.Name) and root.id not in names:
+            names.append(root.id)
+    return tuple(names)
+
+
 def module_items(tree: ast.Module) -> list[tuple[str, tuple[str, ...], str, set[str]]]:
     """The module's own code, statement by statement, as (kind, names, code, uses), in order (issue 1051):
 
@@ -289,7 +327,7 @@ def module_items(tree: ast.Module) -> list[tuple[str, tuple[str, ...], str, set[
             outside its methods, nested classes included); `uses` the names its value or that code reads
       def   a def's or a class's decorators, which run as the module is imported
       code  every other statement: imports, top-level calls, `if`, `try`, `for`, `with`, an assignment to an attribute
-            or an item
+            or an item; its names the ones it changes in place (`_mutated`)
 
     A bare string after the docstring does nothing and is left out; so is an undecorated def, the function's own code."""
     out = []
@@ -318,14 +356,81 @@ def module_items(tree: ast.Module) -> list[tuple[str, tuple[str, ...], str, set[
                     uses |= set(names)
                 out.append((NAME, tuple(names), ast.dump(node), uses))
                 continue
-        out.append((CODE, (), ast.dump(node), _uses([node])))
+        out.append((CODE, _mutated(node), ast.dump(node), _uses([node])))
     return out
+
+
+PURE = {"dataclass", "dataclasses.dataclass", "contextmanager", "contextlib.contextmanager", "asynccontextmanager",
+        "contextlib.asynccontextmanager", "cache", "functools.cache", "lru_cache", "functools.lru_cache",
+        "cached_property", "functools.cached_property", "total_ordering", "functools.total_ordering", "property",
+        "staticmethod", "classmethod", "unique", "enum.unique", "final", "typing.final", "overload", "typing.overload"}
+
+
+def _dotted(node) -> str | None:
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        head = _dotted(node.value)
+        return f"{head}.{node.attr}" if head else None
+    return None
+
+
+def _pure(decorator) -> bool:
+    """A decorator that only wraps what it decorates (issue 1218): one of PURE, bare or called with constants."""
+    if isinstance(decorator, ast.Call):
+        if not all(isinstance(a, ast.Constant) for a in [*decorator.args, *(k.value for k in decorator.keywords)]):
+            return False
+        decorator = decorator.func
+    return _dotted(decorator) in PURE
+
+
+def _fresh_defs(old: ast.Module, new: ast.Module) -> set[str]:
+    """The top-level defs and classes only `new` has, under decorators that are all PURE, whose names `old` never
+    bound and that take no name's place (`_shadows`): their decorators run on import, and change nothing else."""
+    before = {n.name for n in children(old)} | bound(old)
+    return {n.name for n in children(new)
+            if isinstance(n, SCOPES) and n.decorator_list and n.name not in before
+            and all(_pure(d) for d in n.decorator_list) and not _shadows(n.name, old, new)}
 
 
 def _star(tree: ast.Module) -> bool:
     """A star import, which only the module's own code may hold."""
     return any(isinstance(n, ast.ImportFrom) and any(a.name == "*" for a in n.names)
                for top in tree.body if not isinstance(top, SCOPES) for n in ast.walk(top))
+
+
+def changed_names(old: str, new: str) -> set[str]:
+    """The module's names whose `name` statement (module_items) differs, is new or is gone, and every name whose value
+    reads one, whatever else changed (issue 1435): what a file taken whole for its module code still owes the tests
+    that only imported it and read one of them. A top-level statement that changes one of them in place
+    (`MONTHS["sept"] = 9`, `MONTHS.update(...)`) counts as its `name` statement does (issue 1494); one on a name the
+    module only imports (`sys.path.insert(...)`) changes no name of the module's. Empty when either side doesn't
+    parse."""
+    try:
+        trees = [parse(old), parse(new)]
+        sides = [module_items(tree) for tree in trees]
+    except (SyntaxError, ValueError, RecursionError):
+        return set()
+    own_names = {n for items in sides for kind, names, _, _ in items if kind == NAME for n in names}
+    own_names |= {node.name for tree in trees for node in children(tree)}
+    rows = [[(names if kind == NAME else tuple(n for n in names if n in own_names), code, uses)
+             for kind, names, code, uses in items if kind in (NAME, CODE)] for items in sides]
+    keyed = []
+    for side in rows:
+        by: dict[tuple, list[str]] = defaultdict(list)
+        for names, code, _ in side:
+            if names:
+                by[names].append(code)
+        keyed.append(by)
+    changed = {n for key in set(keyed[0]) | set(keyed[1]) if keyed[0].get(key) != keyed[1].get(key) for n in key}
+    grew = True
+    while grew:
+        grew = False
+        for names, _, uses in rows[0] + rows[1]:
+            if uses & changed and not set(names) <= changed:
+                changed |= set(names)
+                grew = True
+    return changed
 
 
 def compare_names(old: str, new: str) -> tuple[set[str], set[str]] | None:
@@ -361,6 +466,9 @@ def compare_names(old: str, new: str) -> tuple[set[str], set[str]] | None:
                 order.append((kind, names, code))
         sides.append((items, keyed, order))
     (old_items, old_keyed, old_order), (new_items, new_keyed, new_order) = sides
+    fresh = _fresh_defs(old_tree, new_tree)          # a new def's pure decorators change nothing (issue 1218)
+    new_order = [k for k in new_order if not (k[0] == DEF and len(k[1]) == 1 and k[1][0] in fresh)]
+    new_items = [k for k in new_items if not (k[0] == DEF and len(k[1]) == 1 and k[1][0] in fresh)]
     both = set(old_keyed) & set(new_keyed)
     if [k for k in old_order if k[0] != NAME or k[1] in both] != [k for k in new_order if k[0] != NAME or k[1] in both]:
         return None                                  # module code that runs on import changed, or the order did
@@ -402,7 +510,8 @@ def compare_names(old: str, new: str) -> tuple[set[str], set[str]] | None:
 def reading(tree: ast.Module, names: set[str], attrs: set[str]) -> tuple[set[str], set[str], bool]:
     """Where a module reads `names` (as a bare name) or `attrs` (as an attribute's name, or a string that is one):
     (the scopes whose own node reads one, signature and decorators included, and every scope of a top-level class
-    named in `names`; the names of the module's `name` statements whose value reads one; True when a `code` or `def`
+    named in `names`; the names of the module's `name` statements whose value reads one, and its own names a `code`
+    statement that reads one changes in place, `TABLE.update(LIMIT)` (issue 1557); True when a `code` or `def`
     statement reads one)."""
     index = _index(tree)
     found = {name for name, bare, other in index["scopes"]
@@ -416,12 +525,14 @@ def reading(tree: ast.Module, names: set[str], attrs: set[str]) -> tuple[set[str
             bound |= set(item_names)
         else:
             at_import = True
+            if kind == CODE:
+                bound |= index["own"].intersection(item_names)
     return found, bound, at_import
 
 
 def _index(tree: ast.Module) -> dict:
     """What `reading` looks up, made once a tree and kept on it: each scope's bare names and its attributes' names
-    with its identifier strings, the module's items, and its top-level classes."""
+    with its identifier strings, the module's items, the names it binds itself, and its top-level classes."""
     found = getattr(tree, "_reading_index", None)
     if found is None:
         rows = []
@@ -435,19 +546,25 @@ def _index(tree: ast.Module) -> dict:
                 elif isinstance(n, ast.Constant) and isinstance(n.value, str) and n.value.isidentifier():
                     other.add(n.value)
             rows.append((name, bare, other))
-        found = {"scopes": rows, "items": module_items(tree),
+        items = module_items(tree)
+        found = {"scopes": rows, "items": items,
+                 "own": {n for kind, names, _, _ in items if kind == NAME for n in names} | {n.name for n in children(tree)},
                  "classes": {n.name for n in children(tree) if isinstance(n, ast.ClassDef)}}
         tree._reading_index = found
     return found
 
 
-def naming_file(tree: ast.Module, basename: str) -> tuple[set[str], set[str], bool]:
+def naming_file(tree: ast.Module, basename: str, word=None) -> tuple[set[str], set[str], bool]:
     """Where a module names the file `basename` in a string, its docstrings left out (issue 1051): (the scopes whose
     own node holds one; the names of the module's `name` statements whose value holds one; True when a `code` or `def`
-    statement holds one)."""
+    statement holds one). With `word`, a pattern, a string names the file where the pattern is found in it (issue
+    1494), else where it holds `basename` anywhere."""
+    def names_it(text: str) -> bool:
+        return bool(word.search(text)) if word is not None else basename in text
+
     def holds(node) -> bool:
         docs = {id(b[0].value) for b in _bodies(node) if b and _docstring(b[0])}
-        return any(isinstance(n, ast.Constant) and isinstance(n.value, str) and basename in n.value
+        return any(isinstance(n, ast.Constant) and isinstance(n.value, str) and names_it(n.value)
                    and id(n) not in docs for n in ast.walk(node))
 
     found = {name for name, node, _ in scopes(tree) if holds(node)}

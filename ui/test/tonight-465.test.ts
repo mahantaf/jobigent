@@ -21,6 +21,7 @@ import empty from "../sample/tonight@empty.json";
 import long from "../sample/tonight@long.json";
 import off from "../sample/tonight@off.json";
 import ready from "../sample/tonight@ready.json";
+import { answer, settle } from "./settle";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -45,10 +46,6 @@ afterEach(() => {
   box = null;
   vi.unstubAllGlobals();
 });
-
-async function settle(): Promise<void> {
-  for (let i = 0; i < 5; i++) await act(async () => { await Promise.resolve(); });
-}
 
 describe("the headline", () => {
   it("says what needs him and what is ready, and dims a sentence with nothing", () => {
@@ -134,7 +131,7 @@ describe("Tonight's run", () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
       sent.push([url, init.method, JSON.parse(String(init.body))]);
       const body = JSON.parse(String(init.body));
-      return new Response(JSON.stringify({ ...FULL.tonight, ...body }), { status: 200 });
+      return answer({ ...FULL.tonight, ...body });
     }));
     const el = draw(h(NightlyRun, { nightly: FULL.tonight }));
     expect(switchOf(el).getAttribute("aria-checked")).toBe("true");
@@ -147,7 +144,7 @@ describe("Tonight's run", () => {
   });
 
   it("a refusal puts the switch back and says why", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ detail: "The night must end at another time than it starts." }), { status: 422 })));
+    vi.stubGlobal("fetch", vi.fn(async () => answer({ detail: "The night must end at another time than it starts." }, 422)));
     const el = draw(h(NightlyRun, { nightly: FULL.tonight }));
     await act(async () => switchOf(el).click());
     await settle();

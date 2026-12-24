@@ -1,4 +1,5 @@
 """His topics file, config/topics.yaml, loaded and checked (issue 706, the answer writer's second build). Implements
+docs/architecture.md §2.6 (The form questions: his topics file) and §7.
 
 left out of the public code: the working candidate's own material
 """

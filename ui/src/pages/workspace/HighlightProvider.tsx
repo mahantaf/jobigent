@@ -5,7 +5,8 @@
 // and the same one again clears it; pointing at a bullet on the page marks the requirements it proves. Below 1100 px,
 // where the page is a tab of its own, a tap or Enter opens the proving bullet in a small sheet with "Show it on the
 // page", which pins it, opens the page and scrolls to it. A bullet the PDF's text doesn't hold whole and once gets no
-// mark: a tap opens its text in the sheet instead (issue 449's decision). The pin is kept per application outside the
+// mark: a tap opens its text in the sheet instead (issue 449's decision), and one asked for before the page was ever
+// drawn opens it over the page once it is (issue 1554). The pin is kept per application outside the
 // page's state, so a refresh, a change of tab or of width never moves it; only his own pointing or picking scrolls.
 
 import { type KeyboardEvent, type MouseEvent, type ReactNode, createContext, useCallback, useContext, useEffect, useMemo,
@@ -15,6 +16,7 @@ import { Dialog } from "../../kit/Dialog";
 import {
   type Marks, NOT_MARKED, NO_PROOFS, type Proofs, SHOW_ON_PAGE, type Target, bulletsOf, marksOf, sameTarget, sheetTitle,
 } from "./highlight";
+import type { PageView } from "./model";
 
 /** The pin of each application, kept across a refresh, a change of tab and of width. */
 const PINS = new Map<number, Target>();
@@ -24,11 +26,21 @@ export function clearPins(): void {
   PINS.clear();
 }
 
+/** The page shows as text: every bullet is on it. */
+export const AS_TEXT = "text";
+export type Found = ReadonlySet<string> | typeof AS_TEXT;
+
+/** The page is known to hold none of these bullets. */
+function lacks(found: Found, keys: readonly string[]): boolean {
+  return found !== AS_TEXT && !keys.some((k) => found.has(k));
+}
+
 interface Sheet {
   readonly target: Target;
   readonly line: string;
   readonly keys: readonly string[];
-  /** Below 1100 px: Show it on the page. At 1100 px and wider the sheet opens only for a bullet not found. */
+  /** Below 1100 px: Show it on the page, unless the PDF is known not to hold the bullet. At 1100 px and wider the sheet
+   * opens only for a bullet not found. */
   readonly show: boolean;
 }
 
@@ -42,8 +54,8 @@ export interface Highlight {
   point(target: Target | null, at?: { readonly x: number; readonly y: number; readonly el: Element }): void;
   /** A click, a tap or Enter on a target; `line` is what the sheet says it is. */
   pick(target: Target, line: string): void;
-  /** The bullets the drawn PDF holds whole and once, or null while it draws or when the page shows as text. */
-  setFound(keys: ReadonlySet<string> | null): void;
+  /** The bullets the drawn PDF holds whole and once, or AS_TEXT when the page shows as text, which holds every one. */
+  setFound(found: Found): void;
   /** The bullet to bring into sight, asked by his pointing or picking alone, and the page's answer once it has. */
   readonly scrollTo: { readonly seq: number; readonly keys: readonly string[] } | null;
   scrolled(seq: number): void;
@@ -60,24 +72,33 @@ export function useHighlight(): Highlight {
   return useContext(Context);
 }
 
-export function HighlightProvider({ applicationId, proofs, narrow, showPage, children }: {
+export function HighlightProvider({ applicationId, proofs, page = null, narrow, showPage, children }: {
   readonly applicationId: number; readonly proofs: Proofs; readonly narrow: boolean;
+  /** The page the read holds: what was found in its PDF is kept while it is this one, and forgotten with it. */
+  readonly page?: PageView | null;
   /** Below 1100 px: open the page's tab. */
   readonly showPage: () => void; readonly children: ReactNode;
 }) {
   const [pin, setPin] = useState<{ app: number; target: Target | null }>(() => ({ app: applicationId, target: PINS.get(applicationId) ?? null }));
   const pinned = pin.app === applicationId ? pin.target : PINS.get(applicationId) ?? null;
   const [pointed, setPointed] = useState<Target | null>(null);
-  const [found, setFoundState] = useState<ReadonlySet<string> | null>(null);
+  const [found, setFoundState] = useState<Found | null>(null);   // null until the page is drawn; kept while its tab is shut
+  const [foundOn, setFoundOn] = useState(page);
+  if (foundOn !== page) {                              // another page: before its sheets draw and say what they hold
+    setFoundOn(page);
+    setFoundState(null);
+  }
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [scrollTo, setScrollTo] = useState<{ seq: number; keys: readonly string[] } | null>(null);
   const seq = useRef(0);
   const last = useRef<Sheet | null>(null);             // the sheet stays drawn while it leaves
+  const asked = useRef<Sheet | null>(null);            // shown on the page before it was known what the page holds
   useEffect(() => {
     setPointed(null);
     setSheet(null);
     setScrollTo(null);
     last.current = null;
+    asked.current = null;
   }, [applicationId]);
 
   const keep = useCallback((target: Target | null) => {
@@ -103,7 +124,8 @@ export function HighlightProvider({ applicationId, proofs, narrow, showPage, chi
       still.current = null;
     }
     setPointed(target);
-    if (target !== null && target.kind !== "bullet") bringIntoSight(bulletsOf(target, latest.current.proofs));
+    if (target === null) setScrollTo(null);            // a scroll still waiting ends with the pointing that asked for it
+    else if (target.kind !== "bullet" && latest.current.found !== null) bringIntoSight(bulletsOf(target, latest.current.proofs));
   }, [bringIntoSight]);
   useEffect(() => {                                    // the pointer moved off what it pointed at while the page moved
     if (narrow) return undefined;
@@ -113,6 +135,7 @@ export function HighlightProvider({ applicationId, proofs, narrow, showPage, chi
       if (e.target instanceof Node && was.el.contains(e.target)) return;
       still.current = null;
       setPointed(null);
+      setScrollTo(null);
     };
     window.addEventListener("pointermove", moved, { passive: true });
     return () => window.removeEventListener("pointermove", moved);
@@ -121,11 +144,13 @@ export function HighlightProvider({ applicationId, proofs, narrow, showPage, chi
     const now = latest.current;
     const keys = bulletsOf(target, now.proofs);
     if (keys.length === 0) return;
+    const { found: on } = now;
+    const missing = on !== null && lacks(on, keys);
     if (target.kind !== "bullet" && now.narrow) {
-      setSheet({ target, line, keys, show: true });
+      setSheet({ target, line, keys, show: !missing });
       return;
     }
-    if (target.kind !== "bullet" && now.found !== null && !keys.some((k) => now.found!.has(k))) {
+    if (target.kind !== "bullet" && missing) {
       setSheet({ target, line, keys, show: false });
       return;
     }
@@ -134,24 +159,35 @@ export function HighlightProvider({ applicationId, proofs, narrow, showPage, chi
       return;
     }
     keep(target);
-    if (target.kind !== "bullet") bringIntoSight(keys);
+    if (target.kind !== "bullet" && now.found !== null) bringIntoSight(keys);
   }, [bringIntoSight, keep]);
   const show = useCallback(() => {
     if (sheet === null) return;
     keep(sheet.target);
+    asked.current = latest.current.found === null ? sheet : null;
     setSheet(null);
     showPage();
     bringIntoSight(sheet.keys);
   }, [bringIntoSight, keep, sheet, showPage]);
+
+  const setFound = useCallback((on: Found) => {
+    setFoundState(on);
+    const was = asked.current;
+    asked.current = null;
+    if (was === null || !sameTarget(latest.current.pinned, was.target) || !lacks(on, was.keys)) return;
+    keep(null);                                        // nothing to mark: the sheet says why, as a pick would now
+    setScrollTo(null);
+    setSheet({ ...was, show: false });
+  }, [keep]);
 
   if (sheet !== null) last.current = sheet;
   const shown = sheet ?? last.current;
   const active = narrow ? pinned : pointed ?? pinned;
   const marks = useMemo(() => marksOf(active, proofs), [active, proofs]);
   const value = useMemo<Highlight>(() => ({
-    proofs, marks, pinned, narrow, point, pick, setFound: setFoundState, scrollTo,
+    proofs, marks, pinned, narrow, point, pick, setFound, scrollTo,
     scrolled: (n: number) => setScrollTo((s) => (s !== null && s.seq === n ? null : s)),
-  }), [proofs, marks, pinned, narrow, point, pick, scrollTo]);
+  }), [proofs, marks, pinned, narrow, point, pick, setFound, scrollTo]);
   return (
     <Context.Provider value={value}>
       {children}

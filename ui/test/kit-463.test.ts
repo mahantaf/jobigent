@@ -15,6 +15,7 @@ import {
   quoteOf, todayWords, toast, withQuote,
 } from "../src/kit";
 import type { components } from "../src/api/schema";
+import { answer, settle } from "./settle";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -52,10 +53,6 @@ function press(key: string, options: KeyboardEventInit = {}): void {
 
 function click(element: HTMLElement): void {
   act(() => element.click());
-}
-
-async function settle(): Promise<void> {
-  for (let i = 0; i < 5; i += 1) await act(async () => { await Promise.resolve(); });
 }
 
 beforeEach(() => {
@@ -146,12 +143,12 @@ describe("the Ask", () => {
       if (init.method === "GET") {
         reads.push(url);
         const posted = sent.length > 0;
-        return new Response(JSON.stringify(url === "/api/activity"
+        return answer(url === "/api/activity"
           ? { budget: { ...BUDGET, spent: posted ? 3.27 : 3.18 } }
-          : { tailor_resume: estimate({}) }), { status: 200 });
+          : { tailor_resume: estimate({}) });
       }
       sent.push({ url, body: JSON.parse(String(init.body)) });
-      return new Response(JSON.stringify({ id: 7 }), { status: 200 });
+      return answer({ id: 7 });
     }));
     draw(h(AskHost));
     const asker = $("[data-k=asker]");
@@ -183,7 +180,7 @@ describe("the Ask", () => {
     const bodies: unknown[] = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
       if (url === "/api/tailor") bodies.push(JSON.parse(String(init.body)));
-      return new Response(JSON.stringify({ detail: "Today's limit is reached." }), { status: 409 });
+      return answer({ detail: "Today's limit is reached." }, 409);
     }));
     draw(h(AskHost));
     click($("[data-k=asker]"));
@@ -205,7 +202,7 @@ describe("the Ask", () => {
     const urls: string[] = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       urls.push(url);
-      return new Response("{}", { status: 200 });
+      return answer({});
     }));
     draw(h(AskHost, { free: "The extension calls no model." }));
     click($("[data-k=asker]"));

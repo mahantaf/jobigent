@@ -264,6 +264,8 @@ export interface AddReply {
   readonly untriaged: boolean | null;
   readonly when: When | null;
   readonly tonight: string | null;
+  /** Why a Tonight add started no triage, in the API's words (`not_started.said`, issue 1017); null when it started one. */
+  readonly not_started: string | null;
 }
 
 function text(value: unknown): string | null {
@@ -276,12 +278,14 @@ function int(value: unknown): number | null {
 
 export function readReply(reply: unknown): AddReply {
   const r = reply !== null && typeof reply === "object" ? reply as Record<string, unknown> : {};
+  const none = r.not_started !== null && typeof r.not_started === "object" ? r.not_started as Record<string, unknown> : {};
   return {
     job_id: int(r.job_id), posting_id: int(r.posting_id),
     created: typeof r.created === "boolean" ? r.created : null,
     blocked: text(r.blocked), pending: text(r.pending), pending_said: text(r.pending_said),
     unarchived: r.unarchived === true, untriaged: typeof r.untriaged === "boolean" ? r.untriaged : null,
     when: r.when === "now" || r.when === "tonight" ? r.when : null, tonight: text(r.tonight),
+    not_started: text(none.said),
   };
 }
 
@@ -296,16 +300,29 @@ export const WAITING_LINES: Readonly<Record<string, string>> = {
 export const IN_MOTION = "It shows under In motion on Tonight.";
 export const ASK_LINE = "Not triaged yet: triage runs when you ask for it, or in tonight's run.";
 
-/** The line a reply with `pending` keeps in the dialog: the API's words, or tonight's hour for one that waits for it. */
-export function waitingLine(reply: Pick<AddReply, "pending" | "pending_said" | "when" | "tonight">, timeZone?: string): string {
+/** The line a reply with `pending` keeps in the dialog: why a Tonight add started none, when it says so, then the API's
+ * words, or tonight's hour for one that waits for it. */
+export function waitingLine(reply: Pick<AddReply, "pending" | "pending_said" | "when" | "tonight"> & Partial<Pick<AddReply, "not_started">>,
+                            timeZone?: string): string {
   const hour = reply.when === "tonight" ? clock(reply.tonight, timeZone) : null;
-  if (hour && reply.pending === "queued") return `It runs tonight from ${hour}.`;
-  return reply.pending_said ?? (reply.pending ? WAITING_LINES[reply.pending] ?? `Already ${reply.pending}.` : "");
+  const waits = hour && reply.pending === "queued" ? `It runs tonight from ${hour}.`
+    : reply.pending_said ?? (reply.pending ? WAITING_LINES[reply.pending] ?? `Already ${reply.pending}.` : "");
+  return [reply.not_started, waits].filter(Boolean).join(" ");
+}
+
+/** The toast of a Tonight add that started no triage: the API's reason first, then what the add did do, if anything:
+ * the posting written or brought back from the archive, with its hard stop. It never says a run will read it. */
+function notStartedWords(reply: AddReply): string {
+  let did: string | null = null;
+  if (reply.unarchived) did = `Brought back from the archive${reply.blocked ? `; blocked: ${reply.blocked}` : "."}`;
+  else if (reply.created === true) did = `Added the posting${reply.blocked ? `, blocked: ${reply.blocked}` : "."}`;
+  return [reply.not_started, did].filter(Boolean).join(" ");
 }
 
 /** The toast once an add is in, with no posting number (§6): what will actually happen, from the reply. A new posting
  * of his own waits untriaged (§5), so with Tonight chosen it is the night's run that reads it, from `nightHour`. */
 export function addedWords(reply: AddReply, chosen: When, nightHour: string | null, timeZone?: string): string {
+  if (reply.not_started !== null) return notStartedWords(reply);
   const hour = reply.when === "tonight" ? clock(reply.tonight, timeZone) : null;
   if (reply.unarchived) {
     if (reply.blocked) return `Brought back from the archive; blocked: ${reply.blocked}`;

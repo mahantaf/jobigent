@@ -36,12 +36,12 @@ describe("the bell's hover", () => {
 });
 
 describe("Needs you", () => {
-  it("holds the filled button only after Ready to send and Almost ready, and while closed only when no row has one", () => {
+  it("holds the filled button only after Ready to send and Almost ready, and while closed only its Show, when no row has one", () => {
     expect(filledAt(FULL, new Map(), false)).toEqual({ at: "row", lane: "ready", id: 1202 });
     const none = { ...FULL, ready: [], almost: [] };
     expect(filledAt(none, new Map(), true).at).toBe("need");
     expect(filledAt(none, new Map(), false)).toEqual({ at: "row", lane: "to_tailor", id: FULL.to_tailor[0]!.id });
-    expect(filledAt({ ...none, to_tailor: [], to_look: [] }, new Map(), false).at).toBe("need");
+    expect(filledAt({ ...none, to_tailor: [], to_look: [] }, new Map(), false)).toEqual({ at: "needs" });   // its Show (issue 1458)
   });
 
   it("starts closed with its count, and Show draws its cards", () => {

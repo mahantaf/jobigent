@@ -1,5 +1,6 @@
 """
 The review's checks in code: lookups and arithmetic over the page as printed, the
+Implements docs/architecture.md §2.6.
 
 left out of the public code: the working candidate's own material
 """
@@ -8,6 +9,7 @@ import collections
 import datetime
 import functools
 import json
+import os
 import pathlib
 import re
 import types
@@ -18,6 +20,7 @@ from jobagent.verify.ai_tells import PAST_IRREGULAR
 from jobagent.verify.clarity import versions_of
 
 DICTIONARY = pathlib.Path("/usr/share/dict/words")   # the system word list; missing, the spelling check raises
+WORDS_ENV = "JOBAGENT_WORDS"                         # when set, names the word list read in its place, with no fallback (§2.6)
 
 # ---------------------------------------------------------------- the page as printed, in its blocks
 
@@ -1028,8 +1031,18 @@ COMMENT = re.compile(r"(?<!\\)%.*$", re.M)
 TECHNICAL = frozenset({"benchmark", "tune"})          # technical words no word list holds, which the check accepts (§2.6)
 
 
+def word_list() -> str:
+    """The word list's path: the file JOBAGENT_WORDS names when it is set, else the system's (§2.6)."""
+    return os.environ.get(WORDS_ENV, str(DICTIONARY))
+
+
+def dictionary(path: str | None = None) -> frozenset:
+    """The words of the list at `path`, or at `word_list()`, read from the environment at each call."""
+    return _words_at(word_list() if path is None else path)
+
+
 @functools.lru_cache(maxsize=2)
-def dictionary(path: str = str(DICTIONARY)) -> frozenset:
+def _words_at(path: str) -> frozenset:
     p = pathlib.Path(path)
     if not p.is_file():
         raise FileNotFoundError(f"no word list at {p}: the spelling check needs it (§2.6)")

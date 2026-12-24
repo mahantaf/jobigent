@@ -12,7 +12,8 @@ import json
 
 import pytest
 
-from tests.ui.harness import SAMPLE, browsers, harness  # noqa: F401 (fixtures)
+from tests.ui.harness import SAMPLE, browsers, harness, still  # noqa: F401 (fixtures)
+from tests.ui.test_workspace import read_again
 
 pytestmark = pytest.mark.slow
 
@@ -25,13 +26,13 @@ def fixture(name: str) -> dict:
     return json.loads((SAMPLE / f"applications.{{application_id}}@{name}.json").read_text(encoding="utf-8"))
 
 
-def opened(harness, name: str, theme: str = "light"):
-    h = harness(width=1440, theme=theme)
+def opened(harness, name: str, theme: str = "light", clock: bool = False):
+    h = harness(width=1440, theme=theme, clock=clock)
     h.page.route("**/api/applications/*/resume", lambda route: route.fulfill(status=404, body="{}",
                                                                               content_type="application/json"))
     h.answer("GET", ROUTE, fixture=name)
     page = h.open("#/page/302/revise", wait=REVISE)
-    page.wait_for_timeout(250)                                               # the tab has faded in
+    still(page)   # the tab has faded in
     return h, page
 
 
@@ -39,7 +40,7 @@ def show(h, page, name: str, at: int) -> None:
     h.answer("GET", ROUTE, fixture=name)
     page.evaluate(f"location.hash = '#/page/{at}/revise'")
     page.wait_for_selector(f"[data-workspace='{at}'][data-settled] [data-tab-body=revise]")
-    page.wait_for_timeout(250)
+    still(page)
 
 
 def ticks(page) -> list[bool]:
@@ -72,10 +73,7 @@ def test_ticks_defaults_and_words_kept_across_a_refresh_and_nothing_to_send(harn
     pane = page.locator("[data-pane]")
     pane.evaluate("p => { p.scrollTop = 120; }")
     top = pane.evaluate("p => p.scrollTop")
-    asked = h.asked("GET", ROUTE)
-    page.evaluate("window.dispatchEvent(new Event('visibilitychange'))")     # a refresh: the tab shown again
-    page.wait_for_timeout(400)
-    assert h.asked("GET", ROUTE) > asked
+    read_again(h, page)                                                     # a refresh: the tab shown again
     assert ticks(page) == [False, True, True, True, True]
     assert area.input_value() == "Lead with the deploy tool."
     assert rewrite.evaluate("d => d.open") and pane.evaluate("p => p.scrollTop") == top
@@ -97,7 +95,7 @@ def test_ticks_defaults_and_words_kept_across_a_refresh_and_nothing_to_send(harn
 
 
 def test_ask_for_fixes_and_the_three_second_rereads(harness):
-    h, page = opened(harness, "revise-ask-send")
+    h, page = opened(harness, "revise-ask-send", clock=True)                  # its 3 s pass as run_for moves the clock
     sent = posts(page)
     body = page.locator(REVISE)
     assert "it didn't ask for them" in body.locator("[data-ask-fixes=send]").inner_text()
@@ -113,15 +111,19 @@ def test_ask_for_fixes_and_the_three_second_rereads(harness):
     page.click("dialog[data-k=ask-fixes] [data-go]")
     page.wait_for_selector(f"{REVISE} [data-asking-fixes]")
     assert sent[-1][0] == "/api/review" and sent[-1][1]["fixes_only"] is True and "quoted" in sent[-1][1]
-    page.wait_for_timeout(6_600)                                             # two more rereads, 3 s apart
+    for ms in (3_000, 3_000, 600):                                           # two more rereads, 3 s apart
+        page.clock.run_for(ms)
+        page.wait_for_timeout(200)                                           # a moment for a read's reply to land
     rereads = h.asked("GET", FIXES) - before
     assert 2 <= rereads <= 4, rereads
     h.answer("GET", FIXES, fixture="asked")                                  # the fixes land
     h.answer("GET", ROUTE, fixture="revise-fixes")
+    page.clock.run_for(3_000)
     page.wait_for_selector(f"{REVISE} [data-row=send] [data-fix-row]", timeout=8_000)
     assert page.locator(f"{REVISE} [data-asking-fixes]").count() == 0
     settled = h.asked("GET", FIXES)
-    page.wait_for_timeout(3_500)
+    page.clock.run_for(3_500)
+    page.wait_for_timeout(200)
     assert h.asked("GET", FIXES) == settled                                  # no reread once they landed
 
     show(h, page, "revise-ask-not-send", 303)                                # its second form

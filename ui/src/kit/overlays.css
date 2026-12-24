@@ -62,10 +62,11 @@
 .drawer > .dlg-head h2 { margin: 0; font-size: var(--t-lg); font-weight: 700; letter-spacing: -.01em; outline: none;
                          overflow-wrap: anywhere; }
 .drawer-sub { margin: 4px 0 0; color: var(--ink-2); font-size: var(--t-sm); }
-.drawer-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px 22px 40px;
+.drawer-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+               padding: 20px calc(22px + var(--inset-right)) 40px 22px;
                display: flex; flex-direction: column; gap: 22px; }
-.drawer > .dlg-foot { flex: none; display: flex; gap: var(--sp-8); flex-wrap: wrap; padding: 12px 22px;
-                   padding-bottom: calc(12px + var(--inset-bottom)); border-top: 1px solid var(--line-soft);
+.drawer > .dlg-foot { flex: none; display: flex; gap: var(--sp-8); flex-wrap: wrap;
+                   padding: 12px calc(22px + var(--inset-right)) calc(12px + var(--inset-bottom)) 22px; border-top: 1px solid var(--line-soft);
                    background: var(--raised); }
 
 /* ---------- Menu: fades and shrinks to 98% in 90 ms as it closes (moment 9) ---------- */

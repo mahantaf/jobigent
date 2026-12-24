@@ -14,6 +14,10 @@ docs/server.md, Runner). Standard library only.
                                               # names: what the runner reads to update the map (issue 848), and
                                               # `expected_seconds`, from the times file (issue 883)
     python tools/select_tests.py --times PATH # another times file than ~/.cache/jobagent/test-times.json
+    python tools/select_tests.py --since COMMIT
+                                              # the change against COMMIT, a commit after the map's: what the runner
+                                              # passes for a batch, its dev head (issue 1435); --run's default is the
+                                              # merge base with origin/dev where that is after the map's commit
     python tools/select_tests.py --shard I/N [--selection FILE]
                                               # the I-th of N fixed, disjoint slices of a selection's test files (the
                                               # JSON .github/workflows/checks.yml unpacks), or of every test file with no
@@ -21,7 +25,12 @@ docs/server.md, Runner). Standard library only.
 
 The map (tests/coverage_map.py) names the commit it was made at, and the change is every file that differs between
 that commit and this worktree as it stands: committed, staged, unstaged and untracked (not ignored), so it is run before
-a commit as well as after. Each changed file adds:
+a commit as well as after. With --since (issue 1435), and for --run where origin/dev's merge base is after the map's
+commit, the change is what differs between that later commit and the worktree, and the map still says which tests ran
+which code: a file of the change that also changed between the map's commit and it is taken from the map's commit, as
+without it, since the map's entries for it are of that version. What dev merged after the map, which passed its own
+checks, isn't selected again; a test that began to run a function in that code isn't tied to it until the next night's
+map, and the whole suite, each night and before each release, runs it. Each changed file adds:
 
   a Python file                      every test that ran a line of it; under src/, tools/ or scripts/, by function
                                      (issue 884): its parse at the map's commit beside its parse now, each function
@@ -29,16 +38,22 @@ a commit as well as after. Each changed file adds:
                                      adds nothing but for a new method, which adds the tests that ran its class (issue
                                      937), and a new top-level def shadowing a name the module reads, a change to the
                                      module's code that runs on import (imports, top-level calls, decorators) or a
-                                     file that doesn't parse adds every test that ran a line of it
-                                     (tools/code_scopes.py); a def nested in a function is that function's own code.
+                                     file that doesn't parse adds every test that ran a line of it, less a test whose
+                                     only lines of it are its module code, one that only imported it (issue 1218), but
+                                     for a file deleted, with the tests of what reads each name whose binding changed
+                                     (issue 1435) (tools/code_scopes.py); a def nested in a function is that
+                                     function's own code.
                                      A change to the module's names alone (constants, tables, the docstring, a class
                                      body outside its methods) adds the tests of what reads each name, by function,
                                      in it, in the modules that import it and in the test files (issue 1051, Readers)
   a test file (tests/**/test_*.py)   itself, and every test that ran a line of it (one that imports it)
   any other file                     every test that opened it, and the tests of the functions that read it: those
                                      whose code names it in a string, followed by name (issue 1051, Readers.config);
-                                     every test that ran a Python file outside tests/ whose code opened it where that
-                                     file names it nowhere or as it is imported (a module that reads it and keeps it)
+                                     where a Python file outside tests/ whose code opened it names it nowhere, by the
+                                     scopes the map saw on the stack as it was opened (issue 1218): nothing for a read
+                                     afresh, a cached scope's callers, a kept result's readers, and every test that ran
+                                     the file for a read on import or where the map has no scopes; and every test that
+                                     ran a file that names it as it is imported
   any file                           every test that started a subprocess in or on a folder holding it (ui/'s build)
   a file added or removed            every test that listed its folder
   a helper under tests/              every test that ran it, and the test files that import it or name it (issue 1251)
@@ -59,6 +74,8 @@ isn't in this repository, or a conftest.py, pyproject.toml or tests/coverage_map
 are the only changes that select everything. A test the map has never seen, in a file that runs, runs too
 (tests/coverage_map.py, --select-from).
 
+`needs` in the JSON is what the selection needs past Python on Travis and GitHub Actions, `node` and `chromium` (`needs`,
+issue 1218, carried by issue 1435).
 `expected_seconds` in the JSON is the selection's tests' seconds added up, from each test's last time in the times file
 tests/coverage_map.py keeps, a test with no time counted at the median (tools/test_times.py, `expected`): the seconds one
 process would take, before xdist shares them among its workers.
@@ -93,6 +110,12 @@ BROWSER_FILES = ("src/jobagent/api.py", "src/jobagent/contract.py")
 PYTEST = [sys.executable, "-m", "pytest", "-x", "-q", "-m", ""]
 TIMES = Path.home() / ".cache" / "jobagent" / "test-times.json"   # tests/coverage_map.py's (issue 883)
 WORD = re.compile(r"\w+")
+MODULE_SCOPE = "<module>"                     # tools/code_scopes.py's MODULE: a file's code outside every def
+NODE_WORDS = re.compile(r"""["'](?:node|npm|npx)["']|\bui_dist\b|\bvitest\b|\bbrowsers\b""")   # issue 1218
+CHROMIUM_WORDS = re.compile(r"playwright|chromium|\bbrowsers\b")
+LAUNCH = {"sync_playwright", "async_playwright"}
+NODE_FOLDERS = ("extension",)                 # a subprocess run here is Node's: the extension's worker. One handed ui/
+                                              # is git's or a copy's (the public export); ui's npm runs from tests/ui/
 LIMIT = 1000                                  # --run past this many selected tests runs only the change's own files
 
 
@@ -199,10 +222,44 @@ def naming(path: str) -> list[re.Pattern]:
     return found
 
 
-def versions(commit: str, root: Path = ROOT):
-    """A function giving a changed file's text at `commit` and in the worktree, or None where either can't be read."""
+def is_ancestor(old: str, new: str, root: Path = ROOT) -> bool:
+    return subprocess.run(["git", "-C", str(root), "merge-base", "--is-ancestor", old, new],
+                          capture_output=True).returncode == 0
+
+
+def changes_since(commit: str, since: str | None, root: Path = ROOT) -> tuple[list[tuple[str, str]], dict[str, str]]:
+    """The change against `since`, a commit after the map's `commit` (issue 1435), and the commit each changed file's
+    old text is read at: (status, path) for every file that differs between `since` and the worktree, as `changes`
+    gives them; a file that also changed between the map's commit and `since` is taken from the map's commit, its status
+    and its old text, since the map's entries for it are of that version. With no `since`, or one that isn't after the
+    map's commit, the change against the map's commit, as before."""
+    if since is None or since == commit:
+        return changes(commit, root), {}
+    if subprocess.run(["git", "-C", str(root), "cat-file", "-e", f"{since}^{{commit}}"],
+                      capture_output=True).returncode != 0 or not is_ancestor(commit, since, root):
+        return changes(commit, root), {}
+    found = changes(since, root)
+    stale = {p for p in git("diff", "--name-only", "--no-renames", commit, since, root=root).splitlines() if p}
+    against_map = dict((p, s) for s, p in changes(commit, root)) if stale else {}
+    out, at = [], {}
+    for status, path in found:
+        if path in stale:
+            if path in against_map:
+                status = against_map[path]          # taken from the map's commit, as without --since
+            else:
+                at[path] = since                    # back as the map has it: what differs is against `since`
+        else:
+            at[path] = since
+        out.append((status, path))
+    return out, at
+
+
+def versions(commit: str, root: Path = ROOT, at: dict[str, str] | None = None):
+    """A function giving a changed file's text at `commit` and in the worktree, or None where either can't be read;
+    a file `at` names is read at the commit it gives instead (issue 1435, --since)."""
     def read(path: str) -> tuple[str, str] | None:
-        done = subprocess.run(["git", "-C", str(root), "show", f"{commit}:{path}"], capture_output=True)
+        old = (at or {}).get(path, commit)
+        done = subprocess.run(["git", "-C", str(root), "show", f"{old}:{path}"], capture_output=True)
         try:
             now = (root / path).read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
@@ -260,7 +317,8 @@ class Readers:
                          scripts/ the map knows that imports `path`'s module, each scope that reads one by the name it
                          imported it as or as an attribute; and in each test file that imports `path` or names it, each
                          test whose own code names one, or every test of the file when its other code does. A name
-                         another module's `name` statement binds from one is followed in turn; a file whose code that
+                         another module's `name` statement binds from one is followed in turn, and so is a scope
+                         reading one with a cache in its decorators, by its own name (issue 1494); a file whose code that
                          runs on import reads one, or a helper under tests/ (a conftest.py) that imports `path` and
                          names one, adds every test that ran that file or `path`.
     config(path, readers)  the tests that run what reads the file `path`: each scope, in any Python file under src/,
@@ -318,7 +376,7 @@ class Readers:
 
     def whole(self, path: str) -> set[str]:
         tests = self.tmap["tests"]
-        return {tests[i] for i in self.tmap["ran"].get(path, ())}
+        return {tests[i] for i in beyond_import(self.tmap, path)}
 
     def ran(self, path: str, names) -> set[str]:
         """The tests that ran the scopes `names` of `path`; every test that ran it when the map keeps no functions."""
@@ -345,6 +403,7 @@ class Readers:
                 found |= self.whole(here)
                 continue
             read, bound, at_import = scopes.reading(tree, wanted, wanted)
+            bound |= self.cached_names(tree, read)
             found |= self.ran(here, read)
             if at_import:
                 found |= self.whole(here)
@@ -363,6 +422,7 @@ class Readers:
                     continue
                 local = {a for a, n in imported.items() if n in wanted}
                 read, bound, at_import = scopes.reading(other_tree, local, wanted)
+                bound |= self.cached_names(other_tree, read)
                 found |= self.ran(other, read)
                 if at_import:
                     found |= self.whole(other)
@@ -370,6 +430,12 @@ class Readers:
                     todo.append((other, bound | local))
             found |= self.tests(here, wanted)
         return found
+
+    @staticmethod
+    def cached_names(tree, read: set[str]) -> set[str]:
+        """The names of the scopes `read` that keep their result: a cached body runs once, so its callers' tests are
+        found by its name (issue 1494)."""
+        return {scope.split(".")[-1] for scope in read if _code_scopes().cached(tree, scope)}
 
     def tests(self, path: str, names: set[str]) -> set[str]:
         """The tests whose own code names one of `names` in the test files that import `path` or name it; a helper
@@ -418,26 +484,32 @@ class Readers:
         return found
 
     # ------------------------------------------------------------------------------------------- a file read
-    def config(self, path: str, readers) -> dict[str, tuple[set[str], bool]]:
-        """{the Python file: (the tests its reading of `path` selects, True when it was taken whole)}."""
+    def config(self, path: str, readers, word: re.Pattern | None = None) -> dict[str, tuple[set[str], bool]]:
+        """{the Python file: (the tests its reading of `path` selects, True when it was taken whole)}. With `word`, code
+        names `path` where the pattern is found (`unmapped`'s stem, a whole word; issue 1494), else where its base name
+        stands anywhere."""
         scopes = _code_scopes()
         basename = Path(path).name
+        reading = (self.tmap.get("reading") or {}).get(path) or {}
         out: dict[str, tuple[set[str], bool]] = {}
-        for code in sorted(set(self.code) | set(readers)):
+        for code in sorted(set(self.code) | set(readers) | set(reading)):
             text = self.text(code)
-            is_reader = code in readers
-            if text is None or basename not in text:
+            is_reader = code in readers or code in reading
+            if text is None or not (word.search(text) if word is not None else basename in text):
                 if is_reader:
-                    out[code] = (self.whole(code), True)
+                    out[code] = self.read_in(path, code)
                 continue
             tree = self.tree(code)
             if tree is None or code not in (self.tmap.get("functions") or {}):
                 if is_reader:
                     out[code] = (self.whole(code), True)
                 continue
-            named, bound, at_import = scopes.naming_file(tree, basename)
-            if at_import or (is_reader and not (named or bound)):
+            named, bound, at_import = scopes.naming_file(tree, basename, word)
+            if at_import:
                 out[code] = (self.whole(code), True)
+                continue
+            if is_reader and not (named or bound):
+                out[code] = self.read_in(path, code)
                 continue
             if not (named or bound):
                 continue
@@ -455,6 +527,43 @@ class Readers:
                 found |= self.names(code, follow)
             out[code] = (found, False)
         return out
+
+    def read_in(self, path: str, code: str) -> tuple[set[str], bool]:
+        """What the Python file `code` reading `path` where it names it nowhere selects (issue 1218, carried by issue
+        1435), (the tests, True when `code` is taken whole), from the scopes the map saw on the stack as `path` was
+        opened: nothing for a file only read afresh, whose every test opened it; the callers of a cached scope; the
+        readers of a module-level name a scope's result is kept in; and every test that ran `code` for a read as it is
+        imported (its module code or a class body), or where the map has no scopes for it, a map made before them."""
+        names = ((self.tmap.get("reading") or {}).get(path) or {}).get(code)
+        tree = self.tree(code)
+        if not names or tree is None or code not in (self.tmap.get("functions") or {}):
+            return self.whole(code), True
+        scopes = _code_scopes()
+        classes = {name for name, node, _ in scopes.scopes(tree) if isinstance(node, ast.ClassDef)}
+        follow: set[str] = set()
+        for scope in names:
+            if scope == scopes.MODULE or scope in classes:
+                return self.whole(code), True
+            if scopes.cached(tree, scope):
+                follow.add(scope.split(".")[-1])      # its callers: a cached body runs once
+            elif "." not in scope:
+                _, kept, at_import = scopes.reading(tree, {scope}, set())
+                if at_import:
+                    return self.whole(code), True
+                follow |= kept                        # a module-level name its result is kept in
+        return (self.names(code, follow) if follow else set()), False
+
+
+def beyond_import(tmap: dict, path: str) -> set[int]:
+    """The indices of the tests that ran a line of `path`, less those whose only lines of it are its module code, an
+    import-only dependency, where the map keeps its functions (issue 1218, carried by issue 1435): a change to it runs
+    no test for that, since a test that runs any of its functions meets the same import."""
+    ran = set(tmap["ran"].get(path, ()))
+    functions = (tmap.get("functions") or {}).get(path)
+    if not functions or MODULE_SCOPE not in functions:
+        return ran
+    beyond = set().union(*(set(v) for k, v in functions.items() if k != MODULE_SCOPE))
+    return ran - (set(functions[MODULE_SCOPE]) - beyond)
 
 
 def test_parts(text: str) -> list[tuple[str | None, set[str]]] | None:
@@ -567,7 +676,12 @@ def select(changed: list[tuple[str, str]], tmap: dict, root: Path = ROOT, source
                 for one in sorted(names):
                     take(path, None, f"name changed: {one}", named=found.names(path, {one}))
             elif changed_functions is None:
-                take(path, None, why, tmap["ran"].get(path))
+                # a file deleted keeps its importers: their import fails (issue 1435)
+                take(path, None, why, tmap["ran"].get(path) if status == "D" else beyond_import(tmap, path))
+                if why == MODULE_CODE and found is not None:
+                    # what an import-only test may read: the names whose binding changed too (issue 1435)
+                    for one in sorted(_code_scopes().changed_names(*source(path))):
+                        take(path, None, f"name changed: {one}", named=found.names(path, {one}))
             else:
                 for scope in sorted(changed_functions):
                     take(path, scope, "function changed", tmap["functions"][path].get(scope))
@@ -620,7 +734,7 @@ def unmapped(path: str, tmap: dict, root: Path, found, texts: dict[str, str], ta
          whole=[f for f, text in texts.items() if word.search(text)])
     namers = [code for code in source_files(tmap, root) if word.search(read_text(root, code) or "")]
     if found is not None:
-        for code, (got, whole) in found.config(stem, namers).items():
+        for code, (got, whole) in found.config(stem, namers, word).items():
             take(path, None, f"named by {code}" + ("" if whole else ", by function"), named=got)
         return
     for code in namers:
@@ -645,26 +759,164 @@ def read_text(root: Path, path: str) -> str | None:
         return None
 
 
-def choose(map_path: Path, root: Path = ROOT) -> dict:
-    """{"all": why} or {"files", "tests", "known", "commit", "changed", "selected"}."""
+def choose(map_path: Path, root: Path = ROOT, since: str | None = None) -> dict:
+    """{"all": why} or {"files", "tests", "known", "commit", "changed", "selected", "needs"}, and "since", the commit the
+    change was taken against, when it is a later one than the map's (issue 1435)."""
     try:
         tmap = read_map(map_path)
-        changed = changes(tmap["commit"], root)
-        files, ids = select(changed, tmap, root, versions(tmap["commit"], root))
+        if since is not None:
+            since = git("rev-parse", "--verify", f"{since}^{{commit}}", root=root).strip()
+        changed, at = changes_since(tmap["commit"], since, root)
+        files, ids = select(changed, tmap, root, versions(tmap["commit"], root, at))
     except All as e:
         return {"all": str(e)}
     present = {f for f in files | {i.split("::", 1)[0] for i in ids} if (root / f).is_file()}
     files, ids = sorted(f for f in files if f in present), sorted(i for i in ids if i.split("::", 1)[0] in present)
     whole, named = set(files), set(ids)
-    return {"files": files, "tests": ids, "known": tmap["tests"], "commit": tmap["commit"],
+    # said when it was used, whatever file of the change was taken from the map's commit (issue 1494)
+    later = {"since": since} if since and since != tmap["commit"] and is_ancestor(tmap["commit"], since, root) else {}
+    return {"files": files, "tests": ids, "known": tmap["tests"], "commit": tmap["commit"], **later,
             "changed": [p for _, p in changed],
-            "selected": sum(1 for t in tmap["tests"] if t in named or t.split("::", 1)[0] in whole)}
+            "selected": sum(1 for t in tmap["tests"] if t in named or t.split("::", 1)[0] in whole),
+            "needs": needs(files, ids, tmap, root)}
 
 
-def fallback_changes(map_path: Path, root: Path = ROOT) -> list[str]:
-    """The changed files when the selector says `all` (issue 1107): against the map's commit where the map can be read
-    and its commit is here, else against the branch's merge base with origin/dev, else against HEAD."""
-    bases = []
+def _tops(path: Path) -> tuple[dict[str, tuple[str, ...]], frozenset, dict[str, tuple[Path, str]]] | None:
+    """A test file's top-level code by name, decorators included (defs, classes, assignments' targets), its autouse
+    fixtures, and the names it imports from other files under tests/, {local name: (their file, their name)}; None
+    when it can't be read or doesn't parse. Kept while the file stays as it was: one test file is read once."""
+    try:
+        st = path.stat()
+    except OSError:
+        return None
+    return _tops_of(path, st.st_mtime_ns, st.st_size)
+
+
+@functools.lru_cache(maxsize=None)
+def _tops_of(path: Path, mtime: int, size: int):
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+        tree = ast.parse(text)
+    except (OSError, SyntaxError, ValueError, RecursionError):
+        return None
+    lines = text.splitlines(keepends=True)
+    tops: dict[str, list[str]] = {}
+    autouse, imports = set(), {}
+    for node in tree.body:
+        first = min([node.lineno, *(d.lineno for d in getattr(node, "decorator_list", ()))])
+        code = "".join(lines[first - 1:node.end_lineno])
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            tops.setdefault(node.name, []).append(code)
+            if "autouse" in "".join(lines[first - 1:node.lineno]):
+                autouse.add(node.name)
+        elif isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+            for target in (node.targets if isinstance(node, ast.Assign) else [node.target]):
+                for n in ast.walk(target):
+                    if isinstance(n, ast.Name):
+                        tops.setdefault(n.id, []).append(code)
+        elif isinstance(node, ast.ImportFrom) and (node.module or "").startswith("tests."):
+            base = path
+            while base.name != "tests" and base != base.parent:
+                base = base.parent
+            other = base.parent / (node.module.replace(".", "/") + ".py")
+            for a in node.names:
+                imports[a.asname or a.name] = (other, a.name)
+    return {k: tuple(v) for k, v in tops.items()}, frozenset(autouse), imports
+
+
+def used_code(path: Path, names: set[str]) -> str | None:
+    """The code of the test file `path` that its tests `names` (their top-level names: a function, or a class) can
+    run (issue 1218): their own, decorators included, the file's autouse fixtures and `pytestmark`, and every
+    top-level def, class or assignment a name in that code names, followed in turn, into another file under tests/
+    for a name imported from it. None when the file can't be read or doesn't parse."""
+    read = _tops(path)
+    if read is None:
+        return None
+    _, autouse, _ = read
+    todo = [(path, n) for n in {*names, "pytestmark", *autouse}]
+    seen: set[tuple[Path, str]] = set()
+    out: list[str] = []
+    while todo:
+        where, name = todo.pop()
+        if (where, name) in seen:
+            continue
+        seen.add((where, name))
+        got = _tops(where)
+        if got is None:
+            continue
+        tops, _, imports = got
+        if name in imports:
+            todo.append(imports[name])
+        for code in tops.get(name, ()):
+            out.append(code)
+            todo.extend((where, w) for w in set(WORD.findall(code)) if (where, w) not in seen)
+    return "\n".join(out)
+
+
+def needs(files: list[str], ids: list[str], tmap: dict, root: Path = ROOT) -> list[str]:
+    """What the selection needs past Python on Travis and GitHub Actions (issue 1218, carried by issue 1435; .travis.yml
+    and .github/workflows/checks.yml): `node`, Node and the interface's
+    packages, when a selected test file is under tests/ui/, or the code its selected tests can run (`used_code`; a
+    file run whole, all of it) names node, npm or npx in quotes, `ui_dist`, vitest or `browsers`, or a selected test is
+    a browser test or started a subprocess in extension/ (issue 1435: one handed ui/ is git's or the public export's
+    copy, and ui's npm runs from tests/ui/); `chromium`, Playwright's browser, when that code names
+    playwright, chromium or `browsers`, or a selected test is a browser test or ran a scope, under src/, tools/ or
+    scripts/, whose code names sync_playwright or async_playwright, the browser's start. An empty list: the selection
+    needs neither, and neither installs either."""
+    whole = set(files)
+    by_file: dict[str, set[str]] = {}
+    for i in ids:
+        path, _, rest = i.partition("::")
+        by_file.setdefault(path, set()).add(rest.split("::", 1)[0].split("[", 1)[0])
+    paths = whole | set(by_file)
+    found: set[str] = set()
+    for path in sorted(paths):
+        try:
+            text = (root / path).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        if path in whole:                                  # all of it, and what it imports from tests/
+            read = _tops(root / path)
+            text += "\n" + (used_code(root / path, set(read[0]) | set(read[2])) or "" if read else "")
+        else:
+            used = used_code(root / path, by_file[path])
+            text = text if used is None else used          # a file that doesn't parse: all of it
+        if path.startswith("tests/ui/") or NODE_WORDS.search(text):
+            found.add("node")
+        if CHROMIUM_WORDS.search(text):
+            found.add("chromium")
+    if found == {"node", "chromium"}:
+        return sorted(found)
+    tests, named = tmap["tests"], set(ids)
+    chosen = {i for i, t in enumerate(tests) if t in named or t.split("::", 1)[0] in whole}
+    if chosen.intersection(tmap.get("browser") or ()):
+        return ["chromium", "node"]
+    if any(chosen.intersection(v) for k, v in tmap["under"].items() if k.split("/")[0] in NODE_FOLDERS):
+        found.add("node")
+    if "chromium" not in found:
+        for code, scopes in (tmap.get("functions") or {}).items():
+            try:
+                text = (root / code).read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            if not code.endswith(".py") or "playwright" not in text:
+                continue
+            try:
+                launch, _, at_import = _code_scopes().reading(_code_scopes().parse(text), LAUNCH, LAUNCH)
+            except (SyntaxError, ValueError, RecursionError):
+                launch, at_import = set(), True
+            ran = beyond_import(tmap, code) if at_import else {i for n in launch for i in scopes.get(n, ())}
+            if chosen.intersection(ran):
+                found.add("chromium")
+                break
+    return sorted(found)
+
+
+def fallback_changes(map_path: Path, root: Path = ROOT, since: str | None = None) -> list[str]:
+    """The changed files when the selector says `all` (issue 1107): against `since` where given (issue 1435), else
+    against the map's commit where the map can be read and its commit is here, else against the branch's merge base
+    with origin/dev, else against HEAD."""
+    bases = [since] if since else []
     try:
         bases.append(read_map(map_path)["commit"])
     except All:
@@ -707,11 +959,23 @@ def run_fallback(why: str, changed: list[str], left: str, root: Path = ROOT) -> 
     return subprocess.run([*PYTEST, *files], cwd=root).returncode
 
 
+def default_since(map_path: Path, root: Path = ROOT) -> str | None:
+    """--run's `since` when none is given (issue 1435): the merge base of HEAD with origin/dev, where it is after the
+    map's commit, so what dev merged since the night's map, which dev's checks already passed, isn't selected again.
+    None where there is no map, no origin/dev or the merge base isn't after the map's commit."""
+    try:
+        commit = read_map(map_path)["commit"]
+        base = git("merge-base", "HEAD", "origin/dev", root=root).strip()
+    except All:
+        return None
+    return base if base and base != commit and is_ancestor(commit, base, root) else None
+
+
 def run(chosen: dict, root: Path = ROOT, map_path: Path = MAP) -> int:
     """pytest -x -q -m '' on what was chosen, its exit status; never the whole suite (issue 1107): when the selector
     says `all`, or chose more than LIMIT tests, only the change's own test files run, and what is left goes to Travis."""
     if "all" in chosen:
-        return run_fallback(f"all: {chosen['all']}", fallback_changes(map_path, root),
+        return run_fallback(f"all: {chosen['all']}", fallback_changes(map_path, root, chosen.get("since")),
                             "the whole suite, at the runner's merge into dev", root)
     selected = chosen.get("selected", len(chosen["tests"]))
     if selected > LIMIT:
@@ -721,7 +985,9 @@ def run(chosen: dict, root: Path = ROOT, map_path: Path = MAP) -> int:
         return run_fallback(f"{selected} tests selected, more than {LIMIT}", chosen["changed"],
                             f"the other {left} selected tests, at the runner's merge into dev", root)
     paths = sorted(set(chosen["files"]) | {t.split("::", 1)[0] for t in chosen["tests"]})
-    print(f"select_tests: {len(chosen['changed'])} changed files against the map at {chosen['commit'][:12]}: "
+    against = (f"dev at {chosen['since'][:12]}, the map at {chosen['commit'][:12]}" if chosen.get("since")
+               else f"the map at {chosen['commit'][:12]}")
+    print(f"select_tests: {len(chosen['changed'])} changed files against {against}: "
           f"{len(chosen['tests'])} tests the map names, in {len(paths)} files, {len(chosen['files'])} of them whole",
           flush=True)
     with tempfile.NamedTemporaryFile("w", suffix=".json", prefix="select-tests-", delete=False) as f:
@@ -782,13 +1048,19 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--shard", metavar="I/N", help="print the I-th of N fixed slices of the test files of --selection, "
                                                    "or of every test file with none (issue 1258)")
     ap.add_argument("--selection", type=Path, help="with --shard: a selection's JSON, {files, tests, known}")
+    ap.add_argument("--since", metavar="COMMIT", help="take the change against COMMIT, a commit after the map's, rather "
+                                                      "than the map's own (issue 1435); --run's default is the merge "
+                                                      "base with origin/dev where that is after the map's commit")
     args = ap.parse_args(argv)
     if args.shard:
         try:
             return print_shard(args.shard, args.selection)
         except ValueError as err:
             ap.error(str(err))
-    chosen = choose(args.map)
+    since = args.since if args.since or not args.run else default_since(args.map)
+    chosen = choose(args.map, since=since) if since else choose(args.map)
+    if "all" in chosen and since:
+        chosen["since"] = since
     if args.json:
         print(json.dumps(expected(chosen, args.times)))
         return 0

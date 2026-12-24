@@ -109,10 +109,12 @@
       "copies": [],
       "has_text": true,
       "note_count": 0,
+      "note_first": null,
       "form_page": null,
       "place_refused_said": null,
       "knockout": {},
-      "submit_said": null
+      "submit_said": null,
+      "submit_live": false
     }
   ],
   "to_tailor": [],

@@ -5,8 +5,8 @@
 import { describe, expect, it } from "vitest";
 import type { PostingCounts } from "../src/api/planned";
 import {
-  NO_FILTERS, NOT_READ_OFF, NOT_READ_TONIGHT, archivedWords, ariaSort, choices, lastPollWords, clicked, filtersOn, filtersQuery,
-  linkLabel, linksOf, listQuery, nightReads, queuedWords, settled, startSize, verdictChips,
+  NO_FILTERS, NOT_READ_OFF, NOT_READ_TONIGHT, anywayWords, archivedWords, ariaSort, choices, lastPollWords, clicked, filtersOn,
+  filtersQuery, linkLabel, linksOf, listQuery, nightReads, offersAnyway, queuedWords, settled, startSize, verdictChips,
 } from "../src/pages/postings/model";
 
 const COUNTS: PostingCounts = {
@@ -31,6 +31,22 @@ describe("the query", () => {
       .toEqual({ added_by: "poller", hide_skip_blocked: true, state: "rejected" });
     expect(listQuery("poller", { ...NO_FILTERS, view: "archived" }, { sort: "fit", dir: "desc" }, 1, 100, 7))
       .toMatchObject({ archived: true, open: 7, sort: "fit" });
+  });
+
+  it("asks the live view without hide_skip_blocked while the search holds words, and every other view as without words", () => {
+    const words = { ...NO_FILTERS, q: " vantage " };
+    expect(filtersQuery("poller", words)).toEqual({ added_by: "poller", q: "vantage" });
+    expect(filtersQuery("you", words)).toEqual({ added_by: "you", q: "vantage" });
+    expect(filtersQuery("poller", { ...words, verdict: "skip", facets: { company: "Vantage Ledger" } }))
+      .toEqual({ added_by: "poller", q: "vantage", verdict: "skip", company: "Vantage Ledger" });
+    expect(filtersQuery("poller", { ...NO_FILTERS, q: "  " })).toEqual({ added_by: "poller", hide_skip_blocked: true });
+    expect(filtersQuery("poller", { ...NO_FILTERS, facets: { company: "Vantage Ledger" } }))
+      .toEqual({ added_by: "poller", hide_skip_blocked: true, company: "Vantage Ledger" });
+    for (const view of ["archived", "skipped", "dropped"] as const) {
+      expect(filtersQuery("poller", { ...words, view })).toEqual({ ...filtersQuery("poller", { ...NO_FILTERS, view }), q: "vantage" });
+    }
+    expect(filtersQuery("poller", { ...words, view: "archived" }).hide_skip_blocked).toBe(true);
+    expect(filtersQuery("poller", { ...words, view: "dropped" }).hide_skip_blocked).toBe(true);
   });
 
   it("counts the filters on, the search, a verdict, each facet and a view", () => {
@@ -85,6 +101,22 @@ describe("a row", () => {
     expect(settled({ state: "applied", sent: false })).toBe(true);
     expect(settled({ state: "tailored", sent: true })).toBe(true);
     expect(settled({ state: "triaged", sent: false })).toBe(false);
+  });
+
+  it("offers Tailor anyway on a rejected skip that is neither archived nor a copy, and on a knockout, each in its words", () => {
+    const skip = { state: "rejected", triage_verdict: "skip", archived_at: null, copy_of: null, knockout: {} } as const;
+    expect(offersAnyway(skip)).toBe(true);
+    expect(offersAnyway({ ...skip, triage_verdict: "blocked" })).toBe(false);
+    expect(offersAnyway({ ...skip, triage_verdict: "consider" })).toBe(false);     // one he dropped: Restore's
+    expect(offersAnyway({ ...skip, state: "triaged" })).toBe(false);
+    expect(offersAnyway({ ...skip, archived_at: "2026-12-01T00:00:00Z" })).toBe(false);
+    expect(offersAnyway({ ...skip, copy_of: 7 })).toBe(false);
+    const knocked = { ...skip, state: "triaged", triage_verdict: "apply", knockout: { items: [{ why: "8+ years", quote: "8+" }] } } as const;
+    expect(offersAnyway(knocked)).toBe(true);
+    expect(anywayWords(skip).line).toBe("Triage skipped this posting. It goes back to triaged, kept, and is tailored now.");
+    expect(anywayWords(skip).queued).toBe("Tailoring queued past the skip.");
+    expect(anywayWords(knocked).line).toBe("A must-have this posting asks for is missing from your record.");
+    expect(anywayWords(knocked).queued).toBe("Tailoring queued past the knockout.");
   });
 
   it("says whether tonight's run reads it", () => {

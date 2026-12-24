@@ -1,5 +1,7 @@
 """
 The skills rows carry the posting's own words (issue 364): every skill of claims.yaml's `skills:` block that Robin has at
+intermediate or above and that the posting names, added by Python with no model call to the row its `row` names, in the
+posting's words, unless the page already prints that exact term. Implements docs/architecture.md §2.6 (The skills rows: the posting's own words; Refreshing
 
 left out of the public code: the working candidate's own material
 """

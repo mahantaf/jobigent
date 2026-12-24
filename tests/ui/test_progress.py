@@ -156,12 +156,19 @@ def settle(page, condition: str, what: str, steps: int = 200) -> None:
     load_retry.holds(False, f"the page never reached {what} in {steps} steps")   # each a real 16 ms too (issue 695)
 
 
+def drawn_on_a_still_clock(page) -> None:
+    """The harness's `drawn` for a page whose clock is paused: two frames drawn. The page's own requestAnimationFrame is
+    the clock's and never fires while it is paused; Playwright's wait polls once a frame the browser really draws."""
+    page.evaluate("() => { window.__frames = 0; }")
+    page.wait_for_function("() => ++window.__frames > 2", polling="raf")
+
+
 def within(page, when: str) -> None:
     """The bar is still off, then on once the page's clock has run 300 ms, and seen."""
-    page.wait_for_timeout(50)
+    drawn_on_a_still_clock(page)
     assert page.get_attribute(BAR, "data-busy") == "off", f"{when}: the bar was on before any time passed"
     page.clock.run_for(WITHIN_MS)
-    page.wait_for_timeout(50)
+    drawn_on_a_still_clock(page)
     bar_seen(page, when)
 
 

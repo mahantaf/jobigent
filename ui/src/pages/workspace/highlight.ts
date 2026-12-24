@@ -16,7 +16,7 @@ import type { Card, CardFix, Requirement } from "./review";
 export type TargetKind = "requirement" | "fix" | "bullet";
 export interface Target {
   readonly kind: TargetKind;
-  /** A requirement's list and words, a fix's action and bullet, a bullet's key: the same across a refresh that
+  /** A requirement's list, place and words, a fix's action and bullet, a bullet's key: the same across a refresh that
    * changes nothing of it. */
   readonly id: string;
 }
@@ -31,9 +31,10 @@ const THOUSANDS = /(?<=\d),(?=\d{3}(?!\d))/g;
 const GAP = /\.{3,}|…/;
 const PLACES = ";";
 
-/** Text as the quote check reads it: its words, case gone, `×` read as `x`, a thousands comma gone. */
+/** Text as the quote check reads it: its words, case gone, `×` read as `x`, a thousands comma gone. Case goes by upper
+ * then lower, which reads `ß` as "ss" and the ligature `ﬁ` as "fi", as Python's casefold does and lower alone doesn't. */
 export function words(text: string): string[] {
-  return text.replace(/×/g, "x").replace(THOUSANDS, "").toLowerCase().match(WORD) ?? [];
+  return text.replace(/×/g, "x").replace(THOUSANDS, "").toUpperCase().toLowerCase().match(WORD) ?? [];
 }
 
 /** Do the pieces appear in `reading` whole and in order, each after the last? */
@@ -96,7 +97,8 @@ export function fixBullets(fix: Pick<CardFix, "do" | "full" | "bullet">, page: P
 
 export type List = "required" | "preferred";
 
-export const requirementId = (list: List, q: Pick<Requirement, "requirement">): string => `${list}:${q.requirement}`;
+/** `i`, the row's place in its list: two requirements with the same words are two rows. */
+export const requirementId = (list: List, q: Pick<Requirement, "requirement">, i: number): string => `${list}:${i}:${q.requirement}`;
 export const fixId = (f: Pick<CardFix, "do" | "bullet">): string => `${f.do}:${f.bullet}`;
 
 /** What proves what on this page. */
@@ -120,11 +122,11 @@ export function proofsOf(card: Card | null, page: PageView | null): Proofs {
   const requirements = new Map<string, string[]>();
   const byBullet = new Map<string, string[]>();
   for (const [list, rows] of [["required", card.required], ["preferred", card.preferred]] as const) {
-    for (const q of rows) {
+    for (const [i, q] of rows.entries()) {
       if (q.where !== "a bullet" || !q.evidence) continue;
       const keys = quotedBullets(q.evidence, page);
       if (keys.length === 0) continue;
-      const id = requirementId(list, q);
+      const id = requirementId(list, q, i);
       requirements.set(id, keys);
       for (const k of keys) byBullet.set(k, [...(byBullet.get(k) ?? []), id]);
     }

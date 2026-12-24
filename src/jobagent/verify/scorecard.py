@@ -1,4 +1,9 @@
-"""left out of the public code: the working candidate's own material"""
+"""
+left out of the public code: the working candidate's own material
+with no model call. Implements docs/architecture.md §2.6 ("A fix's fields", "What a
+
+left out of the public code: the working candidate's own material
+"""
 
 import itertools
 import re

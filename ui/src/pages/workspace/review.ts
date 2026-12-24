@@ -10,7 +10,7 @@
 // fix: it is Revise's, under "Other changes you can make". A projected score says "projected" wherever it shows.
 
 import type { components } from "../../api/schema";
-import { requirementText } from "../../kit/plain";
+import { requirementText, unescaped } from "../../kit/plain";
 import type { Read } from "./model";
 
 type Schemas = components["schemas"];
@@ -84,6 +84,9 @@ export interface CardFix {
   readonly full: { label: string; text: string }[];
   readonly why: string;
   readonly effect: string;
+  /** The bullet a drop or a swap takes out, by its bank ID, as the stored review names it; null when it names none, and for
+   * any other fix. */
+  readonly drops: string | null;
 }
 
 function requirements(x: unknown): Requirement[] {
@@ -126,6 +129,8 @@ interface Shared {
   /** A revised page's projection beside its own review's score: "Projected before the revise: 84. ..." */
   readonly projected: string | null;
   readonly ruledTwo: string[];
+  /** The repeats dropped for a credential line, in words, read from the review as stored: the card has no row for them. */
+  readonly credentialPairs: string[];
 }
 
 /** What a v1 and a v2 review score by: their factors and penalties. */
@@ -149,7 +154,77 @@ export type Card =
   })
   | (Shared & { readonly engine: "typed"; readonly summaryCopy: string | null });
 
-function shared(c: Open): Shared {
+/** The reply a stored review's card was built from, as review_score.scored_reply reads it: `corrected`, else `reply`. */
+function replyOf(stored: Open): Open {
+  for (const r of [stored.corrected, stored.reply]) if (isOpen(r) && Object.keys(r).length > 0) return r;
+  return {};
+}
+
+const QUOTES = /\.{2,}|…|["'`‘’“”]/g;
+
+/** A target's or a bullet's words, as agents/review.py's `words` compares them. */
+function targetWords(t: string): string[] {
+  return t.replace(QUOTES, " ").toLowerCase().match(/[\p{L}\p{N}_%+.-]+/gu) ?? [];
+}
+
+const starts = (long: readonly string[], short: readonly string[]) => short.length > 0 && short.every((w, i) => long[i] === w);
+
+/** The bank ID of the bullet a stored drop or swap takes out: its own `target_id`, or its target read against the bullets the
+ * review read, a bank ID, a review key ("B7") or the words one bullet alone starts with; null when none or several. */
+function dropped(fix: Open, reply: Open, stored: Open): string | null {
+  const own = text(fix.target_id);
+  if (own !== null) return own;
+  const target = (text(fix.target) ?? "").trim();
+  const rows = (Array.isArray(reply.bullets) ? reply.bullets.filter(isOpen) : [])
+    .map((b) => ({ key: text(b.id), id: text(b.bullet_id), start: text(b.start) ?? "" }));
+  const head = /^\s*([\w-]+)/.exec(target.replace(QUOTES, " "))?.[1];
+  if (head !== undefined && rows.some((b) => b.id === head)) return head;
+  const keyed = rows.find((b) => b.key === target);
+  if (keyed !== undefined) return keyed.id;
+  const wanted = targetWords(target);
+  const view = isOpen(stored.view) && Array.isArray(stored.view.bullets) ? stored.view.bullets.filter(isOpen) : [];
+  const whole = new Map(view.map((b) => [text(b.key), text(b.text)]));
+  const named = rows.filter((b) => {
+    const full = whole.get(b.key);
+    if (full) return starts(targetWords(full), wanted);
+    const start = targetWords(b.start);                // only its first words are kept: as far as both go
+    return start.length <= wanted.length ? starts(wanted, start) : starts(start, wanted);
+  });
+  return named.length === 1 ? named[0]!.id : null;
+}
+
+/** Each of the card's fixes as stored, in the card's order (scorecard.card: by rank, the gaps left out), to the bank ID
+ * its drop or swap takes out; empty when the two don't line up, so nothing is read off the wrong fix. */
+function dropsOf(stored: Open, rows: number): (string | null)[] {
+  const reply = replyOf(stored);
+  const fixes = (Array.isArray(reply.fixes) ? reply.fixes.filter(isOpen) : [])
+    .sort((a, b) => (num(a.rank) ?? 0) - (num(b.rank) ?? 0)).filter((f) => f.action !== "gap");
+  if (fixes.length !== rows) return [];
+  return fixes.map((f) => (f.action === "drop" || f.action === "swap" ? dropped(f, reply, stored) : null));
+}
+
+/** verify/plain.py's `opening`: a bullet's first words, with "..." when there are more. */
+function opening(t: string, n = 5): string {
+  const all = t.split(/\s+/).filter(Boolean);
+  return all.slice(0, n).join(" ") + (all.length > n ? "..." : "");
+}
+
+/** Why a repeat with a credential line isn't counted: what review_typed.DROPPED["credential"] says, less the setting it
+ * names, as the ruled pairs' row says theirs, and in words of its own: the public export publishes this line, and
+ * Python's words hold seven in a row of a config/ file (issue 1563). */
+export const CREDENTIAL = "a credential line names credentials and has no result, so it repeats none";
+
+function credentialPairs(stored: Open): string[] {
+  const pairs = isOpen(stored.computed) ? stored.computed.credential_pairs : null;
+  return Array.isArray(pairs) ? pairs.filter(isOpen).flatMap((p) => {
+    const [a, b] = texts(p.texts);
+    return a !== undefined && b !== undefined
+      ? [`'${opening(a)}' and '${opening(b)}' were listed as repeating one achievement, not counted: ${CREDENTIAL}.`] : [];
+  }) : [];
+}
+
+function shared(c: Open, stored: Open): Shared {
+  const drops = dropsOf(stored, Array.isArray(c.fixes) ? c.fixes.length : 0);
   return {
     score: num(c.score), verdict: text(c.verdict), borderline: text(c.borderline), unscored: text(c.unscored),
     held: text(c.held), mustHaves: texts(c.must_haves), heading: text(c.heading) ?? "Required items",
@@ -159,14 +234,16 @@ function shared(c: Open): Shared {
       const requirement = text(s.requirement);
       return requirement ? [{ requirement: requirementText(requirement), met: text(s.met) ?? "", detail: text(s.detail) ?? "" }] : [];
     }) : [],
-    fixes: Array.isArray(c.fixes) ? c.fixes.filter(isOpen).flatMap((f) => {
+    fixes: Array.isArray(c.fixes) ? c.fixes.flatMap((f: unknown, i) => {
+      if (!isOpen(f)) return [];
       const did = text(f.do);
       return did ? [{ do: did, where: text(f.where) ?? "", bullet: text(f.bullet) ?? "", full: fullOf(f.full),
-                      why: text(f.why) ?? "", effect: text(f.effect) ?? "" }] : [];
+                      why: text(f.why) ?? "", effect: text(f.effect) ?? "",
+                      drops: did === DO_DROP || did === DO_SWAP ? drops[i] ?? null : null }] : [];
     }) : [],
     gaps: texts(c.gaps), checks: text(c.checks), checksDetail: detailOf(c.checks_detail), title: text(c.title),
     level: text(c.level), rescored: text(c.rescored), parkedOn: text(c.parked_on), rollback: text(c.rollback),
-    projected: text(c.projected), ruledTwo: texts(c.ruled_two),
+    projected: text(c.projected), ruledTwo: texts(c.ruled_two), credentialPairs: credentialPairs(stored),
   };
 }
 
@@ -185,13 +262,14 @@ function factored(c: Open): Factored {
 export function cardOf(review: Read["review"]): Card | null {
   if (review === null || !isOpen(review.scorecard)) return null;
   const c = review.scorecard;
+  const s = isOpen(review.stored) ? review.stored : {};
   switch (review.engine) {
-    case "typed": return { engine: "typed", ...shared(c), summaryCopy: text(c.summary_copy) };
+    case "typed": return { engine: "typed", ...shared(c, s), summaryCopy: text(c.summary_copy) };
     case "v2": return {
-      engine: "v2", ...shared(c), ...factored(c), most: num(c.most), gates: texts(c.gates), uncertain: text(c.uncertain),
+      engine: "v2", ...shared(c, s), ...factored(c), most: num(c.most), gates: texts(c.gates), uncertain: text(c.uncertain),
       flags: texts(c.flags), reported: texts(c.reported), earlierRules: c.earlier_rules === true,
     };
-    default: return { engine: "v1", ...shared(c), ...factored(c), gut: text(c.gut) };
+    default: return { engine: "v1", ...shared(c, s), ...factored(c), gut: text(c.gut) };
   }
 }
 
@@ -249,19 +327,26 @@ export function printedOf(read: Pick<Read, "page">): Set<string> {
   return out;
 }
 
+/** The bank ID of every bullet the page prints. */
+export function keysOf(read: Pick<Read, "page">): Set<string> {
+  return new Set((read.page?.sections ?? []).flatMap((s) => s.roles.flatMap((r) => r.bullets.map((b) => b.key))));
+}
+
 /** A fix the page already holds: an add or a swap whose bullet coming in is printed (a swap's going out no longer
- * is), or a drop whose bullet the page no longer prints. A move, a rewrite or a trim can't be told from the page, so
- * it is never taken as done. A page with no view says nothing is done. */
-export function alreadyTrue(fix: Pick<CardFix, "do" | "full">, printed: ReadonlySet<string>): boolean {
+ * is), or a drop whose bullet the page no longer prints. A bullet going out is told by its bank ID (`keys`) and never by
+ * its words, since the page may print it trimmed or rewritten while the fix quotes the bank. A drop or a swap whose
+ * bullet the stored review doesn't name, a move, a rewrite or a trim can't be told from the page, so it is never taken
+ * as done. A page with no view says nothing is done. */
+export function alreadyTrue(fix: Pick<CardFix, "do" | "full" | "drops">, printed: ReadonlySet<string>, keys: ReadonlySet<string>): boolean {
+  const out = keys.size > 0 && fix.drops !== null && !keys.has(fix.drops);
+  if (fix.do === DO_DROP) return out;
   if (printed.size === 0) return false;
   const on = (t: string) => printed.has(plain(t));
-  const going = fix.full.find((f) => f.label === "Going out")?.text;
   const coming = fix.full.find((f) => f.label === "Coming in")?.text;
-  if (fix.do === DO_SWAP) return going !== undefined && coming !== undefined && on(coming) && !on(going);
+  if (fix.do === DO_SWAP) return out && coming !== undefined && on(coming);
   const only = fix.full.length === 1 ? fix.full[0]!.text : undefined;
   if (only === undefined) return false;
   if (fix.do === DO_ADD) return on(only);
-  if (fix.do === DO_DROP) return !on(only);
   return false;
 }
 
@@ -292,12 +377,13 @@ export interface TopFixes {
 /** The top fixes: the review's, in its order, less those the page already holds and those that lower the score. */
 export function topFixes(card: Card, read: Pick<Read, "page" | "fixes">): TopFixes {
   const printed = printedOf(read);
+  const keys = keysOf(read);
   const rows = read.fixes.rows ?? [];
   let done = 0;
   let lower = 0;
   const top: TopFix[] = [];
   for (const fix of card.fixes) {
-    if (alreadyTrue(fix, printed)) { done += 1; continue; }
+    if (alreadyTrue(fix, printed, keys)) { done += 1; continue; }
     const row = projectedRow(fix, rows);
     const effect = row?.effect ?? null;
     if (lowers(effect) || lowers(fix.effect)) { lower += 1; continue; }
@@ -316,10 +402,10 @@ export function lowerWords(n: number): string {
 }
 
 /** Gaps: Revise's sentences when the fixes reply gives them (why each fix no Revise can send stays off it), else the
- * review's own Gaps row. */
+ * review's own Gaps row; a posting's words quoted in one without their escapes, as the console shows a posting. */
 export function gapsOf(card: Card, read: Pick<Read, "fixes">): string[] {
   const lines = read.fixes.gap_lines;
-  return lines !== undefined ? lines : card.gaps;
+  return (lines !== undefined ? lines : card.gaps).map((g) => unescaped(g));
 }
 
 // --------------------------------------------------------------- the tab's state

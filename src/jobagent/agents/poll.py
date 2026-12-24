@@ -1,5 +1,6 @@
 """
 poll_all: seed, then fetch every resolved board, diff against known URLs,
+expire what left, count empty boards. Implements docs/architecture.md §2.3.
 
 left out of the public code: the working candidate's own material
 """

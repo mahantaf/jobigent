@@ -36,12 +36,13 @@ export interface ColumnsSpec extends Common {
 }
 
 /** Horizontal bars, one series, the value printed at the end of each; a row `hollow` is "not read yet". A row with
- * `act` is a button that does it (issue 484: Not read yet's bar sends its pile); it is no part of the signature, so
- * a refresh that only builds a new `run` draws nothing again. */
+ * `act` is a button that does it (issue 484: Not read yet's bar sends its pile), `busy` while what it asked for is out
+ * (issue 1463); its `run` is no part of the signature, so a refresh that only builds a new one draws nothing again. */
 export interface BarsSpec extends Common {
   readonly form: "bars";
   readonly rows: readonly { readonly label: string; readonly value: number; readonly hollow?: boolean;
-                            readonly note?: string; readonly act?: { readonly words: string; readonly run: () => void } }[];
+                            readonly note?: string; readonly act?: { readonly words: string; readonly run: () => void;
+                                                                    readonly busy?: boolean } }[];
 }
 
 /** Stacked horizontal bars: the parts of each row's whole, in `series` order, 2 px apart, the total at the end. */
@@ -150,6 +151,18 @@ export function cut(text: string, room: number): string {
   let n = text.length - 1;
   while (n > 1 && measure(text.slice(0, n).trimEnd() + "…") > room) n--;
   return text.slice(0, n).trimEnd() + "…";
+}
+
+/** A key a category or row, in order: its label, and from a label's second time on, the label with its count, so no two
+ * marks share one (issue 1463). A label keeps its key when its place changes, so its node, and his focus, stay. */
+export function keysOf(labels: readonly string[]): string[] {
+  const used = new Set<string>();
+  return labels.map((label) => {
+    let key = label;
+    for (let n = 2; used.has(key); n++) key = `${label} #${n}`;
+    used.add(key);
+    return key;
+  });
 }
 
 /** What keys a chart: its numbers and words, so the same numbers draw nothing again (§6.6). */

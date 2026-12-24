@@ -27,9 +27,9 @@ import { NO_ANSWER, REFUSED } from "../workspace/fill";
 import { CommentsDialog } from "./Comments";
 import { type Row, type RowView } from "./model";
 import { downloadCv } from "../postings/links";
-import { ANYWAY_HOVER, ANYWAY_LINE, ANYWAY_QUEUED, knockoutWords, nameOf } from "../postings/model";
+import { ANYWAY_HOVER, ANYWAY_LINE, ANYWAY_QUEUED, ARCHIVED, ARCHIVE_HOVER, knockoutWords, nameOf } from "../postings/model";
 import {
-  ARCHIVED, ARCHIVE_HOVER, CANCEL_BILLED, type Cancelable, ENTRY_WORDS, FROM_TONIGHT, LET_CHOOSE, REVIEW_LINE,
+  CANCEL_BILLED, type Cancelable, ENTRY_WORDS, FROM_TONIGHT, LET_CHOOSE, REVIEW_LINE,
   REVIEW_QUEUED, STOPPING_HINT,
   TAILOR_LINE, TAILOR_QUEUED, VERSION_LABEL, VERSIONS, cancelTitle, cancelledWords, menuOf, reviewTitle, stepOf,
   tailorBody, tailorTitle,

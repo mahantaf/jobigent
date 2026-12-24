@@ -25,7 +25,7 @@ import { toast } from "../../kit/Toast";
 import { LET_CHOOSE, TAILOR_LINE, VERSION_LABEL, VERSIONS, cancelTitle, tailorBody } from "../tonight/rows";
 import { DOWNLOAD_CV, downloadCv } from "./links";
 import {
-  ANYWAY_HOVER, ANYWAY_LINE, ANYWAY_QUEUED, ARCHIVE_HOVER, NIGHT_CANCELLED, TAILOR_NOW, TAILOR_NOW_HOVER, TAILOR_QUEUED, TRIAGE_HOVER, TRIAGE_LINE, TRIAGE_QUEUED, archivedWords, nameOf, notRead, plural,
+  ARCHIVED, ARCHIVE_HOVER, NIGHT_CANCELLED, TAILOR_NOW, TAILOR_NOW_HOVER, TAILOR_QUEUED, TRIAGE_HOVER, TRIAGE_LINE, TRIAGE_QUEUED, anywayWords, archivedWords, nameOf, notRead, plural,
   queuedWords, saidOf, settled, triageAllLines, unarchiveFree, unarchivedToast,
 } from "./model";
 
@@ -78,17 +78,22 @@ export function TailorButton({ row, now = false }: { readonly row: PostingRow; r
 }
 
 /** Tailor anyway (§2.6, Knockouts): a posting whose knockout the tailor found is tailored with the check skipped, asked
- * first through the Ask with the tailor's range (issue 931). */
-export function TailorAnywayButton({ row, size = "sm" }: { readonly row: Pick<PostingRow, "id" | "company" | "title">; readonly size?: "sm" | "md" }) {
+ * first through the Ask with the tailor's range (issue 931); a posting triage skipped is tailored past its skip, the
+ * same button and question in that case's words (§5, Tailor a rejected posting; issue 1441). */
+export function TailorAnywayButton({ row, size = "sm" }: {
+  readonly row: Pick<PostingRow, "id" | "company" | "title" | "state" | "triage_verdict" | "archived_at" | "copy_of">;
+  readonly size?: "sm" | "md";
+}) {
+  const words = anywayWords(row);
   const [open, setOpen] = useState(false);
   const client = useQueryClient();
   return (
     <>
-      <Button kind="outlined" paid size={size} title={ANYWAY_HOVER} onClick={() => setOpen(true)} data-act="anyway">Tailor anyway</Button>
+      <Button kind="outlined" paid size={size} title={words.hover} onClick={() => setOpen(true)} data-act="anyway">Tailor anyway</Button>
       <Ask open={open} onClose={() => setOpen(false)} action="tailor-anyway" values={{ posting_id: row.id }}
-           title={`Tailor ${nameOf(row)} anyway?`} go="Tailor anyway" lines={[ANYWAY_LINE]}
+           title={`Tailor ${nameOf(row)} anyway?`} go="Tailor anyway" lines={[words.line]}
            onDone={() => {
-             toast(ANYWAY_QUEUED);
+             toast(words.queued);
              void afterAction(client);
            }} data-k="ask" />
     </>
@@ -166,7 +171,7 @@ export function RowMenu({ row }: { readonly row: PostingRow }) {
       toastFailure(e);
       return;
     }
-    toast("Archived. Archived lists it.");
+    toast(ARCHIVED);
     after();
   };
   const save = async () => {

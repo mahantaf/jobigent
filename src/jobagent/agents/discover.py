@@ -1,5 +1,7 @@
 """
 discover_company, stages 1 and 2 (an ATS probe on name-derived slugs, and a
+careers-page fingerprint scan), and ingest_url. Implements
+docs/architecture.md §2.2 ("Stages 1 and 2") and §5 ("How ingest_url ingests").
 
 left out of the public code: the working candidate's own material
 """

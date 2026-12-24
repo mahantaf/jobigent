@@ -1,5 +1,7 @@
 """
 A compiled CV read the way the checks need it, and the ATS, layout and
+accuracy assertions it must pass before it is sent. Implements
+docs/architecture.md §2.6.
 
 left out of the public code: the working candidate's own material
 """

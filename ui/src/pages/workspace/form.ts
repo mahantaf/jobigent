@@ -6,7 +6,8 @@
 // they wait; the parked fill's questions from its job; a question's close wording and its saved answer, offered and
 // never applied; and what the folded parts list. Every word is the API's or this file's.
 
-import type { JobRead, ParkedField, WrittenQuestion } from "../../api/planned";
+import type { ParkedField, WrittenQuestion } from "../../api/planned";
+import type { components } from "../../api/schema";
 import type { Read } from "./model";
 import { localTime } from "../../kit/time";
 
@@ -274,18 +275,26 @@ export function parkedFill(read: Pick<Read, "jobs">): number | null {
   return read.jobs.find((j) => j.kind === "fill_application" && j.state === "needs_input")?.id ?? null;
 }
 
-/** The fields a parked job asks for, from its `result`: each of `detail.fields`, else the one field it names. */
-export function parkedFields(job: Pick<JobRead, "result"> | null | undefined): ParkedField[] {
+function isObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+const textOf = (value: unknown): string | null => (typeof value === "string" ? value : null);
+
+/** The fields a parked job asks for, from its `result`: each of `detail.fields`, else the one field it names. The
+ * contract leaves `result` open, so it is narrowed here, key by key, and no caller casts it (issue 1460). */
+export function parkedFields(job: Pick<components["schemas"]["Job"], "result"> | null | undefined): ParkedField[] {
   const result = job?.result;
-  if (!result) return [];
-  const listed = (result.detail?.fields ?? []).filter((f): f is ParkedField => !!f && typeof f.name === "string");
+  if (!isObject(result)) return [];
+  const detail = isObject(result.detail) ? result.detail : {};
+  const listed = (Array.isArray(detail.fields) ? detail.fields : [])
+    .filter((f): f is ParkedField => isObject(f) && typeof f.name === "string");
   if (listed.length) return listed;
-  if (typeof result.field === "string" && result.field) {
-    const d = result.detail ?? {};
-    return [{ name: result.field, label: d.label ?? result.field, kind: d.kind ?? null, options: d.options ?? null,
-              why: d.why ?? null }];
-  }
-  return [];
+  const name = textOf(result.field);
+  if (!name) return [];
+  return [{ name, label: textOf(detail.label) ?? name, kind: textOf(detail.kind),
+            options: Array.isArray(detail.options) ? detail.options.filter((o) => typeof o === "string") : null,
+            why: textOf(detail.why) }];
 }
 
 /** Whether a parked field is a written question: one the form drafts, or a box of text. */

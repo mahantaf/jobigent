@@ -86,11 +86,12 @@ def test_motion_checks_16_21_22_and_23(harness, ui_dist, width, theme, reduced):
 
 
 def checks_16_21_22_and_23(harness, width, theme, reduced):
-    page = kit(make(harness, width, theme, reduced=reduced))
+    page = kit(make(harness, width, theme, reduced=reduced, clock=True))
     assert page.evaluate("matchMedia('(prefers-reduced-motion: reduce)').matches") == reduced
 
     # 16. a table's first load: grey rows inside its own box, then the rows fade in; nothing above moves
     page.locator("[data-k=rows-play]").scroll_into_view_if_needed()
+    page.clock.run_for(1_000)                        # the first load, before anything is recorded, jumped past
     page.wait_for_selector("[data-k=table-loading] tr[data-key]")
     track = {"box": "[data-k=table-loading] .tblwrap", "search": "[data-k=search] input", "body": "[data-k=table-loading] tbody"}
     clicked = []                                     # the page's clock once the click is made: the 900 ms start there
@@ -253,7 +254,7 @@ def test_still_loading_after_8_seconds_with_retry(harness, ui_dist):
 
 def test_every_bar_has_a_value_only_with_an_amount_and_nothing_moves_under_reduced_motion(harness, ui_dist):
     routed(ui_dist)
-    h = make(harness, reduced=True)
+    h = make(harness, reduced=True, clock=True)
     page = kit(h)
     page.locator("[data-k=jobs]").scroll_into_view_if_needed()
     for k, label, now, top in (("tailor", "Tailoring", "2", "3"), ("night", "Postings read tonight", "41", "150"),
@@ -282,5 +283,6 @@ def test_every_bar_has_a_value_only_with_an_amount_and_nothing_moves_under_reduc
     page.click("[data-k=reload]")
     page.wait_for_selector("[data-k=table-loading] tr.skel-row")
     assert moving(page, "[data-k=table-loading] .skel") == []
+    page.clock.run_for(1_500)                                            # the read's own 1.5 s
     page.wait_for_function("document.querySelector('.topprog').dataset.busy === 'off'", timeout=3000)
 

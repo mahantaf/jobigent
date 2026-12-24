@@ -66,6 +66,8 @@ export const SERVER_FILLED_LINE = "Check it, type the code Greenhouse emails, an
 export const SUBMIT_QUEUED = "Submit queued";
 export const LIVE_LINE = "Live view shows the form as the server has it. You tap Submit in it.";
 export const WINDOW = "Window open on your Mac";
+/** A submit queued on a machine with a screen: it goes to a window on his Mac, never the live view (issue 1460). */
+export const WINDOW_NEXT = "The form opens in a window on your Mac when it starts.";
 export const PARKED_LINE = "Settle it in Needs you, on Tonight.";
 export const SEE_FORM = "See the form";
 export const LIVE_VIEW = "Live view";
@@ -141,6 +143,10 @@ export function barOf(state: BarState, read: Pick<Read, "submit">, line: string 
                detail: read.submit.left.length ? leftWords(null, read.submit.left) : SERVER_FILLED_LINE, step: 2,
                buttons: [SEE], moving: false };
     case "submitting": {                                  // queued: Proof's turn; running: the form is his in the live view
+      if (read.submit.screen) {                           // its form goes to a window, and once it runs the state is window
+        return { state, tone: "work", headline: read.submit.line ?? SUBMIT_QUEUED, detail: WINDOW_NEXT, step: 2, buttons: [],
+                 moving: true };
+      }
       const running = read.submit.waiting !== null;
       const { amount } = fillProgress(read.submit);       // the submit's fill, how far, once its form is read (issue 491)
       return { state, tone: running ? "yours" : "work", headline: read.submit.line ?? SUBMIT_QUEUED,

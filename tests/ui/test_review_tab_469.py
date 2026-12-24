@@ -12,7 +12,8 @@ import re
 
 import pytest
 
-from tests.ui.harness import SAMPLE, browsers, harness  # noqa: F401 (fixtures)
+from tests.ui.harness import SAMPLE, browsers, harness, still  # noqa: F401 (fixtures)
+from tests.ui.test_workspace import read_again
 
 pytestmark = pytest.mark.slow
 
@@ -43,7 +44,7 @@ def opened(harness, name: str, width: int = 1440, theme: str = "light"):
                                                                               content_type="application/json"))
     h.answer("GET", ROUTE, fixture=name)
     page = h.open("#/page/302/review", wait=REVIEW)
-    page.wait_for_timeout(250)                                               # the tab has faded in
+    still(page)   # the tab has faded in
     return h, page
 
 
@@ -51,7 +52,7 @@ def show(h, page, name: str, at: int) -> None:
     h.answer("GET", ROUTE, fixture=name)
     page.evaluate(f"location.hash = '#/page/{at}/review'")
     page.wait_for_selector(f"[data-workspace='{at}'][data-settled] [data-tab-body=review]")
-    page.wait_for_timeout(250)
+    still(page)
 
 
 def test_each_engine_draws_its_rows_and_no_id(harness):
@@ -90,10 +91,7 @@ def test_fixes_already_true_and_lower_projected_and_a_refresh_that_moves_nothing
     pane = page.locator("[data-pane]")
     pane.evaluate("p => { p.scrollTop = 200; }")
     top = pane.evaluate("p => p.scrollTop")
-    asked = h.asked("GET", ROUTE)
-    page.evaluate("window.dispatchEvent(new Event('visibilitychange'))")     # a refresh: the tab shown again
-    page.wait_for_timeout(400)
-    assert h.asked("GET", ROUTE) > asked
+    read_again(h, page)                                                     # a refresh: the tab shown again
     assert fold.evaluate("d => d.open") and pane.evaluate("p => p.scrollTop") == top
 
     body.locator("[data-revise-with]").click()

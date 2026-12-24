@@ -5,7 +5,7 @@
 // pile's count a button. From GET /api/stats/kinds, the source he picks its own reply; a pile's question from GET
 // /api/triage-all, then POST /api/triage-all through the Ask.
 
-import { type ReactNode, useCallback, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, UNREACHABLE } from "../../api/client";
 import { Ask } from "../../kit/Ask";
 import { ChartPanel } from "../../kit/charts";
@@ -30,16 +30,31 @@ function said(e: unknown): string {
   return e instanceof ApiError || e instanceof Error ? e.message : UNREACHABLE;
 }
 
-/** A pile's question: GET /api/triage-all for it, then the Ask with its price, or a toast when the pile is empty. */
+/** A pile's key: "backend/all" for a bar, "backend/senior" or "all/all" for a count of the grid. */
+function pileId(pile: Pile): string {
+  return `${pile.kind?.key ?? "all"}/${pile.group ?? "all"}`;
+}
+
+/** A pile's question: GET /api/triage-all for it, then the Ask with its price, or a toast when the pile is empty. One
+ * question at a time: a press while one is out is ignored, and one still out when he picks another source is dropped,
+ * since its pile is no longer the one he sees (issue 1463). */
 function usePile(stats: RoleStats, source: Source) {
   const [asking, setAsking] = useState<Asking | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const out = useRef<symbol | null>(null);
+  useEffect(() => () => {
+    out.current = null;
+    setBusy(null);
+  }, [source]);
   const ask = useCallback(async (pile: Pile) => {
-    const id = `${pile.kind?.key ?? "all"}/${pile.group ?? "all"}`;
-    setBusy(id);
+    if (out.current !== null) return;
+    const mine = Symbol();
+    out.current = mine;
+    setBusy(pileId(pile));
     try {
       const forecast = await pileQuestion(pileQuery(pile, source));
+      if (out.current !== mine) return;
       if (forecast.postings === 0) {
         toast(EMPTY_PILE);
         return;
@@ -47,9 +62,12 @@ function usePile(stats: RoleStats, source: Source) {
       setAsking({ pile, forecast, name: pileName(pile, stats.groups) });
       setOpen(true);
     } catch (e) {
-      toast(said(e));
+      if (out.current === mine) toast(said(e));
     } finally {
-      setBusy(null);
+      if (out.current === mine) {
+        out.current = null;
+        setBusy(null);
+      }
     }
   }, [source, stats.groups]);
   const latest = useRef(ask);
@@ -73,7 +91,7 @@ function PileButton({ n, pile, label, busy, onAsk }: { readonly n: number; reado
   return (
     <button type="button" className="in-pile" aria-label={`${n.toLocaleString("en-US")}: send this pile to the model, ${label}`}
             title="Send this pile to the model. It asks first, with the price." aria-busy={busy || undefined}
-            data-pile={`${pile.kind?.key ?? "all"}/${pile.group ?? "all"}`} onClick={() => onAsk(pile)}>
+            data-pile={pileId(pile)} onClick={() => onAsk(pile)}>
       {n.toLocaleString("en-US")}
     </button>
   );
@@ -85,8 +103,7 @@ function Grid({ stats, onAsk, busy }: { readonly stats: RoleStats; readonly onAs
   const groups = stats.groups as readonly { key: Group; label: string }[];
   const pile = (kind: KindRow, group: Group | null, n: number): ReactNode => {
     const p: Pile = { kind: kind.key === "all" ? null : kind, group };
-    const id = `${p.kind?.key ?? "all"}/${group ?? "all"}`;
-    return <PileButton n={n} pile={p} label={pileName(p, stats.groups)} busy={busy === id} onAsk={onAsk} />;
+    return <PileButton n={n} pile={p} label={pileName(p, stats.groups)} busy={busy === pileId(p)} onAsk={onAsk} />;
   };
   const row = (k: KindRow) => ({
     key: k.key,
@@ -141,7 +158,7 @@ export function KindsTab({ stats, source, onSource }: KindsTabProps) {
       </div>
       <div className="in-stack">
         <ChartPanel grow spec={readSpec(stats)} sub={READ_SUB} level={2} table={grid} empty="No posting read by the model yet." />
-        <ChartPanel grow spec={unreadSpec(stats, askKind)} sub={UNREAD_SUB} level={2} table={grid} empty="Every posting has been read." />
+        <ChartPanel grow spec={unreadSpec(stats, askKind, busy?.endsWith("/all") ? busy.slice(0, -"/all".length) : null)} sub={UNREAD_SUB} level={2} table={grid} empty="Every posting has been read." />
         <ChartPanel grow spec={rulesSpec(stats)} sub={RULES_SUB} level={2} table={grid} />
         <ChartPanel grow spec={sentSpec(stats)} sub={SENT_SUB} level={2} table={grid} empty="No page tailored yet." />
       </div>

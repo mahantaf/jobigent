@@ -19,6 +19,7 @@ import sqlite3
 import statistics
 import threading
 import time
+from collections import Counter
 from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
@@ -949,7 +950,8 @@ def fill_roles(conn: sqlite3.Connection) -> dict:
 # transaction, which re-reads user_version first. MIGRATIONS[20] rescores older reviews (agents/review.py, §1, §2.6).
 # DATA_STEPS names each migration's step; STEPS holds what each name does.
 DATA_STEPS = {20: "rescore_reviews", 25: "no_scored_consider"}
-MIGRATION_WAIT_MS = 30_000                           # how long a migration waits for the write lock: the API starts while the worker writes (§1)
+MIGRATION_WAIT = 600                                 # seconds a start waits for another's migration or write to end (§1, issue 1558)
+MIGRATION_TRY = 0.1                                  # seconds between its tries, as SQLite's own busy wait
 OLDER_REVIEW = ("""SELECT 1 FROM application WHERE json_extract(review, '$.reply') IS NOT NULL
                    AND json_extract(review, '$.corrected') IS NULL AND json_extract(review, '$.unscored') IS NULL LIMIT 1""",
                 """SELECT 1 FROM job WHERE result LIKE '%"reply"%' LIMIT 1""")
@@ -1069,7 +1071,8 @@ def file_under(stored: str | None, root: Path) -> Path | None:
 BUSY_TIMEOUT_MS = 5000                               # how long one statement waits on another writer (§1)
 BUSY_WAIT_FIRST = 1                                  # seconds a patient BEGIN IMMEDIATE first waits on a locked database (§1)
 BUSY_WAIT_CAP = 60                                   # the longest it waits between tries; it never gives up (§1)
-busy_sleep = time.sleep                              # what a patient connection waits with; tests replace it
+busy_sleep = time.sleep                              # what a patient connection, or a migration, waits with; tests replace it
+busy_clock = time.monotonic                          # what a migration's wait is measured by; tests replace it
 
 
 class Patient(sqlite3.Connection):
@@ -1120,12 +1123,49 @@ def transaction(conn: sqlite3.Connection):
         yield conn
         return
     begin(conn)
-    try:
+    with _committed(conn):
         yield conn
+
+
+@contextmanager
+def _committed(conn: sqlite3.Connection):
+    """The transaction already begun: COMMIT, or ROLLBACK on an exception."""
+    try:
+        yield
         conn.execute("COMMIT")
     except BaseException:
         conn.execute("ROLLBACK")
         raise
+
+
+def _begin_migration(conn: sqlite3.Connection, done: int | None) -> bool:
+    """A migration's BEGIN IMMEDIATE (§1, issue 1558). While another connection holds the write lock it tries again
+    every MIGRATION_TRY seconds, saying so once in the log, and returns False, with no transaction open, once the
+    database is at `done` or past it: another start's migration did the work. Past MIGRATION_WAIT seconds it raises
+    the lock's error, naming the wait; a patient connection, the worker's, waits on (§1, Transactions)."""
+    timeout = conn.execute("PRAGMA busy_timeout").fetchone()[0]
+    began = None
+    while True:
+        conn.execute("PRAGMA busy_timeout = 0")        # the wait is this loop's, so it sees the version move
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            return True
+        except sqlite3.OperationalError as e:
+            if not locked(e):
+                raise
+            error = e
+        finally:
+            conn.execute(f"PRAGMA busy_timeout = {timeout}")
+        if began is None:
+            began = busy_clock()
+            limit = "for as long as it takes" if isinstance(conn, Patient) else f"up to {MIGRATION_WAIT} s"
+            print(f"migrate: another process holds the database's write lock, waiting for it to end, {limit}", flush=True)
+        elif busy_clock() - began >= MIGRATION_WAIT and not isinstance(conn, Patient):
+            raise sqlite3.OperationalError(f"database is locked: another process still held the write lock after"
+                                           f" {MIGRATION_WAIT} s, so this start did not migrate") from error
+        busy_sleep(MIGRATION_TRY)
+        if done is not None and conn.execute("PRAGMA user_version").fetchone()[0] >= done:
+            return False
 
 
 def migrate(conn: sqlite3.Connection, *, pages: str | Path | None = None, latex: str | Path | None = None, checks: dict | None = None) -> int:
@@ -1137,38 +1177,45 @@ def migrate(conn: sqlite3.Connection, *, pages: str | Path | None = None, latex:
     one short transaction that writes nothing when another process got there first;
     a step the checks couldn't run is recorded in owed_step and run again at each start
     until it can. `pages`, `latex` and `checks` are where it finds pages, the bank and
-    resume-checks.yaml (the live service's own by default). Its transactions wait up to
-    MIGRATION_WAIT_MS for the write lock."""
-    conn.execute(f"PRAGMA busy_timeout = {MIGRATION_WAIT_MS}")
-    try:
-        while True:
-            version = _migrate_sql(conn)
-            if version >= len(MIGRATIONS):
-                break
-            _data_step(conn, version, pages=pages, latex=latex, checks=checks)
-        if conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'owed_step'").fetchone():
-            for (name,) in conn.execute("SELECT name FROM owed_step").fetchall():
-                number = next((n for n, step in DATA_STEPS.items() if step == name), None)
-                if number is None or name not in STEPS:   # no migration knows it: kept and logged, and the services still start
-                    print(f"owed step {name!r}: no migration knows it, so it stays owed and this start goes on", flush=True)
-                    continue
-                _data_step(conn, number, pages=pages, latex=latex, checks=checks, owed=True)
-        return version
-    finally:
-        conn.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS}")
+    resume-checks.yaml (the live service's own by default). A database already at the
+    code's version, with no step owed, takes no write lock; one that isn't waits for the
+    lock as _begin_migration says."""
+    while True:
+        version = _migrate_sql(conn)
+        if version >= len(MIGRATIONS):
+            break
+        _data_step(conn, version, pages=pages, latex=latex, checks=checks)
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'owed_step'").fetchone():
+        for (name,) in conn.execute("SELECT name FROM owed_step").fetchall():
+            number = next((n for n, step in DATA_STEPS.items() if step == name), None)
+            if number is None or name not in STEPS:   # no migration knows it: kept and logged, and the services still start
+                print(f"owed step {name!r}: no migration knows it, so it stays owed and this start goes on", flush=True)
+                continue
+            _data_step(conn, number, pages=pages, latex=latex, checks=checks, owed=True)
+    return version
+
+
+def _known_version(conn: sqlite3.Connection) -> int:
+    """The database's user_version, a plain read; one newer than MIGRATIONS raises RuntimeError."""
+    version = conn.execute("PRAGMA user_version").fetchone()[0]
+    if version > len(MIGRATIONS):
+        raise RuntimeError(f"database is at user_version {version}; this code knows {len(MIGRATIONS)}")
+    return version
 
 
 def _migrate_sql(conn: sqlite3.Connection) -> int:
-    """Every SQL migration past user_version, in one transaction, up to the next data step. Returns the
+    """Every SQL migration past user_version, in one transaction, up to the next data step; none, and no write
+    lock, when the database is already at the code's version. Returns the
     user_version its own transaction stopped at, never one read after its COMMIT: by then another process may
     have run that data step and moved past it, a number with no data step (§1, issue 287)."""
+    if (version := _known_version(conn)) == len(MIGRATIONS):
+        return version                                 # nothing to do, found with no write lock (issue 1558)
     conn.execute("PRAGMA foreign_keys = OFF")          # a no-op inside a transaction (§1)
     try:
-        begin(conn)                                    # its own, never joined: foreign keys must be off
-        try:
-            version = conn.execute("PRAGMA user_version").fetchone()[0]
-            if version > len(MIGRATIONS):
-                raise RuntimeError(f"database is at user_version {version}; this code knows {len(MIGRATIONS)}")
+        if not _begin_migration(conn, len(MIGRATIONS)):   # its own, never joined: foreign keys must be off
+            return _known_version(conn)                # another start migrated it while this one waited
+        with _committed(conn):
+            version = first = _known_version(conn)     # read again under the lock
             for number in range(version, len(MIGRATIONS)):
                 if number in DATA_STEPS:
                     break
@@ -1176,13 +1223,10 @@ def _migrate_sql(conn: sqlite3.Connection) -> int:
                     run_statement(conn, statement)
                 conn.execute(f"PRAGMA user_version = {number + 1}")
                 version = number + 1
-            broken = conn.execute("PRAGMA foreign_key_check").fetchall()
-            if broken:
-                raise sqlite3.IntegrityError(f"foreign_key_check after migration: {[tuple(r) for r in broken]}")
-            conn.execute("COMMIT")
-        except BaseException:
-            conn.execute("ROLLBACK")
-            raise
+            if version > first:                        # the check reads every table: only after a migration (issue 1558)
+                broken = conn.execute("PRAGMA foreign_key_check").fetchall()
+                if broken:
+                    raise sqlite3.IntegrityError(f"foreign_key_check after migration: {[tuple(r) for r in broken]}")
     finally:
         conn.execute("PRAGMA foreign_keys = ON")
     return version
@@ -1198,7 +1242,9 @@ def _data_step(conn: sqlite3.Connection, number: int, *, pages=None, latex=None,
     read, write, said = STEPS[name]
     plan = read(conn, pages=pages, latex=latex, checks=checks)
     wrote = 0
-    with transaction(conn):
+    if not _begin_migration(conn, None if owed else number + 1):
+        return                                         # another start ran it while this one waited
+    with _committed(conn):
         if owed:
             if not conn.execute("SELECT 1 FROM owed_step WHERE name = ?", (name,)).fetchone():
                 return                                 # another start ran it first
@@ -1342,8 +1388,14 @@ def get(conn: sqlite3.Connection, table: str, row_id: int) -> dict:
 def decode(table: str, row: sqlite3.Row, skip=()) -> dict:
     """A row as a dict, the table's JSON columns decoded but those in `skip`, which a caller leaves out unread;
     columns joined from elsewhere pass through as they are."""
-    return {k: json.loads(row[k]) if k in JSON_COLUMNS[table] and k not in skip and row[k] is not None else row[k]
-            for k in row.keys()}
+    keys, coded = row.keys(), JSON_COLUMNS[table]
+    out = dict(zip(keys, row))                       # each value by its place: a Row finds a name by searching its columns
+    if len(out) != len(keys):                        # a name joined in twice: the first one, as row[name] gives it
+        out = {k: row[k] for k in keys}
+    for k in coded & out.keys():
+        if out[k] is not None and k not in skip:
+            out[k] = json.loads(out[k])
+    return out
 
 
 def now(conn: sqlite3.Connection) -> str:
@@ -1738,15 +1790,18 @@ YC_STOP_KINDS = ("poll_all", "discover_company", "ingest_url", "triage_posting")
 
 
 def yc_limited(conn: sqlite3.Connection) -> str | None:
-    """When a 429's Retry-After ends, while it runs: the latest run_after of a queued job deferred `yc_limited`, or the
-    `after` of a queued YC batch waiting for one; None once it has passed. Every job that reads YC defers to it before
+    """When a 429's Retry-After ends, while it runs: the latest run_after of a queued job deferred `yc_limited`, the
+    `after` of a queued YC batch waiting for one, or the `yc_after` an open check wrote in its payload, whatever became
+    of that job (issue 1492); None once it has passed. Every job that reads YC defers to it before
     fetching, so no YC request goes out inside the wait (issue 180, §2.3)."""
     until = conn.execute(
         f"""SELECT max(until) FROM (
               SELECT run_after AS until FROM job WHERE state = 'queued' AND json_extract(result, '$.reason') = 'yc_limited'
               UNION ALL
               SELECT json_extract(payload, '$.after') FROM job WHERE state = 'queued' AND kind = 'poll_all'
-                AND NOT ({TOP_POLL}))""").fetchone()[0]
+                AND NOT ({TOP_POLL})
+              UNION ALL
+              SELECT json_extract(payload, '$.yc_after') FROM job WHERE kind = 'check_open')""").fetchone()[0]
     return until if until is not None and until > now(conn) else None
 
 
@@ -1927,7 +1982,7 @@ def _checks(among: str | None = None) -> str:
     return f"""SELECT CAST(json_extract(payload, '$.posting_id') AS INTEGER) AS posting_id, json_extract(payload, '$.triage_at') AS triage_at,
                      MAX(state = 'dismissed') AS dismissed, SUM(state = 'failed') AS failed,
                      MAX(CASE WHEN state = 'done' THEN json_extract(result, '$.skipped') = '{CHECK_OFF}' END) AS off
-              FROM job WHERE kind = 'check_evidence'{_of(among)} GROUP BY 1, 2"""
+              FROM job{" INDEXED BY job_posting" if among else ""} WHERE kind = 'check_evidence'{_of(among)} GROUP BY 1, 2"""
 
 
 _CHECKS = _checks()
@@ -2410,13 +2465,16 @@ def _places_sql(pol: dict) -> str:
     past their evidence check (none still to come, _CHECK_PENDING; with policy.evidence_check false none ever is, since
     the check rules nothing), opened 0. A posting with an open application may appear twice, once each way;
     places_by_company counts it once. The checks are read from ck, every posting's checks grouped once (_CHECKS), which
-    places_by_company builds once for the statement, never scanned per posting (issue 1187: GET /api/tonight's budget)."""
+    places_by_company builds once for the statement, never scanned per posting (issue 1187: GET /api/tonight's budget).
+    The three states are named once outside the OR, so the read seeks them, and CROSS JOIN reads the applications first:
+    either half walked every posting otherwise (issue 1491)."""
     hours = 24 * int(pol["reapply_cooldown_days"])
     waits = f" AND NOT {_CHECK_PENDING}" if pol.get("evidence_check") is not False else ""
-    return f"""SELECT p.company_id, p.id, p.variant, 1 AS opened FROM application a JOIN posting p ON p.id = a.posting_id
+    return f"""SELECT p.company_id, p.id, p.variant, 1 AS opened FROM application a CROSS JOIN posting p ON p.id = a.posting_id
               WHERE a.submitted_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-{hours} hours') AND a.outcome != 'rejected'
             UNION SELECT p.company_id, p.id, p.variant, 0 AS opened FROM posting p
-              WHERE {LIVE} AND (p.state IN ({', '.join(repr(s) for s in SELECTED_STATES)})
+              WHERE {LIVE} AND p.state IN ({', '.join(repr(s) for s in (*SELECTED_STATES, 'triaged'))})
+                AND (p.state IN ({', '.join(repr(s) for s in SELECTED_STATES)})
                 OR (p.state = 'triaged' AND p.triage_verdict IN ({', '.join(repr(v) for v in CHECKED_VERDICTS)})
                     AND json_extract(p.triage_fields, '$.location_fit') IS NOT 'non_us'{waits}))"""
 
@@ -2427,12 +2485,13 @@ def places_by_company(conn: sqlite3.Connection, pol: dict, *, company_id: int | 
     it (queue_and): its open applications each take one, every variant they used held; then each other posting
     _places_sql reads takes one unless policy.second_must_differ_by_variant is on and its variant is already held, a
     posting with no variant always taking one. Each posting counted once, `besides` left out; only `company_id`'s when
-    given. A company holding none is absent."""
-    where, args = "company_id IS NOT NULL AND id IS NOT ?", [besides]
+    given, with only its own triaged postings' checks read, through job_posting (issue 1491). A company holding none is absent."""
+    where, args, checks = "company_id IS NOT NULL AND id IS NOT ?", [besides], _CHECKS
     if company_id is not None:
         where += " AND company_id = ?"
         args.append(company_id)
-    rows = conn.execute(f"WITH ck AS MATERIALIZED ({_CHECKS}) SELECT company_id, id, variant, opened FROM ({_places_sql(pol)}) WHERE {where}"
+        checks = _checks(f"(SELECT +id FROM posting WHERE company_id = {int(company_id)} AND state = 'triaged')")
+    rows = conn.execute(f"WITH ck AS MATERIALIZED ({checks}) SELECT company_id, id, variant, opened FROM ({_places_sql(pol)}) WHERE {where}"
                         " ORDER BY company_id, opened DESC, id", args).fetchall()
     differ = pol["second_must_differ_by_variant"]
     seen: dict[int, set] = {}
@@ -3235,6 +3294,8 @@ def _filter_terms(given: dict) -> list[tuple[str, str, list]]:
             terms.append((name, f"NOT {GATE_1_SKIP}", []))
         elif name == "hide_skip_blocked":            # the console's lists: no skip or blocked, whoever decided (issue 396, §6)
             terms.append((name, f"NOT {SKIP_OR_BLOCKED}", []))
+        elif name == "has_note":                     # Has a note: a live note on the posting (issue 835, §6)
+            terms.append((name, HAS_NOTE, []))
         else:
             terms.append((name, f"{GROUPS[name]} = ?", [value]))
     return terms
@@ -3252,6 +3313,8 @@ def _filters(given: dict, *, leave_out: str | None = None) -> tuple[list[str], l
 
 GATE_1_SKIP = "IFNULL(f.decided_by = 'gate_1' AND f.triage_verdict = 'skip', 0)"   # a skip no model made (issue 171, §5)
 SKIP_OR_BLOCKED = "IFNULL(f.triage_verdict IN ('skip', 'blocked'), 0)"   # a verdict the console lists nowhere (issue 396, §5)
+# A posting with at least one live note, a deleted one not counted (issue 835, §5): one EXISTS in the list's own query
+HAS_NOTE = "EXISTS (SELECT 1 FROM posting_note n WHERE n.posting_id = f.id AND n.deleted_at IS NULL)"
 # The filters Skipped by rules sets for itself or leaves off, so `counts.skipped` is what that view would list with
 # every other filter as it is (issue 931, §5): its verdict and decided_by are its own, and it hides no skip.
 SKIPPED_VIEW_LEAVES = frozenset({"verdict", "decided_by", "hide_skipped", "hide_skip_blocked"})
@@ -3334,6 +3397,8 @@ def read_kept(conn: sqlite3.Connection, sql: str, args=()) -> list[tuple]:
     with _KEPT_LOCK:
         held = _KEPT.get(key)
         if held is None or held[0] != version:
+            for old in [k for k in _KEPT if k[:2] == key[:2] and k != key]:   # this Watch's earlier openings (issue 1491)
+                del _KEPT[old]
             held = _KEPT[key] = (version, {})
         held[1][asked] = rows
         while len(held[1]) > KEPT_READS:
@@ -3349,13 +3414,14 @@ def postings(conn: sqlite3.Connection, *, state: str | None = None, verdict: str
              company: str | None = None, q: str | None = None, just_under: bool = False,
              decided_by: str | None = None, location_read: str | None = None, score_check: str | None = None,
              evidence_read: str | None = None, added_by: str | None = None, hide_skipped: bool = False,
-             hide_skip_blocked: bool = False, archived: bool = False, sort: str | None = None, direction: str = "desc", page: int = 1, size: int = 50,
-             open_id: int | None = None) -> dict:
+             hide_skip_blocked: bool = False, has_note: bool = False, archived: bool = False, sort: str | None = None,
+             direction: str = "desc", page: int = 1, size: int = 50, open_id: int | None = None) -> dict:
     """The browse table, one page at a time (§5): every filter, the search and the sort applied in
     SQL, and the summary's counts over the whole filtered set, each group's over the postings
     passing every other filter (§6). archived reads the archived postings, and only them. open_id
     returns the page holding that posting, `opened` false when the filters hide it. A page past
-    the last is the last.
+    the last is the last. has_note keeps only the postings with a live note, and `counts.has_note` counts them over
+    every other filter (issue 835).
 
     The set is read once for the counts (issue 659): one grouped pass gives each combination of the groups' values,
     the flags, the three counted marks and every filter's match, with how many postings hold it, and the counts are
@@ -3364,27 +3430,27 @@ def postings(conn: sqlite3.Connection, *, state: str | None = None, verdict: str
     given = {"state": state, "verdict": verdict, "company": company, "q": q, "decided_by": decided_by,
              "location_read": location_read, "score_check": score_check, "evidence_read": evidence_read,
              "added_by": added_by, "just_under": just_under, "hide_skipped": hide_skipped,
-             "hide_skip_blocked": hide_skip_blocked}
+             "hide_skip_blocked": hide_skip_blocked, "has_note": has_note}
     base = _LIST_SET.format(lean=_LIST_LEAN, archived="NOT " * archived)
     terms = _filter_terms(given)
     plain = [name for name in GROUPS if name != "company"]
     columns = [GROUPS[name] for name in plain] + ["f.company"]
     columns += ["CASE WHEN f.triage_flags = '[]' THEN 0 ELSE EXISTS (SELECT 1 FROM json_each(f.triage_flags) WHERE value = ?) END"
                 for _ in SCORE_CHECK]                # most postings hold no flag: no JSON read for them
-    columns += ["f.just_under = 1", GATE_1_SKIP, "f.ready = 1"]
+    columns += ["f.just_under = 1", GATE_1_SKIP, "f.ready = 1", HAS_NOTE]
     columns += [f"IFNULL({term}, 0)" for _, term, _ in terms]
     args = [*SCORE_CHECK] + [a for _, _, more in terms for a in more]
     grouped = (base + f"SELECT {', '.join(columns)}, count(*) FROM f"
                f" GROUP BY {', '.join(str(i) for i in range(1, len(columns) + 1))}")
     counts = {name: {} for name in (*GROUPS, "score_check")}
     folded: dict[str, list] = {}                     # a company's name folded as NOCASE -> [its least name, count]
-    total = everything = ready = skips = under = skipped = 0
+    total = everything = ready = skips = under = skipped = noted = 0
     names = [name for name, _, _ in terms]
     for row in read_kept(conn, grouped, args):      # the counts' one pass, kept while nothing is written (issue 1389)
         values, n = row[:len(plain)], row[-1]
         name, flags = row[len(plain)], row[len(plain) + 1:len(plain) + 1 + len(SCORE_CHECK)]
-        is_under, is_skip, is_ready = row[len(plain) + 1 + len(SCORE_CHECK):len(plain) + 4 + len(SCORE_CHECK)]
-        missed = [k for k, m in zip(names, row[len(plain) + 4 + len(SCORE_CHECK):-1]) if not m]
+        is_under, is_skip, is_ready, is_noted = row[len(plain) + 1 + len(SCORE_CHECK):len(plain) + 5 + len(SCORE_CHECK)]
+        missed = [k for k, m in zip(names, row[len(plain) + 5 + len(SCORE_CHECK):-1]) if not m]
         everything += n
         skipped += n if is_skip and set(missed) <= SKIPPED_VIEW_LEAVES else 0
         if len(missed) > 1:                          # fails two filters: no count leaves out both
@@ -3402,6 +3468,7 @@ def postings(conn: sqlite3.Connection, *, state: str | None = None, verdict: str
                     counts["score_check"][flag] = counts["score_check"].get(flag, 0) + n
         under += n if is_under and passes("just_under") else 0
         skips += n if is_skip and passes("hide_skipped") else 0
+        noted += n if is_noted and passes("has_note") else 0
         if not missed:
             total += n
             ready += n if is_ready else 0
@@ -3410,6 +3477,7 @@ def postings(conn: sqlite3.Connection, *, state: str | None = None, verdict: str
     counts["company"] = {name: n for _, (name, n) in sorted(folded.items())}
     counts["just_under"] = under
     counts["skipped"] = skipped
+    counts["has_note"] = noted
     where, more = _filters(given)
     order = _order(sort, direction, just_under)
     opened_at = None
@@ -3457,6 +3525,7 @@ def ready_to_triage(conn: sqlite3.Connection, **filters) -> list[dict]:
     given["just_under"] = filters.get("just_under", False)
     given["hide_skipped"] = filters.get("hide_skipped", False)
     given["hide_skip_blocked"] = filters.get("hide_skip_blocked", False)
+    given["has_note"] = filters.get("has_note", False)
     where, args = _filters(given)
     ids = [r["id"] for r in conn.execute(
         _LIST_SET.format(lean=_LIST_LEAN, archived="") + f"SELECT f.id FROM f{_where(['f.ready = 1', *where])} ORDER BY f.id DESC",
@@ -3504,16 +3573,14 @@ def night_poller_count(conn: sqlite3.Connection, night: str) -> int:
     """How many postings night_poller_ready holds for the night that began at `night` (issue 323, §2.1, Overnight; §5):
     one COUNT over the same rows, with no ordering pass, for GET /api/nightly's `poller` and Activity's night. Inside
     read_once, each night's counts are read once (issue 409)."""
-    if (counts := _night_counted(conn, night)) is not None:
-        return counts[1]
-    return len(_night_split(conn, night, ordered=False)[1])
+    counts = _night_counted(conn, night)
+    return (_night_count(conn, night) if counts is None else counts)[1]
 
 
 def night_ready_count(conn: sqlite3.Connection, night: str) -> int:
     """len(night_ready(conn, night)), over the same rows with no ordering pass (issue 409)."""
-    if (counts := _night_counted(conn, night)) is not None:
-        return counts[0]
-    return len(_night_split(conn, night, ordered=False)[0])
+    counts = _night_counted(conn, night)
+    return (_night_count(conn, night) if counts is None else counts)[0]
 
 
 def _moved_once(conn: sqlite3.Connection) -> str | None:
@@ -3535,7 +3602,7 @@ def _night_counted(conn: sqlite3.Connection, night: str) -> tuple[int, int] | No
     if counts is None:
         return None
     if night not in counts:
-        counts[night] = tuple(len(rows) for rows in _night_split(conn, night, ordered=False))
+        counts[night] = _night_count(conn, night)
     return counts[night]
 
 
@@ -3556,8 +3623,10 @@ def read_once():
         _ONCE.nights = _ONCE.fills = _ONCE.moved = _ONCE.full = None
 
 
-# The untriaged postings matching `which` that no triage has tried since the night's start (_night_split's rows).
-_NIGHT_UNTRIED = f"""SELECT p.id, p.source, p.role_group, p.company_id, p.kept_at, p.poll_gate FROM posting p
+# The untriaged postings matching `which` that no triage has tried since the night's start (_night_split's rows), read
+# as `columns`.
+_NIGHT_ROWS = "p.id, p.source, p.role_group, p.company_id, p.kept_at, p.poll_gate"
+_NIGHT_UNTRIED = f"""SELECT {{columns}} FROM posting p
             WHERE {UNTRIAGED_SQL} AND {{which}} AND {{full}} AND p.id NOT IN (
               SELECT CAST(json_extract(payload, '$.posting_id') AS INTEGER) FROM job
               WHERE kind = 'triage_posting'
@@ -3565,11 +3634,36 @@ _NIGHT_UNTRIED = f"""SELECT p.id, p.source, p.role_group, p.company_id, p.kept_a
                 AND json_extract(payload, '$.posting_id') IS NOT NULL)"""
 
 
-def _night_sql(conn: sqlite3.Connection, which: str) -> str:
+def _night_sql(conn: sqlite3.Connection, which: str, columns: str = _NIGHT_ROWS, pol: dict | None = None) -> str:
     """_NIGHT_UNTRIED for `which`, a posting of a full company left out unless it is yours or brought back
-    (not_full_sql, §2.1, Overnight; issue 983), read with today's policy."""
+    (not_full_sql, §2.1, Overnight; issue 983), read with today's policy, or `pol` when the caller has read it."""
     from jobagent import llm                          # llm imports this module: on use
-    return _NIGHT_UNTRIED.format(which=which, full=not_full_sql(conn, llm.policy()))
+    return _NIGHT_UNTRIED.format(columns=columns, which=which, full=not_full_sql(conn, llm.policy() if pol is None else pol))
+
+
+# A posting's company where it counts toward the company's night (counts_per_company, the same rule), else null, and
+# whether the poller marked it. typeof answers from the head of the row, where IS NULL reads on past the posting's text.
+_NIGHT_COUNTED = (f"CASE WHEN p.source IS NOT '{roles.MANUAL}' AND typeof(p.kept_at) = 'null' THEN p.company_id END,"
+                  " typeof(p.poll_gate) != 'null'")
+
+
+def _night_count(conn: sqlite3.Connection, night: str) -> tuple[int, int]:
+    """How many rows _night_split holds, (ready, poller), with no posting's row built or grouped in Python (issue 1491:
+    2,700 of them were a quarter of GET /api/tonight's CPU): a company's that count, at most its room, the ones the
+    poller didn't mark first; every other posting counted as it is."""
+    from jobagent import llm                          # llm imports this module: on use
+    pol = llm.policy()                               # read once for the full companies and the room
+    pairs = conn.cursor()
+    pairs.row_factory = None                         # plain (company, marked) pairs, counted as they come
+    groups = Counter(pairs.execute(_night_sql(conn, "1", _NIGHT_COUNTED, pol), (*PENDING, night, night)))
+    used, cap = company_triages(conn, triage_day(conn, night)), llm.triage_per_company(pol)
+    out = [groups.pop((None, 0), 0), groups.pop((None, 1), 0)]
+    for company_id in {c for c, _ in groups}:
+        room = max(0, cap - used.get(company_id, 0))
+        ready = min(room, groups.get((company_id, 0), 0))
+        out[0] += ready
+        out[1] += min(room - ready, groups.get((company_id, 1), 0))
+    return out[0], out[1]
 
 
 def _night_split(conn: sqlite3.Connection, night: str, *, ordered: bool = True) -> tuple[list[dict], list[dict]]:
@@ -4338,20 +4432,24 @@ def close_calls(conn: sqlite3.Connection, limit: int = TO_LOOK, words: str | Non
     (not archived, no copy), still triaged (so not expired, skipped or selected, which the queue lists), with no
     application, by fit, no fit last, then newest; at most `limit`, and how many there are in all. `words`, GET
     /api/tonight's `q` (issue 1081): only the close calls whose company or title holds them, before the limit and in
-    the count, as GET /api/queue's `q` reads them."""
+    the count, as GET /api/queue's `q` reads them: lowered in Python, since SQLite's lower() leaves a capital outside
+    ASCII as it is and "öl" would miss "Öl" here alone (issue 1491)."""
     q = (words or "").strip().lower()
-    match, args = ("", ()) if not q else (
-        " AND instr(lower(IFNULL((SELECT c.name FROM company c WHERE c.id = p.company_id), '') || ' ' ||"
-        " IFNULL(p.title, '')), ?) > 0", (q,))
-    ids = [r[0] for r in conn.execute(f"SELECT p.id {_CLOSE_CALL}{match} ORDER BY ({fit_sql('p')}) IS NULL,"
-                                      f" ({fit_sql('p')}) DESC, p.first_seen DESC, p.id DESC LIMIT ?", (*args, limit))]
-    return ids, conn.execute(f"SELECT count(*) {_CLOSE_CALL}{match}", args).fetchone()[0]
+    order = f"ORDER BY ({fit_sql('p')}) IS NULL, ({fit_sql('p')}) DESC, p.first_seen DESC, p.id DESC"
+    if q:
+        ids = [r["id"] for r in conn.execute(f"""SELECT p.id, p.title, (SELECT c.name FROM company c WHERE c.id = p.company_id)
+                                                 AS company {_CLOSE_CALL} {order}""")
+               if q in f"{r['company'] or ''} {r['title'] or ''}".lower()]
+        return ids[:limit], len(ids)
+    ids = [r[0] for r in conn.execute(f"SELECT p.id {_CLOSE_CALL} {order} LIMIT ?", (limit,))]
+    return ids, conn.execute(f"SELECT count(*) {_CLOSE_CALL}").fetchone()[0]
 
 
 def hand_added_untriaged(conn: sqlite3.Connection) -> list[int]:
     """The postings he added himself that wait for their first triage, oldest first (§5, GET /api/tonight's `moving`):
-    untriaged (UNTRIAGED_SQL), source manual, whatever their triage's state (issue 409)."""
-    return [r[0] for r in conn.execute(f"SELECT p.id FROM posting p WHERE {UNTRIAGED_SQL} AND p.source = 'manual'"
+    untriaged (UNTRIAGED_SQL), source manual, whatever their triage's state (issue 409). posting_lean holds every column
+    it reads, so it opens no posting's row (issue 1491)."""
+    return [r[0] for r in conn.execute(f"SELECT p.id FROM posting p INDEXED BY posting_lean WHERE {UNTRIAGED_SQL} AND p.source = 'manual'"
                                        " ORDER BY p.first_seen, p.id")]
 
 
@@ -4558,7 +4656,7 @@ def alarms(conn: sqlite3.Connection, pol: dict) -> list[dict]:
                   f"Slug '{c['ats_slug']}' on {c['ats']} returns no postings. A wrong slug looks exactly like an empty board.")
         out.append(_alarm("empty_board", "bad", f"{c['name']}: {c['empty_streak']} nights with no postings",
                           detail, entry))
-    last = conn.execute(f"SELECT max(finished_at) FROM job WHERE kind = 'poll_all' AND state = 'done' AND {TOP_POLL}").fetchone()[0]
+    last = latest["finished_at"] if latest is not None else None   # the newest finish, read above
     if pol.get("poller_paused") is True:              # no poll is explained, never a stale one (§2.3, §5)
         out.append(_alarm("poller_paused", "warn", "The poller is paused.",
                           "policy.poller_paused is true, so no poll runs and no new posting is found. Set it to false to poll again.",
@@ -4675,7 +4773,8 @@ def retried(conn: sqlite3.Connection, wanted: set[tuple[str, str]]) -> dict[tupl
     rows = [decode("job", r) for r in conn.execute(
         f"""SELECT id, kind, state, payload, result FROM job
             WHERE kind IN ({', '.join('?' * len(kinds))})
-              AND ((json_valid(result) AND json_extract(result, '$.reason') IN ({', '.join('?' * len(reasons))}))
+              AND ((state IN ('needs_input', 'dismissed')   -- the only states whose result's reason is read below: no
+                    AND json_valid(result) AND json_extract(result, '$.reason') IN ({', '.join('?' * len(reasons))}))   -- finished result parsed (issue 1491)
                    OR (json_valid(payload) AND json_type(payload, '$.{STOPS}') = 'array'))
             ORDER BY id""", (*kinds, *reasons))]
 
@@ -4694,7 +4793,7 @@ def retried(conn: sqlite3.Connection, wanted: set[tuple[str, str]]) -> dict[tupl
     if pids:
         for r in conn.execute(f"""SELECT id, kind, state, payload, result FROM job
                                   WHERE kind IN ({', '.join('?' * len(kinds))})
-                                    AND CAST(json_extract(payload, '$.posting_id') AS INTEGER) IN ({', '.join('?' * len(pids))})
+                                    AND json_extract(payload, '$.posting_id') IN ({', '.join('?' * len(pids))})
                                   ORDER BY id""", (*kinds, *pids)):
             j = decode("job", r)
             later.setdefault((j["kind"], posting_of(j)), []).append(j)
@@ -5015,12 +5114,28 @@ def latest_fill_jobs(conn: sqlite3.Connection) -> dict[int, int]:
 def posting_note_counts(conn: sqlite3.Connection, ids) -> dict[int, int]:
     """Each posting's live notes, by its id, for the ids given, in one query for the whole list, never one per row
     (issue 699, §5): a deleted note isn't counted, and a posting with none is left out."""
+    return {i: count for i, (count, _) in posting_note_heads(conn, ids).items()}
+
+
+def first_line(text: str | None) -> str | None:
+    """A note's first line, trimmed, or None when it holds no text (issue 835)."""
+    lines = (text or "").strip().splitlines()
+    return lines[0].strip() or None if lines else None
+
+
+def posting_note_heads(conn: sqlite3.Connection, ids) -> dict[int, tuple[int, str | None]]:
+    """Each posting's live notes and the first line of its newest one (`created_at`, then the newer `id` on a tie, as
+    posting_notes orders them), `(count, first line)` by its id, for the ids given, in one query for the whole list,
+    never one per row (issues 699 and 835, §5): a deleted note is neither counted nor read, and a posting with none is
+    left out."""
     ids = [i for i in ids if i is not None]
     if not ids:
         return {}
-    return {r[0]: r[1] for r in conn.execute("""SELECT posting_id, count(*) FROM posting_note WHERE deleted_at IS NULL
-                                                AND posting_id IN (SELECT value FROM json_each(?)) GROUP BY posting_id""",
-                                             (json.dumps(sorted(set(ids))),))}
+    return {r[0]: (r[1], first_line(r[2])) for r in conn.execute(
+        """SELECT posting_id, n, text FROM (SELECT posting_id, text, count(*) OVER (PARTITION BY posting_id) AS n,
+                  ROW_NUMBER() OVER (PARTITION BY posting_id ORDER BY created_at DESC, id DESC) AS rn
+                  FROM posting_note WHERE deleted_at IS NULL AND posting_id IN (SELECT value FROM json_each(?)))
+           WHERE rn = 1""", (json.dumps(sorted(set(ids))),))}
 
 
 def posting_notes(conn: sqlite3.Connection, ids) -> dict[int, list[dict]]:

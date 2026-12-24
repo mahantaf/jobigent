@@ -7,6 +7,7 @@ reads, and the tests that ran a function when a def nested in it is added, remov
 
 import importlib.util
 import json
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -83,9 +84,10 @@ def git(cwd, *a) -> str:
     return subprocess.run(["git", "-C", str(cwd), *a], capture_output=True, text=True, check=True).stdout
 
 
-@pytest.fixture
-def repo(tmp_path):
-    root = tmp_path / "repo"
+@pytest.fixture(scope="module")
+def mapped_repo(tmp_path_factory):
+    """The repository at the map's commit, made once for the file (issue 1562)."""
+    root = tmp_path_factory.mktemp("mapped") / "repo"
     root.mkdir()
     git(root, "init", "-q", "-b", "dev")
     for name, text in {PATH: OLD, "tests/test_architecture.py": "\n", "tests/test_shapes.py": "\n"}.items():
@@ -94,6 +96,12 @@ def repo(tmp_path):
     git(root, "add", "-A")
     git(root, *GITC, "commit", "-q", "-m", "mapped")
     return root
+
+
+@pytest.fixture
+def repo(mapped_repo, tmp_path):
+    """The test's own copy of it, to change."""
+    return shutil.copytree(mapped_repo, tmp_path / "repo")
 
 
 def chosen(root: Path, text: str) -> list[str]:

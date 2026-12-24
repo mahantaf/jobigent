@@ -1,10 +1,11 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Postings; docs/console/postings.md). Postings' rules
 // with no React (the plan's R2, §4.2 and §17.5): the three tabs and the one remembered; the toolbar's state and the
-// query it makes of GET /api/postings, every list asked with hide_skip_blocked but the Skipped by rules view; the
+// query it makes of GET /api/postings, every list asked with hide_skip_blocked but the Skipped by rules view and the
+// live view while the search box holds words, which finds a rejected posting too (issue 1441); the
 // chips' and More filters' values in words, a zero not drawn but the pressed one, company largest first and the first
 // 10 until expanded; the columns, their first-click order and Sort by; and each row's words and what it may offer: no
 // tick, Archive or menu item on an applied posting or one with a sent application; the check's word after a fit, and a
-// knockout's words and whether Tailor anyway is offered (issue 931).
+// knockout's words and whether Tailor anyway is offered (issue 931), on a rejected skip too (issue 1441).
 
 import type { PostingCounts, PostingRow, PostingSort, PostingsPage, PostingsQuery } from "../../api/planned";
 import { localTime } from "../../kit/time";
@@ -98,9 +99,17 @@ export function filtersOn(f: Filters): number {
     + (f.note ? 1 : 0);
 }
 
+/** The filters as he left them, less a pressed Skip or Blocked the live view can't match: it leaves both out but while the
+ * search box holds words, so with the words gone the chip would hold the list at no rows (issue 1554). */
+export function matchable(f: Filters): Filters {
+  const hidden = f.view === "live" && !f.q.trim() && (f.verdict === "skip" || f.verdict === "blocked");
+  return hidden ? { ...f, verdict: null } : f;
+}
+
 /** The filters GET /api/postings and GET /api/triage-all take for a tab and its toolbar. Every list is asked with
- * hide_skip_blocked (§6, issue 396), but Skipped by rules, which asks for gate 1's skips alone; Dropped by you asks for
- * what a hand Skip rejected, which is a rejected posting whose verdict isn't skip or blocked. */
+ * hide_skip_blocked (§6, issue 396), but Skipped by rules, which asks for gate 1's skips alone, and the live view while
+ * the search box holds words, so a search finds a rejected posting too (issue 1441); Dropped by you asks for what a hand
+ * Skip rejected, which is a rejected posting whose verdict isn't skip or blocked. */
 export function filtersQuery(tab: Exclude<Tab, "rules">, f: Filters): PostingsQuery {
   const query: PostingsQuery = { added_by: tab };
   const q = f.q.trim();
@@ -112,7 +121,7 @@ export function filtersQuery(tab: Exclude<Tab, "rules">, f: Filters): PostingsQu
   if (f.view === "skipped") {
     query.decided_by = "gate_1";
     query.verdict = "skip";
-  } else {
+  } else if (f.view !== "live" || !q) {
     query.hide_skip_blocked = true;
   }
   if (f.view === "dropped") query.state = "rejected";
@@ -180,6 +189,12 @@ export function choices(group: FacetGroup, counts: PostingCounts | undefined, pr
                                                                pressed: value === pressed }))
     .filter((c) => c.count > 0 || c.pressed);
   return { shown, more: 0 };
+}
+
+/** Skipped by rules' count, the rows a click on it shows, from counts read in `view`. None from the Archived view, whose
+ * counts run over the archived set while a click there lists the live one (issue 1459). */
+export function skippedCount(counts: PostingCounts | undefined, view: View): number | null {
+  return view === "archived" ? null : counts?.skipped ?? null;
 }
 
 /** The verdict chips: a zero isn't drawn, but the pressed one. */
@@ -333,6 +348,32 @@ export function tailorsAnyway(row: Pick<PostingRow, "knockout" | "state" | "arch
     (row.state === "triaged" || row.state === "discovered");
 }
 
+/** A posting triage rejected as a skip, neither archived nor a copy: Tailor anyway sets the skip aside, back to triaged
+ * and kept, and tailors it (§5, Tailor a rejected posting; issue 1441). A blocked one never: rule 1 has no exception. */
+export function rejectedSkip(row: Pick<PostingRow, "state" | "triage_verdict" | "archived_at" | "copy_of">): boolean {
+  return row.state === "rejected" && row.triage_verdict === "skip" && row.archived_at === null && row.copy_of === null;
+}
+
+/** Whether a row or the drawer offers Tailor anyway: past a knockout, or past a skip. */
+export function offersAnyway(row: Parameters<typeof tailorsAnyway>[0] & Parameters<typeof rejectedSkip>[0]): boolean {
+  return tailorsAnyway(row) || rejectedSkip(row);
+}
+
+export interface AnywayWords {
+  readonly hover: string;
+  readonly line: string;
+  readonly queued: string;
+}
+
+/** Tailor anyway's hover, its question's line and its toast, by what it sets aside. */
+export function anywayWords(row: Parameters<typeof rejectedSkip>[0]): AnywayWords {
+  return rejectedSkip(row) ? { hover: SKIP_ANYWAY_HOVER, line: SKIP_ANYWAY_LINE, queued: SKIP_ANYWAY_QUEUED }
+    : { hover: ANYWAY_HOVER, line: ANYWAY_LINE, queued: ANYWAY_QUEUED };
+}
+
+export const SKIP_ANYWAY_HOVER = "Triage skipped it; set that aside and tailor it now";
+export const SKIP_ANYWAY_LINE = "Triage skipped this posting. It goes back to triaged, kept, and is tailored now.";
+export const SKIP_ANYWAY_QUEUED = "Tailoring queued past the skip.";
 export const ANYWAY_HOVER = "A must-have this posting asks for is missing from your record; tailor it anyway";
 export const ANYWAY_LINE = "A must-have this posting asks for is missing from your record.";
 export const ANYWAY_QUEUED = "Tailoring queued past the knockout.";
@@ -348,9 +389,10 @@ export const RULE_TAGS: Readonly<Record<string, string>> = {
   off_field: "outside your field",
 };
 
-/** A state in words; a posting he dropped reads "dropped by you". */
+/** A state in words; a posting he dropped reads "dropped by you", and one whose tailor waits for the night run says so
+ * in its place (issue 945). A night review or revise leaves the state as it is: its page is there already. */
 export function stateWords(row: Pick<PostingRow, "state" | "triage_verdict"> & { pending_job?: PostingRow["pending_job"] }): string {
-  if (row.pending_job?.night && row.pending_job.night_said) return row.pending_job.night_said;   // never "queued" (#945)
+  if (row.pending_job?.kind === "tailor_resume" && row.pending_job.night && row.pending_job.night_said) return row.pending_job.night_said;   // never "queued" (#945)
   if (row.state === "rejected" && row.triage_verdict !== "skip" && row.triage_verdict !== "blocked") return "dropped by you";
   return row.state;
 }
@@ -445,7 +487,9 @@ export function plural(n: number, one: string, many: string): string {
   return `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 }
 
+/** Archive's hover and its toast, on every page's Archive (issue 1458). */
 export const ARCHIVE_HOVER = "Archived postings stay stored, so adding the same link again finds it.";
+export const ARCHIVED = "Archived. Archived lists it.";
 export const TRIAGE_HOVER = "Run the free rules and the model now. Tailoring stays your choice.";
 export const TRIAGE_LINE = "The free rules run first. Then a model reads the posting and lists what it asks for. Tailoring stays your choice.";
 export const TRIAGE_QUEUED = "Triage queued.";

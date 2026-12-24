@@ -14,7 +14,7 @@ import json
 
 import pytest
 
-from tests.ui.harness import SAMPLE, browsers, harness, open_needs  # noqa: F401 (fixtures)
+from tests.ui.harness import SAMPLE, browsers, drawn, harness, open_needs, still  # noqa: F401 (fixtures)
 
 pytestmark = pytest.mark.slow
 
@@ -32,7 +32,7 @@ def opened(harness, fixture: str, width: int = 1440, theme: str = "light"):
                                                                               content_type="application/json"))
     h.answer("GET", ROUTE, fixture=fixture)
     page = h.open("#/page/302/form", wait=FORM)
-    page.wait_for_timeout(250)                                               # the tab has faded in
+    still(page)   # the tab has faded in
     return h, page
 
 
@@ -64,9 +64,13 @@ def refresh(h, page) -> None:
     landed(h, page)
     asked = h.asked("GET", ROUTE)
     page.evaluate("window.dispatchEvent(new Event('visibilitychange'))")      # the tab shown again: the read is asked
-    page.wait_for_function("n => true", arg=0)
-    page.wait_for_timeout(500)
+    for _ in range(300):                                                     # five seconds of frames at most
+        if h.asked("GET", ROUTE) > asked:
+            break
+        drawn(page, 1)
     assert h.asked("GET", ROUTE) > asked
+    landed(h, page)                                                          # its reply came
+    drawn(page)
 
 
 def test_every_section_and_row_an_edit_saved_and_shown_after_a_refresh(harness):
@@ -178,7 +182,7 @@ def test_a_close_wording_is_used_only_on_his_click_and_a_sent_application_is_rea
     h.answer("GET", ROUTE, fixture="form-sent")
     page.evaluate("location.hash = '#/page/303/form'")
     page.wait_for_selector("[data-workspace='303'][data-settled] [data-tab-body=form]")
-    page.wait_for_timeout(250)
+    still(page)
     form = page.locator("[data-workspace='303'] [data-tab-body=form]")
     assert form.locator("[data-written]").count() == 1 and form.locator("[data-yours-to-do]").count() == 1
     for sel in ("textarea", "input", "select", "[data-redraft]", "[data-read-form]", "[data-add]", "[data-remove]",

@@ -1,20 +1,16 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Activity; docs/console/activity.md). Nightly: Tonight's
 // run (NightlyRun.tsx, E1's switch) with its two times and its budget as fields, and its three forms of what tonight
 // still takes; while a night runs, its real bar, "Round 2 of 3 batches. 41 of about 150 postings read. $2.74 of $10.00
-// spent.", the bar being postings read out of those the budget can reach, with no promise of time; and Last night,
+// spent.", the bar being postings read out of those the budget can reach, with no promise of time, and under
+// it the batch requests, what is reserved and the jobs deferred (NightProgress.tsx, issue 1503); and Last night,
 // every line §17.2 keeps; and each company's night's day in words, its triages, what waits and what was archived as
 // full (issue 1028).
 
 import { Bar, nightProgress } from "../../kit/Progress";
 import { NightlyRun } from "../tonight/NightlyRun";
-import type { Nightly } from "../tonight/model";
+import { NightDetail } from "../tonight/NightProgress";
+import { type Nightly, nightRunning } from "../tonight/model";
 import { type Night, type NightCompany, lastNight } from "./model";
-
-/** Whether tonight's run is on now: the API sends its progress only then (issue 457). */
-export function running(n: Nightly): boolean {
-  const t = n.tonight;
-  return typeof t.read === "number" || typeof t.round === "number" || typeof t.spent === "number";
-}
 
 export function NightBar({ nightly }: { readonly nightly: Nightly }) {
   const p = nightProgress(nightly.tonight);
@@ -23,6 +19,7 @@ export function NightBar({ nightly }: { readonly nightly: Nightly }) {
       <h3>Running now</h3>
       <p data-night-words="">{p.words}</p>
       <Bar label={p.label} amount={p.amount} words={p.words} />
+      <NightDetail nightly={nightly} />
       <p className="ac-note">The bar is postings read out of those the budget can reach. A round's length isn't known
         ahead, so no time is promised.</p>
     </div>
@@ -87,7 +84,7 @@ export function NightlyPanel({ nightly, failed, night, now, companies = [] }: Ni
           <>
             <NightlyRun nightly={nightly} hours />
             <p className="ac-note">These hours are the server's own clock.</p>
-            {running(nightly) ? <NightBar nightly={nightly} /> : null}
+            {nightRunning(nightly) ? <NightBar nightly={nightly} /> : null}
           </>
         ) : failed ? (
           <p role="alert" data-failed="nightly">{`Nightly: ${failed}`}</p>

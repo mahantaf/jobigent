@@ -71,4 +71,4 @@ def test_review_ts_names_rows_the_card_has_and_reads_its_words():
     verdicts = REVIEW_TS[REVIEW_TS.index("export const VERDICT_WORDS"):REVIEW_TS.index("};", REVIEW_TS.index("export const VERDICT_WORDS"))]
     assert set(re.findall(r"^\s*(\w+): \{", verdicts, re.M)) == {"send", "revise", "park"}
     assert scorecard.full("a", "b")[0]["label"] == "Going out" and scorecard.full("a", "b")[1]["label"] == "Coming in"
-    assert '"Going out"' in REVIEW_TS and '"Coming in"' in REVIEW_TS
+    assert '"Coming in"' in REVIEW_TS                    # a swap's bullet going out is told by its bank ID (issue 1554)

@@ -9,6 +9,11 @@ and Tab closed with no confirmation; Record, Next and Drop with Undo; the form l
 the Greenhouse form without the extension; read only after sending; the rail's extension line; motion check 6 in the
 frame's three configurations; the page's scans in tests/ui/test_scans.py (issue 1227); and nothing sideways at 1440, 1024 or 390 px. Marked slow: they need
 the build and a browser.
+
+Each step that races one of the page's own timers holds the page's clock (issue 1438): the bar's 1.2 s of green, the
+bridge's 30 s limit and the fake extension's reply then fire only as the test moves the clock, `page.clock.run_for` or
+the motion recorder's frames, so a loaded machine makes the test slower, never different. A wait on the bar's own
+220 ms opening or 200 ms change of color waits for its transitions to end, not on a fixed sleep.
 """
 
 import json
@@ -16,7 +21,7 @@ import json
 import pytest
 
 from tests.ui import motion
-from tests.ui.harness import SAMPLE, browsers, harness  # noqa: F401 (fixtures)
+from tests.ui.harness import SAMPLE, browsers, harness, still  # noqa: F401 (fixtures)
 from tests.ui.test_workspace import ROUTE, make, sideways, toast, writes
 
 pytestmark = pytest.mark.slow
@@ -24,6 +29,8 @@ pytestmark = pytest.mark.slow
 BAR = "[data-fill-bar-wrap]"
 HEAD = "[data-head] .btn.filled"
 BROWSER = "/api/applications/{application_id}/browser"
+GREEN = f"{BAR}[data-open] [data-fill-bar=recorded]"
+GREEN_MS = 1_200                                                             # fill.ts's GREEN_MS: green, then it collapses
 CONFIGS = [(1440, "light", False), (390, "dark", False), (1024, "light", True)]
 IDS = ["1440-light", "390-dark", "1024-light-reduced"]
 CLICK_HERE = ("Opened in a new tab. This site needs your click: open the Jobigent extension there and click Fill this "
@@ -62,7 +69,7 @@ def extension(h, version: str = "1.8", line: str | None = PANEL, delay: int = 60
 def opened(h, variant: str, tab: str = "review"):
     h.answer("GET", ROUTE, fixture=variant)
     page = h.open(f"#/page/302/{tab}", wait="[data-workspace][data-settled]")
-    page.wait_for_timeout(250)
+    still(page)
     return page
 
 
@@ -99,28 +106,62 @@ def bodies(h, path: str) -> list:
     return [b for m, p, b in h.sent if m == "POST" and p == path]
 
 
+def pause(page) -> None:
+    """The page's clock, installed before the page opened, stands from now: its timers fire only as `run_for` moves
+    it. Paused a little ahead of the page's time, since a clock can't be paused in its past."""
+    for ahead in (200, 2_000, 20_000):
+        try:
+            page.clock.pause_at((page.evaluate("Date.now()") + ahead) / 1000)
+            return
+        except Exception as e:
+            if "past" not in str(e):
+                raise
+    raise AssertionError("the page's clock couldn't be paused")
+
+
+def settled(page) -> None:
+    """The bar's transitions have ended, its opening (220 ms) and its change of color (200 ms); the moving line's
+    endless one is left alone."""
+    page.wait_for_function("""sel => document.querySelector(sel).getAnimations({ subtree: true })
+                                .every(a => a.playState !== 'running' || a.effect?.getComputedTiming().endTime === Infinity)""",
+                           arg=BAR)
+
+
+def lit_ms(frames: list[dict]) -> float:
+    """How long the bar was green, in the page's own time: from the first frame it showed Recorded to the first after
+    that it didn't."""
+    on = next(i for i, f in enumerate(frames) if f["tr"]["green"])
+    off = next(i for i in range(on, len(frames)) if not frames[i]["tr"]["green"])
+    return frames[off]["t"] - frames[on]["t"]
+
+
 # ------------------------------------------------------------- the bar's table, row by row
 
 def test_opening_filled_recorded_elsewhere_and_i_didn_t_submit(harness):
     h = make(harness)
     extension(h, delay=1500)
+    h.page.clock.install()
     page = opened(h, "fill-greenhouse")
     h.sent = writes(page)
     assert page.inner_text(".rail [data-extension]") == "Extension 1.8 is here"
     assert bar(page) is None and height(page) == 0
+    pause(page)                                                              # the extension answers when run_for says
     page.click(HEAD)                                                         # Fill the form, with the extension here
     wait_bar(page, "opening")
     assert page.locator(f"{BAR} [data-tone=work]").count() == 1                # blue: Proof works
     assert words(page) == ("Opening the form in a new tab and filling it", "Up to 30 seconds.")
     assert page.locator(f"{BAR} [role=progressbar]").count() == 1 and buttons(page) == []
     assert page.locator(HEAD).inner_text() == "Filling" and page.locator(HEAD).is_disabled()
-    page.wait_for_timeout(400)                                               # it has opened, 220 ms
+    settled(page)                                                            # it has opened, 220 ms
     assert bar(page) == "opening"
     opening = height(page)
     assert page.evaluate("__ext.heard") == [{"jobagent": "fill", "application": 302,
                                              "url": "https://job-boards.greenhouse.io/larkspurhealth/jobs/4410021"}]
+    page.clock.run_for(1_499)
+    assert bar(page) == "opening"
+    page.clock.run_for(1)
     wait_bar(page, "filled")                                                 # the reply, the fill's final result
-    page.wait_for_timeout(260)
+    settled(page)                                                            # its color, 200 ms
     assert page.locator(f"{BAR} [data-tone=yours]").count() == 1               # amber: his turn
     assert words(page) == ("Filled. Now it is yours.", PANEL)
     assert buttons(page) == ["Fill again", "I didn't submit"]
@@ -134,19 +175,24 @@ def test_opening_filled_recorded_elsewhere_and_i_didn_t_submit(harness):
     assert bodies(h, "/api/applications/302/browser") == [{"event": "ended"}]
 
     page.click(HEAD)                                                         # Fill again, and then recorded elsewhere
+    wait_bar(page, "opening")
+    page.wait_for_function("__ext.heard.length === 2")                       # heard, so its reply's timer is set
+    page.clock.run_for(1_500)
     wait_bar(page, "filled")
     before = h.asked("GET", ROUTE)
     h.answer("GET", ROUTE, fixture="fill-sent")                              # the extension's panel recorded it
-    wait_bar(page, "recorded", timeout=6000)                                 # read again within 3 s, green
-    assert h.asked("GET", ROUTE) > before
-    assert page.locator(f"{BAR} [data-tone=done]").count() == 1
-    assert words(page)[0] == "Recorded as sent." and buttons(page) == []
-    no_toast(page)
-    page.wait_for_timeout(900)
-    assert bar(page) == "recorded"                                           # 1.2 s of green, then it collapses
-    wait_bar(page, None, timeout=2000)
-    page.wait_for_timeout(300)
-    assert height(page) == 0
+
+    def recorded():
+        motion.until(page, GREEN, ms=6000)                                   # read again within 3 s, green
+        assert h.asked("GET", ROUTE) > before
+        assert page.locator(f"{BAR} [data-tone=done]").count() == 1
+        assert words(page)[0] == "Recorded as sent." and buttons(page) == []
+        no_toast(page)
+
+    frames = motion.record(page, recorded, 1_500, {"green": GREEN, "bar": BAR})
+    lit = lit_ms(frames)                                                     # 1.2 s of green, then it collapses
+    assert GREEN_MS - motion.FRAME_MS <= lit <= GREEN_MS + 2 * motion.FRAME_MS, f"green for {lit:.0f} ms"
+    assert frames[-1]["tr"]["bar"]["h"] == 0
     no_toast(page)
     assert page.locator(HEAD).inner_text() == "Next: Meridian Rail"
     assert page.inner_text("[data-head] .pill.go") == "Sent Nov 20"
@@ -187,6 +233,7 @@ def test_a_refusal_no_answer_in_30_s_and_the_update_sentence(harness):
 
     page.evaluate("() => { __ext.silent = true; }")                          # no answer: the 30 s limit
     h.answer("POST", BROWSER, {"ok": True})
+    pause(page)                                                              # the limit counts only what run_for moves
     page.click(HEAD)
     wait_bar(page, "opening")
     page.clock.run_for(29_000)
@@ -225,7 +272,7 @@ def test_filled_from_the_read_record_next_and_tab_closed_with_no_confirmation(ha
     h.answer("GET", ROUTE, fixture="fill-sent")
     page.click(HEAD)                                                         # Record as sent, in the header
     page.wait_for_selector("dialog[data-k=record-ask]")
-    page.wait_for_timeout(300)                                                # its 200 ms entrance clears toasts as it ends
+    still(page)   # its 200 ms entrance clears toasts as it ends
     page.click("dialog[data-k=record-ask] [data-go]")                        # asked first (issue 1011)
     wait_bar(page, "recorded")
     assert [p for m, p, _ in h.sent] == ["/api/applications/302/sent"]
@@ -326,6 +373,7 @@ def test_a_link_he_keeps_replaces_the_form_the_search_found(harness):
 
 def test_without_the_extension_the_greenhouse_search_its_line_and_the_paste_box(harness):
     h = make(harness)
+    h.page.clock.install()                                                   # time flows; run_for jumps it
     h.answer("POST", "/api/postings/{posting_id}/application-link",
              {"found": False, "url": None, "source": None, "form": None,
               "line": "No Greenhouse form found for this posting. Paste its application link, or send it yourself and record it."})
@@ -343,7 +391,8 @@ def test_without_the_extension_the_greenhouse_search_its_line_and_the_paste_box(
     page.click("[data-use-link]")
     page.wait_for_selector("[data-where] [data-found] a:has-text('Greenhouse form: Senior Software Engineer at Larkspur Health')")
     assert page.locator("[data-where] [data-fill-form]").is_enabled()
-    page.wait_for_timeout(3200)                                              # a refresh asks no second search
+    page.clock.run_for(3_200)                                                # a refresh asks no second search
+    page.wait_for_timeout(200)
     assert h.asked("POST", "/api/postings/{posting_id}/application-link") == 2
 
     page.click(".rail [data-get-extension]")                                 # No extension here: Get it says how
@@ -388,8 +437,7 @@ def test_motion_check_6_the_fill_bar(harness, width, theme, reduced):
         assert {round(f["tr"]["bar"]["h"], 1) for f in frames} == {round(opening, 1)}   # 0.0 px between Opening and Filled
     no_toast(page)
     h.answer("GET", ROUTE, fixture="fill-sent")
-    wait_bar(page, "recorded", timeout=6000)
-    frames = motion.record(page, lambda: None, 1700, track)                  # green 1.2 s, then it collapses
+    frames = motion.record(page, lambda: motion.until(page, GREEN, ms=6000), 1700, track)   # green 1.2 s, then it collapses
     hs = [f["tr"]["bar"]["h"] for f in frames]
     assert hs[0] > 40 and hs[-1] == 0
     if not reduced:

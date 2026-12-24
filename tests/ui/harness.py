@@ -17,11 +17,13 @@ the board's (issue 1227). `axe` runs axe-core on the page with one call and fail
         h.open("#/tonight")
         h.axe()
 
-The browser is launched once a module and shared by its tests. Fixture names: a route's path past /api/, each / a dot,
+The browser is launched once and shared by the tests of a module, and of the modules after it while each next test is
+one of tests/ui that uses it (`KEPT`, issue 1598); every test still has a context of its own. Fixture names: a route's path past /api/, each / a dot,
 as `applications.{application_id}.cost.json`, and a variant after an @, as `activity@empty.json`; a fixture holding
 `{"$refusal": {"status": ..., "body": ...}}` answers that refusal.
 """
 
+import functools
 import json
 import re
 from pathlib import Path
@@ -64,6 +66,24 @@ def fixtures(folder: Path = SAMPLE) -> dict[str, dict[str, Path]]:
     return found
 
 
+@functools.cache
+def _sample() -> dict[str, dict[str, Path]]:
+    """ui/sample's fixtures, listed once a process: no test writes there."""
+    return fixtures(SAMPLE)
+
+
+@functools.cache
+def _sample_reply(path: Path) -> tuple[int, bytes]:
+    return _reply(path)
+
+
+def _reply(path: Path) -> tuple[int, bytes]:
+    """What a fixture file answers: its status and its body."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    status, body = (data[REFUSAL]["status"], data[REFUSAL]["body"]) if isinstance(data, dict) and REFUSAL in data else (200, data)
+    return status, json.dumps(body).encode()
+
+
 def matches(template: str, path: str) -> bool:
     """A concrete path, as /api/applications/12/cost, against a route, as /api/applications/{application_id}/cost."""
     pattern = "".join("[^/]+" if part.startswith("{") else re.escape(part) for part in re.split(r"(\{[a-z_]+\})", template))
@@ -78,7 +98,7 @@ class Harness:
         if width not in WIDTHS or theme not in THEMES:
             raise ValueError(f"width is one of {WIDTHS} and theme one of {THEMES}")
         self.dist, self.folder = Path(dist), folder
-        self.fixtures = fixtures(folder)
+        self.fixtures = _sample() if folder == SAMPLE else fixtures(folder)
         self.answers: dict[tuple[str, str], tuple[int, bytes]] = {}
         self.requests: list[tuple[str, str]] = []           # every request: (method, path with its query)
         self.unexpected: list[str] = []
@@ -97,14 +117,11 @@ class Harness:
     def answer(self, method: str, path: str, body=None, *, status: int = 200, fixture: str | None = None) -> None:
         """What `method path` answers from now on: `body` as JSON with `status`, or the named variant of the route's
         fixture. `path` is a route (with {name} parts) or one concrete path."""
-        if fixture is not None:
-            data = json.loads(self.fixtures[path][fixture].read_text(encoding="utf-8"))
-            status, body = self._refusal(data) if isinstance(data, dict) and REFUSAL in data else (200, data)
-        self.answers[(method.upper(), path)] = (status, json.dumps(body).encode())
+        self.answers[(method.upper(), path)] = ((status, json.dumps(body).encode()) if fixture is None
+                                                else self._fixture(self.fixtures[path][fixture]))
 
-    @staticmethod
-    def _refusal(data: dict) -> tuple[int, object]:
-        return data[REFUSAL]["status"], data[REFUSAL]["body"]
+    def _fixture(self, path: Path) -> tuple[int, bytes]:
+        return (_sample_reply if self.folder == SAMPLE else _reply)(path)
 
     def _api(self, method: str, path: str) -> tuple[int, bytes] | None:
         for (m, template), answered in reversed(list(self.answers.items())):
@@ -114,9 +131,7 @@ class Harness:
             return None
         for template, variants in self.fixtures.items():
             if matches(template, path) and "" in variants:
-                data = json.loads(variants[""].read_text(encoding="utf-8"))
-                status, body = self._refusal(data) if isinstance(data, dict) and REFUSAL in data else (200, data)
-                return status, json.dumps(body).encode()
+                return self._fixture(variants[""])
         return None
 
     def _handle(self, route) -> None:
@@ -178,9 +193,11 @@ class Harness:
                                        || a.effect?.getComputedTiming().endTime === Infinity)""")
         if not self.page.evaluate("typeof window.axe !== 'undefined'"):
             self.page.add_script_tag(content=AXE.read_text(encoding="utf-8"))
-        result = self.page.evaluate("ctx => window.axe.run(ctx === 'document' ? document : ctx)", context)
+        # only the violations come back: every node each rule passed, sent over too, took three quarters of a scan (issue 1598)
+        violations = self.page.evaluate("ctx => window.axe.run(ctx === 'document' ? document : ctx).then(r => r.violations)",
+                                        context)
         found = [f"{v['id']} ({v['impact']}): {v['help']} at {', '.join(str(n['target']) for n in v['nodes'][:5])}"
-                 for v in result["violations"]]
+                 for v in violations]
         assert not found, "axe found:\n" + "\n".join(found)
 
     def close(self) -> None:
@@ -199,6 +216,19 @@ def drawn(page, frames: int = 2) -> None:
     page.evaluate(FRAMES, frames)
 
 
+ENTERED = """() => (document.getElementById('view')?.dataset.phase ?? 'showing') === 'showing' && document.getAnimations()
+    .every(a => a.playState !== 'running' || !Number.isFinite(a.effect?.getComputedTiming().endTime))"""
+
+
+def still(page) -> None:
+    """What just opened, a page, a tab, a drawer or a dialog, has come in: its entrance begun on the next frames, every
+    animation with an end ended, and the frames its end handlers draw drawn. A state to wait on, in place of a sleep a
+    little longer than the entrance (issue 1598). Not for a page whose clock a test has paused: it draws no frame."""
+    drawn(page)
+    page.wait_for_function(ENTERED)
+    drawn(page)
+
+
 def open_needs(page) -> None:
     """Tonight's Needs you opened, as his Show does: it starts closed (issue 1085). Nothing when it isn't drawn or is
     open already."""
@@ -208,24 +238,59 @@ def open_needs(page) -> None:
         page.wait_for_selector("[data-section=needs] [data-needs-toggle][aria-expanded=true]")
 
 
+class Kept:
+    """The process's one Playwright and its browsers, started when a test first asks and kept from one module to the
+    next while `keep` holds: tests/ui/conftest.py sets it after each of its tests, true only when the next test is one
+    of tests/ui that uses `browsers`. Playwright allows one at a time in a thread, so it is stopped before any test that
+    may start its own. A test outside tests/ui never sets it, and its module's browsers close with the module."""
+
+    def __init__(self, start=None):
+        self.start, self.keep = start, False
+        self.manager, self.playwright, self.launched = None, None, {}
+
+    def launch(self, kind: str):
+        if self.manager is None:
+            if self.start is None:
+                from playwright.sync_api import sync_playwright
+                self.start = sync_playwright
+            self.manager = self.start()
+            self.playwright = self.manager.__enter__()
+        if kind not in self.launched:
+            engine = getattr(self.playwright, kind)
+            if kind == "webkit" and not Path(engine.executable_path).exists():
+                pytest.skip(NO_WEBKIT)
+            self.launched[kind] = engine.launch()
+        return self.launched[kind]
+
+    def module_over(self) -> None:
+        """A module's end: every context it left open closed, so no page of it runs on into the next module's tests,
+        and everything stopped unless the next test uses it."""
+        if not self.keep:
+            return self.stop()
+        for browser in self.launched.values():
+            for context in list(browser.contexts):
+                context.close()
+
+    def stop(self) -> None:
+        manager, launched = self.manager, self.launched
+        self.manager, self.playwright, self.launched, self.keep = None, None, {}, False
+        if manager is None:
+            return
+        try:
+            for browser in launched.values():
+                browser.close()
+        finally:
+            manager.__exit__(None, None, None)
+
+
+KEPT = Kept()
+
+
 @pytest.fixture(scope="module")
 def browsers():
-    """The browsers of one test module, each launched the first time a test asks for it, closed after the module."""
-    from playwright.sync_api import sync_playwright
-    with sync_playwright() as p:
-        launched = {}
-
-        def launch(kind: str):
-            if kind not in launched:
-                engine = getattr(p, kind)
-                if kind == "webkit" and not Path(engine.executable_path).exists():
-                    pytest.skip(NO_WEBKIT)
-                launched[kind] = engine.launch()
-            return launched[kind]
-
-        yield launch
-        for browser in launched.values():
-            browser.close()
+    """`browsers(kind)`: the browser of that engine, launched the first time a test asks for it (`Kept`)."""
+    yield KEPT.launch
+    KEPT.module_over()
 
 
 @pytest.fixture

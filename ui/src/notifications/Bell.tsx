@@ -16,7 +16,7 @@ import {
   type KeyboardEvent, type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { send } from "../api/client";
 import { QUERIES, queryOptions } from "../api/queries";
 import { Icon } from "../frame/icons";
@@ -157,13 +157,15 @@ function place(layer: HTMLElement, bell: HTMLElement): void {
   layer.style.left = `${Math.min(Math.max(EDGE, left), window.innerWidth - m.width - EDGE)}px`;
 }
 
-/** Opening a notification: it closes what showed it, opens its place, and marks it read when it wasn't. */
+/** Opening a notification: it closes what showed it, opens its place, and marks it read when it wasn't. A workspace is
+ * told the page he was on, as Search tells it, so its destination and its back are that page (issue 1459). */
 function useOpenNotification(onClose: () => void) {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const mark = useMarkRead();
   const go = (where: string) => {
     onClose();
-    window.setTimeout(() => navigate(where, where.startsWith("/page/") ? { state: { from: "/notifications" } } : undefined), 0);
+    window.setTimeout(() => navigate(where, where.startsWith("/page/") ? { state: { from: pathname } } : undefined), 0);
   };
   const choose = (n: Notification) => {
     if (!n.read) mark.mutate([n.id]);

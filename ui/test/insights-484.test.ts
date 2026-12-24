@@ -5,9 +5,11 @@
 // with "Answered: N of M", a pile's question in words and its price, a mark with an action as a button, and This week's
 // two small charts and totals on Tonight.
 
+import { fireEvent, render } from "@testing-library/react";
+import { createElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { QUERIES } from "../src/api/queries";
-import { draw, sentence, tableOf } from "../src/kit/charts";
+import { Chart, draw, sentence, tableOf } from "../src/kit/charts";
 import { pileQuote } from "../src/kit/paid";
 import {
   type Funnel, type RoleStats, SPLITS, daysSpec, notRead, outcomesSpec, pagesWeekSpec, pileLines, pileName, pileQuery,
@@ -188,10 +190,7 @@ describe("by kind of role", () => {
 });
 
 describe("a mark with an action", () => {
-  it("is a button read out with what it does, pressed by Enter or Space", async () => {
-    const { createElement } = await import("react");
-    const { render } = await import("@testing-library/react");
-    const { Chart } = await import("../src/kit/charts");
+  it("is a button read out with what it does, pressed by Enter or Space", () => {
     const run = vi.fn();
     vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
     Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 500 });
@@ -201,7 +200,6 @@ describe("a mark with an action", () => {
     const mark = view.container.querySelector<SVGGElement>("[data-mark=Backend]")!;
     expect(mark.getAttribute("role")).toBe("button");
     expect(mark.getAttribute("aria-label")).toBe("12 postings. Backend. Send this pile to the model.");
-    const { fireEvent } = await import("@testing-library/react");
     fireEvent.keyDown(mark, { key: "Enter" });
     fireEvent.keyDown(mark, { key: " " });
     fireEvent.click(mark);

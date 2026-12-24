@@ -110,7 +110,8 @@ LINES = {
     "daily_cost_ceiling": "Dollars per UTC day every call together may spend (§2.1, Budget).",
     "console_overdraft": "Dollars per UTC day console work may spend past the day's ceiling (§2.1, Budget).",
     "prices": "Dollars per million tokens for each model, Anthropic's published rates (§7).",
-    "nightly_budget": "Dollars per night for overnight jobs, read only while the Nightly switch was never saved (§2.1).",
+    "nightly_budget": ("Dollars per night for overnight jobs, read only while the Nightly switch was never saved; the "
+                       "night's budget and window are the switch's, set through it (§2.1)."),
     "credit_amount": ("Dollars of API credit you entered, for Credit left; set with credit_since, the two together "
                       "or neither (§5, GET /api/costs)."),
     "credit_since": ("The day you entered credit_amount, YYYY-MM-DD: Credit left counts every Anthropic call from that "
@@ -216,6 +217,8 @@ NO_SUCH_ENTRY = "{knob}: {block} has no entry {entry!r}: {what}."
 NOTHING_SET = "{knob} has no console value to reset."
 PROFILE_ONLY = ("jev_gate is set in the profile, a block at a time, to report or a higher threshold (§2.4, Jev reads "
                 "the description): never changed from the console.")
+ON_THE_SWITCH = ("The night's budget is the Nightly switch's: change it there. nightly_budget is read only while the switch "
+                 "was never saved (§2.1).")
 FIELDS_PROFILE_ONLY = ("jev_fields is set in the profile, report or off (§2.7, Jev's read of a form): never changed "
                        "from the console.")
 
@@ -248,7 +251,7 @@ _PROMPTS: list = [None, []]                          # the folder's names and it
 
 def refusal(knob: str) -> str | None:
     """Why `knob` can never be changed from the console, or None: a name outside §7, a rule 8 cap, prices, a whole
-    keyed block, or an entry no prompt or job kind has (§6)."""
+    keyed block, the night's budget (the Nightly switch's, issue 1502), or an entry no prompt or job kind has (§6)."""
     block, dot, entry = knob.partition(".")
     if block not in knobs():
         return NOT_A_KNOB.format(knob=knob)
@@ -260,6 +263,8 @@ def refusal(knob: str) -> str | None:
         return PROFILE_ONLY
     if block == "jev_fields":
         return FIELDS_PROFILE_ONLY
+    if block == "nightly_budget":                    # one control for the night's budget (issue 1502)
+        return ON_THE_SWITCH
     keyed = block in KEYED_BY_KIND or block in KEYED_BY_PROMPT
     if keyed and not dot:
         return WHOLE_BLOCK.format(knob=block)
@@ -322,7 +327,8 @@ def change(conn: sqlite3.Connection, knob: str, value) -> None:
 
 def reset(conn: sqlite3.Connection, knob: str) -> None:
     """POST /api/settings/{knob}/reset (§5, §6): the console's value dropped, so the file's (or the default) is in force
-    again, and logged. LookupError when the console set nothing; Refused when the start check would then refuse the
+    again, and logged. `refusal` isn't asked: an older console value of a knob it now refuses, as the night's budget, can
+    still be dropped (issue 1554). LookupError when the console set nothing; Refused when the start check would then refuse the
     policy, naming why."""
     file, values = llm.file_policy(), db.settings(conn)
     if knob not in values:
@@ -369,8 +375,10 @@ def spend(conn: sqlite3.Connection) -> dict:
 
 
 def view(conn: sqlite3.Connection) -> dict:
-    """GET /api/settings (§5, §6): {groups, changes, errors}. Every knob under `policy:` in its group, nothing outside
-    it; `errors` is the start check's words for the policy in force, empty when it passes."""
+    """GET /api/settings (§5, §6): {groups, nightly, changes, errors}. Every knob under `policy:` in its group, nothing
+    outside it; `nightly` is the Nightly switch, {on, start, end, budget, saved} (llm.nightly, §2.1), whose budget and
+    window the page shows and saves with PUT /api/nightly (issue 1502); `errors` is the start check's words for the
+    policy in force, empty when it passes."""
     file, values = llm.file_policy(), db.settings(conn)
     pol = laid_over(file, values)
     priced = sorted(pol["prices"]) if isinstance(pol.get("prices"), dict) else []
@@ -388,5 +396,7 @@ def view(conn: sqlite3.Connection) -> dict:
              + [one(k, editable=False) for k in file if k not in knobs()])   # a line nothing reads, shown as it is
     fixed = [one(k, editable=False) for k in READ_ONLY]
     rows = {"auto": [one(k) for k in AUTO], "models": models, "spending": spending, "other": other, "fixed": fixed}
+    switch = llm.nightly(conn, pol)
     return {"groups": [{"key": key, "title": title, "rows": rows[key]} for key, title in GROUPS],
+            "nightly": {k: switch[k] for k in ("on", "start", "end", "budget", "saved")},
             "changes": db.setting_changes(conn), "errors": checked(pol)}

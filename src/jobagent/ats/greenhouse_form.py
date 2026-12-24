@@ -85,7 +85,7 @@ def fields(job: dict) -> list[dict]:
 
 
 # A data compliance entry in words, never its type ("gdpr"; #72): the demographic consent as Greenhouse's form words it
-# (MongoDB's recorded form), else what it is.
+# (a recorded form), else what it is.
 DEMOGRAPHIC_CONSENT = ("By checking this box, I consent to {company} collecting, storing, and processing my responses to the "
                        "demographic data surveys above.")
 PRIVACY_CONSENT = "The data privacy consent (GDPR)."

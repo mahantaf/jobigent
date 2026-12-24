@@ -1,5 +1,6 @@
 """
 The plain sentences the console shows for a tailor job's layers. Implements
+docs/architecture.md §2.6.
 
 left out of the public code: the working candidate's own material
 """
@@ -293,6 +294,22 @@ UNKNOWN_REASON = "It stopped and waits for you."
 def reason_said(reason: str | None) -> str | None:
     """A reason code as its sentence, UNKNOWN_REASON for one it has no words for, None for none (Robin, Nov 12)."""
     return REASONS.get(reason, UNKNOWN_REASON) if reason else None
+
+
+# Why tonight's jobs are put off, for the night's progress (llm.night_deferred, issue 1503): a group of jobs, where
+# REASONS says one.
+DEFERRED = {
+    "nightly_budget": "What is left of the night's budget can't cover the next call.",
+    "connection_error": "The model couldn't be reached.",
+    "yc_limited": "YC asked for a pause in reading its pages.",
+}
+DEFERRED_HELD = ("Requests still to read hold the rest of the night's budget. Their answers free it, and the night goes on "
+                 "as far as the budget allows.")
+
+
+def deferred_said(reason: str, *, held: bool = False) -> str:
+    """Why a night's jobs are put off, as a sentence; `held`, by the reserves of requests still out (issue 1014)."""
+    return DEFERRED_HELD if held else DEFERRED.get(reason) or reason_said(reason)
 
 
 STOPPED_ON_ERROR = "it stopped on an error; its log says why"

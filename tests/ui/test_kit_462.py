@@ -101,7 +101,9 @@ def test_an_empty_table_shows_one_line_and_no_header(harness):
 
 
 def test_the_waiting_button_keeps_its_width_starts_once_and_keeps_focus(harness):
-    page = kit(make(harness))
+    h = make(harness)
+    h.page.clock.install()                                               # time flows; run_for jumps it
+    page = kit(h)
     button = page.locator("[data-k=slow]")
     width = button.evaluate("e => e.getBoundingClientRect().width")
     button.click()
@@ -113,6 +115,7 @@ def test_the_waiting_button_keeps_its_width_starts_once_and_keeps_focus(harness)
     assert page.locator("[data-k=clicks]").inner_text() == "Started 1 time."
     assert motion.focused(page).startswith("BUTTON")
     assert "Tailor the page" in motion.focused(page)
+    page.clock.run_for(1_500)                                            # what the button's action takes
     page.wait_for_selector("[data-k=slow]:not([aria-busy])", timeout=3000)
     button.click()
     assert page.locator("[data-k=clicks]").inner_text() == "Started 2 times."

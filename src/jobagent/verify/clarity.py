@@ -1,5 +1,7 @@
 """
 Would a busy reader from another industry get this bullet in one read? The
+deterministic half of the tailor's clarity layer. Implements
+docs/architecture.md §2.6 (layer 3).
 
 left out of the public code: the working candidate's own material
 """

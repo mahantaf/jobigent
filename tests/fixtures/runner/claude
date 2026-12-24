@@ -7,6 +7,7 @@ FAKE_CLAUDE_RESULT  its last message (default "Done.")
 FAKE_CLAUDE_ERROR   1: the result is an error
 FAKE_CLAUDE_COMMIT  1: commit a file in its working folder first
 FAKE_CLAUDE_SLEEP   seconds to wait before ending
+FAKE_CLAUDE_GATE    a file it waits for before ending, so a test ends it when it chooses, never by a clock (issue 1428)
 FAKE_CLAUDE_CRASH   text it prints before exiting 1 with no result line, as a crash does
 FAKE_CLAUDE_ENV_DIR a folder it writes its environment to, as <pid>.json, whole through a rename, before its first line
 """
@@ -33,6 +34,11 @@ if os.environ.get("FAKE_CLAUDE_ENV_DIR"):
     os.replace(where + ".tmp", where)
 print(json.dumps({"type": "system", "subtype": "init", "session_id": sid}), flush=True)
 time.sleep(float(os.environ.get("FAKE_CLAUDE_SLEEP", "0")))
+if os.environ.get("FAKE_CLAUDE_GATE"):
+    # Held until the test makes the file; the deadline only keeps a test that never opens it from leaving this behind.
+    deadline = time.time() + 300
+    while not os.path.exists(os.environ["FAKE_CLAUDE_GATE"]) and time.time() < deadline:
+        time.sleep(0.02)
 if os.environ.get("FAKE_CLAUDE_CRASH"):
     print(os.environ["FAKE_CLAUDE_CRASH"], flush=True)
     sys.exit(1)

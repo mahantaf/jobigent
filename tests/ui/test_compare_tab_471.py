@@ -15,8 +15,9 @@ import json
 import pytest
 
 from tests.ui import motion
-from tests.ui.harness import SAMPLE, browsers, harness  # noqa: F401 (fixtures)
+from tests.ui.harness import SAMPLE, browsers, harness, still  # noqa: F401 (fixtures)
 from tests.ui.test_workspace import pdf
+from tests.ui.test_workspace_writes_468 import keep_toasts, toasted
 
 pytestmark = pytest.mark.slow
 
@@ -82,7 +83,7 @@ def opened(h, *, pdfs: bool = True):
     if pdfs:
         page.wait_for_selector(f"{BODY} [data-pdf-page=current][data-found]")
         page.wait_for_selector(f"{BODY} [data-pdf-page=revised][data-found]")
-    page.wait_for_timeout(250)
+    still(page)
     return page
 
 
@@ -94,10 +95,6 @@ def outlined(page, at: int) -> set[str]:
 
 def sideways(page) -> int:
     return page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
-
-
-def toast(page, text: str) -> None:
-    page.wait_for_function("t => document.querySelector('.toast:not(.out)')?.textContent.includes(t)", arg=text)
 
 
 def test_every_change_has_its_row_and_its_mark_on_the_pdfs_and_a_refresh_moves_nothing(harness):
@@ -156,13 +153,14 @@ def test_every_change_has_its_row_and_its_mark_on_the_pdfs_and_a_refresh_moves_n
 def test_use_revised_and_what_follows_then_keep_current_and_a_refusal(harness):
     h = make(harness, variant="")
     page = opened(h)
+    keep_toasts(page)
     sent = []
     page.on("request", lambda r: sent.append(r.url.split("proof.test")[1]) if r.method == "POST" else None)
     asked_pdf = len([p for p in h.pdfs if p.endswith("/applications/302/resume")])
     h.answer("POST", "/api/jobs/13/use-revised", {"id": 13})
     h.answer("GET", ROUTE, fixture="compare-used")
     page.click(f"{BODY} [data-use]")
-    toast(page, "The revised page is your page now.")
+    toasted(page, "The revised page is your page now.")
     page.wait_for_selector(f"{BODY} [data-chose=use]")
     assert sent == ["/api/jobs/13/use-revised"]
     assert page.evaluate("document.activeElement.dataset.chose") == "use"
@@ -181,14 +179,14 @@ def test_use_revised_and_what_follows_then_keep_current_and_a_refusal(harness):
     page.evaluate("location.hash = '#/page/303/compare'")
     page.wait_for_selector("[data-workspace='303'][data-settled] [data-tab-body=compare] [data-keep]")
     page.click(f"{BODY} [data-keep]")
-    toast(page, "Kept the current page. The revised one is discarded.")
+    toasted(page, "Kept the current page. The revised one is discarded.")
     assert sent[-1] == "/api/jobs/13/keep-current"
 
     page.evaluate("location.hash = '#/page/304/compare'")                     # refused: its sentence, the buttons stay
     page.wait_for_selector("[data-workspace='304'][data-settled] [data-tab-body=compare] [data-use]")
     h.answer("POST", "/api/jobs/13/use-revised", {"detail": "The revised page was already used."}, status=409)
     page.click(f"{BODY} [data-use]")
-    toast(page, "The revised page was already used.")
+    toasted(page, "The revised page was already used.")
     assert page.locator(f"{BODY} [data-use]").count() == 1 and page.locator(f"{BODY} [data-chose]").count() == 0
     h.close()
 
@@ -211,7 +209,7 @@ def test_motion_check_13_one_page_switch(harness, width, theme, reduced):
         page.get_by_role("tab", name="One page, switch").click()
         page.wait_for_selector(f"{BODY} [data-stage] [data-pdf-page=revised][data-found]")
         page.wait_for_selector(f"{BODY} [data-stage] [data-pdf-page=current][data-found]")
-        page.wait_for_timeout(250)
+        still(page)
     stage = f"{BODY} [data-stage]"
     tab = page.get_by_role("tab", name="Current 81.2")
     tab.scroll_into_view_if_needed()                                           # the switch on screen, as he'd click it

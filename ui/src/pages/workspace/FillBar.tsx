@@ -18,7 +18,7 @@ import { afterAction } from "../../api/queries";
 import { fill, hereOf, mark, reached } from "../../ext/bridge";
 import { Bar } from "../../kit/Progress";
 import { Button } from "../../kit/Button";
-import { useLocation } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { type BarDoes, type BarState, type BarView, GREEN_MS, STEPS, barOf, fromRead, recordsNow, watching } from "./fill";
 import type { Read } from "./model";
 import { FillDialogs } from "./ServerFill";
@@ -99,11 +99,8 @@ export function useFill(read: Read | undefined, applicationId: number, openForm:
   const closeDialog = useCallback(() => setDialog(null), []);
   const openLive = useCallback((start: boolean) => setLive((was) => ({ open: true, start, n: (was?.n ?? 0) + 1 })), []);
   const location = useLocation();
+  const navigate = useNavigate();
   const liveAsked = (location.state as { live?: unknown } | null)?.live === true;
-  useEffect(() => {                                       // Tonight's row's Live view (§17.4, issue 932): opened once,
-    if (liveAsked && read !== undefined) openLive(false);  // with no second Submit
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [liveAsked, read === undefined]);
   const closeLive = useCallback(() => setLive((was) => (was === null ? null : { ...was, open: false })), []);
   const mine = local !== null && local.for === applicationId ? local : null;
   const current = read;                                   // the workspace passes a settled read only
@@ -121,6 +118,13 @@ export function useFill(read: Read | undefined, applicationId: number, openForm:
     setDialog(null);
     setLive(null);
   }, [applicationId]);
+  useEffect(() => {                                       // Tonight's row's Live view (§17.4, issue 932): opened once,
+    if (!liveAsked || read === undefined) return;         // with no second Submit, after the reset above; its mark then
+    openLive(false);                                      // leaves the history entry, so a reload or Back opens none
+    const { live: _, ...rest } = location.state as Record<string, unknown>;   // (issue 1442)
+    navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: rest });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveAsked, read === undefined]);
 
   // ---- recorded, here or elsewhere: the read says sent while the bar was open, so it turns green, then collapses
   const open = useRef(false);                             // the bar was open on the last read, unsent

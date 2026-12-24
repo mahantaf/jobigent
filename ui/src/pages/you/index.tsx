@@ -21,18 +21,19 @@ import { Tag } from "../../kit/Marks";
 import { Toaster, toast } from "../../kit/Toast";
 import { said } from "../tonight/RowActions";
 import {
-  ANSWERS_HEAD, ANSWERS_LINE, BLANK, FACTS_HEAD, FACTS_LINE, type Item, type ItemNote, KEEP, KEPT, type LedgerFact,
+  ANSWERS_HEAD, ANSWERS_LINE, BLANK, FACTS_HEAD, FACTS_LINE, type Item, type ItemNote, KEEP, KEPT, type KeptNote, type LedgerFact,
   type LedgerProject, NONE, NOTE_HINT, NOTE_LABEL, NO_FACTS, NO_PROJECTS, PROFILE_HEAD, PROFILE_LINE, type ProfileField,
   type SavedAnswer, WRONG, answerItem, bulletsWords, dialogTitle, factItem, lastUsedWords, limitWords, noteDay, notesOf, profileItem,
-  projectItem, valueWords, wordingsWords,
+  projectItem, stillKept, valueWords, wordingsWords,
 } from "./model";
 import "./you.css";
 
-type Kept = Readonly<Record<string, readonly ItemNote[]>>;
+type Kept = Readonly<Record<string, readonly KeptNote[]>>;
 
 interface Ctx {
-  /** The notes he kept on this visit, by item, until the read holds them. */
+  /** The notes he kept on this visit, by item, and when this part's read landed: one older than it isn't shown. */
   readonly kept: Kept;
+  readonly readAt: number;
   readonly onWrong: (item: Item) => void;
 }
 
@@ -98,7 +99,7 @@ function Read<T>({ query, rows, children }: {
 
 /** The notes beside an item and its This is wrong. */
 function Wrong({ item, notes, ctx }: { readonly item: Item; readonly notes: readonly ItemNote[]; readonly ctx: Ctx }) {
-  const shown = notesOf(notes, ctx.kept[item.item]);
+  const shown = notesOf(notes, stillKept(ctx.kept[item.item], ctx.readAt));
   return (
     <div className="you-wrong">
       {shown.length ? (
@@ -230,10 +231,12 @@ function WrongDialog({ target, onClose, onKept }: {
   const [error, setError] = useState<string | null>(null);
   const [shown, setShown] = useState<Item | null>(target);
   useEffect(() => {
+    if (target !== null) setError(null);                      // each opening starts with no refusal (issue 1463)
+  }, [target]);
+  useEffect(() => {
     if (target !== null && target.item !== shown?.item) {
       setShown(target);
       setText("");
-      setError(null);
     }
   }, [target, shown]);
   const keep = async () => {
@@ -278,27 +281,27 @@ export function Component() {
   const facts = useQuery(queryOptions("facts"));
   const [target, setTarget] = useState<Item | null>(null);
   const [kept, setKept] = useState<Kept>({});
-  const ctx: Ctx = { kept, onWrong: setTarget };
+  const ctxAt = (readAt: number): Ctx => ({ kept, readAt, onWrong: setTarget });
   const readOnly = profile.data?.read_only_said ?? facts.data?.read_only_said ?? null;
   return (
     <div className="you-page">
       <h1>You</h1>
       {readOnly ? <p className="you-ro" data-read-only="">{readOnly}</p> : null}
       <Part id="profile" head={PROFILE_HEAD} line={PROFILE_LINE}>
-        <Read query={profile} rows={6}>{(p) => <Profile fields={p.fields} ctx={ctx} />}</Read>
+        <Read query={profile} rows={6}>{(p) => <Profile fields={p.fields} ctx={ctxAt(profile.dataUpdatedAt)} />}</Read>
       </Part>
       <Part id="answers" head={ANSWERS_HEAD} line={ANSWERS_LINE}>
-        <Read query={answers} rows={3}>{(a) => <Answers answers={a.answers} empty={a.empty_said} ctx={ctx} />}</Read>
+        <Read query={answers} rows={3}>{(a) => <Answers answers={a.answers} empty={a.empty_said} ctx={ctxAt(answers.dataUpdatedAt)} />}</Read>
       </Part>
       <Part id="facts" head={FACTS_HEAD} line={FACTS_LINE}>
         <Read query={facts} rows={3}>
           {(f) => (f.projects.length ? (
-            <ul className="you-list">{f.projects.map((p) => <Project key={p.id} project={p} ctx={ctx} />)}</ul>
+            <ul className="you-list">{f.projects.map((p) => <Project key={p.id} project={p} ctx={ctxAt(facts.dataUpdatedAt)} />)}</ul>
           ) : <p className="you-empty">{NO_PROJECTS}</p>)}
         </Read>
       </Part>
       <WrongDialog target={target} onClose={() => setTarget(null)}
-                   onKept={(item, note) => setKept((k) => ({ ...k, [item]: [...(k[item] ?? []), note] }))} />
+                   onKept={(item, note) => setKept((k) => ({ ...k, [item]: [...(k[item] ?? []), { note, at: Date.now() }] }))} />
       <Toaster />
     </div>
   );

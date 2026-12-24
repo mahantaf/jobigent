@@ -34,6 +34,9 @@
 .set-key { font-size: 12px; color: var(--ink-2); overflow-wrap: anywhere; }
 .set-row-ctl { display: grid; gap: var(--sp-6); justify-items: end; min-width: 0; max-width: 100%; }
 .set-input, .set-select { width: 14rem; max-width: 100%; }
+.set-hours { display: flex; flex-wrap: wrap; gap: var(--sp-6) var(--sp-10); justify-content: flex-end; min-width: 0; }
+.set-hours label { display: inline-flex; align-items: center; gap: var(--sp-6); font-size: var(--t-sm); }
+.set-hours .set-input { width: 8.5rem; }
 .set-from { display: inline-flex; flex-wrap: wrap; gap: var(--sp-6); align-items: center; justify-content: flex-end;
             font-size: var(--t-sm); color: var(--ink-2); min-width: 0; }
 .set-file { overflow-wrap: anywhere; }
@@ -51,6 +54,7 @@
 @media (max-width: 760px) {
   .set-row { grid-template-columns: minmax(0, 1fr); }
   .set-row-ctl { justify-items: start; }
-  .set-from { justify-content: flex-start; }
+  .set-from, .set-hours { justify-content: flex-start; }
   .set-input, .set-select { width: 100%; font-size: 16px; }
+  .set-hours .set-input { width: 9rem; }
 }

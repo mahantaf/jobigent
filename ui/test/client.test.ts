@@ -2,7 +2,7 @@
 // type, the three shapes of a refusal, and the sentence for an API that doesn't answer.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, NO_SERVER, UNREACHABLE, address, get, refusal, send } from "../src/api/client";
+import { ApiError, NO_SERVER, SAMPLE_STATUS, SAMPLE_WRITE, UNREACHABLE, address, get, getPdf, refusal, send } from "../src/api/client";
 
 type Call = { url: string; init: RequestInit };
 
@@ -116,6 +116,18 @@ describe("an API that doesn't answer", () => {
       const e = await failure(get("/api/activity"));
       expect(e.message).toBe(UNREACHABLE);
     });
+
+  it("is told apart by its status from a write, or a PDF, that sample mode didn't send (issue 1458)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
+    const write = () => failure(send("put", "/api/nightly", { body: { on: false } }));
+    expect((await write()).status).toBe(0);
+    vi.stubEnv("MODE", "development");
+    const e = await write();
+    expect([e.message, e.status]).toEqual([SAMPLE_WRITE, SAMPLE_STATUS]);
+    expect((await failure(getPdf("/api/applications/{application_id}/resume", { path: { application_id: 1 } }))).status)
+      .toBe(SAMPLE_STATUS);
+    expect(SAMPLE_STATUS).not.toBe(0);
+  });
 
   it("never falls back to sample data, and under npm run dev sends nothing: it reads the fixtures (issue 460)", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));

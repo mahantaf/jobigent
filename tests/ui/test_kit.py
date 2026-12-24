@@ -18,12 +18,13 @@ The kit page's chunk is built only when ui/src/main.tsx routes `#/kit`, which ne
 Touches line names (docs/decisions/issue-462.md): until it does, these tests skip, saying so.
 """
 
+import json
 import re
 
 import pytest
 
 from tests.ui import load_retry, motion
-from tests.ui.harness import browsers, drawn, harness  # noqa: F401 (fixtures)
+from tests.ui.harness import SAMPLE, browsers, drawn, harness  # noqa: F401 (fixtures)
 
 pytestmark = pytest.mark.slow
 
@@ -222,3 +223,107 @@ OVERLAYS = {"light": (("[data-k=open-dialog]", "[data-k=dialog]"), ("[data-k=ope
                       ("[data-k=open-ramp]", "[data-k=drawer]")),
             "dark": (("[data-k=ask-tailor]", "[data-k=asked-tailor]"), ("[data-k=menu]", "[role=menu]"))}
 
+
+# ------------------------------------------------------------- the reviews' findings (issue 1462)
+
+
+BUSY = """kind => { const cs = getComputedStyle(document.querySelector(`[data-hover="${kind}"]`));
+                    return [cs.backgroundColor, cs.borderTopColor, cs.color]; }"""
+
+
+@pytest.mark.parametrize("state", ["aria-busy", "disabled"])
+def test_a_waiting_or_disabled_button_is_drawn_the_same_under_the_pointer(harness, state):
+    """Every kind, and paid at each rank: hovering a button that waits, or can't be used, changes none of its colors."""
+    page = kit(make(harness))
+    kinds = ["filled", "tonal", "outlined", "quiet", "ink", "danger",
+             "outlined paid", "tonal paid", "quiet paid", "filled paid"]
+    page.evaluate("""([kinds, state]) => { const row = document.createElement('div');
+        row.style.cssText = 'position:fixed;top:80px;left:300px;z-index:999;display:flex;gap:8px';
+        for (const kind of kinds) { const b = document.createElement('button');
+            b.className = `btn ${kind}`; b.dataset.hover = kind; b.setAttribute(state, 'true');
+            b.style.transition = 'none'; b.textContent = kind; row.append(b); }
+        document.body.append(row); }""", [kinds, state])
+    page.mouse.move(1, 1)
+    rest = {kind: page.evaluate(BUSY, kind) for kind in kinds}
+    assert len({tuple(colors) for colors in rest.values()}) == 1, f"{state} buttons differ at rest: {rest}"
+    for kind in kinds:
+        page.hover(f"[data-hover='{kind}']")
+        assert page.evaluate("k => document.querySelector(`[data-hover='${k}']`).matches(':hover')", kind)
+        assert page.evaluate(BUSY, kind) == rest[kind], f"a {kind} button changes under the pointer while {state}"
+    # the button in use again: a paid one keeps the paid fill under the pointer, never the accent's
+    paid = "[data-hover='filled paid']"
+    page.eval_on_selector(paid, "(b, state) => b.removeAttribute(state)", state)
+    page.mouse.move(1, 1)
+    fill = page.evaluate(BUSY, "filled paid")[0]
+    page.hover(paid)
+    assert page.evaluate(BUSY, "filled paid")[0] == fill != rest["filled paid"][0]
+
+
+def test_one_toast_region_at_a_time_as_a_page_with_its_own_comes(harness):
+    """From Notifications, which draws no Toaster, to Settings, which draws one: the frame's region is gone in the same
+    turn the page's comes, so no toast is ever read out twice."""
+    h = make(harness)
+    page = h.open("#/notifications", query="?sample")
+    page.wait_for_selector("[data-toasts]", state="attached")
+    page.evaluate("""() => { const count = () => document.querySelectorAll('[data-toasts]').length;
+        window.__regions = [count()];
+        new MutationObserver(() => window.__regions.push(count())).observe(document.body, {childList: true, subtree: true});
+        location.hash = '#/settings'; }""")
+    page.wait_for_function("document.querySelector('#view h1')?.textContent === 'Settings' && "
+                           "document.getElementById('view').dataset.phase === 'showing' && "
+                           "document.querySelector('#view [data-toasts]') !== null")
+    drawn(page)
+    seen = page.evaluate("window.__regions")
+    assert seen[0] == 1 and seen[-1] == 1 and max(seen) == 1, f"toast regions in the page, change by change: {seen}"
+
+
+DRAWER = "[data-k=posting-drawer]"
+FETCHES = """(() => { const real = window.fetch; window.fetch = (url, init) => {
+    if (init?.method === 'DELETE') sessionStorage.setItem('deletes', JSON.stringify(
+        [...JSON.parse(sessionStorage.getItem('deletes') ?? '[]'), [String(url), init.keepalive === true]]));
+    return real(url, init); }; })()"""
+
+
+def test_a_note_deleted_just_before_a_reload_is_deleted(harness):
+    """The page going with an Undo still open sends the DELETE at once, kept alive past the page, and only once."""
+    h = make(harness)
+    h.page.add_init_script(FETCHES)
+    h.answer("DELETE", "/api/postings/{posting_id}/notes/{note_id}", {"posting_id": 1401, "notes": [], "note_count": 0})
+    page = h.open("#/postings/1401", wait=f"{DRAWER} [data-pnote='9']")
+    page.click(f"{DRAWER} [data-pnote='9'] [data-pnote-delete]")
+    page.wait_for_selector(f"{DRAWER} [data-pnote='9']", state="detached")
+    assert page.evaluate("sessionStorage.getItem('deletes')") is None, "its Undo is still open"
+    page.reload()
+    page.wait_for_selector(f"{DRAWER} [data-posting-notes]")
+    assert page.evaluate("JSON.parse(sessionStorage.getItem('deletes'))") == [["/api/postings/1401/notes/9", True]]
+
+
+def test_a_posting_whose_reply_has_no_notes_keeps_the_note_he_adds(harness):
+    """A reply with no `notes` opens with an empty box, and a note added there stays while the drawer is drawn again."""
+    h = make(harness)
+    reply = json.loads((SAMPLE / "postings.{posting_id}.json").read_text(encoding="utf-8"))
+    del reply["notes"]
+    h.answer("GET", "/api/postings/{posting_id}", reply)
+    page = h.open("#/postings/1401", wait=f"{DRAWER} [data-pnote-none]")
+    new = {"id": 30, "text": "Call booked.", "created_at": "2026-12-01T18:00:00Z", "edited_at": None}
+    h.answer("POST", "/api/postings/1401/notes", {"posting_id": 1401, "notes": [new], "note_count": 1})
+    asked = h.asked("GET", "/api/postings/1401")
+    page.fill(f"{DRAWER} [data-pnote-new]", new["text"])
+    with page.expect_response(lambda r: r.request.method == "GET" and r.url.endswith("/api/postings/1401")):
+        page.click(f"{DRAWER} [data-pnote-add]")
+    assert h.asked("GET", "/api/postings/1401") > asked      # the drawer's read asked again after the write
+    drawn(page, 5)
+    assert page.locator(f"{DRAWER} [data-pnote='30']").count() == 1, "the note he just added is gone from the box"
+
+
+def test_in_landscape_the_drawer_keeps_its_body_and_buttons_clear_of_the_notch(harness):
+    h = make(harness)
+    h.page.set_viewport_size({"width": 844, "height": 390})
+    page = kit(h)
+    sides = """() => { const pad = s => parseFloat(getComputedStyle(document.querySelector(s)).paddingRight);
+        return ['.dlg-head', '.drawer-body', '.dlg-foot'].map(s => pad(`[data-k=drawer] ${s}`)); }"""
+    page.click("[data-k=open-ramp]")
+    page.wait_for_selector("[data-k=drawer] .dlg-foot")
+    assert page.evaluate(sides) == [22, 22, 22]
+    page.add_style_tag(content=":root { --inset-right: 47px !important; }")
+    assert page.evaluate(sides) == [69, 69, 69]

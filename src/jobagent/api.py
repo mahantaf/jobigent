@@ -479,8 +479,8 @@ def nightly_view(conn, pol: dict | None = None) -> dict:
     (db.night_ready from that start, the worker's own rule), `budget`, `poller`, the poller's postings the night could
     take once yours are done (db.night_poller_count, the rows db.night_poller_ready reads, counted with no ordering
     pass), and `night_poller`, policy.night_poller's value, false when the policy can't be read (issue 323). While
-    tonight's run is on, `tonight` also carries `round`, `rounds`, `read`, `to_read` and `spent` (llm.night_progress,
-    issue 457). A read."""
+    tonight's run is on, `tonight` also carries `round`, `rounds`, `read`, `to_read`, `spent`, `reserved`, `requests`
+    and `deferred` (llm.night_progress, issues 457 and 1503). A read."""
     n = llm.tonight(conn, pol)
     start = llm.tonight_start(n)                     # the add's own rule, so the two never drift (#67)
     return {"on": n["on"], "start": n["start"], "end": n["end"], "budget": n["budget"], "saved": n["saved"],
@@ -667,18 +667,13 @@ def tonight_lanes(conn, pol: dict, asked: set[int], sort: str = "place", q: str 
 
 def with_submit_said(conn, rows: list[dict]) -> list[dict]:
     """Queue rows with `submit_said`, the line of their page's submit still to finish as the workspace's fill bar says
-    it (apply.submit_view): "Submit queued", or while it runs his window on his Mac or the server's live view; None with
-    no submit (§17.4, issue 932). The submits are read once for every row (apply.submit_jobs, issue 880)."""
+    it, and `submit_live`, whether there is a live view to see (apply.row_submit): None and false with no submit, on a
+    sent application and while an ended window asks whether it went through (§17.4, issues 932 and 1442). The submits
+    are read once for every row (apply.submit_jobs, issue 880)."""
     from jobagent.agents import apply as apply_agent
     submits = apply_agent.submit_jobs(conn) if any(r.get("application_id") for r in rows) else {}
-    screen = None
     for r in rows:
-        job = submits.get(r.get("application_id")) if r.get("resume_path") else None
-        if job is not None and job["state"] == "running":
-            screen = apply_agent.SCREEN_CHECK() if screen is None else screen
-            r["submit_said"] = apply_agent.running_line(r["application_id"], screen)
-        else:
-            r["submit_said"] = apply_agent.SUBMIT_STATES.get(job["state"]) if job is not None else None
+        r.update(apply_agent.row_submit(conn, r.get("application_id") if r.get("resume_path") else None, submits))
     return rows
 
 
@@ -1275,15 +1270,15 @@ def posting_filters(state: Literal[db.POSTING_STATES] | None = None, verdict: Li
                     score_check: Literal[db.SCORE_CHECK] | None = None,
                     evidence_read: Literal[db.GROUP_VALUES["evidence_read"]] | None = None,
                     added_by: Literal[db.GROUP_VALUES["added_by"]] | None = None, hide_skipped: bool = False,
-                    hide_skip_blocked: bool = False) -> dict:
+                    hide_skip_blocked: bool = False, has_note: bool = False) -> dict:
     """The Postings filters, one list for GET /api/postings and GET /api/triage-all (§5); a value outside these is a 422.
     hide_skipped leaves gate 1's skips out (issue 171); hide_skip_blocked leaves out every posting whose verdict is skip
-    or blocked, whoever decided it, as the console's tables always do (issue 396, §6). A request that sends neither
-    gets them all, as before."""
+    or blocked, whoever decided it, as the console's tables always do (issue 396, §6); has_note keeps only the postings
+    with a live note (issue 835). A request that sends none of them gets them all, as before."""
     return {"state": state, "verdict": verdict, "company": company, "q": q, "just_under": just_under,
             "decided_by": decided_by, "location_read": location_read, "score_check": score_check,
             "evidence_read": evidence_read, "added_by": added_by, "hide_skipped": hide_skipped,
-            "hide_skip_blocked": hide_skip_blocked}
+            "hide_skip_blocked": hide_skip_blocked, "has_note": has_note}
 
 
 def given(text: str | None) -> str | None:
@@ -2166,12 +2161,13 @@ def local_noon(day: str) -> str:
 def with_row_items(conn, rows: list[dict]) -> list[dict]:
     """Queue and Postings rows (and the posting detail) with what their ⋯ menu reads: `fill_job_id`, and `has_text`, whether
     the posting has stored text for The posting to show (§5, §6; Robin, Nov 10); and its group, `copies` and `links`
-    (db.with_copies, issue 194); and `note_count`, the posting's live notes, read in one query for the rows (issue 699)."""
+    (db.with_copies, issue 194); and `note_count`, the posting's live notes, with `note_first`, the first line of its newest
+    live note or None, read in one query for the rows (issues 699 and 835)."""
     ids = [r.get("id") for r in rows if r.get("id") is not None]   # only the rows returned, never every posting's text (issue 309)
     texts = {r[0] for r in conn.execute("SELECT id FROM posting WHERE id IN (SELECT value FROM json_each(?))"
                                         " AND TRIM(COALESCE(jd_text, '')) <> ''", (json.dumps(ids),))} if ids else set()
-    counts = db.posting_note_counts(conn, ids)
-    return [{**r, "has_text": r.get("id") in texts, "note_count": counts.get(r.get("id"), 0)}
+    heads = db.posting_note_heads(conn, ids)
+    return [{**r, "has_text": r.get("id") in texts, **dict(zip(("note_count", "note_first"), heads.get(r.get("id"), (0, None))))}
             for r in db.with_copies(conn, with_fill_jobs(conn, rows))]
 
 
@@ -2751,7 +2747,7 @@ def live_said(view: dict) -> dict:
     return {**view, "state_said": plain.live_state_said(view["state"]), "reason_said": plain.live_reason_said(view["reason"])}
 
 
-def form_job(conn, application_id: int, draft: str) -> dict:
+def form_job(conn, application_id: int, draft: str, quoted: "QuoteIn | None" = None) -> dict:
     """POST /api/applications/:id/form/read and /form/draft (§5; Robin, Nov 12): tailor_answer at console priority, which
     reads the form free and, for draft "again", drafts its written answers and cover letter in one call. 409 for a sent
     application or an archived posting. A form job still to finish is returned when it does what was asked (a read, or a
@@ -2759,7 +2755,8 @@ def form_job(conn, application_id: int, draft: str) -> dict:
     form job waits in Needs you (fix round 1), and for a form whose posting closed (fix round 3). Under policy.answer_writer
     topics or whole (issue 1167), Draft again puts the company's research ahead of its job while it isn't fresh (research.ahead), as a landed
     page did before policy.draft_on_land (issue 1125); a second click while it waits returns that research job.
-    {job_id, form}."""
+    `quoted`, the range Draft again showed, goes on the tailor_answer itself, so the research carries it in its `then`
+    (issue 1496); a research already waiting whose draft has none takes it the same way (issue 1557). {job_id, form}."""
     from jobagent.agents import apply as apply_agent, tailor as tailor_agent
     with db.transaction(conn):
         row = db.get(conn, "application", application_id)
@@ -2777,9 +2774,15 @@ def form_job(conn, application_id: int, draft: str) -> dict:
             job_id = pending["id"]
         elif draft == "again" and (waiting := db.pending_form_research(conn, application_id, "again")):
             job_id = waiting["id"]                    # a Draft again already waits on the company's research
+            if quoted is not None:                    # its draft takes this quote when it has none yet (issue 1557)
+                conn.execute("""UPDATE job SET payload = json_set(payload, '$.then.payload.quoted', json(?))
+                                WHERE id = ? AND json_extract(payload, '$.then.payload.quoted') IS NULL""",
+                             (json.dumps({"low": quoted.low, "high": quoted.high}), job_id))
         else:
             item = {"kind": "tailor_answer", "payload": {"posting_id": posting["id"], "application_id": application_id,
                                                          "draft": draft}, "priority": CONSOLE_PRIORITY}
+            if quoted is not None:                    # before the research goes ahead: keep_quote never writes on its job
+                item["payload"]["quoted"] = {"low": quoted.low, "high": quoted.high}
             if draft == "again" and tailor_agent.answer_writer() in ("topics", tailor_agent.WHOLE):   # the research a
                 from jobagent import research                 # landed page no longer fetches, first (issues 1125, 1167)
                 item = research.ahead(conn, posting.get("company_id"), item, posting["id"])
@@ -3906,7 +3909,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
         with connect() as conn:                   # credit: what remains of the credit Robin entered (issue 459, §5)
             return {**db.costs(conn, days), "credit": llm.credit(conn, llm.policy())}
 
-    @app.get("/api/postings/{posting_id}/cost")
+    @app.get("/api/postings/{posting_id}/cost", responses=contract.responses("/api/postings/{posting_id}/cost"))   # issue 831
     def posting_cost(posting_id: int):
         with connect() as conn:
             return db.posting_cost(conn, posting_id)
@@ -3916,7 +3919,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
         with connect() as conn:
             return db.application_cost(conn, application_id)
 
-    @app.get("/api/gate-1")
+    @app.get("/api/gate-1", responses=contract.responses("/api/gate-1"))   # Stopped by rules reads it (issue 831)
     def gate_1(group: Literal[("blocks", *db.GATE_1_GROUPS)] | None = None,
                after: str | None = Query(None, pattern=r"^[^|]*\|\d+$")):
         """The panel, or with `group` and `after` that group's next page (issue 171, §5); one without the other is a 422."""
@@ -3953,7 +3956,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
             return {"job_id": job and job["id"], "pending": job and job["state"], "posting": db.posting(conn, posting_id),
                     **back_untriaged(conn, posting_id)}
 
-    @app.get("/api/postings/{posting_id}")
+    @app.get("/api/postings/{posting_id}", responses=contract.responses("/api/postings/{posting_id}"))   # the drawer (issue 831)
     def posting(posting_id: int):
         with connect() as conn:
             row = with_pages(conn, with_row_items(conn, [db.posting(conn, posting_id)]))[0]   # its page (issue 1092)
@@ -4392,8 +4395,8 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
     @app.post("/api/applications/{application_id}/form/draft")
     def form_draft_route(application_id: int, body: Quoted | None = None):
         with connect() as conn:
-            reply = form_job(conn, application_id, "again")
-            keep_quote(conn, reply.get("job_id"), body and body.quoted)   # the range he was shown (issue 410)
+            reply = form_job(conn, application_id, "again", body and body.quoted)
+            keep_quote(conn, reply.get("job_id"), body and body.quoted)   # a pending job's, when it has none (issue 410)
             return reply
 
     @app.post("/api/applications/{application_id}/form/redraft")

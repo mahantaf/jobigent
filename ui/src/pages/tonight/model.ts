@@ -6,6 +6,7 @@
 
 import type { components } from "../../api/schema";
 import { type Progress, tailorProgress, unknownProgress } from "../../kit/Progress";
+import { localTime } from "../../kit/time";
 import { tailorsAnyway } from "../postings/model";
 
 type Schemas = components["schemas"];
@@ -90,7 +91,7 @@ export interface RowView {
   readonly button: string | null;
   /** The button spends on a model, so it is outlined unless it is the page's first thing to do. */
   readonly spends: boolean;
-  /** A submit still to finish (§17.4, issue 932): its line is `queued`, and the row offers Live view. */
+  /** The row offers Live view: a submit still to finish with a live view to see (§17.4; `submit_live`, issue 1442). */
   readonly live?: boolean;
 }
 
@@ -125,8 +126,9 @@ export function rowView(row: Row, jobs: ReadonlyMap<number, RunningJob> = new Ma
   const at = row.sent ? 5 : reviewed || projected ? 3 : page ? 2 : row.triage_verdict !== null ? 1 : 0;
   // A review queued for the night leaves Review live, and a click runs it at once (§17.2): it isn't in motion.
   const tonight = row.review_job_overnight && row.review_job_state === "queued";
-  // A submit still to finish says the fill bar's line, and the row offers Live view (§17.4, issue 932).
-  if (row.submit_said) return { at, busy: null, queued: row.submit_said, next: null, button: null, spends: false, live: true };
+  // A submit still to finish says the fill bar's line (§17.4, issue 932), and the row offers Live view only while there
+  // is one to see, as the workspace's bar does: none for a submit parked in Needs you (issue 1442).
+  if (row.submit_said) return { at, busy: null, queued: row.submit_said, next: null, button: null, spends: false, live: row.submit_live };
   const pending = tonight && row.pending_job?.kind === "review_resume" ? null : row.pending_job;
   const inMotion = pending !== null && MOVING.has(pending.state)
     ? pending
@@ -194,9 +196,10 @@ export function noFit(row: Pick<Row, "triage_verdict" | "triage_score" | "decide
 
 // --------------------------------------------------------------- the one filled button
 
-/** Where the page's only filled button sits: a need's first action, a lane row's button, or Add a posting. */
+/** Where the page's only filled button sits: a need's first action, the closed Needs you's Show, a lane row's button,
+ * or Add a posting. */
 export type Filled = { readonly at: "need"; readonly key: string } | { readonly at: "row"; readonly lane: Lane; readonly id: number }
-  | { readonly at: "add" };
+  | { readonly at: "needs" } | { readonly at: "add" };
 
 /** A need's key, the same however many before it have left: its index only when it names no job, application or
  * posting. */
@@ -207,8 +210,8 @@ export function needKey(need: Need, index: number): string {
 
 /** The first thing to act on, in the page's order (§4.1; issue 1085): the first Ready to send row, else the first
  * Almost ready row with a step of his, else the first Needs you item's first action while that section is open, else
- * the first row of Next to tailor and then Worth a look, else a need's even while it is closed; with none, the empty
- * page's Add a posting. Exactly one a page. */
+ * the first row of Next to tailor and then Worth a look, else, while Needs you is closed over a need with an action, its
+ * Show button (issue 1458); with none, the empty page's Add a posting. Exactly one a page. */
 export function filledAt(read: TonightRead, jobs: ReadonlyMap<number, RunningJob> = new Map(), needsOpen = true): Filled {
   const first = read.needs.findIndex((n) => n.next.actions.length > 0);
   const need: Filled | null = first >= 0 ? { at: "need", key: needKey(read.needs[first]!, first) } : null;
@@ -219,8 +222,8 @@ export function filledAt(read: TonightRead, jobs: ReadonlyMap<number, RunningJob
     }
     return null;
   };
-  return lanes(["ready", "almost"]) ?? (needsOpen ? need : null) ?? lanes(["to_tailor", "to_look"]) ?? need
-    ?? { at: "add" };
+  return lanes(["ready", "almost"]) ?? (needsOpen ? need : null) ?? lanes(["to_tailor", "to_look"])
+    ?? (need !== null ? { at: "needs" } : { at: "add" });
 }
 
 /** Nothing for him to act on: no need, and no row with a button in any lane. In motion may still hold rows. */
@@ -263,6 +266,34 @@ export function nightlyLine(n: Nightly): string {
     : `${count(t.waiting, "posting")} waiting in its run` + (t.postings ? ` and ${grouped(t.postings)} more to triage` : "");
   const budget = t.budget === null ? "no budget" : `budget ${money(t.budget)}`;
   return `${when}: ${takes}, ${budget}` + (t.night_poller ? ", then the poller's newest, 20 at a time." : ".");
+}
+
+/** Whether tonight's run is on now: the API sends its progress only then (issue 457). */
+export function nightRunning(n: Nightly): boolean {
+  const t = n.tonight;
+  return typeof t.read === "number" || typeof t.round === "number" || typeof t.spent === "number";
+}
+
+/** The night's batch requests and the dollars reserved for those still out (issue 1503): "62 batch requests read, 8 to
+ * read. $1.28 reserved for those to read."; null before the API gives them. */
+export function requestsLine(t: Pick<Nightly["tonight"], "requests" | "reserved">): string | null {
+  if (t.requests === undefined || t.reserved === undefined) return null;
+  const { read, to_read: out } = t.requests;
+  if (!read && !out) return "No batch request sent yet. Nothing is reserved.";
+  return `${count(read, "batch request")} read, ${out ? grouped(out) : "none"} to read. `
+    + (out ? `${money(t.reserved)} reserved for those to read.` : "Nothing is reserved.");
+}
+
+/** The night's jobs put off, a line a reason (issue 1503): "1,467 jobs are deferred until Dec 7, 4:30 PM. <why>", or
+ * "until a batch's answers come in" for those that wait for an answer and not for a time. */
+export function deferredLines(t: Pick<Nightly["tonight"], "deferred">, timeZone?: string): string[] {
+  if (t.deferred === undefined) return [];
+  if (!t.deferred.length) return ["No job is deferred."];
+  return t.deferred.map((d) => {
+    const at = d.until === null ? "a batch's answers come in"
+      : localTime(d.until, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }, timeZone) ?? d.until;
+    return `${count(d.jobs, "job")} ${d.jobs === 1 ? "is" : "are"} deferred until ${at}. ${d.said}`;
+  });
 }
 
 /** The night that takes nothing (§6, the Nightly switch; the classic console's Needs you card, issue 323, here issue

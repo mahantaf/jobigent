@@ -63,7 +63,6 @@
 .ps-row.opened { box-shadow: inset 3px 0 0 var(--accent); }
 .ps-row.dim .ps-co-name, .ps-row.dim .ps-title, .ps-row.dim .ps-why-text { color: var(--ink-2); }
 .ps-row .tag { margin-left: var(--sp-6); }
-.tag.prio { color: var(--priority); box-shadow: inset 0 0 0 1px var(--priority); background: var(--priority-weak); }
 .ps-co { font-weight: 650; overflow-wrap: anywhere; }
 .ps-card-fit { display: none; }
 .ps-check { display: block; font-size: var(--t-xs); color: var(--ink-2); }   /* the check's word after the fit (issue 931) */

@@ -18,6 +18,10 @@ whether the test passed; the runner keeps a map whose run had no error (issue 79
   readers  for each file opened, the Python files outside tests/ whose code opened it: a module that reads a file once
            and keeps it, or reads it as it is imported, still names it; the selector runs the tests of the functions
            that name the file, or every test that runs that module where none does (issue 1051)
+  reading  for each file opened, each Python file under src/, tools/ or scripts/ on the stack as it was opened, from
+           the one that opened it out to the test's own code, with the scopes it was in (issue 1218): the selector
+           runs nothing more for a file only read afresh, since every test that needs it opened it; one read as a
+           module is imported, in a cached function, or kept in a module's name, it follows as above
   functions  for each Python file under src/, tools/ or scripts/, each of its scopes a test ran a line of (issue 884):
            each line coverage counted is given to the innermost def or class whose body holds it in the file as it
            stands at the map's commit, by its qualified name (`Class.method`), or to `<module>` outside every body
@@ -247,6 +251,8 @@ class Recorder:
         self.context = ""
         self.records: dict[str, dict[str, set]] = defaultdict(lambda: {k: set() for k in KINDS})
         self.readers: dict[str, set] = defaultdict(set)
+        self.reading: dict[str, dict[str, set]] = defaultdict(lambda: defaultdict(set))   # issue 1218
+        self.tables: dict[str, list | None] = {}
         self.uses: dict[str, list[str]] = {}       # node id -> the fixture keys above function scope it uses
         self.browser: set[str] = set()             # the browser tests, run untraced (issue 884)
         self.paused = None                         # the tracer paused for the browser test running now
@@ -283,6 +289,30 @@ class Recorder:
             frame = frame.f_back
         return None
 
+    def stack(self) -> list[tuple[str, str]]:
+        """(file, scope) for each frame of a Python file under src/, tools/ or scripts/ on the stack, past this one,
+        from the innermost out to the first frame under tests/ (issue 1218): the code that opened a file and the code
+        that called it. The scope is the map's name for the line the frame is at (tools/code_scopes.py, `table`)."""
+        found = []
+        frame = sys._getframe(2)
+        while frame is not None:
+            name = frame.f_code.co_filename
+            if name != HERE:
+                rel = self.rel(name)
+                if rel and rel.startswith("tests/"):
+                    break
+                if rel and rel.endswith(".py") and rel.startswith(MEASURED):
+                    if rel not in self.tables:
+                        try:
+                            self.tables[rel] = code_scopes().table(Path(self.root, rel).read_text(encoding="utf-8"))
+                        except (OSError, UnicodeDecodeError, SyntaxError, ValueError, RecursionError):
+                            self.tables[rel] = None
+                    table = self.tables[rel]
+                    if table is not None and 0 < frame.f_lineno < len(table):
+                        found.append((rel, table[frame.f_lineno]))
+            frame = frame.f_back
+        return found
+
     # ---------------------------------------------------------------- the audit hook
     def audit(self, event, args):
         if event not in EVENTS or self.owner is None or self.busy:
@@ -298,6 +328,8 @@ class Recorder:
                         who = self.reader()
                         if who:
                             self.readers[rel].add(who)
+                        for code, scope in self.stack():
+                            self.reading[rel][code].add(scope)
             elif event in ("os.listdir", "os.scandir"):
                 rel = self.rel(args[0] if args and args[0] is not None else ".")
                 if rel:
@@ -444,6 +476,7 @@ class Recorder:
     def output(self) -> dict:
         return {"records": {owner: {k: sorted(v) for k, v in kinds.items() if v} for owner, kinds in self.records.items()},
                 "readers": {path: sorted(who) for path, who in self.readers.items()},
+                "reading": {path: {code: sorted(s) for code, s in by.items()} for path, by in self.reading.items()},
                 "uses": self.uses, "browser": sorted(self.browser)}
 
 
@@ -596,6 +629,7 @@ class Mapper(Recorder):
     def build(self, parts: list[dict], ran: dict[str, set], functions: dict[str, set] | None = None) -> dict:
         records: dict[str, dict[str, set]] = defaultdict(lambda: {k: set() for k in KINDS})
         readers, uses, browser = defaultdict(set), {}, set()
+        reading: dict[str, dict[str, set]] = defaultdict(lambda: defaultdict(set))
         functions = functions or {}
         for part in parts:
             for owner, kinds in part["records"].items():
@@ -603,6 +637,9 @@ class Mapper(Recorder):
                     records[owner][k].update(paths)
             for path, who in part["readers"].items():
                 readers[path].update(who)
+            for path, by in (part.get("reading") or {}).items():
+                for code, names in by.items():
+                    reading[path][code].update(names)
             uses.update(part["uses"])
             browser.update(part.get("browser", ()))
         for owner, paths in ran.items():
@@ -618,7 +655,7 @@ class Mapper(Recorder):
                 by_test[nodeid]["functions"] = set().union(*(functions[o] for o in owners if o in functions))
         made = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         return {"version": MAP_VERSION, "commit": self.commit(), "made": made, "full": made,
-                **indexed(by_test, readers, browser & set(by_test))}
+                **indexed(by_test, readers, browser & set(by_test), reading)}
 
     def finish(self, tmap: dict) -> dict:
         """With --map-from, the map this run updates, its re-mapped tests' entries replaced (issue 848)."""
@@ -636,10 +673,11 @@ class Mapper(Recorder):
         return sha
 
 
-def indexed(by_test: dict[str, dict], readers: dict, browser=()) -> dict:
+def indexed(by_test: dict[str, dict], readers: dict, browser=(), reading: dict | None = None) -> dict:
     """The map's lists from each test's paths: the tests sorted, and for each kind, each path with the indices of the
     tests that touched it; for each file kept by function, each scope with the indices of the tests that ran it, from
-    each test's `functions`, (file, scope) pairs (issue 884); the browser tests' indices; the readers sorted."""
+    each test's `functions`, (file, scope) pairs (issue 884); the browser tests' indices; the readers sorted, and the
+    scopes on the stack as each file was read (issue 1218)."""
     tests = sorted(by_test)
     index = {k: defaultdict(list) for k in KINDS}
     scopes: dict[str, dict[str, list]] = defaultdict(lambda: defaultdict(list))
@@ -653,7 +691,9 @@ def indexed(by_test: dict[str, dict], readers: dict, browser=()) -> dict:
     return {"tests": tests, **{k: dict(sorted(index[k].items())) for k in KINDS},
             "functions": {p: dict(sorted(names.items())) for p, names in sorted(scopes.items())},
             "browser": [i for i, nodeid in enumerate(tests) if nodeid in browser],
-            "readers": {p: sorted(w) for p, w in sorted(readers.items())}}
+            "readers": {p: sorted(w) for p, w in sorted(readers.items())},
+            "reading": {p: {c: sorted(s) for c, s in sorted(by.items()) if s} for p, by in sorted((reading or {}).items())
+                        if any(by.values())}}
 
 
 def entries(tmap: dict) -> dict[str, dict[str, set]]:
@@ -681,7 +721,8 @@ def update(old: dict, new: dict, chosen: dict, root: Path) -> dict:
     """The map `old` brought to `new`'s commit (issue 848): `new` holds only the tests this run re-mapped, the ones
     tools/select_tests.py chose (`chosen`, its JSON) for the change between the two commits. A test of `old` whose file
     ran whole, whose node id was chosen, or whose file is gone is dropped, and every test of `new` takes its place; every
-    other test keeps its entries as they were. The readers are the two maps' together, less a reader that is gone. The
+    other test keeps its entries as they were. The readers, and the scopes they read in, are the two maps' together, less
+    a reader that is gone. The
     map keeps when the last full map was made, `full`, and says what it updated: `from`, `remapped` and `dropped`."""
     if old.get("version") != MAP_VERSION or not isinstance(old.get("tests"), list):
         raise RuntimeError("the map to update isn't one this plugin writes")
@@ -703,10 +744,16 @@ def update(old: dict, new: dict, chosen: dict, root: Path) -> dict:
     for tmap in (old, new):
         for path, who in tmap.get("readers", {}).items():
             readers[path].update(w for w in who if (root / w).is_file())
+    reading: dict[str, dict[str, set]] = defaultdict(lambda: defaultdict(set))
+    for tmap in (old, new):
+        for path, by in (tmap.get("reading") or {}).items():
+            for code, names in by.items():
+                if (root / code).is_file():
+                    reading[path][code].update(names)
     return {"version": MAP_VERSION, "commit": new["commit"], "made": new["made"],
             "full": old.get("full") or old.get("made"), "from": old["commit"], "remapped": len(fresh),
             "dropped": sorted(t for t in before if t not in by_test),
-            **indexed(by_test, {p: w for p, w in readers.items() if w}, browser)}
+            **indexed(by_test, {p: w for p, w in readers.items() if w}, browser, reading)}
 
 
 class Worker(Recorder):

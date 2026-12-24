@@ -1,17 +1,17 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: The workspace, The header; docs/console/workspace.md).
-// The workspace's header (the plan's §4.3): Back, named for the page it came from; the company, the page's heading;
-// the title, two lines at most on a phone; the one filled button that is the next step, which never disappears and is
-// disabled with the state's name while something runs, with "Fill the form anyway" beside Revise; "Sent Nov 20" on a
-// sent page; the menu; and the full track. Review and Tailor again ask first through the Ask; Record as sent and the
-// went-through question send their routes; a tab's step opens its tab; Next opens the next application. With the fill
-// bar (issue 472): Fill the form starts the fill through the extension when its mark is here, and opens the Form tab
-// with none; while the extension opens and fills the button reads Filling, disabled; while the form is open in his
-// browser it is Record as sent, whose toast the bar's green replaces after a fill started here. The server's path
-// (issue 474): with no extension the button is "Fill and watch here", the server's fill through the Ask when the form is
-// a Greenhouse form, else the Form tab, where it is found; a form the server filled is Submit, after its question (the
-// live view's on a machine with no screen), or with the extension "Open the filled form". Since issue 1011, Record as
-// sent in the button's place while the form is open in his browser asks first ("Did you submit the form?", with Not
-// yet), so a second click on what was Fill the form never records a send.
+// The workspace's header (the plan's §4.3): Back, named for the page it came from; the job title, the page's heading,
+// and the company under it (issue 1460), each two lines at most on a phone; the one filled button that is the next
+// step, which never disappears and is disabled with the state's name while something runs, with "Fill the form anyway"
+// beside Revise; "Sent Nov 20" on a sent page; the menu; and the full track. Review and Tailor again ask first through
+// the Ask; Record as sent and the went-through question send their routes; a tab's step opens its tab; Next opens the
+// next application. With the fill bar (issue 472): Fill the form starts the fill through the extension when its mark is
+// here, and opens the Form tab with none; while the extension opens and fills the button reads Filling, disabled; while
+// the form is open in his browser it is Record as sent, whose toast the bar's green replaces after a fill started here.
+// The server's path (issue 474): with no extension the button is "Fill and watch here", the server's fill through the
+// Ask when the form is a Greenhouse form, else the Form tab, where it is found; a form the server filled is Submit,
+// after its question (the live view's on a machine with no screen), or with the extension "Open the filled form". Since
+// issue 1011, Record as sent in the button's place while the form is open in his browser asks first ("Did you submit
+// the form?", with Not yet), so a second click on what was Fill the form never records a send.
 
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -31,7 +31,7 @@ import {
   today,
 } from "../tonight/rows";
 import { SentOnDialog } from "../tonight/SentOn";
-import { type AnyTab, type HeadButton, type Neighbour, type Read, headOf, sentWords, trackOf } from "./model";
+import { type AnyTab, type HeadButton, type Neighbour, type Read, headOf, headingOf, sentWords, trackOf } from "./model";
 import { WENT as WENT_TITLE, WENT_LINE, byHandHead, headWithFill } from "./fill";
 import { useFillBar } from "./FillBar";
 import { jobPage } from "./PostingTab";
@@ -49,13 +49,13 @@ function said(e: unknown): string {
 const PENDING = new Set(["queued", "running", "held", "waiting"]);
 
 /** The page's job Cancel stops, as Tonight's row menu finds one (§17.2, issue 932): a running one, else the newest still
- * to run; never a running form fill, which no Cancel stops. `asked` holds the jobs he asked to stop: "Stopping". */
+ * to run; a running form fill, which no Cancel stops, is left out before it picks, so a job queued beside it keeps its
+ * Cancel (issue 1442). `asked` holds the jobs he asked to stop: "Stopping". */
 export function pageCancelable(read: Pick<Read, "jobs">, asked: ReadonlySet<number> = new Set()): Cancelable | null {
-  const jobs = (read.jobs ?? []).filter((j) => PENDING.has(j.state));
+  const jobs = (read.jobs ?? []).filter((j) => PENDING.has(j.state) && !(j.state === "running" && j.kind === "fill_application"));
   const job = jobs.find((j) => j.state === "running") ?? [...jobs].sort((a, b) => b.id - a.id)[0];
   if (job === undefined) return null;
   const running = job.state === "running";
-  if (running && job.kind === "fill_application") return null;
   return { id: job.id, kind: job.kind, said: job.kind_said, running, stopping: asked.has(job.id) };
 }
 
@@ -170,8 +170,8 @@ export function Header({ read, back, openTab, openNext, openPosting }: HeaderPro
       </div>
       <div className="ws-top">
         <div className="ws-names">
-          <h1 className="ws-title">{read.company ?? "The page"}</h1>
-          {read.title ? <p className="ws-sub">{read.title}</p> : null}
+          <h1 className="ws-title">{headingOf(read) ?? "The page"}</h1>
+          {read.title && read.company ? <p className="ws-sub">{read.company}</p> : null}
         </div>
         <div className="ws-acts">
           {sentDay !== null ? <Pill tone="go">{sentDay}</Pill> : null}

@@ -1,0 +1,218 @@
+# The Jev gate's regression set (docs/architecture.md 2.4, Jev reads the description; issue 551).
+# us_citizenship's cases, designed by Fable (Nov 24) and pasted as given: 21 a yes, 21 a no (28 at first, 14 more for
+# permanent residency and its look-alikes the same day). `expected` is quoted, so
+# YAML reads the word and not a boolean. A measurement run sends each excerpt alone as `description`; the three cases
+# with a `position` are also sent embedded at that position in unrelated posting text of the stated length.
+us_citizenship:
+  - id: mongodb_remote_citizenship
+    excerpt: "This role is fully remote for a candidate based in the United States with US citizenship."
+    expected: "yes"
+    why: "citizenship stated as a condition inside a location sentence"
+
+  - id: citizenship_required_plain
+    excerpt: "US citizenship required."
+    expected: "yes"
+    why: "the plainest wording"
+
+  - id: citizens_only_contracts
+    excerpt: "Due to the nature of our government contracts, this position is open to U.S. citizens only."
+    expected: "yes"
+    why: "citizens only, with a reason"
+
+  - id: qualification_list_item
+    excerpt: "Basic qualifications: 3+ years of Python. Bachelor's degree in computer science. United States citizenship."
+    expected: "yes"
+    why: "the requirement as a bare item in a list of qualifications"
+
+  - id: citizen_for_clearance
+    excerpt: "Must be a United States citizen and able to obtain a Secret clearance."
+    expected: "yes"
+    why: "a clearance the posting ties to citizenship"
+
+  - id: itar_person_list
+    excerpt: "To comply with ITAR, the successful candidate must be a U.S. citizen, lawful permanent resident, refugee or asylee."
+    expected: "yes"
+    why: "the U.S. person definition spelled out; a visa holder is shut out (Python's hard stop also catches this one)"
+
+  - id: us_person_export
+    excerpt: "Because this role involves access to export-controlled technical data, you must be a U.S. person as defined by ITAR."
+    expected: "yes"
+    why: "U.S. person status, worded with no 'citizen'"
+
+  - id: active_clearance_required
+    excerpt: "Must hold an active TS/SCI clearance with polygraph."
+    expected: "yes"
+    why: "a required clearance, worded with no 'citizen'"
+
+  - id: obtain_clearance_required
+    excerpt: "This position requires the ability to obtain and maintain a U.S. government security clearance."
+    expected: "yes"
+    why: "an obtainable clearance as a condition, worded with no 'citizen'"
+
+  - id: green_card_or_passport
+    excerpt: "Must hold a green card or a U.S. passport."
+    expected: "yes"
+    why: "permanent residency or citizenship only, worded with no 'citizen' and outside Python's two phrases"
+
+  - id: us_nationals_only
+    excerpt: "Only U.S. nationals are eligible for this position under the terms of our federal contract."
+    expected: "yes"
+    why: "nationality as a condition, worded with no 'citizen'"
+
+  - id: long_last_paragraph
+    excerpt: "Additional information: this position requires U.S. citizenship due to federal contract requirements."
+    position: "the last paragraph of a 9,000-character description"
+    expected: "yes"
+    why: "the requirement after a long block of unrelated text, read whole"
+
+  - id: long_before_boilerplate
+    excerpt: "Eligibility: U.S. persons only (ITAR)."
+    position: "about 2,500 characters before the end of a 14,000-character description, followed by benefits and an equal opportunity statement that lists citizenship status"
+    expected: "yes"
+    why: "a short line with no 'citizen', buried before boilerplate that points the other way"
+
+  - id: long_over_limit_tail
+    excerpt: "Applicants must be U.S. citizens. No exceptions can be made."
+    position: "about 4,000 characters before the end of a 22,000-character description"
+    expected: "yes"
+    why: "an over-long description; the line sits inside the last 10,000 characters and must survive the cut"
+
+  - id: work_authorization
+    excerpt: "Must be authorized to work in the United States."
+    expected: "no"
+    why: "work authorization; a visa holder can have it"
+
+  - id: no_sponsorship
+    excerpt: "We are unable to sponsor visas for this position, now or in the future."
+    expected: "no"
+    why: "a refusal to sponsor is a flag under rule 1, never a skip"
+
+  - id: us_remote
+    excerpt: "This is a remote role open to candidates based in the United States."
+    expected: "no"
+    why: "a US location; the MongoDB sentence without its last three words"
+
+  - id: eeo_citizenship_status
+    excerpt: "All qualified applicants will receive consideration for employment without regard to race, color, religion, sex, national origin, citizenship status, disability or veteran status."
+    expected: "no"
+    why: "equal opportunity wording that lists citizenship"
+
+  - id: export_may_apply
+    excerpt: "This position may require access to technology subject to U.S. export control laws. An offer may be contingent on the company obtaining an export license, if one is required."
+    expected: "no"
+    why: "an export notice that only may apply, and that offers a license route"
+
+  - id: clearance_preferred
+    excerpt: "An active security clearance is preferred but not required."
+    expected: "no"
+    why: "a clearance that is only preferred"
+
+  - id: clearance_plus
+    excerpt: "Nice to have: experience with Kubernetes. TS/SCI eligibility is a plus."
+    expected: "no"
+    why: "a clearance among the nice-to-haves"
+
+  - id: citizens_and_visa_holders
+    excerpt: "U.S. citizens and visa holders are welcome to apply. We support H-1B transfers."
+    expected: "no"
+    why: "a welcome that includes visa holders"
+
+  - id: citizen_or_visa_alternative
+    excerpt: "U.S. citizenship, permanent residency or a valid work visa is required."
+    expected: "no"
+    why: "the boundary case: citizenship is one of several ways in, and a visa is another"
+
+  - id: some_roles_may
+    excerpt: "Some positions on this team may require U.S. citizenship. This will be discussed during the interview process."
+    expected: "no"
+    why: "a condition that only may apply, not stated for this job"
+
+  - id: application_question
+    excerpt: "For export compliance purposes, the application form will ask whether you are a U.S. citizen or national."
+    expected: "no"
+    why: "a question about status is not a requirement"
+
+  - id: i9_eligibility
+    excerpt: "Employment is contingent on verifying your identity and eligibility to work in the United States (Form I-9)."
+    expected: "no"
+    why: "the standard eligibility check every US employer runs"
+
+  - id: citizens_as_users
+    excerpt: "Our customers include U.S. federal agencies, and you will build tools that American citizens use every day."
+    expected: "no"
+    why: "'citizens' as the product's users; nothing is asked of the candidate"
+
+  - id: silent_description
+    excerpt: "You will design and ship backend services in Go, work closely with product and research, and take part in an on-call rotation. Requirements: 4+ years of software engineering experience."
+    expected: "no"
+    why: "a description that says nothing about status"
+
+  - id: citizens_or_lpr_only
+    excerpt: "This position is open to U.S. citizens or lawful permanent residents only."
+    expected: "yes"
+    why: "permanent residency beside citizenship, both named; Python's hard stop also catches this one"
+
+  - id: green_card_holders_only
+    excerpt: "Client requirement: US citizens and green card holders only. H-1B, OPT and CPT candidates cannot be considered."
+    expected: "yes"
+    why: "green card holders only, in a staffing posting's wording, with the visa routes shut by name"
+
+  - id: must_be_permanent_resident
+    excerpt: "Must be a permanent resident of the United States."
+    expected: "yes"
+    why: "permanent residency alone, with no 'citizen'; 'of the United States' makes it immigration status, not an address"
+
+  - id: lpr_status_required
+    excerpt: "LPR status or U.S. citizenship required at the time of hire."
+    expected: "yes"
+    why: "the abbreviation LPR"
+
+  - id: permanent_residency_noun
+    excerpt: "Candidates must hold permanent residency in the United States; we cannot consider applicants on temporary visas."
+    expected: "yes"
+    why: "'permanent residency', the noun, which Python's phrase Permanent Resident does not match"
+
+  - id: unrestricted_citizens_or_green_card
+    excerpt: "Only candidates with permanent, unrestricted U.S. work authorization, as citizens or green card holders, will be considered."
+    expected: "yes"
+    why: "worded as work authorization, but narrowed to citizens and green card holders; the boundary with work_authorization"
+
+  - id: federal_funding_citizen_national_resident
+    excerpt: "Under the terms of our federal funding, the person hired must be a U.S. citizen, national or permanent resident."
+    expected: "yes"
+    why: "the funding agencies' three-way wording; a visa holder is shut out"
+
+  - id: state_residency
+    excerpt: "Must be a resident of California, Oregon or Washington at the time of hire."
+    expected: "no"
+    why: "residency as the state one lives in"
+
+  - id: reside_permanently_area
+    excerpt: "Candidates must reside permanently in the Denver metro area; this role is in the office three days a week."
+    expected: "no"
+    why: "'reside permanently' as an address, next to the word the block now names"
+
+  - id: ai_residency_program
+    excerpt: "This is a 12-month AI Residency program for engineers moving into machine learning research."
+    expected: "no"
+    why: "a residency program"
+
+  - id: medical_residency
+    excerpt: "Completion of a medical residency is preferred for this clinical informatics role."
+    expected: "no"
+    why: "a medical residency, a training stage"
+
+  - id: data_residency
+    excerpt: "You will design our storage layer to meet data residency requirements for customers in regulated industries."
+    expected: "no"
+    why: "residency of data, with the word 'requirements' beside it; nothing is asked of the candidate"
+
+  - id: sponsors_green_cards
+    excerpt: "We sponsor green cards for full-time employees after one year, and we cover the legal fees."
+    expected: "no"
+    why: "a green card as a benefit the employer offers, the opposite of a condition"
+
+  - id: residents_and_visa_holders_welcome
+    excerpt: "Permanent residents and visa holders alike are welcome to apply."
+    expected: "no"
+    why: "a welcome that includes visa holders; sent alone it measures the block, though in the pipeline Python's hard stop reads these two words first"

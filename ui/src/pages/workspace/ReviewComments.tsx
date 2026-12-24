@@ -6,6 +6,7 @@
 // highlight included.
 
 import { Pill, Tag } from "../../kit/Marks";
+import { unescaped } from "../../kit/plain";
 import type { Read } from "./model";
 import "./comments.css";
 import { NOT_REVIEWED, NOT_REVIEWED_LINE, cardOf, gapsOf, pageScore, topFixes, verdictOf } from "./review";
@@ -32,7 +33,7 @@ export function ReviewComments({ read, level = 4 }: { readonly read: Read; reado
       {verdict ? <p className="rc-line" data-comment-means="">{verdict.means}</p> : null}
       {review.flags_said.length ? (
         <div className="rc-flags" data-comment-flags="">
-          {review.flags_said.map((f) => <Tag key={f}>{f}</Tag>)}
+          {review.flags_said.map((f) => <Tag key={f}>{unescaped(f)}</Tag>)}
         </div>
       ) : null}
       {fixes.length ? (

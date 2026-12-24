@@ -354,9 +354,10 @@ def all_tests(root: Path) -> dict[str, TestInfo]:
     return found
 
 
-def line_sets(path: Path) -> dict[str, set[tuple[str, int]]]:
+def line_sets(path: Path, root: Path = ROOT) -> dict[str, set[tuple[str, int]]]:
     """Each test's (file, line) pairs from coverage data recorded with `--cov-context=test`: a context is
-    `<node id>|run` (pytest-cov's), and its setup and teardown phases join its run."""
+    `<node id>|run` (pytest-cov's), and its setup and teardown phases join its run. A file is named by its path
+    in `root`, the checkout whose tests are read."""
     import coverage                                          # a dev dependency, read only with --lines
 
     data = coverage.CoverageData(basename=str(path))
@@ -365,7 +366,7 @@ def line_sets(path: Path) -> dict[str, set[tuple[str, int]]]:
     for file in data.measured_files():
         rel = Path(file).resolve()
         try:
-            rel = rel.relative_to(ROOT).as_posix()
+            rel = rel.relative_to(root.resolve()).as_posix()
         except ValueError:
             rel = str(rel)
         for line, contexts in (data.contexts_by_lineno(file) or {}).items():
@@ -480,9 +481,8 @@ def source_names(root: Path) -> tuple[tuple[str, ...], set[str]]:
             prompts = tuple(re.findall(r"['\"](\w+)['\"]", m.group(1)))
     words = set()
     for path in (root / "src").rglob("*.py"):
-        words |= set(re.findall(r"['\"](\w+)['\"]|policy\.(\w+)", path.read_text(encoding="utf-8")) and
-                     (w for pair in re.findall(r"['\"](\w+)['\"]|policy\.(\w+)", path.read_text(encoding="utf-8"))
-                      for w in pair if w))
+        text = path.read_text(encoding="utf-8")
+        words |= {w for pair in re.findall(r"['\"](\w+)['\"]|policy\.(\w+)", text) for w in pair if w}
     return prompts, words
 
 
@@ -522,7 +522,7 @@ def main(argv=None) -> int:
     ap.add_argument("--lines", type=Path, help="coverage data recorded with --cov-context=test: covered by line")
     ap.add_argument("--json", action="store_true", help="the candidates as JSON")
     args = ap.parse_args(argv)
-    lines = line_sets(args.lines) if args.lines else None
+    lines = line_sets(args.lines, args.root) if args.lines else None
     found = audit(read_map(args.map), args.root, tuple(args.kind or KINDS), lines)
     print(json.dumps(found, indent=1) if args.json else report(found))
     return 0

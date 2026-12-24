@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from tests.ui.harness import browsers, harness  # noqa: F401 (fixtures)
+from tests.ui.harness import browsers, harness, still  # noqa: F401 (fixtures)
 from tests.ui.test_fill_bar_472 import BAR, HEAD, extension, opened, wait_bar
 from tests.ui.test_workspace import ROUTE, make, writes
 
@@ -33,7 +33,7 @@ def test_record_as_sent_in_fill_the_forms_place_asks_first(harness):
     h.answer("GET", ROUTE, fixture="fill-sent")
     page.click(HEAD)
     page.wait_for_selector(ASK)
-    page.wait_for_timeout(300)                                                # its 200 ms entrance clears toasts as it ends
+    still(page)   # its 200 ms entrance clears toasts as it ends
     page.click(f"{ASK} [data-go]")
     wait_bar(page, "recorded")
     assert [p for m, p, _ in sent] == ["/api/applications/302/sent"]

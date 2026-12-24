@@ -23,6 +23,9 @@ export const NOT_CONNECTED = "This part isn't connected to the API yet.";
 export const SAMPLE_WRITE = "Sample data: nothing was sent.";
 /** What a page's PDF says in sample mode, which holds no PDF (§6, Sample data). */
 export const SAMPLE_NO_PDF = "Sample data holds no PDF, so the page is shown as its text.";
+/** The status of a failure in sample mode, where nothing was asked: never 0, which is a server nothing answered from
+ * (issue 1458). */
+export const SAMPLE_STATUS = -1;
 const ROOT = "/api/";
 const WHERE = new Set(["body", "query", "path", "header", "cookie"]);   // where a 422 says a field was, not the field
 
@@ -53,11 +56,13 @@ type PlannedAsk<P, M extends Method> =
   ([Field<PlannedOp<P, M>, "path">] extends [never] ? { path?: never } : { path: Field<PlannedOp<P, M>, "path"> }) &
   ([Field<PlannedOp<P, M>, "query">] extends [never] ? { query?: never } : { query?: Field<PlannedOp<P, M>, "query"> }) &
   ([Field<PlannedOp<P, M>, "body">] extends [never] ? { body?: never } : { body?: Field<PlannedOp<P, M>, "body"> });
-/** What a request names besides its path: its path's values, its query, and for a write its body. */
-export type Ask<P, M extends Method = "get"> = { signal?: AbortSignal } &
+/** What a request names besides its path: its path's values, its query, and for a write its body; `keepalive` for one
+ * sent as the page goes, which the browser finishes after it (issue 1462). */
+export type Ask<P, M extends Method = "get"> = { signal?: AbortSignal; keepalive?: boolean } &
   (IsPlanned<P, M> extends true ? PlannedAsk<P, M> : SchemaAsk<P, M>);
 
-/** A request that failed: its one sentence, the status (0 when nothing answered), and a refusal's other keys. */
+/** A request that failed: its one sentence, the status (0 when nothing answered, SAMPLE_STATUS in
+ * sample mode), and a refusal's other keys. */
 export class ApiError extends Error {
   readonly status: number;
   readonly data: Readonly<Record<string, unknown>>;
@@ -134,11 +139,11 @@ export function fixtureName(path: string): string {
 /** A read in sample mode: the fixture of the variant `?sample=<variant>` names when there is one, else the route's
  * own; a copy, so nothing a page does changes it. A write sends nothing and says so. */
 async function fromSample(method: Method, path: string): Promise<unknown> {
-  if (method !== "get") throw new ApiError(SAMPLE_WRITE, 0);
+  if (method !== "get") throw new ApiError(SAMPLE_WRITE, SAMPLE_STATUS);
   const name = fixtureName(path);
   const variant = new URLSearchParams(window.location.search).get("sample");
   const load = (variant ? FIXTURES[`${SAMPLE_DIR}${name}@${variant}.json`] : undefined) ?? FIXTURES[`${SAMPLE_DIR}${name}.json`];
-  if (load === undefined) throw new ApiError(`Sample data holds no reply for GET ${path}.`, 0);
+  if (load === undefined) throw new ApiError(`Sample data holds no reply for GET ${path}.`, SAMPLE_STATUS);
   const data = structuredClone(await load());
   if (isObject(data) && REFUSAL in data) {
     const { status, body } = data[REFUSAL] as { status: number; body: unknown };
@@ -153,10 +158,10 @@ function answered(method: Method, path: string, status: number, body: unknown): 
   return refusal(status, body);
 }
 
-async function request(method: Method, path: string, ask: { path?: unknown; query?: unknown; body?: unknown;
+async function request(method: Method, path: string, ask: { path?: unknown; query?: unknown; body?: unknown; keepalive?: boolean;
                                                              signal?: AbortSignal }, pdf = false): Promise<unknown> {
   if (inSample()) {
-    if (pdf) throw new ApiError(SAMPLE_NO_PDF, 0);
+    if (pdf) throw new ApiError(SAMPLE_NO_PDF, SAMPLE_STATUS);
     return fromSample(method, path);
   }
   const url = address(path, ask.path as Record<string, unknown> | undefined, ask.query as Record<string, unknown> | undefined);
@@ -169,6 +174,7 @@ async function request(method: Method, path: string, ask: { path?: unknown; quer
     init.body = JSON.stringify(ask.body ?? {});
   }
   if (ask.signal) init.signal = ask.signal;
+  if (ask.keepalive) init.keepalive = true;
   let reply: Response;
   try {
     reply = await fetch(url, init);

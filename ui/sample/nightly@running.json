@@ -16,6 +16,16 @@
     "rounds": 3,
     "read": 41,
     "to_read": 150,
-    "spent": 2.74
+    "spent": 2.74,
+    "reserved": 1.28,
+    "requests": { "read": 62, "to_read": 8 },
+    "deferred": [
+      {
+        "reason": "nightly_budget",
+        "said": "Requests still to read hold the rest of the night's budget. Their answers free it, and the night goes on as far as the budget allows.",
+        "jobs": 109,
+        "until": null
+      }
+    ]
   }
 }

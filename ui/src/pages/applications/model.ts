@@ -211,6 +211,15 @@ export function canUnsend(row: AppRow): boolean {
   return row.submitted_at !== null && row.outcome === "pending" && row.outcome_history.length === 0;
 }
 
+/** The stored confirmation's address, for a page sent with no `confirmation_page` to read: its screenshot when one was
+ * taken, else its text (a browser submit stored before its first lines were), which has no picture; null with neither
+ * (issue 1460). */
+export function confirmationAddress(row: Pick<AppRow, "id" | "answers">): string | null {
+  const stored = row.answers?.confirmation as { screenshot?: unknown; text?: unknown } | null | undefined;
+  if (stored?.screenshot) return `/api/applications/${row.id}/screenshot?kind=confirmation`;
+  return stored?.text ? `/api/applications/${row.id}/confirmation` : null;
+}
+
 /** After the outcome route: whether it recorded nothing, the outcome already that one with no new change on file. */
 export function recordedNothing(before: AppRow, after: AppRow, chosen: Outcome): boolean {
   return after.outcome === chosen && after.outcome_history.length === before.outcome_history.length;

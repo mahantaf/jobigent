@@ -1,8 +1,9 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Charts; docs/console/charts.md). One mark of a chart:
 // a group in the Tab order, read out as a sentence, its number first ("811 postings. 3.0% of the step above. Read by
 // the model."), with a hit area larger than the mark. Hover, keyboard focus or a tap shows the chart's one tooltip for
-// it (Chart.tsx); Escape or leaving hides it. A mark with an action (issue 484: a bar of Insights' Not read yet sends
-// its pile) is a button: its sentence ends with what it does, and a click, a tap, Enter or Space does it.
+// it (Chart.tsx); Escape or leaving hides it, and leaving a hovered mark brings back the focused one's. A mark with an
+// action (issue 484: a bar of Insights' Not read yet sends its pile) is a button: its sentence ends with what it does,
+// and a click, a tap, Enter or Space does it.
 
 import { type KeyboardEvent, type PointerEvent, type ReactNode, createContext, useContext } from "react";
 
@@ -36,6 +37,8 @@ export interface MarkProps {
 export interface MarkAct {
   readonly words: string;
   readonly run: () => void;
+  /** What it asked for is still out: the mark says so, as a busy button does. */
+  readonly busy?: boolean;
 }
 
 export function Mark({ id, head, rest, children, act }: MarkProps) {
@@ -43,7 +46,7 @@ export function Mark({ id, head, rest, children, act }: MarkProps) {
   const show = (by: Opened) => (e: { currentTarget: Element }) => tips?.show(id, head, rest, by, e.currentTarget);
   return (
     <g className={act ? "mark act" : "mark"} tabIndex={0} role={act ? "button" : "img"}
-       aria-label={act ? `${sentence(head, rest)} ${act.words}` : sentence(head, rest)} data-mark={id}
+       aria-label={act ? `${sentence(head, rest)} ${act.words}` : sentence(head, rest)} aria-busy={act?.busy || undefined} data-mark={id}
        onPointerEnter={(e: PointerEvent<SVGGElement>) => { if (e.pointerType === "mouse") show("pointer")(e); }}
        onPointerLeave={(e: PointerEvent<SVGGElement>) => { if (e.pointerType === "mouse") tips?.hide(id, ["pointer"]); }}
        onFocus={show("focus")}
