@@ -585,11 +585,14 @@ def report(material: dict) -> list[str]:
     if j := material.get("jobigent"):
         hard = ", ".join(f"{h['rank']} {h['id']}" + (f" ({h['topic']})" if h.get("topic") else "")
                          for h in j.get("hard_problems") or [])
-        said = {"proud": f"proud ({len((j['proud'] or {}).get('points') or [])} points and the Jev line)",
-                "ordinary": f"{len(j['ordinary'] or [])} ordinary", "mistakes": f"{len(j['mistakes'] or [])} mistakes"}
+        said = {"proud": f"proud ({len((j.get('proud') or {}).get('points') or [])} points and the Jev line)",
+                "ordinary": f"{len(j.get('ordinary') or [])} ordinary",
+                "mistakes": f"{len(j.get('mistakes') or [])} mistakes"}
         held = [said.get(k, k) for k in j if k not in ("hard_problems", "link")]     # a key he removed is not named (Dec 14)
-        lines.append(f"jobigent: {', '.join(held)}; hard problems in his order: {hard or 'none'}"
-                     + (f"; link {j['link']}." if j.get("link") else "."))
+        parts = [", ".join(held)] if held else []
+        parts += [f"hard problems in his order: {hard or 'none'}"] if "hard_problems" in j else []
+        parts += [f"link {j['link']}"] if j.get("link") else []
+        lines.append(f"jobigent: {'; '.join(parts)}.")
     if fa := material.get("form_answers"):
         lines.append(f"form_answers: {', '.join(f['id'] for f in fa)}. No writer reads these three blocks yet.")
     return lines

@@ -48,6 +48,7 @@ ISSUE = re.compile(r"_\d+$")
 WORD = re.compile(r"\w+")
 STRING_TESTS = ("startswith", "endswith")
 PROMPT_CALLS = {"call", "load", "load_prompt", "prompt", "prompt_text", "prompt_hash", "render", "template"}  # take a prompt's name
+DESIGN_CALLS = {"text", "section"}      # tests/design.py's reads of docs/: `design.text()`, `design.section("6")`
 LOADERS = {"load", "load_prompt", "prompt_text"}    # the calls that read a prompt's text: `load`, llm's
 # What marks a test as one of a CLAUDE.md rule, which the audit never offers (issue 1261): its name or its text.
 RULES = {
@@ -221,7 +222,7 @@ class TestInfo:
     @staticmethod
     def _reads(expr: ast.AST, texts: dict[str, str]) -> str | None:
         """The folder of the text of docs/ or the prompts `expr` is, or None: a prompt loaded, a file of docs/ read, a
-        name holding such a text, or one of these cut, joined, split or cased."""
+        name holding such a text, the design read through tests/design.py, or one of these cut, joined, split or cased."""
         if isinstance(expr, ast.Name):
             return texts.get(expr.id)
         if isinstance(expr, (ast.Subscript, ast.Attribute)):
@@ -230,6 +231,9 @@ class TestInfo:
             return TestInfo._reads(expr.left, texts) or TestInfo._reads(expr.right, texts)
         if isinstance(expr, ast.Call):
             name = _call_name(expr)
+            if name in DESIGN_CALLS and isinstance(expr.func, ast.Attribute) \
+                    and isinstance(expr.func.value, ast.Name) and expr.func.value.id == "design":
+                return "docs/"
             if name in LOADERS and (name != "load" or isinstance(expr.func, ast.Attribute)
                                     and ast.unparse(expr.func.value).endswith("llm")):
                 return "src/jobagent/prompts/"
@@ -308,7 +312,8 @@ def read_tests(path: Path, rel: str) -> dict[str, TestInfo]:
 
 def _path_text(expr: ast.AST) -> str | None:
     """The folder of the text of docs/ or the prompts a path expression names: `ROOT / "docs" / "server.md"`,
-    `"docs/server.md"`, `PROMPTS / f"{name}.md"` where PROMPTS names the prompts' folder; None for any other."""
+    `"docs/server.md"`, `PROMPTS / f"{name}.md"` where PROMPTS names the prompts' folder, or any path one of whose earlier
+    parts is the folder, `ROOT / "docs" / "decisions" / name`; None for any other."""
     if isinstance(expr, ast.Constant) and isinstance(expr.value, str):
         if expr.value in ("docs", "docs/"):
             return "docs/"
@@ -316,7 +321,7 @@ def _path_text(expr: ast.AST) -> str | None:
             return "src/jobagent/prompts/"
         return _text_of(expr.value)
     if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.Div):
-        return _path_text(expr.right) if not isinstance(expr.right, ast.JoinedStr) else _path_text(expr.left)
+        return _path_text(expr.right) or _path_text(expr.left)
     if isinstance(expr, ast.Attribute) and expr.attr in ("PROMPTS", "DOCS"):
         return "src/jobagent/prompts/" if expr.attr == "PROMPTS" else "docs/"
     return None

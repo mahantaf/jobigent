@@ -106,6 +106,38 @@ def test_a_wording_only_test_is_listed_and_a_behavior_assertion_is_not(tmp_path)
         "compare words of src/jobagent/prompts/shop_price.md")
 
 
+def test_the_design_and_a_path_with_its_folder_earlier_are_texts_read(tmp_path):
+    root = tree(tmp_path)
+    (root / "tests" / "test_words.py").write_text('''
+from tests import design
+
+ALL = design.text()
+
+
+def test_the_section():
+    assert "It is priced." in design.section("6")
+
+
+def test_the_whole():
+    assert "It is priced." in " ".join(ALL.split())
+
+
+def test_a_file_under_the_folder():
+    assert "It is priced." in (ROOT / "docs" / "notes" / name).read_text()
+
+
+def test_the_index():
+    assert "It is priced." in (ROOT / "docs" / "README.md").read_text(encoding="utf-8")
+
+
+def test_another_text():
+    assert "It is priced." in page.text() and "It is priced." in (ROOT / "extension" / "README.md").read_text()
+''')
+    found = {t: c for t, c in by_test(test_audit.audit(a_map(), root, ("wording",))).items() if "test_words" in c["test"]}
+    assert set(found) == {"test_the_section", "test_the_whole", "test_a_file_under_the_folder", "test_the_index"}
+    assert all(c["reason"].endswith("compare words of docs/") for c in found.values())
+
+
 def test_a_test_of_a_claude_md_rule_or_of_the_architecture_is_never_listed(tmp_path):
     root = tree(tmp_path)
     shop = root / "tests" / "test_shop.py"

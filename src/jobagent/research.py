@@ -386,7 +386,11 @@ def store(conn, company_id: int, read: dict, *, came_from: str | None, job_id: i
     return research
 
 
-def _then(payload: dict) -> list[dict]:
+def _then(conn, payload: dict, job_id: int | None) -> list[dict]:
+    """The successor as the job's own row holds it now, not as the claim copied it: Draft again writes the price he was
+    shown on it while the site is being read (api.form_job, issue 1613). With no job, the payload's."""
+    if job_id is not None:
+        payload = db.get(conn, "job", job_id)["payload"]
     return [payload["then"]] if isinstance(payload.get("then"), dict) else []
 
 
@@ -395,18 +399,18 @@ def research_company(payload: dict, *, conn, job_id: int | None) -> dict:
     whose research is fresh is left as it is unless `again`; otherwise its site is found (site_for, `posting_id` first)
     and read, and the read stored with its state. A failure the job's retries may get past raises while attempts remain,
     and is stored as `failed` on the last. `then`, the job waiting on the research, is its successor however the read
-    went: research never blocks a draft."""
+    went, read from the job's row as it returns: research never blocks a draft."""
     company = db.get(conn, "company", payload["company_id"])
-    then = _then(payload)
     if company is None:
-        return {"skipped": "no_company", "enqueue": then}
+        return {"skipped": "no_company", "enqueue": _then(conn, payload, job_id)}
     if not payload.get("again") and fresh(company):
-        return {"company_id": company["id"], "reused": True, "state": company["research"].get("state"), "enqueue": then}
+        return {"company_id": company["id"], "reused": True, "state": company["research"].get("state"),
+                "enqueue": _then(conn, payload, job_id)}
     found = site_for(conn, company, postings_of(conn, company["id"], payload.get("posting_id")))
     if found is None:
         store(conn, company["id"], {"state": "none", "reason": "No company site known.", "pages": []},
               came_from=None, job_id=job_id)
-        return {"company_id": company["id"], "state": "none", "enqueue": then}
+        return {"company_id": company["id"], "state": "none", "enqueue": _then(conn, payload, job_id)}
     home, came_from = found
     with ats.client() as client:
         read = read_site(client, home, company["name"])
@@ -417,7 +421,7 @@ def research_company(payload: dict, *, conn, job_id: int | None) -> dict:
     research = store(conn, company["id"], read, came_from=came_from, job_id=job_id)
     return {"company_id": company["id"], "state": research["state"], "site": home, "pages": len(research["pages"]),
             "words": research["words"], **({"reason": research["reason"]} if research["reason"] else {}),
-            "enqueue": then}
+            "enqueue": _then(conn, payload, job_id)}
 
 
 def ahead(conn, company_id: int | None, item: dict, posting_id: int | None = None) -> dict:
