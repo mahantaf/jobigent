@@ -759,6 +759,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_runner_actions_log.py`: fails on the example data (tests/test_runner_actions_log.py)
 - `tests/test_runner_actions_minutes.py`: fails on the example data (tests/test_runner_actions_minutes.py)
 - `tests/test_runner_actions_refusal.py`: fails on the example data (tests/test_runner_actions_refusal.py)
+- `tests/test_runner_ask_once.py`: fails on the example data (tests/test_runner_ask_once.py)
 - `tests/test_runner_batches_1106.py`: fails on the example data (tests/test_runner_batches_1106.py)
 - `tests/test_runner_bisect.py`: fails on the example data (tests/test_runner_bisect.py)
 - `tests/test_runner_blank_reply_819.py`: fails on the example data (tests/test_runner_blank_reply_819.py)
