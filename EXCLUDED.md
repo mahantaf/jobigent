@@ -895,6 +895,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_yc_question_repaste_714.py`: holds his own text
 - `tests/test_yc_review_1.py`: fails on the example data (tests/test_yc_review_1.py)
 - `tests/test_you_454.py`: holds his own text
+- `tests/typed_page.py`: holds his own text
 - `tests/ui/test_activity.py`: fails on the example data (tests/ui/test_activity.py)
 - `tests/ui/test_app_486.py`: fails on the example data (tests/ui/test_app_486.py)
 - `tests/ui/test_applications.py`: holds his own text
