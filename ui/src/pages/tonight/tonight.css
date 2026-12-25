@@ -63,7 +63,7 @@
 .tn-ti, .tn-reason { color: var(--ink-2); font-size: var(--t-sm); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2;
                      -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; margin: 0; }
 .tn-trk { min-width: 0; }
-.tn-trk > .soft { font-size: var(--t-sm); }
+.tn-trk .tn-none { font-size: var(--t-sm); }
 .tn-state { font-size: var(--t-sm); min-width: 0; display: grid; gap: var(--sp-4); overflow-wrap: anywhere; }
 .tn-state p { margin: 0; }
 .tn-state .tag { height: auto; min-height: 18px; white-space: normal; max-width: 100%; }

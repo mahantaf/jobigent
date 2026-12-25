@@ -2,9 +2,8 @@
 The recruiter review's inputs for one résumé and one posting. Implements
 docs/architecture.md §2.6 ("After the layers").
 
-Moved from tools/review_inputs.py in step 8a; that script now wraps this
-module and prints the filled prompt through llm.py. This module builds the
-fields of the recruiter_review prompt and never reads the prompt file (§3):
+This module builds the page's fields, which the checks in code and the review's
+calls read, and never reads a prompt file (§3):
 
   skim_view      what a recruiter takes in first: summary, section headings,
                  each role's title/employer/dates, the first bullet per role,
@@ -456,13 +455,13 @@ def fields(letter, tex_path, pdf_path, jd_text, latex_dir, rules_path=None, *, w
     return out
 
 
-# ---------------------------------------------------------------- the v2 review's blocks (§2.6, The review, v2; build 7.3)
+# ---------------------------------------------------------------- the review's blocks (§2.6, The review, v2; build 7.3)
 
 KEY_OF = {"summary": "S", "heading": "H", "bullet": "B", "education": "E", "publication": "P", "skills": "K"}
 
 
 def keyed_items(fields, page):
-    """The page as printed, item by item in print order, each with the key the v2 prompts name it by: S1.. a summary
+    """The page as printed, item by item in print order, each with the key the prompts name it by: S1.. a summary
     sentence, H1.. a role line, B1.. a bullet (its page key), E1.. an education line, P1.. a publications line, K1.. a
     skills line; the header and other lines left out. Each {key, kind, text, at, section, role}: `at` the index of its
     printed item (review_checks.items_of), `role` a bullet's role line."""
@@ -493,7 +492,7 @@ def keyed_items(fields, page):
 
 
 def page_block(fields, keyed):
-    """The block every v2 page prompt puts above its cache mark, byte-identical across prompts and votes: the posting,
+    """The block every page prompt puts above its cache mark, byte-identical across prompts and votes: the posting,
     its requirement list, and the page's items keyed in print order under their sections (§2.6, The review, v2)."""
     lines, section = [], None
     for item in keyed:
@@ -507,16 +506,10 @@ def page_block(fields, keyed):
 
 
 def role_block(groups):
-    """What a v2 item prompt reads above its mark: each role the asked items print under, with all of that role's printed
+    """What item_clear reads above its mark: each role the asked items print under, with all of that role's printed
     items, 'KEY: text', so an item is judged with its role's other bullets in view and no posting, score or variant;
     `groups` is [(role, entries)] in print order (§2.6, The review, v2)."""
     return "\n".join(f"== {role or 'Summary'} ==\n" + "\n".join(f"{e['key']}: {e['text']}" for e in entries) for role, entries in groups) + "\n"
-
-
-def traits_keyed(target_traits):
-    """The variant's target traits, T1.. in their order, from the field's '- trait' lines (§2.6)."""
-    traits = [line.strip()[1:].strip() if line.strip().startswith("-") else line.strip() for line in target_traits.splitlines() if line.strip()]
-    return [{"key": f"T{i}", "trait": t} for i, t in enumerate(traits, 1)]
 
 
 VARIANT_HEADING = re.compile(r"^## VARIANT ([A-E]) [—-] (.+?)\s*$", re.M)
@@ -543,7 +536,7 @@ def family_block(family, block):
 
 
 def bank_block(latex_dir):
-    """The fixed context a v2 bullet question judges a bank bullet in, the same for every page: each role the bank
+    """The fixed context the bullet question judges a bank bullet in, the same for every page: each role the bank
     prints under, its line, and its unheld bullets in bank order, 'ID: text' (§2.6, The review, v2). A verdict cached
     by a bullet's text was given in this context, never a page's."""
     d = pathlib.Path(latex_dir)

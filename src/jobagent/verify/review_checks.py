@@ -1253,9 +1253,7 @@ def spelling_findings(items: list[dict], words: frozenset, own: frozenset, missp
     return out
 
 
-# ---------------------------------------------------------------- v2: a requirement's status, gaps and phrasing (build 7.3)
-
-STATUSES = ("shown", "named", "elsewhere", "missing")   # v2's four answers for a requirement (§2.6, The review, v2)
+# ---------------------------------------------------------------- a quote's places, gaps and phrasing (build 7.3)
 
 
 def quote_places(quote: str | None, items: list[dict]) -> list[dict]:
@@ -1270,38 +1268,6 @@ def quote_places(quote: str | None, items: list[dict]) -> list[dict]:
             _, at = min(holders)
             out.append({"place": place.strip(), "at": at, "kind": items[at]["kind"]})
     return out
-
-
-EVIDENCE = ("bullet", "heading", "education", "publication")   # places that carry evidence; the summary, skills and header only name
-
-
-def requirement_status(model: str, quote: str | None, items: list[dict]) -> dict:
-    """One v2 vote on a requirement as code corrects it (§2.6, The review, v2; build 7.4, Robin: "3 is strict"):
-
-    shown       a verified place that carries evidence: a bullet, or an education, publications or role line (EVIDENCE),
-                which proves a requirement as a bullet does, as v1 has read them since 7.2; an "elsewhere" answer reads
-                as shown whenever one of its places is such a line or a bullet
-    named       verified places only in the summary, the skills or the header
-    missing     no verified place
-
-    A shown or elsewhere answer whose verified places carry no evidence falls to named, and with nothing verified to
-    missing; a named answer with nothing verified is missing; code never raises a named or missing answer. Returns
-    {status, model, places, bullets, lines, verified}: `bullets` the item indexes of the bullets proving a shown item,
-    `lines` those of the education, publications and role lines proving it."""
-    places = quote_places(quote, items)
-    wanted = [p for p in (quote or "").split(review_score.QUOTE_PLACES) if review_score.words(p)]
-    verified = None if not wanted else int(len(places) == len(wanted))
-    bullets = sorted({p["at"] for p in places if p["kind"] == "bullet"})
-    lines = sorted({p["at"] for p in places if p["kind"] in EVIDENCE and p["kind"] != "bullet"})
-    if model in ("shown", "elsewhere") and (bullets or lines):
-        status = "shown"
-    elif model in ("shown", "elsewhere", "named") and places:
-        status = "named"
-    else:
-        status = "missing"
-    shown = status == "shown"
-    return {"status": status, "model": model, "places": places, "bullets": bullets if shown else [], "lines": lines if shown else [],
-            "verified": verified}
 
 
 GAP_MONTHS = 3                                       # a break between work roles reported from this long (§2.6, build 7.3)

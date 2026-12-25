@@ -1,26 +1,21 @@
 """
-The recruiter review: one call that reads the compiled page against the posting,
-a score from Python, and what the tailor loop does with it. Implements
+The recruiter review: the compiled page read against the posting, a score from
+Python, and what the tailor loop does with it. Implements
 docs/architecture.md §2.6 ("After the layers"), with the job from §2.1 and the
 storage from §1.
 
 `review_page` is the one function: the tailor loop runs it in-process as its last
 evaluator, and `review_resume` runs it as its own job. The reader is given the
 page as printed and never the tailor's reasoning, the revision history, the pass
-number or the variant's letter. The model never scores; verify/review_score.py does.
-Every review that scores writes its review_item rows, one per item it answered with
-its quote (§1, build 7.1). Before it scores, verify/review_checks.py checks the page in
-code and corrects the reply: a quote not on the page counts as missing, a requirement's
-place is the printed item's, and title, level and errors come from code (build 7.2).
+number or the variant's letter. The model never scores; verify/review_typed.py does.
+Every review writes its review_item rows, one per vote on an item with its quote (§1,
+build 7.1), and verify/review_checks.py checks the page in code (build 7.2).
 
-With policy.review_engine v2, review_page runs review_v2 instead (§2.6, The review, v2;
-build 7.3): closed questions, one call per factor, three votes each corrected by code,
-bullet verdicts cached by their text's hash, the score from review_score.score_v2, the
-fixes in v1's shape, at most REVIEW_V2_CALLS calls a review.
-
-With policy.review_engine typed, review_page runs review_typed (§2.6, The review, typed; build 7.6): the extracted
-list's types decide each item's check, the score is 100 minus deductions from verify/review_typed.py, and years and
-education come from the record in code. With policy.review_votes adaptive (issue 135), its voted questions,
+review_page runs review_typed, whatever policy.review_engine says (§2.6, The review, typed; build 7.6; the first
+engine and the second went in issue 1636, their stored reviews still read): closed questions, a call per question,
+each vote corrected by code, bullet verdicts cached by their text's hash, at most REVIEW_V2_CALLS calls a review. The
+extracted list's types decide each item's check, the score is 100 minus deductions, and years and education come from
+the record in code. With policy.review_votes adaptive (issue 135), its voted questions,
 review_requirements, review_consistency and item_clear, are asked twice, and a third time only where the two differ, a
 vote went unanswered or a quote failed code's check (§2.6, The review, typed: Votes that stop early). It asks
 review_fixes only when the fixes can change the verdict, and review_resume with `fixes_only` asks them on request from
@@ -285,83 +280,39 @@ def not_scored(conn: sqlite3.Connection, posting_id: int) -> list[dict]:
 
 
 class Unjoined(llm.InvalidReply):
-    """A review reply whose requirements or bullets don't answer the page's keys exactly once (§2.6)."""
+    """A review reply that didn't answer the page's keys exactly once: the first engine's. Nothing raises it since issue
+    1636; agents/tailor.py still names it, and it goes when that does (§2.6)."""
 
 
-# A v1 reply, unconstrained since recruiter_review left structured outputs (2026-11-07), may not parse or validate: asked
-# again once, as a reply that won't join is (§2.6).
-UNPARSED = (llm.InvalidReply, ValidationError)
-REVIEW_ATTEMPTS = 2                                  # calls per review in one job: the first, and one ask again on a reply that won't join (§2.6)
-KEYED_TRIES = REVIEW_ATTEMPTS + 1                     # a keyed v2 vote's most calls: asked, asked again, its missing keys alone
-
-
-def joined_reply(reply: llm.Reply, items: list[dict], page: list[dict] | None = None) -> dict:
-    """The review's fields with the list's words and the page's bullets joined back. A reply that adds, drops or
-    repeats an item or a bullet is invalid (Unjoined), asked again within the job (§2.6)."""
-    try:
-        whole = review_score.join_requirements(reply.fields, items)
-        return review_score.join_bullets(whole, page) if page is not None else whole
-    except ValueError as e:
-        raise Unjoined(str(e)) from None
+UNPARSED = (llm.InvalidReply, ValidationError)       # a reply that won't parse or validate: asked again once (§2.6)
+REVIEW_ATTEMPTS = 2                                  # a question's calls in one job: the first, and one ask again on a reply that won't do (§2.6)
+KEYED_TRIES = REVIEW_ATTEMPTS + 1                     # a keyed vote's most calls: asked, asked again, its missing keys alone
 
 
 def review_page(*, posting_id: int, letter: str, tex_path: Path, pdf_path: Path, jd: str, latex: Path,
                 conn: sqlite3.Connection, job_id: int | None, plan: bool = False, fixes_mode: str = "auto") -> Review:
-    """Read the page as printed against the posting's list, and score the reply (§2.6). `plan`: a requirement-first
-    page, whose pins the review is given are the entry pins only (review_inputs.fields). `fixes_mode`, the typed
-    engine's: auto asks review_fixes where fixes_matter, as the in-loop review always does; ask never does (issue 300),
-    which review_resume passes under policy.fixes_mode ask."""
+    """Read the page as printed against the posting's list, and score it with the typed review, whatever
+    policy.review_engine says (§2.6; issue 1636). `plan`: a requirement-first page, whose pins the review is given are
+    the entry pins only (review_inputs.fields). `fixes_mode`: auto asks review_fixes where fixes_matter, as the in-loop
+    review always does; ask never does (issue 300), which review_resume passes under policy.fixes_mode ask."""
     if not jd.strip():
         raise ValueError("the recruiter review needs the posting's text; this one has none (§2.6)")
     review_checks.ready(Path(latex))                # the checks' lists and word list, before anything is paid for (§2.6)
-    if llm.review_engine() == "typed":               # build 7.6: the typed engine, its entries checked before any call (§7)
-        if missing := llm.typed_entry_errors(llm.policy()):
-            raise ValueError(f"policy lacks what the typed review needs: {', '.join(missing)} (§7)")
-        items = requirement_list(conn, posting_id, jd, job_id)
-        fields = review_inputs.fields(letter, tex_path, pdf_path, jd, latex, requirements=items, plan=plan)
-        stored_ = review_typed(conn, job_id, fields=fields, page=review_inputs.page_bullets_at(tex_path, latex), items=items,
-                               latex=Path(latex), title=db.get(conn, "posting", posting_id)["title"], posting_id=posting_id, letter=letter,
-                               keep_view=True, fixes_mode=fixes_mode)   # the view and items kept, so a stored review rescores with no call (0163)
-        stored_["not_scored"] = not_scored(conn, posting_id)
-        return v2_review(stored_, fields["bank"])
-    if llm.review_engine() == "v2":                  # build 7.3: the v2 engine, its entries checked before any call (§7)
-        if missing := llm.v2_entry_errors(llm.policy()):
-            raise ValueError(f"policy lacks what the v2 review needs: {', '.join(missing)} (§7)")
-        items = requirement_list(conn, posting_id, jd, job_id)
-        fields = review_inputs.fields(letter, tex_path, pdf_path, jd, latex, requirements=items, plan=plan)
-        stored_ = review_v2(conn, job_id, fields=fields, page=review_inputs.page_bullets_at(tex_path, latex), items=items, latex=Path(latex),
-                            title=db.get(conn, "posting", posting_id)["title"], posting_id=posting_id,
-                            keep_view=True)  # the view kept, so the projected score reads it (build 7.7)
-        stored_["not_scored"] = not_scored(conn, posting_id)   # logistics and mission, listed, never scored (build 7.5)
-        return v2_review(stored_, fields["bank"])
+    if missing := llm.typed_entry_errors(llm.policy()):   # its entries, checked before any call (§7)
+        raise ValueError(f"policy lacks what the typed review needs: {', '.join(missing)} (§7)")
     items = requirement_list(conn, posting_id, jd, job_id)
     fields = review_inputs.fields(letter, tex_path, pdf_path, jd, latex, requirements=items, plan=plan)
-    printed = review_inputs.page_bullets_at(tex_path, latex)
-    for attempt in range(1, REVIEW_ATTEMPTS + 1):    # a reply that won't parse, validate or join is asked again here, once (§2.6)
-        try:
-            reply = llm.call("recruiter_review", conn=conn, job_id=job_id, reply=ReviewReply, jd=fields["jd"], requirements=fields["requirements"],
-                             skim_view=fields["skim_view"], page_bullets=fields["page_bullets"], resume_text=fields["resume_text"], bank=fields["bank"],
-                             selections=fields["selections"], pinned=fields["pinned"], target_traits=fields["target_traits"])
-            whole = joined_reply(reply, items, printed)
-            break
-        except (Unjoined, *UNPARSED) as e:
-            if attempt == REVIEW_ATTEMPTS:
-                if not isinstance(e, Unjoined):      # a reply that won't parse or validate stops as it always has
-                    raise
-                raise Unjoined(f"after {REVIEW_ATTEMPTS} replies, {e}") from None
-    log_items(conn, reply, whole, printed, fields, posting_id=posting_id)
-    fixed, checks = checked(whole, fields, printed, items, latex, db.get(conn, "posting", posting_id)["title"])
-    computed = review_score.score(fixed)
-    return Review({"review": {"reply": whole, "corrected": fixed, "computed": computed, "llm_call_id": reply.llm_call_id, "checks": checks,
-                              "not_scored": not_scored(conn, posting_id)},
-                   "review_score": computed["score"],
-                   "review_verdict": computed["verdict"], "review_model": reply.model, "review_prompt_hash": reply.prompt_hash},
-                  spare_ids(fields["bank"]), reply.llm_call_id)
+    stored_ = review_typed(conn, job_id, fields=fields, page=review_inputs.page_bullets_at(tex_path, latex), items=items,
+                           latex=Path(latex), title=db.get(conn, "posting", posting_id)["title"], posting_id=posting_id, letter=letter,
+                           keep_view=True, fixes_mode=fixes_mode)   # the view and items kept, so a stored review rescores with no call (0163)
+    stored_["not_scored"] = not_scored(conn, posting_id)
+    return v2_review(stored_, fields["bank"])
 
 
 def v2_review(stored_: dict, bank: str) -> Review:
-    """A v2 review as the application's columns hold it: the point score and v2's verdict, the requirement question's
-    model, and one hash over every v2 prompt's, so a change to any of them is a new review_prompt_hash (§1, §2.6)."""
+    """A stored review of the typed engine, or of the second, as the application's columns hold it: its score and
+    verdict, the requirement question's model, and one hash over every prompt's it asked, so a change to any
+    of them is a new review_prompt_hash (§1, §2.6)."""
     phash = hashlib.sha256(json.dumps(stored_["prompt_hashes"], sort_keys=True).encode()).hexdigest()[:12]
     return Review({"review": stored_, "review_score": stored_["computed"]["score"], "review_verdict": stored_["computed"]["verdict"],
                    "review_model": stored_["model"], "review_prompt_hash": phash}, spare_ids(bank), stored_["llm_call_id"])
@@ -369,9 +320,9 @@ def v2_review(stored_: dict, bank: str) -> Review:
 
 def checked(whole: dict, fields: dict, page: list[dict], items: list[dict], latex: Path, title: str | None,
             strict: bool = True, also: tuple = ()) -> tuple[dict, dict]:
-    """(the joined reply as code corrects it, the check report with its `corrections`): what v1 scores, and
-    what the page's checks found, with no call (§2.6, Checks in code). The stored review keeps the model's own
-    reply as `reply` and this one beside it as `corrected`. `strict` False and `also` today's bank for a page of a
+    """(the joined reply as code corrects it, the check report with its `corrections`): what a review of the
+    first engine scores, and what the page's checks found, with no call (§2.6, Checks in code). The stored review keeps
+    the model's own reply as `reply` and this one beside it as `corrected`. `strict` False and `also` today's bank for a page of a
     frozen bank (review_checks.context_names, own_words)."""
     report = review_checks.report(fields, page, latex=Path(latex), items=items, title=title, reply=whole, strict=strict, also=also)
     fixed, corrections = review_checks.corrected(whole, report, fields["resume_text"])
@@ -385,24 +336,6 @@ def logged(conn: sqlite3.Connection, got: llm.Reply, call_ids) -> set:
     if not got.replayed or not ids:
         return set()
     return {r[0] for r in conn.execute(f"SELECT DISTINCT llm_call_id FROM review_item WHERE llm_call_id IN ({', '.join('?' * len(ids))})", ids)}
-
-
-def log_items(conn: sqlite3.Connection, reply: llm.Reply, whole: dict, page: list[dict], fields: dict, *,
-              posting_id: int | None, scope: str = "page", vote: int = 1) -> int:
-    """One review_item row per item the joined reply answered, each naming its llm_call, model and
-    prompt hash, its quote checked against the page as printed, the PDF's text in `resume_text` and
-    none of the text the review's other fields add; returns how many. A replayed reply whose rows exist
-    writes none again (§1, §2.1, §2.6)."""
-    printed = fields["resume_text"]
-    stamp = {"llm_call_id": reply.llm_call_id, "scope": scope, "posting_id": posting_id, "vote": vote,
-             "page_hash": review_score.page_hash(printed), "model": reply.model, "prompt_hash": reply.prompt_hash}
-    rows = review_score.item_rows(whole, page, review_score.printed_blocks(printed))
-    if logged(conn, reply, [reply.llm_call_id]):
-        return len(rows)
-    with db.transaction(conn):
-        for row in rows:
-            db.insert(conn, "review_item", {**stamp, **row})
-    return len(rows)
 
 
 def spare_ids(bank: str) -> frozenset:
@@ -1034,7 +967,7 @@ def calibration_lines(expects: list[dict], scored: dict[str, dict]) -> tuple[lis
     return lines, missed
 
 
-# ---------------------------------------------------------------- the v2 engine (§2.6, The review, v2; build 7.3)
+# ---------------------------------------------------------------- the review's questions (§2.6, The review, v2, The review, typed)
 #
 # Closed questions, one call per factor, each asked VOTES times with its items in an order seeded per vote; every answer
 # corrected by code before the votes are counted; bullet verdicts cached by their text's hash; never asked more than
@@ -1043,12 +976,11 @@ def calibration_lines(expects: list[dict], scored: dict[str, dict]) -> tuple[lis
 
 VOTES = 3
 ADAPTIVE_VOTES = 2                                   # policy.review_votes adaptive: two votes, a third only where needed (issue 135)
-REVIEW_V2_CALLS = 60                                 # rule 8: the v2 review's call cap, the bank's first fill included
+REVIEW_V2_CALLS = 60                                 # rule 8: a review's call cap, the bank's first fill included
 REVIEW_CAP = "review_cap"                            # the reason a review that reached it parks with
-PAGE_PROMPTS = ("review_requirements", "review_traits", "review_consistency")
-ITEM_PROMPTS = {"item_outcome": "outcome", "item_clear": "clear", "item_ownership": "ownership", "item_doubt": "doubt"}
-SUMMARY_FACTORS = ("clear", "doubt")                 # what a summary sentence is asked: it is no bullet's impact or ownership
 
+
+# The second engine's replies. No call reads them since issue 1636; cli.REPLIES names each until its prompts go.
 
 class StatusAnswer(BaseModel):
     model_config = STRICT
@@ -1111,6 +1043,8 @@ class PairsReply(BaseModel):
     model_config = STRICT
     pairs: list[PairAnswer]
 
+
+# The live replies.
 
 class FixesReply(BaseModel):
     """review_fixes' reply: every candidate bullet's reading, then v1's fixes, so the Scorecard and Revise read them as
@@ -1204,7 +1138,7 @@ def seeded(keys: list[str], seed: str, vote: int) -> list[str]:
 
 
 class Calls:
-    """The v2 review's calls, counted against REVIEW_V2_CALLS: reaching it parks the job (rule 8)."""
+    """A review's calls, counted against REVIEW_V2_CALLS: reaching it parks the job (rule 8)."""
 
     def __init__(self, conn: sqlite3.Connection, job_id: int | None, cap: int = REVIEW_V2_CALLS):
         self.conn, self.job_id, self.cap, self.ids, self.made = conn, job_id, cap, [], 0   # made: every call, a failed one too
@@ -1219,10 +1153,8 @@ class Calls:
         return got
 
     def send(self, prompt: str, reply, f: dict) -> llm.Reply:
-        """Each v2 prompt's call with its fields named, as every agent names them (§3, §10)."""
+        """Each prompt's call with its fields named, as every agent names them (§3, §10)."""
         conn, job_id = self.conn, self.job_id
-        if prompt == "review_traits":
-            return llm.call("review_traits", conn=conn, job_id=job_id, reply=reply, page_block=f["page_block"], traits=f["traits"], order=f["order"])
         if prompt == "review_requirements":         # the codebook's rules, Robin's, from build 7.6 (§2.6)
             return llm.call("review_requirements", conn=conn, job_id=job_id, reply=reply, page_block=f["page_block"], codebook=codebook(),
                             order=f["order"])
@@ -1231,20 +1163,14 @@ class Calls:
                             order=f["order"])                       # the codebook's rules, rule 11 and the soft rule (Nov 8)
         if prompt == "review_consistency":
             return llm.call("review_consistency", conn=conn, job_id=job_id, reply=reply, page_block=f["page_block"], order=f["order"],
-                            wording=f.get("wording"))       # v2's wording or the typed one (0151)
+                            wording=f.get("wording"))       # the typed wording (0151)
         if prompt == "review_fixes":
             return llm.call("review_fixes", conn=conn, job_id=job_id, reply=reply, page_block=f["page_block"], failures=f["failures"],
                             bank=f["bank"], selections=f["selections"], pinned=f["pinned"], codebook=codebook())   # Nov 8
-        if prompt == "item_outcome":
-            return llm.call("item_outcome", conn=conn, job_id=job_id, reply=reply, role_block=f["role_block"], order=f["order"])
         if prompt == "item_clear":
             return llm.call("item_clear", conn=conn, job_id=job_id, reply=reply, role_block=f["role_block"], order=f["order"],
                             wording=f.get("wording"))
-        if prompt == "item_ownership":
-            return llm.call("item_ownership", conn=conn, job_id=job_id, reply=reply, role_block=f["role_block"], order=f["order"])
-        if prompt == "item_doubt":
-            return llm.call("item_doubt", conn=conn, job_id=job_id, reply=reply, role_block=f["role_block"], order=f["order"])
-        raise ValueError(f"{prompt} is no v2 or typed review prompt")
+        raise ValueError(f"{prompt} is no review prompt")
 
     def keyed(self, prompt: str, reply, keys: list[str], **fields) -> llm.Reply:
         """A call whose reply answers each asked key once, asked again once when it doesn't (REVIEW_ATTEMPTS). A reply that
@@ -1284,33 +1210,23 @@ class Calls:
                        replayed=got.replayed or bool(more and more.replayed))   # each call's rows checked apart (logged)
 
 
-def lost_at(quote: str | None) -> str:
-    """What code knows of an unclear vote with no reason, the brief wording's (#133): the words it says lose a reader."""
-    return f"loses a reader at '{quote.strip()}'" if quote and quote.strip() else ""
+# The two prompts whose files still hold the second engine's wording beside the typed review's, "t", which reasons
+# before it answers (0151). Every other prompt has one wording.
+WORDINGS = {"item_clear": "t", "review_consistency": "t"}
 
 
-# The prompts v2 and the typed review share, each with a wording per engine (0151): v2's is its text as it was, the
-# typed review's reasons before it answers. Every other prompt has one wording.
-WORDINGS = {"item_clear": {"v2": "v", "typed": "t"}, "review_consistency": {"v2": "v", "typed": "t"}}
+def wording(prompt: str) -> str | None:
+    """The wording a review sends of a prompt that has two, or None for a prompt with one."""
+    return WORDINGS.get(prompt)
 
 
-def wording(prompt: str, engine: str = "v2") -> str | None:
-    """A shared prompt's wording for an engine, or None for a prompt with one wording."""
-    return WORDINGS.get(prompt, {}).get(engine)
+def prompt_stamp(prompt: str, engine: str = "typed") -> tuple[str, str]:
+    """(the model a call of this prompt runs on, the prompt hash of the wording it sends) (§2.6). `engine` is what
+    bench.py still passes: one is left."""
+    return llm.knob(llm.policy(), "models", prompt), llm.variant_hash(llm.load(prompt)[0], wording(prompt))
 
 
-def brief(prompt: str, engine: str = "v2") -> bool:
-    """Does a call of this prompt send its brief wording under this engine (#133)? Only v2's answers write their reason
-    after the answer; the typed review's reason first, so its calls send the full wording whatever policy.brief says."""
-    return engine == "v2" and prompt in llm.BRIEF_PROMPTS and llm.brief_wanted(prompt)
-
-
-def prompt_stamp(prompt: str, engine: str = "v2") -> tuple[str, str]:
-    """(the model a call of this prompt runs on, its prompt hash, the engine's wording's, full or brief) (§2.6, #133)."""
-    return llm.knob(llm.policy(), "models", prompt), llm.variant_hash(llm.load(prompt)[0], wording(prompt, engine), brief=brief(prompt, engine))
-
-
-def cache_stamp(prompt: str, context: str, engine: str = "v2") -> dict:
+def cache_stamp(prompt: str, context: str, engine: str = "typed") -> dict:
     """What a cached bank verdict must have been given under: the prompt's model, prompt hash, thinking mode and effort,
     each as a call of it would send them now, the policy and any overlay applied, and the hash of the bank block it was
     judged in, which a bank row keeps in `page_hash` (§1, §2.6, The review, v2)."""
@@ -1359,32 +1275,6 @@ def fill_votes(rows: list[dict]) -> list[dict]:
     return [first[v] for v in sorted(first)]
 
 
-NUMBER_WORDS = re.compile(r"\bzero\b(?![-\u2010-\u2014])|\b(?:halved|doubled|tripled|quadrupled|half|twice|double|triple|quadruple|"
-                          + "|".join(ledger_mod.NUMBER_WORD_VALUES) + r")\b", re.I)
-
-
-def states_number(text: str, ledger: dict) -> bool:
-    """Does an item state a number, in digits (review_checks.metrics) or in words (halved, doubled, tripled, quadrupled, a
-    number spelled out, zero among them as a word of its own ("to zero", "zero API calls", never "zero-shot" or
-    "zero-downtime", with an ASCII hyphen or any of U+2010 to U+2014, build 7.4), a "-fold" word such as threefold or tenfold, as ledger.NUMBER_WORD reads them)? Only such an item
-    can state a measured outcome (§2.6)."""
-    return bool(review_checks.metrics(text, ledger)) or bool(NUMBER_WORDS.search(text)) or bool(ledger_mod.NUMBER_WORD.search(text))
-
-
-def item_answer(factor: str, answer: str, quote: str, text: str, ledger: dict) -> str:
-    """One vote on an item as code corrects it, before any majority (§2.6, The review, v2): an outcome or ownership "yes",
-    or a doubt, whose quote is empty or isn't in that item is "no"; a clarity "yes" needs no quote, since no quote can
-    prove clarity; an outcome "yes" on an item that states no number, in digits or words, is "no", since only a measured
-    outcome earns impact and code reads the numbers."""
-    if answer != "yes" or factor == "clear":
-        return answer
-    if review_score.quote_verified(quote, [text]) != 1:
-        return "no"
-    if factor == "outcome" and not states_number(text, ledger):
-        return "no"
-    return "yes"
-
-
 def pair_holds(quote: str, pair: tuple, at: dict, printed: list[dict]) -> bool:
     """Does a consistency vote's quote verify as two places, one in each of the two items the pair names (§2.6)?"""
     places = [p for p in (quote or "").split(review_score.QUOTE_PLACES) if review_score.words(p)]
@@ -1416,59 +1306,35 @@ def item_entries(keyed: list[dict], page: list[dict], bank: dict, credential: se
     return entries
 
 
-def block_groups(block: str) -> list[set]:
-    """The bullet IDs of each role section ("== role ==") of a bank block, in order: what calibration judges in one call,
-    so a reply never has to keep every bullet of the bank, near-identical variants among them, apart at once."""
-    groups: list[set] = [set()]
-    for line in block.splitlines():
-        if line.startswith("== "):
-            groups.append(set())
-        elif m := re.match(r"^(\S+): ", line):
-            groups[-1].add(m[1])
-    return [g for g in groups if g]
-
-
 def block_ids(block: str) -> set:
     """The bullet IDs a bank block lists, each on its own 'ID: text' line."""
     return set(re.findall(r"^(\S+): ", block, re.M))
 
 
-def item_factors(entry: dict) -> list[str]:
-    """The bullet questions an entry is asked: a summary sentence clarity and doubt only, a credential line no outcome."""
-    if entry["kind"] == "summary":
-        return list(SUMMARY_FACTORS)
-    return [f for f in ITEM_PROMPTS.values() if not (f == "outcome" and entry["credential"])]
-
-
 MODEL = "_model"                                     # a review_item factor's suffix for the model's own answer, where code changed it
 
 
-def ask_items(calls: "Calls", conn: sqlite3.Connection, prompt: str, group: list[dict], context: str, votes: range, scope: str,
-              ledger: dict, stamp: dict, engine: str = "v2") -> None:
-    """One call per vote for every item in `group`: bank bullets in the bank's fixed context, page items in their roles'
-    printed items; each vote corrected by code before it is stored, the model's own answer kept beside it as a
-    `<factor>_model` row wherever code changed it (§1, §2.6, build 7.4). A bank fill is all or nothing."""
-    factor = ITEM_PROMPTS[prompt]
+def ask_items(calls: "Calls", conn: sqlite3.Connection, group: list[dict], context: str, votes: range, scope: str,
+              stamp: dict) -> None:
+    """One item_clear call per vote for every item in `group`: bank bullets in the bank's fixed context, page items in
+    their roles' printed items. Code corrects no clarity vote, since no quote can prove clarity; it notes whether the
+    quote is in the item (§1, §2.6). A bank fill is all or nothing."""
     keys = [e["ask_key"] for e in group]
-    reply = QuotedReply if factor in ("outcome", "ownership") else TypedYesNoReply if engine == "typed" else YesNoReply
     held: list = []                                  # a bank fill's votes, saved together once all three are in
     for vote in votes:
-        got = calls.keyed(prompt, reply, keys, role_block=context, order=", ".join(seeded(keys, llm.input_hash(context) + prompt, vote)),
-                          wording=wording(prompt, engine))
+        got = calls.keyed("item_clear", TypedYesNoReply, keys, role_block=context,
+                          order=", ".join(seeded(keys, llm.input_hash(context) + "item_clear", vote)), wording=wording("item_clear"))
         by_key = {a["key"]: a for a in got.fields["items"]}
         rows = []
         for e in group:
             if (a := by_key.get(e["ask_key"])) is None:   # unanswered after its re-ask: no vote, recorded (Calls.keyed)
                 continue
-            answer = item_answer(factor, a["answer"], a["quote"], e["text"], ledger)
             verified = review_score.quote_verified(a["quote"], [e["text"]])
-            rows.append({"factor": factor, "item_key": e["ask_key"], "item_hash": e["hash"], "vote": vote, "answer": answer,
+            rows.append({"factor": "clear", "item_key": e["ask_key"], "item_hash": e["hash"], "vote": vote, "answer": a["answer"],
                          "quote": a["quote"] or None, "quote_verified": verified, "reason": a.get("reason", "") or None, "bullet_id": e["id"]})
-            if answer != a["answer"]:
-                rows.append({**rows[-1], "factor": factor + MODEL, "answer": a["answer"]})
             if scope == "page":
-                e["votes"].setdefault(factor, []).append({"answer": answer, "raw": a["answer"], "quote": a["quote"], "verified": verified,
-                                                          "reason": a.get("reason", ""), "vote": vote})
+                e["votes"].setdefault("clear", []).append({"answer": a["answer"], "quote": a["quote"], "verified": verified,
+                                                           "reason": a.get("reason", ""), "vote": vote})
         if scope == "bank":
             held.append((got, rows))
         else:
@@ -1484,28 +1350,27 @@ def ask_items(calls: "Calls", conn: sqlite3.Connection, prompt: str, group: list
                                                     "llm_call_id": call_of(got, row), "model": got.model, "prompt_hash": got.prompt_hash, **row})
 
 
-def bank_fill(calls: "Calls", conn: sqlite3.Connection, prompt: str, entries: list[dict], bank_context: str, ledger: dict, since: int = 0,
-              engine: str = "v2", adaptive: bool = False) -> int:
-    """Judge every bank-scope entry missing any of its three votes on this prompt's question, in the bank's fixed
+def bank_fill(calls: "Calls", conn: sqlite3.Connection, entries: list[dict], bank_context: str, since: int = 0,
+              adaptive: bool = False) -> int:
+    """Judge every bank-scope entry missing any of its three item_clear votes, in the bank's fixed
     context, asking each only for the votes it lacks: an unjudged bullet all three, one a vote went unanswered for that
-    vote alone (2026-11-07); returns how many were asked (§2.6). `adaptive` (item_clear under policy.review_votes
+    vote alone (2026-11-07); returns how many were asked (§2.6). `adaptive` (policy.review_votes
     adaptive, issue 135): votes 1 and 2 first, then vote 3 only for a bullet whose stored votes don't settle it at two
     (clear_settled); a bullet already holding three is never asked again."""
-    factor = ITEM_PROMPTS[prompt]
-    here = cache_stamp(prompt, bank_context, engine)
+    here = cache_stamp("item_clear", bank_context)
     asked: set = set()
 
     def fill(numbers: range, wanted=lambda have: True) -> None:
         lacking = {}
         for e in entries:
-            if e["scope"] == "bank" and factor in item_factors(e):
-                have = cached_votes(conn, factor, e["hash"], here, since)
+            if e["scope"] == "bank":
+                have = cached_votes(conn, "clear", e["hash"], here, since)
                 held = {v["vote"] for v in have}
                 if wanted(have) and (missing := [v for v in numbers if v not in held]):
                     lacking[e["key"]] = (e, missing)
         for vote in numbers:                         # each vote's call over the bullets that lack it
             if group := [e for e, missing in lacking.values() if vote in missing]:
-                ask_items(calls, conn, prompt, group, bank_context, range(vote, vote + 1), "bank", ledger, {}, engine)
+                ask_items(calls, conn, group, bank_context, range(vote, vote + 1), "bank", {})
         asked.update(lacking)
 
     fill(range(1, (ADAPTIVE_VOTES if adaptive else VOTES) + 1))
@@ -1515,51 +1380,21 @@ def bank_fill(calls: "Calls", conn: sqlite3.Connection, prompt: str, entries: li
 
 
 def bank_votes(conn: sqlite3.Connection, factor: str, item_hash: str, stamp: dict, since: int = 0) -> list[dict]:
-    """A bank bullet's verdict on one question as votes, each corrected answer with the model's own beside it (§2.6)."""
-    out = []
-    for v in cached_votes(conn, factor, item_hash, stamp, since):
-        model = conn.execute("SELECT answer FROM review_item WHERE llm_call_id = ? AND item_hash = ? AND factor = ? AND scope = 'bank'",
-                             (v["llm_call_id"], item_hash, factor + MODEL)).fetchone()
-        out.append({"answer": v["answer"], "raw": model[0] if model else v["answer"], "quote": v["quote"] or "",
-                    "verified": v["quote_verified"], "reason": v["reason"] or "", "vote": v["vote"]})
-    return out
-
-
-def judge_bank(conn: sqlite3.Connection, job_id: int | None, *, latex: Path, ids: list[str], also: tuple = (), cap: int | None = None) -> dict:
-    """The four bullet questions on bank bullets by ID, alone, in the bank's fixed context, as a page's fill asks them and
-    into the same cache: what calibration asks of the labelled bullets no frozen page prints (§2.6, build 7.4). Returns
-    {id: {factor: votes}}, each vote with its corrected and raw answer."""
-    latex = Path(latex)
-    bank = review_checks.bank_of(latex)
-    context = review_inputs.bank_block(latex)
-    groups = block_groups(context)                    # by the block's role sections, never every bullet in one call (2026-11-07)
-    # rule 8: every group's three votes on every question, each asked at most twice and its missing keys once more
-    calls = Calls(conn, job_id, len(groups) * len(ITEM_PROMPTS) * VOTES * (REVIEW_ATTEMPTS + 1) if cap is None else cap)
-    listed = block_ids(context)
-    if missing := [bid for bid in ids if bid not in bank or bid not in listed]:
-        raise ValueError(f"bank bullets the {latex.name} block doesn't list: {missing}")
-    credential = set().union(*(ledger_mod.credential_lines(review_inputs.read_claims(d)) for d in (latex, *map(Path, also))))
-    ledger = review_checks.inputs(latex)["ledger"]
-    entries = [{"key": bid, "ask_key": bid, "id": bid, "text": bank[bid], "hash": review_score.text_hash(bank[bid]), "kind": "bullet",
-                "scope": "bank", "role": "", "credential": bid in credential, "votes": {}} for bid in ids]
-    for prompt in ITEM_PROMPTS:
-        for group in groups:
-            if part := [e for e in entries if e["id"] in group]:
-                bank_fill(calls, conn, prompt, part, context, ledger)
-    return {e["id"]: {f: bank_votes(conn, f, e["hash"], cache_stamp(p, context)) for p, f in ITEM_PROMPTS.items() if f in item_factors(e)}
-            for e in entries} | {"_calls": calls.ids, "_unanswered": calls.unanswered}
+    """A bank bullet's verdict on one question as votes (§2.6)."""
+    return [{"answer": v["answer"], "quote": v["quote"] or "", "verified": v["quote_verified"], "reason": v["reason"] or "", "vote": v["vote"]}
+            for v in cached_votes(conn, factor, item_hash, stamp, since)]
 
 
 def consistency_vote(calls: "Calls", conn: sqlite3.Connection, *, block: str, keyed: list[dict], printed: list[dict], seed: str,
-                     vote: int, pairs: dict, stamp: dict, engine: str = "v2") -> dict:
+                     vote: int, pairs: dict, stamp: dict) -> dict:
     """One vote of review_consistency: the pairs of printed items that contradict or repeat, each kept in `pairs` with the
     votes that listed it only when its quote is in both its items; every pair a review_item row (§2.6). Returns the
     vote's `held` pairs ({(pair, kind)}) and whether any pair's quote `failed` code's check (issue 135)."""
     known = {k["key"] for k in keyed}
     at_of = {k["key"]: k["at"] for k in keyed}
     keys = [k["key"] for k in keyed]
-    got = calls.ask("review_consistency", TypedPairsReply if engine == "typed" else PairsReply, page_block=block,
-                    order=", ".join(seeded(keys, seed + "C", vote)), wording=wording("review_consistency", engine))
+    got = calls.ask("review_consistency", TypedPairsReply, page_block=block,
+                    order=", ".join(seeded(keys, seed + "C", vote)), wording=wording("review_consistency"))
     rows, seen, held, failed = [], set(), set(), False
     for p in got.fields["pairs"]:
         pair = tuple(sorted(set(p["keys"])))
@@ -1599,161 +1434,6 @@ def clear_settled(votes: list[dict]) -> bool:
         and not any(v["answer"] == "no" and verified(v) != 1 for v in votes)
 
 
-def review_v2(conn: sqlite3.Connection, job_id: int | None, *, fields: dict, page: list[dict], items: list[dict], latex: Path,
-              title: str | None, posting_id: int | None, strict: bool = True, also: tuple = (), fixes: bool = True,
-              cap: int | None = None, since: int = 0, keep_view: bool = False) -> dict:
-    """One v2 review of one page against the posting's list: the checks in code, the three page questions and the four
-    bullet verdicts, voted and corrected by code, the score from review_score.score_v2, the fixes in v1's shape, every
-    answer a review_item row. Returns the stored review: {engine, reply, corrected, computed, checks, llm_call_ids,
-    prompt_hashes, model} (§2.6, The review, v2)."""
-    latex = Path(latex)
-    calls = Calls(conn, job_id, REVIEW_V2_CALLS if cap is None else cap)   # read at the call: rule 8's cap
-    checks = review_checks.report(fields, page, latex=latex, items=items, title=title, strict=strict, also=also)
-    printed = review_checks.items_of(fields, page)
-    blocks = [item["text"] for item in printed]
-    keyed = review_inputs.keyed_items(fields, page)
-    block = review_inputs.page_block(fields, keyed)
-    stamp = {"scope": "page", "posting_id": posting_id, "page_hash": review_score.page_hash(fields["resume_text"])}
-    seed = llm.input_hash(block)
-    bank = review_checks.bank_of(latex)
-    # A frozen bank's older ledger may predate the list: today's, in `also`, names the same IDs (build 7.3).
-    credential = set().union(*(ledger_mod.credential_lines(review_inputs.read_claims(d)) for d in (latex, *map(Path, also))))
-
-    # ---- the page questions
-    reqs = [{"id": rid, "text": review_score.item_text(q), "kind": q["section"], "votes": []} for rid, q in zip(review_score.item_ids(items), items)]
-    traits = [{**t, "votes": []} for t in review_inputs.traits_keyed(fields.get("target_traits", ""))]
-    pairs: dict = {}
-    consistency_votes = [0]
-
-    def ask_requirements(vote: int) -> None:
-        keys = [q["id"] for q in reqs]
-        got = calls.keyed("review_requirements", StatusReply, keys, page_block=block, order=", ".join(seeded(keys, seed + "R", vote)))
-        by_key = {a["key"]: a for a in got.fields["items"]}
-        rows = []
-        for q in reqs:
-            if (a := by_key.get(q["id"])) is None:
-                continue
-            fixed = review_checks.requirement_status(a["status"], a["quote"], printed)
-            q["votes"].append({**fixed, "quote": a["quote"], "reason": a.get("reason", "")})
-            holder = [printed[i]["id"] for i in fixed["bullets"] if printed[i].get("id")]
-            rows.append({"factor": "requirement", "item_key": q["id"], "item_hash": review_score.text_hash(q["text"]), "vote": vote,
-                         "answer": fixed["status"], "quote": a["quote"] or None, "quote_verified": fixed["verified"],
-                         "reason": a.get("reason", "") or None, "bullet_id": holder[0] if len(holder) == 1 else None})
-            if fixed["status"] != a["status"]:          # the model's own answer, where code changed it (build 7.4)
-                rows.append({**rows[-1], "factor": "requirement_model", "answer": a["status"]})
-        write_rows(conn, got, rows, stamp)
-
-    def ask_traits(vote: int) -> None:
-        if not traits:
-            return
-        keys = [t["key"] for t in traits]
-        listing = "\n".join(f"{t['key']}: {t['trait']}" for t in traits)
-        got = calls.keyed("review_traits", YesNoReply, keys, page_block=block, traits=listing, order=", ".join(seeded(keys, seed + "T", vote)))
-        by_key = {a["key"]: a for a in got.fields["items"]}
-        rows = []
-        for t in traits:
-            if (a := by_key.get(t["key"])) is None:
-                continue
-            verified = review_score.quote_verified(a["quote"], blocks)
-            answer = "yes" if a["answer"] == "yes" and verified == 1 else "no"      # a yes whose quote isn't on the page counts as no
-            t["votes"].append({"answer": answer, "raw": a["answer"], "quote": a["quote"], "reason": a.get("reason", "")})
-            rows.append({"factor": "trait", "item_key": t["key"], "item_hash": review_score.text_hash(t["trait"]), "vote": vote, "answer": answer,
-                         "quote": a["quote"] or None, "quote_verified": verified, "reason": a.get("reason", "") or None, "bullet_id": None})
-        write_rows(conn, got, rows, stamp)
-
-    def ask_consistency(vote: int) -> None:
-        consistency_vote(calls, conn, block=block, keyed=keyed, printed=printed, seed=seed, vote=vote, pairs=pairs, stamp=stamp)
-        consistency_votes[0] += 1
-
-    asked_page = {"review_requirements": ask_requirements, "review_traits": ask_traits, "review_consistency": ask_consistency}
-    for vote in range(1, VOTES + 1):
-        for prompt in PAGE_PROMPTS:
-            asked_page[prompt](vote)
-
-    # ---- the bullet and summary verdicts, a bank bullet's cached by its text's hash
-    ledger = review_checks.inputs(latex)["ledger"]
-    bank_context = review_inputs.bank_block(latex)
-    entries = item_entries(keyed, page, bank, credential, block_ids(bank_context))
-
-    factors_of = item_factors
-
-    for prompt, factor in ITEM_PROMPTS.items():
-        bank_fill(calls, conn, prompt, entries, bank_context, ledger, since)
-        own = [e for e in entries if e["scope"] == "page" and factor in factors_of(e)]
-        if own:
-            roles = list(dict.fromkeys(e["role"] for e in own))
-            context = review_inputs.role_block([(role, [{"key": x["ask_key"], "text": x["text"]} for x in entries if x["role"] == role]) for role in roles])
-            ask_items(calls, conn, prompt, own, context, range(1, VOTES + 1), "page", ledger, stamp)
-
-    # ---- tally and score
-    def verdicts() -> None:
-        for e in entries:
-            for prompt, factor in ITEM_PROMPTS.items():
-                if factor not in factors_of(e) or e["scope"] != "bank":
-                    continue
-                e["votes"][factor] = bank_votes(conn, factor, e["hash"], cache_stamp(prompt, bank_context), since)
-
-    def judged() -> dict:
-        verdicts()
-        out_reqs = []
-        for q in reqs:
-            t = review_score.tally([v["status"] for v in q["votes"]], review_score.CREDIT_V2)
-            pick = next((v for v in q["votes"] if v["status"] == t["answer"]), None) or (q["votes"][0] if q["votes"] else {})
-            proof = pick.get("bullets") if t["answer"] == "shown" else None
-            out_reqs.append({"id": q["id"], "text": q["text"], "kind": q["kind"], "tally": t, "pick": pick, "proof": proof,
-                             "proof_ids": [printed[i].get("id") for i in proof or []],
-                             "raw": review_score.tally([v["model"] for v in q["votes"]], review_score.CREDIT_V2),
-                             "vote_list": [{"model": v["model"], "quote": v["quote"], "reason": v["reason"]} for v in q["votes"]]})
-        out_bullets, out_summary = [], []
-        for e in entries:
-            row = {"key": e["key"], "id": e["id"], "text": e["text"], "role": e["role"], "kind": e["kind"], "at": e["at"],
-                   "credential": e["credential"]}
-            for factor in factors_of(e):
-                votes = e["votes"].get(factor, [])
-                if not votes:
-                    continue
-                if factor == "doubt":                # each vote corrected already: a doubt whose quote isn't in the item is no
-                    row["doubt"] = review_score.tally([v["answer"] for v in votes], review_score.YES_BAD)
-                    raised = [v for v in votes if v["answer"] == "yes"]
-                    row["doubt_verified"] = bool(raised)
-                    row["doubt_quote"] = raised[0]["quote"] if raised else ""
-                    row["doubt_reason"] = raised[0]["reason"] if raised else ""
-                else:
-                    row[factor] = review_score.tally([v["answer"] for v in votes], review_score.YES_GOOD)
-                    if factor == "clear":
-                        row["clear_reason"] = next((v["reason"] or lost_at(v["quote"]) for v in votes if v["answer"] == "no"), "")
-                row[f"{factor}_raw"] = review_score.tally([v.get("raw", v["answer"]) for v in votes],
-                                                          review_score.YES_BAD if factor == "doubt" else review_score.YES_GOOD)
-                row[f"{factor}_votes"] = [{"answer": v["answer"], "raw": v.get("raw", v["answer"]), "quote": v.get("quote") or "",
-                                           "reason": v.get("reason") or ""} for v in votes]   # what --from re-corrects (build 7.4)
-            (out_summary if e["kind"] == "summary" else out_bullets).append(row)
-        out_traits = [{"key": t["key"], "trait": t["trait"], "tally": review_score.tally([v["answer"] for v in t["votes"]], review_score.YES_GOOD),
-                       "pick": next((v for v in t["votes"] if v["answer"] == "yes"), {}),
-                       "vote_list": [{"model": v.get("raw", v["answer"]), "quote": v["quote"], "reason": v["reason"]} for v in t["votes"]]}
-                      for t in traits]
-        out_pairs = [{**p, "tally": review_score.tally(["yes" if p["listed"].get(v) else "no" for v in range(1, consistency_votes[0] + 1)],
-                                                         review_score.YES_BAD)} for p in pairs.values()]
-        return {"requirements": out_reqs, "bullets": out_bullets, "summary": out_summary, "traits": out_traits, "pairs": out_pairs,
-                "checks": checks, "fixes": []}
-
-    page_view = judged()
-    computed = review_score.score_v2(page_view)
-
-    # ---- the fixes, one call, not voted
-    if fixes:
-        page_view["fixes"] = proposed_fixes(calls, block, fields, page_view, items)
-        computed = review_score.score_v2(page_view)
-    corrected = review_score.as_v1_shape(page_view, computed)
-    checks = {**checks, "said": review_checks.summary_line(checks, review_checks.ERRORS_V2), "corrections": []}
-    hashes = {p: llm.variant_hash(llm.load(p)[0], None, brief=brief(p)) for p in (*PAGE_PROMPTS, *ITEM_PROMPTS, *(("review_fixes",) if fixes else ()))}
-    hashes["review_codebook"] = codebook_hash()   # its rules fill review_requirements (build 7.6)
-    return {"engine": "v2", "reply": {"votes": calls_summary(page_view)}, "corrected": corrected, "computed": computed, "checks": checks,
-            "llm_call_ids": calls.ids, "llm_call_id": calls.ids[0] if calls.ids else None, "prompt_hashes": hashes,
-            "unanswered": calls.unanswered,
-            "model": prompt_stamp("review_requirements")[0], "calls": len(calls.ids),
-            **({"view": page_view} if keep_view else {})}
-
-
 def tailor_names(calls: "Calls"):
     """The name reader for a review's rewrite fixes, on the review's job (#72)."""
     from jobagent.agents import tailor
@@ -1787,7 +1467,8 @@ def review_typed(conn: sqlite3.Connection, job_id: int | None, *, fields: dict, 
     voted questions is asked twice, and a third time only for the items (requirements, bullets) or the page (consistency)
     the two leave unsettled. With `fixes_mode` ask (policy.fixes_mode, issue 300) review_fixes is never asked: a repeated
     pair's must-revise fix is still written in code, and a page that isn't send reads revise, never park, until Robin
-    asks the fixes (asked_fixes). Returns the stored review, as review_v2's, engine "typed"."""
+    asks the fixes (asked_fixes). Returns the stored review: {engine: "typed", reply, corrected, computed,
+    checks, llm_call_ids, prompt_hashes, model, ...}."""
     if fixes_mode not in llm.FIXES_MODES:
         raise ValueError(f"fixes_mode {fixes_mode!r}: one of {', '.join(llm.FIXES_MODES)}")
     latex = Path(latex)
@@ -1818,11 +1499,13 @@ def review_typed(conn: sqlite3.Connection, job_id: int | None, *, fields: dict, 
                 continue
             fixed = typed.typed_status(a["status"], a["quote"], printed, q["type"])
             votes[q["id"]].append({**fixed, "quote": a["quote"], "reason": a.get("reason", ""), "vote": vote})
-            holder = [printed[i]["id"] for i in fixed["bullets"] if printed[i].get("id")]
+            # every printed bullet holding a place of the quote: two of them, and the quote names neither (issue 1668)
+            holders = [b for b in printed if b["kind"] == "bullet" and any(
+                review_score.place_found(p["place"], [b["text"]]) for p in fixed["places"])] if fixed["bullets"] else []
             rows.append({"factor": "requirement", "item_key": q["id"], "item_hash": review_score.text_hash(review_score.item_text(q)),
                          "vote": vote, "answer": fixed["status"], "quote": a["quote"] or None,
                          "quote_verified": int(bool(fixed["places"])), "reason": a.get("reason", "") or None,
-                         "bullet_id": holder[0] if len(holder) == 1 else None})
+                         "bullet_id": holders[0].get("id") if len(holders) == 1 else None})
             if fixed["status"] != a["status"]:
                 rows.append({**rows[-1], "factor": "requirement" + MODEL, "answer": a["status"]})
         write_rows(conn, got, rows, stamp)
@@ -1855,7 +1538,7 @@ def review_typed(conn: sqlite3.Connection, job_id: int | None, *, fields: dict, 
 
     pairs: dict = {}
     consistency = lambda vote: consistency_vote(calls, conn, block=block, keyed=keyed, printed=printed, seed=seed, vote=vote,
-                                                pairs=pairs, stamp=stamp, engine="typed")
+                                                pairs=pairs, stamp=stamp)
     held = [consistency(vote) for vote in range(1, first + 1)]
     pair_votes = VOTES
     if adaptive:                                     # a third vote only when the two list different pairs or a quote failed
@@ -1865,26 +1548,25 @@ def review_typed(conn: sqlite3.Connection, job_id: int | None, *, fields: dict, 
             consistency(VOTES)
 
     # ---- each bullet's clarity, read by a hiring manager for the variant's family (build 7.6), a bank bullet's verdict
-    # cached by its text's hash and its family, as v2's by its text's
-    ledger = review_checks.inputs(latex)["ledger"]
+    # cached by its text's hash and its family
     family = review_inputs.variant_family(letter, latex, *map(Path, also), CONFIG / "latex")
     bank_context = review_inputs.family_block(family, review_inputs.bank_block(latex))
     entries = [e for e in item_entries(keyed, page, bank, credential, block_ids(bank_context)) if e["kind"] == "bullet"]
-    bank_fill(calls, conn, "item_clear", entries, bank_context, ledger, since, engine="typed", adaptive=adaptive)
+    bank_fill(calls, conn, entries, bank_context, since, adaptive=adaptive)
     if own := [e for e in entries if e["scope"] == "page"]:
         roles = list(dict.fromkeys(e["role"] for e in own))
         context = review_inputs.family_block(family, review_inputs.role_block(
             [(role, [{"key": x["ask_key"], "text": x["text"]} for x in entries if x["role"] == role]) for role in roles]))
-        ask_items(calls, conn, "item_clear", own, context, range(1, first + 1), "page", ledger, stamp, engine="typed")
+        ask_items(calls, conn, own, context, range(1, first + 1), "page", stamp)
         if adaptive and (third := [e for e in own if not clear_settled(e["votes"].get("clear") or [])]):
-            ask_items(calls, conn, "item_clear", third, context, range(VOTES, VOTES + 1), "page", ledger, stamp, engine="typed")
+            ask_items(calls, conn, third, context, range(VOTES, VOTES + 1), "page", stamp)
     # Travel terms are never explained and never deducted, on every posting (Robin's rule): a bullet unclear only for a
     # term of the ledger's travel vocabulary isn't counted.
     claims = review_inputs.read_claims(latex)
     travel_terms = [t.lower() for t, d in clarity.vocabulary(claims)[2].items() if d == "travel"]
     bullets = []
     for e in entries:
-        got_votes = e["votes"].get("clear") if e["scope"] == "page" else bank_votes(conn, "clear", e["hash"], cache_stamp("item_clear", bank_context, "typed"), since)
+        got_votes = e["votes"].get("clear") if e["scope"] == "page" else bank_votes(conn, "clear", e["hash"], cache_stamp("item_clear", bank_context), since)
         full = ADAPTIVE_VOTES if adaptive and clear_settled(got_votes or []) else VOTES
         t = review_score.tally([v["answer"] for v in got_votes or []], review_score.YES_GOOD, full)
         lost = [v for v in got_votes or [] if v["answer"] == "no"]
@@ -2040,91 +1722,8 @@ def asked_fixes(conn: sqlite3.Connection, job_id: int | None, stored_: dict, *, 
     return out
 
 
-def rejudged(view: dict, *, fields: dict, page: list[dict], items: list[dict], latex: Path, title: str | None, also: tuple = ()) -> tuple[dict, list[str]]:
-    """A stored page view judged again with no call (§2.6, build 7.4's --from): the checks recomputed by today's code, and
-    every requirement, trait and bullet vote corrected again from the model's own answer and quote by today's rules,
-    then tallied. Returns (the view, what couldn't be corrected again: a part stored without the model's own answers
-    keeps its stored tallies, and consistency pairs keep theirs, since a pair whose quote failed was never kept)."""
-    latex = Path(latex)
-    printed = review_checks.items_of(fields, page)
-    blocks = [item["text"] for item in printed]
-    ledger = review_checks.inputs(latex)["ledger"]
-    kept: list[str] = []
-    out = {**view, "checks": review_checks.report(fields, page, latex=latex, items=items, title=title, strict=False, also=also), "fixes": []}
-    reqs = []
-    for q in view.get("requirements", []):
-        if not q.get("vote_list"):
-            kept.append(f"requirement {q['id']}")
-            reqs.append(q)
-            continue
-        votes = [{**review_checks.requirement_status(v["model"], v["quote"], printed), "quote": v["quote"], "reason": v["reason"]}
-                 for v in q["vote_list"]]
-        t = review_score.tally([v["status"] for v in votes], review_score.CREDIT_V2)
-        pick = next((v for v in votes if v["status"] == t["answer"]), None) or votes[0]
-        proof = pick.get("bullets") if t["answer"] == "shown" else None
-        reqs.append({**q, "tally": t, "pick": pick, "proof": proof, "proof_ids": [printed[i].get("id") for i in proof or []],
-                     "raw": review_score.tally([v["model"] for v in votes], review_score.CREDIT_V2)})
-    out["requirements"] = reqs
-    traits = []
-    for t in view.get("traits", []):
-        if not t.get("vote_list"):
-            kept.append(f"trait {t['key']}")
-            traits.append(t)
-            continue
-        answers = ["yes" if v["model"] == "yes" and review_score.quote_verified(v["quote"], blocks) == 1 else "no" for v in t["vote_list"]]
-        traits.append({**t, "tally": review_score.tally(answers, review_score.YES_GOOD),
-                       "pick": next(({"answer": "yes", "quote": v["quote"], "reason": v["reason"]} for v, a in zip(t["vote_list"], answers) if a == "yes"), {})})
-    out["traits"] = traits
-    for part in ("bullets", "summary"):
-        rows = []
-        for row in view.get(part, []):
-            row = dict(row)
-            for factor in ITEM_PROMPTS.values():
-                if row.get(factor) is None:
-                    continue
-                stored_votes = row.get(f"{factor}_votes")
-                if not stored_votes:
-                    kept.append(f"{row['key']} {factor}")
-                    continue
-                votes = [{**v, "answer": item_answer(factor, v["raw"], v["quote"], row["text"], ledger)} for v in stored_votes]
-                row[f"{factor}_votes"] = votes
-                if factor == "doubt":
-                    row["doubt"] = review_score.tally([v["answer"] for v in votes], review_score.YES_BAD)
-                    raised = [v for v in votes if v["answer"] == "yes"]
-                    row["doubt_verified"] = bool(raised)
-                    row["doubt_quote"] = raised[0]["quote"] if raised else ""
-                    row["doubt_reason"] = raised[0]["reason"] if raised else ""
-                else:
-                    row[factor] = review_score.tally([v["answer"] for v in votes], review_score.YES_GOOD)
-            rows.append(row)
-        out[part] = rows
-    return out, kept
-
-
-def rejudged_bank(verdicts: dict, *, bank: dict, latex: Path) -> dict:
-    """Bank verdicts ({id: {factor: votes}}) corrected again from each vote's own answer and quote by today's rules, no
-    call (build 7.4's --from)."""
-    ledger = review_checks.inputs(Path(latex))["ledger"]
-    return {bid: {f: [{**v, "answer": item_answer(f, v.get("raw", v["answer"]), v.get("quote") or "", bank.get(bid, ""), ledger)} for v in votes]
-                  for f, votes in fs.items()} for bid, fs in verdicts.items()}
-
-
-def calls_summary(page_view: dict) -> dict:
-    """What the votes said, per item, as the stored review keeps it beside its corrected reply: each question's majority,
-    votes and uncertainty, the model's own answers beside them as `raw_votes` (build 7.4), and a shown requirement's
-    proof bullets by bank ID (§2.6, The review, v2)."""
-    tallies = lambda t: {k: t[k] for k in ("answer", "votes", "uncertain")}
-    with_raw = lambda t, raw: {**tallies(t), "raw_votes": raw["votes"] if raw else t["votes"]}
-    return {"requirements": {q["id"]: {**with_raw(q["tally"], q.get("raw")), "proof_ids": q.get("proof_ids") or []}
-                             for q in page_view["requirements"]},
-            "items": {row["key"]: {f: with_raw(row[f], row.get(f"{f}_raw")) for f in ("outcome", "clear", "ownership", "doubt") if row.get(f) is not None}
-                      for row in page_view["bullets"] + page_view["summary"]},
-            "traits": {t["key"]: tallies(t["tally"]) for t in page_view["traits"]},
-            "pairs": [{"keys": p["keys"], "kind": p["kind"], **tallies(p["tally"])} for p in page_view["pairs"]]}
-
-
 FAILURE_WORDS = {"missing": "nothing on the page proves it", "named": "the page only names it, with no bullet showing the work",
-                 "elsewhere": "only the page as a whole shows it, no single bullet", None: "the readings disagree"}
+                 None: "the readings disagree"}
 
 
 def failures_text(page_view: dict) -> str:
@@ -2134,11 +1733,8 @@ def failures_text(page_view: dict) -> str:
         if q["tally"]["answer"] != "shown":
             lines.append(f"- {q['id']} [{q['kind']}] {q['text']}: {FAILURE_WORDS.get(q['tally']['answer'], FAILURE_WORDS[None])}.")
     for b in page_view["bullets"]:
-        why = [w for f, w in (("outcome", "states no measured result"), ("clear", "is hard to follow")) if b.get(f) and b[f]["answer"] == "no"]
-        if b.get("doubt") and b["doubt"]["answer"] == "yes":
-            why.append("would be questioned")
-        if why:
-            lines.append(f"- The bullet '{' '.join(b['text'].split()[:10])}...' {' and '.join(why)}.")
+        if b.get("clear") and b["clear"]["answer"] == "no":
+            lines.append(f"- The bullet '{' '.join(b['text'].split()[:10])}...' is hard to follow.")
     summary = {s["key"] for s in page_view.get("summary", [])}
     for p in page_view["pairs"]:
         if p["tally"]["answer"] == "yes":

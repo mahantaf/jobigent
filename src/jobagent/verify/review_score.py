@@ -2,14 +2,10 @@
 Turns a recruiter review into a score, a verdict and the fixes. Implements
 docs/architecture.md §2.6 ("After the layers").
 
-Moved from tools/score_review.py in step 8a; that script now wraps this
-module, and agents/review.py calls it from step 8b. The model never scores (CLAUDE.md);
-this does, from the extracted fields, with the weights in §2.6. They are a
-first guess. After about 30 applications, compare scores with replies and
-re-weight. gut_call is returned beside the score and never enters it.
-
-item_rows unpacks a joined reply into the review_item rows of §1, one per item the
-reply answered, each quote checked against the page as printed (build 7.1).
+The model never scores (CLAUDE.md). `score` and `score_v2` are the first and the
+second engine's scores, which no new review is given (issue 1636): the Scorecard,
+the projection and migration 21 read the reviews stored under them. The typed
+review's is verify/review_typed.py's, over the item text, quotes, votes and hashes here.
 """
 
 import hashlib
@@ -49,6 +45,9 @@ def item_ids(items) -> list[str]:
     stored before 7.5 kept them."""
     return [item.get("id") or f"R{i}" for i, item in enumerate(items, 1)]
 
+
+# The two joins are the first engine's. cli.py's eval of recruiter_review still calls them, after a paid call, so they
+# go when it does.
 
 def join_requirements(reply, items):
     """The reply with each requirement's text and section joined back from the posting's list:
@@ -298,111 +297,17 @@ def page_hash(page_text: str) -> str:
     return hashlib.sha256(page_text.encode()).hexdigest()[:HASH_CHARS]
 
 
-YES, NO = "yes", "no"                                # a yes-or-no answer, stored as text (§1)
-
-
-def years_text(years) -> str:
-    """The relevant years as review_item.answer holds them (§1): a number in its shortest form, so 5 and 5.0 are
-    both "5" and 5.5 is "5.5"; text, such as "5+", as the reply wrote it, trimmed."""
-    if isinstance(years, bool) or not isinstance(years, (int, float)):
-        return str(years).strip()
-    return f"{years:.10g}"
-
-
-def yes_no(value: bool) -> str:
-    return YES if value else NO
-
-
-# The factors a v1 review's rows name (§1, §2.6), in the order item_rows writes them.
-V1_FACTORS = ("title_read", "title_match", "relevant_years", "requirement", "knockout", "context", "level_posting", "level_page",
-              "level_raises", "level_lowers", "result", "number_context", "relevance", "clear", "order", "progression",
-              "ownership", "doubt", "trait", "error", "gut_call")
-
-
-def item_rows(reply: dict, page: list[dict], blocks: list[str]) -> list[dict]:
-    """Every item a joined recruiter_review reply answered, as review_item rows without their call:
-    {factor, item_key, item_hash, answer, quote, quote_verified, reason, bullet_id}, in V1_FACTORS' order.
-    A bullet's read is one row per field it answers, keyed by its bank ID, or its page key where the ID is
-    unknown. Every quote is checked against `blocks`, the page as printed, and a verified quote held by one
-    printed bullet names that bullet's bank ID in bullet_id (§1, §2.6)."""
-    rows = []
-    texts = {b["key"]: b for b in page}
-    bullets = [(b["id"], [b["text"]]) for b in page if b.get("id") and b["id"] != b["key"]]   # a bank ID, never a page key
-
-    def row(factor, key, item_text, answer, quote=None, reason=None):
-        quote = quote or None
-        verified = quote_verified(quote, blocks)
-        holders = [bid for bid, text in bullets if quote_verified(quote, text) == 1] if verified == 1 else []
-        holder = holders[0] if len(holders) == 1 else None                 # held by exactly one printed bullet
-        rows.append({"factor": factor, "item_key": key, "item_hash": text_hash(item_text), "answer": answer, "quote": quote,
-                     "quote_verified": verified, "reason": reason or None, "bullet_id": holder})
-
-    skim = reply.get("skim", {})
-    if skim:
-        row("title_read", "skim", skim.get("title_read"), skim.get("title_read"), skim.get("title_evidence"))
-        row("title_match", "skim", skim.get("title_read"), skim.get("title_match"), skim.get("title_evidence"))
-    if skim.get("relevant_years") is not None:
-        row("relevant_years", "skim", None, years_text(skim["relevant_years"]))
-    for i, q in enumerate(reply.get("requirements", []), 1):
-        row("requirement", q.get("id") or f"R{i}", q.get("text"), q.get("where"), q.get("evidence"), q.get("reason"))
-    for k in reply.get("knockouts", []):
-        row("knockout", k.get("text"), k.get("text"), yes_no(k.get("on_page")), k.get("evidence"), k.get("note"))
-    for u in reply.get("unknown_names", []):
-        row("context", u.get("name"), u.get("name"), yes_no(bool(u.get("context"))), u.get("context"))
-    level = reply.get("level", {})
-    if level:
-        row("level_posting", "posting", None, level.get("posting"))
-        row("level_page", "page", None, level.get("page_reads_as"))
-        for quote in level.get("raises", []):
-            row("level_raises", None, quote, YES, quote)
-        for quote in level.get("lowers", []):
-            row("level_lowers", None, quote, YES, quote)
-    for b in reply.get("bullets", []):
-        printed = texts.get(b.get("id"), {})
-        key, text = b.get("bullet_id") or printed.get("id") or b.get("id"), printed.get("text")
-        row("result", key, text, b.get("result"))
-        row("number_context", key, text, b.get("number_context"))
-        row("relevance", key, text, b.get("relevance"))
-        row("clear", key, text, yes_no(b.get("clear") is True), reason=b.get("unclear_because"))
-    for o in reply.get("order", []):
-        row("order", o.get("role"), o.get("role"), str(o.get("position")), o.get("most_relevant"))
-    progression = reply.get("progression", {})
-    for quote in progression.get("evidence", []):
-        row("progression", None, quote, YES, quote, progression.get("read"))
-    if progression and not progression.get("evidence"):
-        row("progression", None, progression.get("read"), NO, reason=progression.get("read"))
-    for quote in reply.get("ownership", {}).get("evidence", []):
-        row("ownership", None, quote, YES, quote)
-    for missing in reply.get("ownership", {}).get("missing", []):
-        row("ownership", None, missing, NO, reason=missing)
-    for d in reply.get("credibility", []):
-        row("doubt", None, d.get("quote"), YES, d.get("quote"), d.get("concern"))
-    for t in reply.get("traits", []):
-        row("trait", t.get("trait"), t.get("trait"), yes_no(bool(t.get("evidence"))), t.get("evidence"))
-    for e in reply.get("errors", []):
-        row("error", None, e.get("quote"), e.get("problem"), e.get("quote"))
-    gut = reply.get("gut_call", {})
-    if gut:
-        row("gut_call", "page", None, gut.get("interview"), reason=gut.get("reason"))
-    return rows
-
-
 # ---------------------------------------------------------------- the v2 engine's score (§2.6, The review, v2; build 7.3)
 
 # Robin's reweighting (Nov 5 and 6): the title a screen at 0, so the most a page scores is 90 and the lines are 65 and
 # 50; the other weights are v1's until 7.4 chooses them from candidate sets by agreement with his labels.
 WEIGHTS_V2 = {"coverage": 30, "impact": 15, "title": 0, "level": 10, "clarity": 10, "ownership": 10, "traits": 10, "context": 5}
-MOST_V2 = sum(WEIGHTS_V2.values())                   # 90
-SEND_V2, PARK_V2 = 65, 50                            # send from 65 with no gate; park under 50; on the reading policy.review_reading names
+SEND_V2, PARK_V2 = 65, 50                            # send from 65 with no gate; park under 50
 ELSEWHERE_CREDIT = 0.5                               # met elsewhere on the page: provisional until 7.4 sets it from the labels
 CREDIT_V2 = {"shown": 1.0, "named": 0.5, "elsewhere": ELSEWHERE_CREDIT, "missing": 0.0}
 YEARS_PENALTY, YEARS_CAP = 2, 6                      # per whole year short of the posting's years, from a year; provisional until 7.4
 YES_GOOD = {"yes": 1.0, "no": 0.0}                   # outcome, clear, ownership, a trait: yes earns the item
 YES_BAD = {"yes": 0.0, "no": 1.0}                    # a doubt, a listed pair: yes costs the page
-# A doubt's and a pair's concern when its vote gave no reason, the brief wording's (#133): what code knows, in words.
-DOUBTED = "The reviewer doubts these words."
-PAIRED = {"contradict": "These two items contradict each other.", "repeat": "These two items repeat each other."}
-V2_FACTORS = ("requirement", "trait", "consistency", "outcome", "clear", "ownership", "doubt", "fix")
 # A missing required item is no gate (Robin, Nov 6: "It should say that you miss it and decrease the score that's it,
 # there will be no block label on that"): the review names it and coverage lowers the score. ALL_GATES keeps it for a
 # calibration that weighs the old rule (build 7.4).
@@ -411,7 +316,7 @@ ALL_GATES = ("missing_requirement", *GATES)
 GATE_OF = {"number": "inflated_number", "metric_values": "inflated_number", "date_conflict": "date_conflict",
            "duration": "date_conflict", "duplicate_result": "duplicate", "duplicate_metric": "duplicate", "spelling": "spelling"}
 READINGS = ("point", "low", "high")                  # the score, the pessimistic and the optimistic reading of every tally
-# policy.review_reading's words for them, the reading a v2 verdict reads (Robin, Nov 7: plain unless chosen).
+# The words for them, the reading a v2 verdict reads (Robin, Nov 7: plain unless chosen).
 VERDICT_READINGS = {"plain": "score", "cautious": "pessimistic", "hopeful": "optimistic"}
 
 
@@ -584,11 +489,9 @@ def unanswered_items(judged: dict) -> list[dict]:
 
 def scoring_v2(weights: dict | None = None, credits: dict | None = None, lines: tuple | None = None, gates: tuple | None = None,
                reading: str | None = None) -> dict:
-    """The scoring a v2 score is computed under, today's where an argument is None (§2.6, build 7.4): the reading its
-    verdict reads policy.review_reading's, plain when absent."""
-    if reading is None:
-        from jobagent import llm
-        reading = llm.review_reading()
+    """The scoring a v2 score is computed under, the last in force where an argument is None (§2.6, build 7.4): plain
+    the reading its verdict reads, whatever policy.review_reading says (issue 1636)."""
+    reading = "plain" if reading is None else reading
     if reading not in VERDICT_READINGS:
         raise ValueError(f"reading {reading!r}: one of {', '.join(VERDICT_READINGS)}")
     return {"weights": dict(weights or WEIGHTS_V2), "credits": dict(credits or CREDIT_V2), "lines": list(lines or (SEND_V2, PARK_V2)),
@@ -611,10 +514,9 @@ def score_v2(judged: dict, *, weights: dict | None = None, credits: dict | None 
     bullet that is some required item's only proof, two bullets every vote lists as repeating each other (`duplicate`);
     a missing required item is named and lowers coverage, never a gate (Robin, Nov 6). send needs no gate and a score of
     SEND_V2 on the verdict's reading, park a score under PARK_V2 on it, else revise; the reading is plain unless
-    policy.review_reading chooses the cautious or hopeful one, all three computed and kept either way (Robin, Nov 7).
+    `reading` names the cautious or hopeful one, all three computed and kept either way (Robin, Nov 7).
     `borderline` tags a page whose cautious and hopeful scores fall on opposite sides of a line; it never changes the
-    verdict. Each argument, given, replaces today's (`scoring_v2`): 7.4's --from and 7.6 score stored pages under
-    candidate scorings."""
+    verdict. Each argument, given, replaces the last one in force (`scoring_v2`)."""
     from jobagent.verify import review_checks
     scoring = scoring_v2(weights, credits, lines, gates, reading)
     weights, credits, (send, park) = scoring["weights"], scoring["credits"], scoring["lines"]
@@ -684,7 +586,7 @@ def score_v2(judged: dict, *, weights: dict | None = None, credits: dict | None 
 def verdict_v2(score: float, gates: list, lines: tuple = (SEND_V2, PARK_V2), *, at_full: float | None = None,
                sendable: bool = True) -> str:
     """send with no gate and a score of the send line or more; park with a score under the park line; else revise, the
-    score the one policy.review_reading names, plain by default (§2.6, The review, v2; Robin, Nov 7). With unscored
+    score the reading in force's, plain by default (§2.6, The review, v2; Robin, Nov 7). With unscored
     factors, `score` reads each at 0 and `at_full` each at full credit: send needs the first to send, park the second
     to park; `sendable` False (the doubt question answered nothing) never sends (Claude's rule under Robin's Nov 7
     delegation of the verdict design)."""
@@ -699,47 +601,3 @@ def straddles(pessimistic: float, optimistic: float, lines: tuple = (SEND_V2, PA
     """The lines a page's cautious and hopeful scores fall on opposite sides of, each {line: send or park, at}: the
     borderline tag, a warning shown wherever the verdict shows, never a rule (Robin, Nov 7)."""
     return [{"line": name, "at": line} for name, line in zip(("send", "park"), lines) if pessimistic < line <= optimistic]
-
-
-V2_WHERE = {"shown": "bullet", "named": None, "elsewhere": "elsewhere", "missing": "missing"}
-
-
-def as_v1_shape(judged: dict, computed: dict) -> dict:
-    """A v2 review as a v1 reply, so every reader of scored_reply and the Scorecard reads it unchanged (§2.6): each
-    requirement's `where` (bullet, summary or skills by its place, elsewhere, missing) and quote from its majority, each
-    bullet's result, number context and clarity from its verdicts, ownership's quotes, the counted doubts, traits,
-    code's errors (spelling among them), level and title from the checks."""
-    from jobagent.verify import review_checks
-    checks = judged["checks"]
-    reqs = []
-    for q in judged["requirements"]:
-        ans, pick = q["tally"]["answer"], q.get("pick") or {}
-        where = V2_WHERE.get(ans, "missing") if ans else "uncertain"
-        if ans == "named":
-            where = "skills" if any(p["kind"] == "skills" for p in pick.get("places", [])) else "summary"
-        reqs.append({"text": q["text"], "kind": q["kind"], "evidence": "; ".join(p["place"] for p in pick.get("places", [])),
-                     "where": where, "bank_id": "", "uncertain": q["tally"]["uncertain"], "votes": q["tally"]["votes"]})
-    yes = lambda t: t is not None and t["answer"] == "yes"
-    bullets = [{"id": b["key"], "bullet_id": b.get("id"), "start": " ".join(b["text"].split()[:6]),
-                "result": "measured" if yes(b.get("outcome")) else ("none" if b.get("outcome") is not None else "stated"),
-                "number_context": "clear" if yes(b.get("outcome")) else "none", "relevance": "high",
-                "clear": yes(b.get("clear")), "unclear_because": "" if yes(b.get("clear")) else (b.get("clear_reason") or ""),
-                "credential": bool(b.get("credential"))} for b in judged["bullets"]]
-    point = reading_of(judged, "point")
-    doubts = [{"quote": d.get("doubt_quote") or d["text"], "concern": d.get("doubt_reason") or DOUBTED} for d in point["doubts"]]
-    doubts += [{"quote": p["quote"], "concern": f"{p['kind']}: {p['reason']}" if p.get("reason") else PAIRED.get(p["kind"], p["kind"])}
-               for p in point["pairs"]]
-    errors = review_checks.errors_of(checks.get("findings", []), review_checks.ERRORS_V2)
-    title = checks.get("title", {})
-    return {"skim": {"pitch": "", "title_read": title.get("page_title") or "", "title_match": title.get("match") or "",
-                     "title_evidence": title.get("page_title") or "", "relevant_years": (checks.get("years") or {}).get("page"), "missed": []},
-            "requirements": reqs, "knockouts": [], "bullets": bullets, "order": [], "progression": {"read": "", "evidence": []},
-            "unknown_names": [{"name": c["name"], "context": "scaled" if c.get("scaled") else ""} for c in checks.get("context", [])],
-            "level": {"posting": checks["posting_level"]["level"], "posting_range": checks["posting_level"]["range"],
-                      "page_reads_as": checks["page_level"]["level"], "raises": [], "lowers": [],
-                      "basis": [b for b in (checks["posting_level"]["basis"], checks["page_level"]["basis"]) if b]},
-            "ownership": {"evidence": [b["text"] for b in judged["bullets"] if yes(b.get("ownership"))], "missing": []},
-            "credibility": doubts,
-            "traits": [{"trait": t["trait"], "evidence": (t.get("pick") or {}).get("quote", "") if yes(t["tally"]) else ""} for t in judged.get("traits", [])],
-            "errors": [{"quote": e["quote"], "problem": e["problem"]} for e in errors],
-            "readings": judged.get("readings", []), "fixes": judged.get("fixes", []), "gut_call": {}}

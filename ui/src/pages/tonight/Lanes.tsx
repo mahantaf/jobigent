@@ -84,8 +84,8 @@ function CheckWord({ row }: { readonly row: Row }) {
 
 /** The row's fit, or No score, soft, when it has none (issue 1657); Not read yet for one not read and with no page. */
 function FitOrNone({ row }: { readonly row: Row }) {
-  if (row.triage_verdict === null && row.resume_path === null) return <span className="soft">Not read yet</span>;
-  return row.triage_score === null ? <span className="soft">{NO_SCORE}</span> : <Fit value={row.triage_score} />;
+  if (row.triage_verdict === null && row.resume_path === null) return <span className="soft tn-none">Not read yet</span>;
+  return row.triage_score === null ? <span className="soft tn-none">{NO_SCORE}</span> : <Fit value={row.triage_score} />;
 }
 
 /** The tailor's warning where the row's review shows (§6, the classic queue's review cell; issue 932), whole. */

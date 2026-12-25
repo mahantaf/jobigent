@@ -432,6 +432,8 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/fixtures/review/pairs/requirements/866-C.json`: holds his own text
 - `tests/fixtures/review/pairs/requirements/919-B.json`: holds his own text
 - `tests/fixtures/review/review_8028.json`: holds his own text
+- `tests/fixtures/review/stored_v1.json`: holds his own text
+- `tests/fixtures/review/stored_v2.json`: holds his own text
 - `tests/fixtures/review/suite/suite.json`: holds his own text
 - `tests/fixtures/review/vercel_775.json`: holds his own text
 - `tests/fixtures/rules_regression.yaml`: holds his own text
@@ -750,6 +752,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_review_fixes_on_request.py`: fails on the example data (tests/test_review_fixes_on_request.py)
 - `tests/test_review_held_1003.py`: holds his own text
 - `tests/test_review_log.py`: holds his own text
+- `tests/test_review_quotes.py`: fails on the example data (tests/test_review_quotes.py)
 - `tests/test_review_suite_typed.py`: fails on the example data (tests/test_review_suite_typed.py)
 - `tests/test_review_typed.py`: holds his own text
 - `tests/test_review_v2.py`: holds his own text
@@ -772,6 +775,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_runner_deploy_580.py`: holds his own text
 - `tests/test_runner_dev_moves_api.py`: holds his own text
 - `tests/test_runner_disk_683.py`: holds his own text
+- `tests/test_runner_failed_tests.py`: holds his own text
 - `tests/test_runner_lab.py`: holds his own text
 - `tests/test_runner_lab_host.py`: holds his own text
 - `tests/test_runner_lab_map.py`: fails on the example data (tests/test_runner_lab_map.py)
@@ -846,6 +850,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_small_fixes_611.py`: fails on the example data (tests/test_small_fixes_611.py)
 - `tests/test_split_swap.py`: holds his own text
 - `tests/test_start_stop.py`: fails on the example data (tests/test_start_stop.py::test_a_stop_ends_the_wait_with_no_transaction_open_and_nothing_changed)
+- `tests/test_stored_reviews_1636.py`: fails on the example data (tests/test_stored_reviews_1636.py)
 - `tests/test_stories.py`: holds his own text
 - `tests/test_successfactors_418.py`: holds his own text
 - `tests/test_sweep_638.py`: holds his own text
