@@ -1,7 +1,8 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Postings; docs/console/postings.md). Postings' rules
 // with no React (the plan's R2, §4.2 and §17.5): the three tabs and the one remembered; the toolbar's state and the
-// query it makes of GET /api/postings, every list asked with hide_skip_blocked but the Skipped by rules view and the
-// live view while the search box holds words, which finds a rejected posting too (issue 1441); the
+// query it makes of GET /api/postings, every list asked with hide_skip_blocked but the Skipped by rules view, the
+// Dropped by you view (issue 1686) and the live view while the search box holds words, which finds a rejected posting
+// too (issue 1441); the
 // chips' and More filters' values in words, a zero not drawn but the pressed one, company largest first and the first
 // 10 until expanded; the columns, their first-click order and Sort by; and each row's words and what it may offer: no
 // tick, Archive or menu item on an applied posting or one with a sent application; the check's word after a fit, and a
@@ -124,8 +125,8 @@ export function matchable(f: Filters): Filters {
 
 /** The filters GET /api/postings and GET /api/triage-all take for a tab and its toolbar. Every list is asked with
  * hide_skip_blocked (§6, issue 396), but Skipped by rules, which asks for gate 1's skips alone, and the live view while
- * the search box holds words, so a search finds a rejected posting too (issue 1441); Dropped by you asks for what a hand
- * Skip rejected, which is a rejected posting whose verdict isn't skip or blocked. */
+ * the search box holds words, so a search finds a rejected posting too (issue 1441), and Dropped by you, which asks for
+ * what a Skip of his rejected, whatever its verdict (`dropped`, issue 1686). */
 export function filtersQuery(tab: Exclude<Tab, "rules">, f: Filters): PostingsQuery {
   const query: PostingsQuery = { added_by: tab };
   const q = f.q.trim();
@@ -137,10 +138,11 @@ export function filtersQuery(tab: Exclude<Tab, "rules">, f: Filters): PostingsQu
   if (f.view === "skipped") {
     query.decided_by = "gate_1";
     query.verdict = "skip";
+  } else if (f.view === "dropped") {
+    query.dropped = true;
   } else if (f.view !== "live" || !q) {
     query.hide_skip_blocked = true;
   }
-  if (f.view === "dropped") query.state = "rejected";
   if (f.note) query.has_note = true;
   return query;
 }
@@ -404,11 +406,13 @@ export const RULE_TAGS: Readonly<Record<string, string>> = {
   off_field: "outside your field",
 };
 
-/** A state in words; a posting he dropped reads "dropped by you", and one whose tailor waits for the night run says so
+/** A state in words; a posting he dropped reads "dropped by you", every row of Dropped by you (`dropped`) included,
+ * and one whose tailor waits for the night run says so
  * in its place (issue 945). A night review or revise leaves the state as it is: its page is there already. */
-export function stateWords(row: Pick<PostingRow, "state" | "triage_verdict"> & { pending_job?: PostingRow["pending_job"] }): string {
+export function stateWords(row: Pick<PostingRow, "state" | "triage_verdict"> & { pending_job?: PostingRow["pending_job"] },
+                           dropped = false): string {
   if (row.pending_job?.kind === "tailor_resume" && row.pending_job.night && row.pending_job.night_said) return row.pending_job.night_said;   // never "queued" (#945)
-  if (row.state === "rejected" && row.triage_verdict !== "skip" && row.triage_verdict !== "blocked") return "dropped by you";
+  if (row.state === "rejected" && (dropped || (row.triage_verdict !== "skip" && row.triage_verdict !== "blocked"))) return "dropped by you";
   return row.state;
 }
 

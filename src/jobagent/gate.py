@@ -1,5 +1,5 @@
 """The Jev gate's registry and Python's reading of its answers (issue 526). Implements docs/architecture.md §2.4 (Jev reads
-the queue) and §3 (Decisions: a prompt of blocks).
+the queue), §3 (Decisions: a prompt of blocks) and §7 (policy.title_read, read only by `title_read`).
 
 `jev_gate.md`, among the prompts, is the registry: one block per category, each one noul question about one field of
 a posting's state, `{company, title, location}` or, for the second call, `{description}`, with the key lines Python
@@ -8,7 +8,8 @@ Nothing else lists the categories, and nothing is generated from the file. A new
 The words a block's `except_title` lists are the registry's own, read here (issue 1658).
 
 There is no model call here: `llm.decide` asks Jev, and this module reads what came back. `problems` is the guard a
-block's wording must pass before anything is asked; `read` decides from the answers; `score` sets Jev's decisions
+block's wording must pass before anything is asked; `read` decides from the answers, and `lean` says which block a
+title it rejected nothing for is unsure of (issue 1689); `score` sets Jev's decisions
 against Robin's blind labels (§2.4, The blind test of Jev; issue 530).
 
 Two calls a posting (issue 551, §2.4, Jev reads the description): the first asks every block about `{company, title,
@@ -29,6 +30,7 @@ from jobagent import ats, db, llm, roles
 PROMPT = "jev_gate"
 FLOOR = 0.90                                         # a yes skip fires at or above it, never under (§2.4)
 CLEAR_NO = 0.10                                      # a no skip, and an `unless`, at or under it (§2.4)
+LEAN = 0.50                                          # the middle: `lean` reads the answers again at it (§2.4; issue 1689)
 FIELDS = ("company", "title", "location", "description")   # the state each block asks about (§2.4)
 FIRST = ("company", "title", "location")             # the first call's state; `description` is the second's (issue 551)
 DESCRIPTION = "description"
@@ -37,9 +39,10 @@ HEAD = 6_000                                         # past WHOLE: its first HEA
 TAIL = 10_000
 CUT = " [...] "
 MODES = ("report", "add")                            # policy.jev_gate's modes for a description block; absent is add (issue 612)
+TITLE_READS = ("off", "report", "decide")            # policy.title_read; absent is off (§7; issue 1688)
 NOT_STATED = "not stated"                            # an empty location as the state says it: never outside the US
-KEYS = ("skip", "rule", "label", "python", "unless", "except_company", "except_title", "helps", "group", "kind", "since",
-        "weight")
+KEYS = ("skip", "rule", "label", "python", "unless", "with", "except_company", "except_title", "helps", "group", "kind",
+        "since", "weight")
 RULE_ORDER = ("citizenship", "outside_us", "short_term", "off_target", "not_engineering", "off_field")   # gate 1's (§2.4)
 OPENERS = ("Is", "Does", "Do", "Are")
 NEGATIONS = re.compile(r"\b(?:not|no|never|none|without|except|unless|neither|nor)\b|n't\b", re.I)
@@ -149,6 +152,26 @@ def policy_errors(pol: dict) -> list[str]:
     return out
 
 
+def title_read_errors(pol: dict) -> list[str]:
+    """policy.title_read's error in the start check's words, [] when absent or one of TITLE_READS (§7; issue 1688). A
+    value that is no word is llm.knob_errors' own to name, by its type."""
+    value = pol.get("title_read", "off")
+    if not isinstance(value, str) or value in TITLE_READS:
+        return []
+    return [f"title_read ({value!r}, not one of {', '.join(TITLE_READS)})"]
+
+
+def title_read(pol: dict | None = None) -> str:
+    """policy.title_read, absent being off: the one place it is read (§7; issue 1688). Whatever follows the switch asks
+    this function and nothing else. A value that is not one of TITLE_READS raises, naming it: never a default for a
+    value that is wrong (rule 6)."""
+    pol = llm.policy() if pol is None else pol
+    value = pol.get("title_read", "off")
+    if value not in TITLE_READS:
+        raise ValueError(f"policy.title_read ({value!r}, not one of {', '.join(TITLE_READS)}; absent is off)")
+    return value
+
+
 def field(block: dict) -> str | None:
     """The one state field a block's instruction names in backticks, or None."""
     named = [f for f in re.findall(r"`([^`]+)`", block["instructions"]) if f in FIELDS]
@@ -218,17 +241,19 @@ def problems(blocks: list[dict] | None = None) -> list[str]:
                 labels[meta["label"]] = name
         else:
             out += [f"{said}: only a block that skips has {k}"
-                    for k in ("unless", "except_company", "except_title", "rule", "label") if k in meta]
+                    for k in ("unless", "with", "except_company", "except_title", "rule", "label") if k in meta]
         if "except_title" in meta:
             words = [w.strip() for w in meta["except_title"].split(",")]
             if field(b) != "title":
                 out.append(f"{said}: except_title is for a block that reads `title`")
             if not all(w.isascii() and w.isalpha() for w in words) or len({w.casefold() for w in words}) != len(words):
                 out.append(f"{said}: except_title lists single words of letters, separated by commas, none twice")
-        if "unless" in meta and ids.get(meta["unless"], {}).get("meta", {}).get("helps") != name:
-            out.append(f"{said}: unless {meta['unless']!r} must name a block that helps it")
-        if "helps" in meta and ids.get(meta["helps"], {}).get("meta", {}).get("unless") != name:
-            out.append(f"{said}: helps {meta['helps']!r} must name a block whose unless names it")
+        out += [f"{said}: {k} {meta[k]!r} must name a block that helps it" for k in ("unless", "with")
+                if k in meta and ids.get(meta[k], {}).get("meta", {}).get("helps") != name]
+        if "helps" in meta:
+            helped = ids.get(meta["helps"], {}).get("meta", {})
+            if name not in (helped.get("unless"), helped.get("with")):
+                out.append(f"{said}: helps {meta['helps']!r} must name a block whose unless names it, or whose with does")
         if meta.get("group") not in (None, *roles.ROLE_GROUPS):
             out.append(f"{said}: group {meta['group']!r} is none of roles.ROLE_GROUPS")
         if meta.get("kind") not in (None, *roles.ROLE_KINDS):
@@ -240,47 +265,85 @@ def read(answers: dict, posting_state: dict, threshold: float = FLOOR, blocks: l
          added: dict | None = None, *, titles: bool = True) -> dict | None:
     """The first block, in the file's order, that rejects the posting from Jev's answers, or None (§2.4). A `skip: yes`
     block fires at or above `threshold`, never under FLOOR; a `skip: no` block at or under CLEAR_NO; with `unless`, only
-    when that block's answer is at or under CLEAR_NO too; with `except_company`, never at a company it lists; with
+    when that block's answer is at or under CLEAR_NO too; with `with`, only when that block's is at or above FLOOR as
+    well (issue 1689); with `except_company`, never at a company it lists; with
     `except_title`, never on a title holding one of its words, a whole word in any case, a final s allowed, as gate 1
     reads its family's `unless` (issue 1658: Associate Software Engineer is kept, Research Associate is not); never on
     an empty field, so no location is never outside the US. A block that reads the description fires only when
     `added` (`adding()`'s, read from the policy when None) holds it, at its threshold there (issue 551). With `titles`
     False, a posting he added himself, no block that reads the title rejects it (issue 1682). A missing
-    answer decides nothing, and is never a 0 or a 1. {block, rule, label, value, unless_value, rationale}: the rationale
-    is gate 1's words for the rule with the label and Jev's values, `outside the US (Jev 0.97, 0.03)`."""
+    answer decides nothing, and is never a 0 or a 1. {block, rule, label, value, unless_value, with_value, rationale}:
+    the rationale is gate 1's words for the rule with the label and Jev's values, `outside the US (Jev 0.97, 0.03)`."""
     blocks = categories() if blocks is None else blocks
-    by_id = {b["id"]: b for b in blocks}
-    at = max(threshold, FLOOR)
-    company = (posting_state.get("company") or "").strip().casefold()
     for b in blocks:
-        meta, value = b["meta"], answers.get(b["id"])
-        if "skip" not in meta or value is None or (not titles and field(b) == "title"):
+        if not titles and field(b) == "title":
             continue
-        asked = posting_state.get(field(b) or "") or ""
-        if not asked.strip() or asked == NOT_STATED:
-            continue
-        here = at
-        if field(b) == DESCRIPTION:                  # on report only kept; with no entry it decides (issues 551, 612)
-            added = adding(blocks=blocks) if added is None else added
-            if b["id"] not in added:
-                continue
-            here = max(at, added[b["id"]])
-        if not (value >= here if meta["skip"] == "yes" else value <= CLEAR_NO):
-            continue
-        other = None
-        if "unless" in meta:
-            other = answers.get(meta["unless"])
-            if other is None or other > CLEAR_NO or meta["unless"] not in by_id:
-                continue
-        if company and company in {c.strip().casefold() for c in meta.get("except_company", "").split(",") if c.strip()}:
-            continue
-        words = [w.strip() for w in meta.get("except_title", "").split(",") if w.strip()]
-        if words and re.search(r"(?<!\w)(?:" + "|".join(map(re.escape, words)) + r")s?(?!\w)", asked, re.I):
-            continue
-        values = f"{value:.2f}" + (f", {other:.2f}" if other is not None else "")
-        return {"block": b["id"], "rule": meta["rule"], "label": meta["label"], "value": value, "unless_value": other,
-                "rationale": f"{meta['label']} (Jev {values})"}
+        if _rejects(b, answers, posting_state, blocks, added, yes=max(threshold, FLOOR), no=CLEAR_NO, sure=FLOOR):
+            meta = b["meta"]
+            found = {"block": b["id"], "rule": meta["rule"], "label": meta["label"], "value": answers[b["id"]],
+                     "unless_value": answers[meta["unless"]] if "unless" in meta else None,
+                     "with_value": answers[meta["with"]] if "with" in meta else None}
+            return {**found, "rationale": f"{meta['label']} ({_values(found)})"}
     return None
+
+
+def lean(answers: dict, posting_state: dict, blocks: list[dict] | None = None) -> dict | None:
+    """The block a posting `read` rejected nothing for is unsure of, or None when the title is sure (§2.4, The lean;
+    issue 1689): the first title rule, in the file's order, that would reject it with LEAN in place of FLOOR and of
+    CLEAR_NO alike, for a yes, a clear no, an `unless` and a `with`. A title rule is a block that reads the title, or
+    one whose `with` does (`title_rule`); no other block makes a title unsure. The block as the registry gives it, which
+    is what `posting_read` takes as `unsure`. Asked only when `read` returned None: it says nothing of a clear skip."""
+    blocks = categories() if blocks is None else blocks
+    return next((b for b in blocks if title_rule(b, blocks)
+                 and _rejects(b, answers, posting_state, blocks, None, yes=LEAN, no=LEAN, sure=LEAN)), None)
+
+
+def title_rule(block: dict, blocks: list[dict]) -> bool:
+    """Whether a block's skip rests on the title: it reads the title, or its `with` names a block that does (Fable,
+    BUILD.md, build 7: a skip that needs senior_title is a title rule)."""
+    return field(block) == "title" or any(b["id"] == block["meta"].get("with") and field(b) == "title" for b in blocks)
+
+
+def _rejects(block: dict, answers: dict, posting_state: dict, blocks: list[dict], added: dict | None, *, yes: float,
+             no: float, sure: float) -> bool:
+    """Whether one block rejects the posting, as `read` and `lean` both ask it, each at its own bars: `yes` for a
+    `skip: yes` block, `no` for a `skip: no` block and an `unless`, `sure` for a `with`."""
+    meta, value = block["meta"], answers.get(block["id"])
+    if "skip" not in meta or value is None:
+        return False
+    asked = posting_state.get(field(block) or "") or ""
+    if not asked.strip() or asked == NOT_STATED:
+        return False
+    if field(block) == DESCRIPTION:                  # on report only kept; with no entry it decides (issues 551, 612)
+        added = adding(blocks=blocks) if added is None else added
+        if block["id"] not in added:
+            return False
+        if yes >= FLOOR:                             # its raised threshold is a clear yes's, not the lean's
+            yes = max(yes, added[block["id"]])
+    if not (value >= yes if meta["skip"] == "yes" else value <= no):
+        return False
+    ids = {b["id"] for b in blocks}
+    if "unless" in meta:
+        other = answers.get(meta["unless"])
+        if other is None or other > no or meta["unless"] not in ids:
+            return False
+    if "with" in meta:
+        other = answers.get(meta["with"])
+        if other is None or other < sure or meta["with"] not in ids:
+            return False
+    company = (posting_state.get("company") or "").strip().casefold()
+    if company and company in {c.strip().casefold() for c in meta.get("except_company", "").split(",") if c.strip()}:
+        return False
+    words = [w.strip() for w in meta.get("except_title", "").split(",") if w.strip()]
+    return not (words and re.search(r"(?<!\w)(?:" + "|".join(map(re.escape, words)) + r")s?(?!\w)", asked, re.I))
+
+
+def _values(found: dict) -> str:
+    """The values that decided a skip, as its reason shows them: `Jev 0.97`, `Jev 0.97, 0.03` with its `unless`,
+    `Jev 0.95, with 0.97` with its `with`."""
+    unless, beside = found.get("unless_value"), found.get("with_value")
+    return (f"Jev {found['value']:.2f}" + (f", {unless:.2f}" if unless is not None else "")
+            + (f", with {beside:.2f}" if beside is not None else ""))
 
 
 def reason(found: dict, posting_state: dict) -> str:
@@ -289,15 +352,16 @@ def reason(found: dict, posting_state: dict) -> str:
     `short-term role: Software Engineer Intern (Jev 0.95)`, `off-target title: senior or above (Jev 0.97)`,
     `outside your field: QA or testing (Jev 0.99)`, `Skip: the title names no engineering or research work. (Jev 0.04)`.
     A rule only Jev decides (db.JEV_ONLY_RULES) reads in its block's label, which starts with the rule's words, so the
-    facet still finds it: `requires US citizenship or permanent residency (Jev 0.97)` (issue 612)."""
-    values = f"{found['value']:.2f}" + (f", {found['unless_value']:.2f}" if found.get("unless_value") is not None else "")
+    facet still finds it: `requires US citizenship or permanent residency (Jev 0.97)` (issue 612). A block with a
+    `with` shows its value too: `off-target title: senior, 6 or more years required (Jev 0.96, with 0.98)`."""
+    values = _values(found)
     words = db.GATE_1_RATIONALES[found["rule"]]
     if found["rule"] in db.JEV_ONLY_RULES and found["label"].startswith(words):   # its block's own words (issue 612)
-        return f"{found['label']} (Jev {values})"
+        return f"{found['label']} ({values})"
     named = {"outside_us": posting_state.get("location"), "short_term": posting_state.get("title")}.get(found["rule"],
                                                                                                        found["label"])
     said = f"{words}{named}" if words.endswith(": ") else words
-    return f"{said} (Jev {values})"
+    return f"{said} ({values})"
 
 
 LABELS = ("keep", "never", "unsure")                 # Robin's blind answers (§2.4, The blind test of Jev; issue 530)

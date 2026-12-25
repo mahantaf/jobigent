@@ -524,7 +524,8 @@ OPTIONAL = {"nightly_budget": NUMBER, "overnight_start": int, "poller_paused": b
             "jev_before_triage": bool, "credit_amount": NUMBER, "credit_since": str, "jev_gate": dict,
             "jev_fields": str, "answers_optional": str, "answers_extra": str, "research_days": int,
             "supported_threshold": NUMBER, "letter_plan": str, "letter_claim_place": str, "letter_reads": str,
-            "letter_plan_check": str, "triage_per_company": int, "draft_on_land": str}
+            "letter_plan_check": str, "triage_per_company": int, "draft_on_land": str,
+            "title_read": str, "jev_unsure_per_night": int}
 ENGINES = ("v1", "v2", "typed")                      # policy.review_engine: absent is v1 (§2.6, §7; typed from build 7.6)
 READINGS = ("plain", "cautious", "hopeful")          # policy.review_reading, the v2 score its verdict reads: absent is plain (§2.6, §7)
 # The v2 review's prompts (build 7.3): their models and max_tokens entries are required only where they can run,
@@ -550,6 +551,9 @@ ANSWER_PROMPTS = ("tailor_answer", "voice_edit")
 # answer_lacks, the gate's one extraction call (issue 709): checked right before its call (questions.lacks_entry_errors),
 # and made only where both lines are there, since it decides nothing.
 LACKS_PROMPTS = ("answer_lacks",)
+# The description read before triage (issue 1694, §2.4): its models and max_tokens entries are required only where it runs,
+# with policy.title_read report or decide, when the triage lane starts (title_read_errors, issue 1695; §7).
+POSTING_READ_PROMPTS = ("posting_read",)
 # Company research's notes call (issue 710): its models and max_tokens entries are required only where it runs, when the
 # notes are made (research.entry_errors), never at the worker's start (§2.6, The form questions: company research; §7).
 RESEARCH_PROMPTS = ("company_notes",)
@@ -591,6 +595,7 @@ VOICE_READER_THRESHOLD = 0.8                         # policy.voice_reader_thres
 VOICE_RULES_THRESHOLD = 0.8                          # policy.voice_rules_threshold absent: a jev_rules.md yes that fails (§4, §7; issue 707)
 DRAFT_READER_THRESHOLD = 0.8                         # policy.draft_reader_threshold absent: a jev_draft.md yes that flags (§2.6, §7; issue 712)
 TRIAGE_PER_COMPANY = 5                               # policy.triage_per_company absent: a company's triages a night (§2.4; issue 1028)
+UNSURE_PER_NIGHT = 25                                # policy.jev_unsure_per_night absent: a night's unsure postings (§2.4, §7; issue 1688)
 RESEARCH_DAYS = 30                                   # policy.research_days absent: a company's research reused this long (§7; issue 710)
 SUPPORTED_THRESHOLD = 0.8                            # policy.supported_threshold absent: jev_supported's "supported" that keeps (§7)
 JEV_MODEL = "typesafe-ai/jev-1.14.0"                 # the pinned Jev the second reader asks (§3, Decisions; §12; issue 351)
@@ -671,7 +676,7 @@ def knob_errors(pol: dict) -> list[str]:
     prompts = sorted(p.stem for p in PROMPTS.glob("*.md") if p.stem not in DECISION_PROMPTS)   # Jev's take no entry (§3, Decisions)
     only_where_run = (*OUTSIDE_PROMPTS, *V2_PROMPTS, *EXTRACT_PROMPTS, *TYPED_PROMPTS, *FACTS_PROMPTS, *PLAN_PROMPTS, *ANSWER_PROMPTS,
                       *LACKS_PROMPTS, *RESEARCH_PROMPTS, *MINDSET_PROMPTS, *FORM_READ_PROMPTS, *LETTER_WRITE_PROMPTS,
-                      *WRITER_PROMPTS, *DEC17_PROMPTS)
+                      *WRITER_PROMPTS, *DEC17_PROMPTS, *POSTING_READ_PROMPTS)
     always = [n for n in prompts if n not in only_where_run]   # the v2, extraction, typed, facts, plan, answer, lacks, research and mindset ones only where they run (§7)
     ceilings = [k for k in jobs.KINDS if k not in jobs.CEILING_OPTIONAL]   # a no-call kind's may be absent (issue 710)
     for key, names in (("token_ceiling", ceilings), ("models", always), ("max_tokens", always)):
@@ -795,6 +800,7 @@ def knob_errors(pol: dict) -> list[str]:
         errors.append("by_hand_companies (a list of company names)")
     from jobagent import gate                        # gate imports llm: here, on use
     errors += gate.policy_errors(pol)                # policy.jev_gate, a description block's mode (issue 551)
+    errors += gate.title_read_errors(pol)            # policy.title_read: off, report or decide (issue 1688)
     from jobagent import fields                      # policy.jev_fields: report or off (issue 554)
     errors += fields.policy_errors(pol)
     from jobagent import questions                   # policy.answers_optional and answers_extra (issue 709)
@@ -811,6 +817,9 @@ def knob_errors(pol: dict) -> list[str]:
     per_company = pol.get("triage_per_company")      # a company's triages a night (issue 1028)
     if _typed(per_company, int) and not per_company >= 1:
         errors.append(f"triage_per_company ({per_company}, not 1 or more)")
+    unsure = pol.get("jev_unsure_per_night")         # a night's unsure postings (issue 1688)
+    if _typed(unsure, int) and not unsure >= 0:
+        errors.append(f"jev_unsure_per_night ({unsure}, not 0 or more)")
     voice_at, reader_at = pol.get("voice_threshold"), pol.get("voice_reader_threshold")
     if _typed(voice_at, NUMBER) and not voice_at >= 0:
         errors.append(f"voice_threshold ({voice_at}, not 0 or more)")
@@ -1010,6 +1019,13 @@ def triage_per_company(pol: dict | None = None) -> int:
     poll or a discovery, its best first; absent is 5 (§2.4, Spend per company; §7; issue 1028)."""
     pol = policy() if pol is None else pol
     return pol.get("triage_per_company", TRIAGE_PER_COMPANY)
+
+
+def unsure_per_night(pol: dict | None = None) -> int:
+    """policy.jev_unsure_per_night: at most this many postings the title read left unsure are triaged a night, 0 being
+    none; absent is 25 (§7; issue 1688). Nothing asks for it until the build that applies the cap."""
+    pol = policy() if pol is None else pol
+    return pol.get("jev_unsure_per_night", UNSURE_PER_NIGHT)
 
 
 def research_days(pol: dict | None = None) -> int:
@@ -1249,14 +1265,32 @@ def jev_price_errors(pol: dict) -> list[str]:
     """Jev's price while Jev before triage is on (§2.4, §7; issue 528), checked as llm.price reads it before every
     call, all four numbers: the triage lane's start, `--check-policy` and a Settings change or reset each refuse
     without it, so no triage fails on it one by one."""
-    if not jev_before_triage(pol):
-        return []
+    return _jev_price_lacks(pol, "jev_before_triage", "on") if jev_before_triage(pol) else []
+
+
+def _jev_price_lacks(pol: dict, knob: str, value: str) -> list[str]:
+    """Jev's price named when `pol` lacks it or one of its four numbers, with the knob that asks for it."""
     try:
         price(pol, JEV_MODEL)
     except KeyError:
-        return [f"prices.{JEV_MODEL} (jev_before_triage is on, and Jev before each triage needs Jev's price, its four "
-                f"numbers; add it, or switch jev_before_triage off in Settings)"]
+        return [f"prices.{JEV_MODEL} ({knob} is {value}, and Jev before each triage needs Jev's price, its four "
+                f"numbers; add it, or switch {knob} off in Settings)"]
     return []
+
+
+def _jev_lacks(pol: dict, knob: str, value: str) -> list[str]:
+    """What Jev before each triage needs and lacks, each named with the knob that asks Jev: the price, a sound registry
+    and, outside replay, the gateway's key."""
+    from jobagent import gate                        # gate imports llm, so it is read here
+    out = _jev_price_lacks(pol, knob, value)
+    out += [f"{gate.PROMPT}.md breaks its grammar: {line} ({knob} is {value}, and nothing is asked while "
+            f"the registry is broken)" for line in gate.problems()]
+    if REPLAY_DIR is None:
+        try:
+            check_gateway_key()
+        except ValueError as e:
+            out.append(f"{e}: {knob} is {value}, and Jev before each triage needs it")
+    return out
 
 
 def jev_before_triage_errors(pol: dict | None = None) -> list[str]:
@@ -1264,16 +1298,34 @@ def jev_before_triage_errors(pol: dict | None = None) -> list[str]:
     (jev_price_errors), the gateway's key, and a sound registry, each of gate.problems() named. The triage lane refuses
     to start without them, so no triage fails on them one by one."""
     pol = policy() if pol is None else pol
-    out = jev_price_errors(pol)
-    if jev_before_triage(pol):
-        from jobagent import gate                    # gate imports llm, so it is read here
-        out += [f"{gate.PROMPT}.md breaks its grammar: {line} (jev_before_triage is on, and nothing is asked while "
-                f"the registry is broken)" for line in gate.problems()]
-    if jev_before_triage(pol) and REPLAY_DIR is None:
+    return _jev_lacks(pol, "jev_before_triage", "on") if jev_before_triage(pol) else []
+
+
+def title_read_errors(pol: dict | None = None) -> list[str]:
+    """What the title read needs and lacks under policy.title_read report or decide (§7; issue 1695): everything Jev
+    before triage needs, whatever jev_before_triage says, and the description read's models and max_tokens lines and its
+    model's price, each named. [] while it is off or absent, and for a value that is none of the three, which
+    knob_errors names. The triage lane refuses to start without them, so no triage fails on them one by one."""
+    from jobagent import gate                        # gate imports llm, so it is read here
+    pol = policy() if pol is None else pol
+    try:
+        mode = gate.title_read(pol)
+    except ValueError:
+        return []
+    if mode == "off":
+        return []
+    out = _jev_lacks(pol, "title_read", mode)
+    for key in ("models", "max_tokens"):
+        entries = pol.get(key) if isinstance(pol.get(key), dict) else {}
+        out += [f"{key}.{n} (missing: title_read is {mode}, and the description read needs it)"
+                for n in POSTING_READ_PROMPTS if n not in entries]
+    models = pol.get("models") if isinstance(pol.get("models"), dict) else {}
+    for model in sorted({models[n] for n in POSTING_READ_PROMPTS if isinstance(models.get(n), str)}):
         try:
-            check_gateway_key()
-        except ValueError as e:
-            out.append(f"{e}: jev_before_triage is on, and Jev before each triage needs it")
+            price(pol, model)
+        except KeyError:
+            out.append(f"prices.{model} (title_read is {mode}, and the description read needs its model's price, its "
+                       f"four numbers)")
     return out
 
 
@@ -1340,8 +1392,9 @@ DECISION_PROMPTS = ("jev_requirements", "jev_voice", "jev_select", "jev_gate", "
                     "jev_supported", "jev_draft", "jev_work", "jev_evidence", "jev_domain", "jev_plan_check",
                     "jev_text", "jev_deadline")   # §3's decide: prompts,
 # sent by decide, never by call
-# Off a job's ceiling, counted only in dollars: the name reader, a check that never parks the job it checks (#272), and
-# every decision call, whatever its prompt, a fraction of a cent a form (§2.1 Budget; issues 528, 554, 734); and the
+# Off a job's ceiling, counted only in dollars: the name reader, a check that never parks the job it checks (#272); the
+# description read, which must never park the triage it comes before (issue 1695); every decision call, whatever its
+# prompt, a fraction of a cent a form (§2.1 Budget; issues 528, 554, 734); and the
 # outside reader's one call a text, counted in the day's dollars (§3, The outside reader; issue 1197).
 # Since issue 1273 the outside prompt is read_text, the whole-text writer's reviewer (Robin, Dec 15: "I do not want Claude
 # as a reviewer anymore"); read_outside.md, the outside reader of issue 1197, became part of it and is kept unchanged in
@@ -1352,7 +1405,8 @@ OUTSIDE_PROMPTS = ("read_text", "read_letter", "read_facts", "read_style")   # �
 #                       read_facts and read_style, round 5e's fact check and reading note (issue 1342), on read_letter's lines
 OUTSIDE_KEPT = ("read_outside",)                     # an outside prompt kept in PREVIOUS for a bench, no file in PROMPTS
 REVIEW_LINE = "read_outside"                         # policy.models, max_tokens and prices: the outside model's lines
-OFF_CEILING = ("name_reader", *DECISION_PROMPTS, *OUTSIDE_PROMPTS, *OUTSIDE_KEPT)   # the outside calls: gateway calls
+OFF_CEILING = ("name_reader", *POSTING_READ_PROMPTS, *DECISION_PROMPTS, *OUTSIDE_PROMPTS,
+               *OUTSIDE_KEPT)                        # the outside calls: gateway calls
 # Billed by the AI Gateway, never by Anthropic's credit: Jev's and the kept outside reader's always, and read_text's rows
 # whose model is not Anthropic's (`spent`), since its rows before issue 1273 are Claude's.
 GATEWAY_PROMPTS = (*DECISION_PROMPTS, *OUTSIDE_KEPT)
@@ -1503,8 +1557,8 @@ def check_budget(conn: sqlite3.Connection, job_id: int | None, prompt_name: str,
     skips the day's: cli compare, whose rows go to its own scratch database
     (§2.1 Budget). The model's price entry is checked either way. With
     policy.page_read at `report` the page read is outside the job's ceiling, its
-    own calls and what it spent, and still inside the day's (§2.6); the name reader's calls and every decision call,
-    OFF_CEILING, always are, replayed or not (#272, issue 734). An overnight job's day is
+    own calls and what it spent, and still inside the day's (§2.6); the name reader's calls, the description
+    read's and every decision call, OFF_CEILING, always are, replayed or not (#272, issue 734). An overnight job's day is
     its night: the Nightly switch's budget against the rows charged to the night, past it deferred to the
     next night's start, the day's ceiling and the overdraft not read. Returns the night the call
     is charged to, or None for the day's budget (§2.1 Budget, Overnight). `reserved`, a decision call's most (§3,

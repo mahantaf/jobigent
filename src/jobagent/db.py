@@ -913,6 +913,11 @@ MIGRATIONS = [
         "CREATE INDEX IF NOT EXISTS posting_untriaged ON posting (triage_verdict, archived_at)",
         "CREATE INDEX IF NOT EXISTS application_posting ON application (posting_id)",
     ),
+    # 57: the title read (issue 1691, §1, §2.4): Jev's answers to the registry's title questions, kept on the posting so
+    # a later triage asks them once; NULL on every existing row, and until a triage under policy.title_read writes it
+    (
+        "ALTER TABLE posting ADD COLUMN title_read TEXT",
+    ),
 ]
 
 
@@ -1040,7 +1045,8 @@ def review_items_on(conn: sqlite3.Connection, application_id: int, review: dict 
 JSON_COLUMNS = {
     "company": {"searches", "research", "about"},
     "posting": {"triage_flags", "triage_fields", "triage_scoring", "evidence_fields", "evidence_scoring", "requirement_list",
-                "requirement_extraction", "requirement_list_previous", "knockout", "sections", "work", "deadline_read"},
+                "requirement_extraction", "requirement_list_previous", "knockout", "sections", "work", "deadline_read",
+                "title_read"},
     "application": {"answers", "review", "form", "form_drafts", "sent_record"},
     "job": {"payload", "result"},
     "answer_bank": set(),
@@ -1436,6 +1442,14 @@ def hand_skip(p) -> bool:
     Undo skip restore it. cli retriage never chooses one, and calibrate --write
     leaves it whole (§2.4, §5)."""
     return p["state"] == "rejected" and p["triage_verdict"] in HAND_SKIP_VERDICTS
+
+
+def title_read_current(posting: dict, blocks: list[dict]) -> bool:
+    """Is the posting's title read (`title_read`, §1, migration 57; §2.4) the one `blocks` would give again: the hashes it
+    kept are exactly theirs, `blocks` the registry's blocks that read asks (llm.decision_blocks' shape). A block
+    reworded, added or taken out makes it old, a key line changed doesn't; a posting never read has none (issue 1691)."""
+    read = posting.get("title_read")
+    return bool(read) and read.get("hashes") == {b["id"]: b["hash"] for b in blocks}
 
 
 def his_own(p) -> bool:
@@ -2875,7 +2889,8 @@ _TRIAGE_PENDING = f"CASE WHEN {UNTRIAGED_SQL} THEN pt.pending_triage_state END"
 # The columns only a posting's own detail reads (§5, build 7.5): the list, the queue and the tiles never read them, so a
 # read of many postings never pages through their text (issue 309). _listed drops them from a row that has them.
 POSTING_LARGE = ("jd_text", "jd_html", "requirement_extraction", "requirement_list_previous", "sections", "work",
-                 "deadline_read")                   # the deadline read's lines (issue 1377)
+                 "deadline_read",                   # the deadline read's lines (issue 1377)
+                 "title_read")                      # Jev's answers on the title (issue 1691), which no reply carries (_shown)
 # Every other posting column, in the table's order, so a listed row keeps the key order `p.*` gives (issue 309); a test
 # holds it to the migrated table, so a new column joins it in the migration that adds it.
 POSTING_LISTED = ("id", "user_id", "company_id", "url", "title", "location", "remote", "source", "jd_fetched_at",
@@ -2999,6 +3014,7 @@ def _shown(row: sqlite3.Row, lean: bool = False) -> dict:
     for helper in ("check_given_up", *ACTIVITY_HELPERS):   # read above, never part of the shape
         del out[helper]
     out.pop("skipped_from", None)                 # read by Restore only, never part of the shape (issue 453)
+    out.pop("title_read", None)                   # read by triage only, never part of the shape (issue 1691)
     for helper in PENDING_HELPERS:
         out.pop(helper, None)
     return out
@@ -3320,6 +3336,8 @@ def _filter_terms(given: dict) -> list[tuple[str, str, list]]:
             terms.append((name, f"NOT {GATE_1_SKIP}", []))
         elif name == "hide_skip_blocked":            # the console's lists: no skip or blocked, whoever decided (issue 396, §6)
             terms.append((name, f"NOT {SKIP_OR_BLOCKED}", []))
+        elif name == "dropped":                      # Dropped by you: what a Skip of his rejected (issue 1686, §6)
+            terms.append((name, DROPPED, []))
         elif name == "has_note":                     # Has a note: a live note on the posting (issue 835, §6)
             terms.append((name, HAS_NOTE, []))
         else:
@@ -3339,11 +3357,17 @@ def _filters(given: dict, *, leave_out: str | None = None) -> tuple[list[str], l
 
 GATE_1_SKIP = "IFNULL(f.decided_by = 'gate_1' AND f.triage_verdict = 'skip', 0)"   # a skip no model made (issue 171, §5)
 SKIP_OR_BLOCKED = "IFNULL(f.triage_verdict IN ('skip', 'blocked'), 0)"   # a verdict the console lists nowhere (issue 396, §5)
+# A posting he dropped, which Restore brings back whatever its verdict (issue 1686, §5): rejected with the state its Skip
+# found kept (`skipped_from`), or a hand skip from before it was kept (hand_skip). skipped_from is in no index, so it is
+# read by id, and only for a rejected posting while the filter is on.
+DROPPED = f"""(f.state = 'rejected' AND (IFNULL(f.triage_verdict IN ({', '.join(f"'{v}'" for v in HAND_SKIP_VERDICTS)}), 0)
+              OR EXISTS (SELECT 1 FROM posting s WHERE s.id = f.id AND s.skipped_from IS NOT NULL)))"""
 # A posting with at least one live note, a deleted one not counted (issue 835, §5): one EXISTS in the list's own query
 HAS_NOTE = "EXISTS (SELECT 1 FROM posting_note n WHERE n.posting_id = f.id AND n.deleted_at IS NULL)"
 # The filters Skipped by rules sets for itself or leaves off, so `counts.skipped` is what that view would list with
-# every other filter as it is (issue 931, §5): its verdict and decided_by are its own, and it hides no skip.
-SKIPPED_VIEW_LEAVES = frozenset({"verdict", "decided_by", "hide_skipped", "hide_skip_blocked"})
+# every other filter as it is (issue 931, §5): its verdict and decided_by are its own, it hides no skip, and Dropped by
+# you is another view, one at a time with it.
+SKIPPED_VIEW_LEAVES = frozenset({"verdict", "decided_by", "hide_skipped", "hide_skip_blocked", "dropped"})
 
 
 def _where(terms: list[str]) -> str:
@@ -3440,14 +3464,15 @@ def postings(conn: sqlite3.Connection, *, state: str | None = None, verdict: str
              company: str | None = None, q: str | None = None, just_under: bool = False,
              decided_by: str | None = None, location_read: str | None = None, score_check: str | None = None,
              evidence_read: str | None = None, added_by: str | None = None, hide_skipped: bool = False,
-             hide_skip_blocked: bool = False, has_note: bool = False, archived: bool = False, sort: str | None = None,
+             hide_skip_blocked: bool = False, has_note: bool = False, dropped: bool = False, archived: bool = False,
+             sort: str | None = None,
              direction: str = "desc", page: int = 1, size: int = 50, open_id: int | None = None) -> dict:
     """The browse table, one page at a time (§5): every filter, the search and the sort applied in
     SQL, and the summary's counts over the whole filtered set, each group's over the postings
     passing every other filter (§6). archived reads the archived postings, and only them. open_id
     returns the page holding that posting, `opened` false when the filters hide it. A page past
     the last is the last. has_note keeps only the postings with a live note, and `counts.has_note` counts them over
-    every other filter (issue 835).
+    every other filter (issue 835). dropped keeps only the postings he dropped, whatever their verdict (DROPPED, issue 1686).
 
     The set is read once for the counts (issue 659): one grouped pass gives each combination of the groups' values,
     the flags, the three counted marks and every filter's match, with how many postings hold it, and the counts are
@@ -3456,7 +3481,7 @@ def postings(conn: sqlite3.Connection, *, state: str | None = None, verdict: str
     given = {"state": state, "verdict": verdict, "company": company, "q": q, "decided_by": decided_by,
              "location_read": location_read, "score_check": score_check, "evidence_read": evidence_read,
              "added_by": added_by, "just_under": just_under, "hide_skipped": hide_skipped,
-             "hide_skip_blocked": hide_skip_blocked, "has_note": has_note}
+             "hide_skip_blocked": hide_skip_blocked, "has_note": has_note, "dropped": dropped}
     base = _LIST_SET.format(lean=_LIST_LEAN, archived="NOT " * archived)
     terms = _filter_terms(given)
     plain = [name for name in GROUPS if name != "company"]
@@ -3552,6 +3577,7 @@ def ready_to_triage(conn: sqlite3.Connection, **filters) -> list[dict]:
     given["hide_skipped"] = filters.get("hide_skipped", False)
     given["hide_skip_blocked"] = filters.get("hide_skip_blocked", False)
     given["has_note"] = filters.get("has_note", False)
+    given["dropped"] = filters.get("dropped", False)
     where, args = _filters(given)
     ids = [r["id"] for r in conn.execute(
         _LIST_SET.format(lean=_LIST_LEAN, archived="") + f"SELECT f.id FROM f{_where(['f.ready = 1', *where])} ORDER BY f.id DESC",
@@ -3799,7 +3825,7 @@ COST_STEPS = (("triage_posting", "Triage"), ("check_evidence", "Evidence check")
               ("fill_application", "Form fill"))                       # one step per job kind, in pipeline order
 STEP_LABELS = dict(COST_STEPS)
 PROMPT_LABELS = {                                                      # every §3 prompt, in plain words
-    "triage": "Triage", "evidence_check": "Evidence check", "discover_agent": "Discovery's next step",
+    "triage": "Triage", "posting_read": "Description read", "evidence_check": "Evidence check", "discover_agent": "Discovery's next step",
     "discover_extract": "Postings read from a page", "tailor_resume": "Tailor", "tailor_facts": "Tailor, from facts",
     "tailor_plan": "Tailor's plan", "tailor_answer": "Form answers", "name_reader": "Name reader",
     "tailor_cover": "Cover letter", "entailment_judge": "Truth check", "rewrite_judge": "Rewrite judge",

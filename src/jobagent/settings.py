@@ -11,13 +11,13 @@ import copy
 import os
 import sqlite3
 
-from jobagent import db, deadline, fields, jobs, llm, questions, writer
+from jobagent import db, deadline, fields, gate, jobs, llm, questions, writer
 from jobagent.agents import apply, tailor
 
 RULE_8_CAPS = ("discover_iterations", "apply_actions", "tailor_passes", "max_tailor_escalations")   # CLAUDE.md rule 8
 READ_ONLY = (*RULE_8_CAPS, "prices")                 # shown, never changed from the console (§6)
-AUTO = ("poller_paused", "poll_triage", "night_poller", "add_triage", "jev_before_triage", "evidence_check", "review_in_tailor",
-        "fixes_mode", "batch")
+AUTO = ("poller_paused", "poll_triage", "night_poller", "add_triage", "jev_before_triage", "title_read", "evidence_check",
+        "review_in_tailor", "fixes_mode", "batch")
 PER_PROMPT = ("models", "effort", "thinking", "max_tokens")   # a Models row's cells, one prompt each
 SPENDING = ("daily_cost_ceiling", "console_overdraft", "nightly_budget", "tailors_per_minute", "credit_amount",
             "credit_since")   # and token_ceiling, one row per job kind
@@ -72,7 +72,8 @@ DEFAULTS = {"nightly_budget": None, "overnight_start": None, "poller_paused": Fa
             "letter_writer": "stories", "backup_off_server": True, "letter_plan": "off",
             "letter_claim_place": "second", "letter_reads": "two", "letter_plan_check": "report",
             "triage_per_company": llm.TRIAGE_PER_COMPANY, "draft_on_land": "read", "outside_reader": None,
-            "outside_reader_zdr": True, "letter_review": "off", "jev_deadline": "off"}
+            "outside_reader_zdr": True, "letter_review": "off", "jev_deadline": "off", "title_read": "off",
+            "jev_unsure_per_night": llm.UNSURE_PER_NIGHT}
 
 # One line on what each knob does, from §7 and the sections it names.
 LINES = {
@@ -134,6 +135,11 @@ LINES = {
     "batch_cutoff": "Minutes before the night ends from which overnight calls go at the standard price (§2.1).",
     "jev_before_triage": ("Ask Jev about each posting gate 1 passed, before its triage, and skip what a category of "
                  "jev_gate.md rejects, with no Claude call (§2.4)."),
+    "title_read": ("Who decides on a title: off, Python's title rules, as today; report, the same, with Jev's and Haiku's "
+                   "answers kept beside them; decide, Jev and Haiku decide. Nothing reads it until its next builds land, "
+                   "so every value works as off until then (§7)."),
+    "jev_unsure_per_night": ("Postings the title read left unsure that may be triaged a night, 0 being none. Nothing "
+                             "reads it until title_read's next builds land (§7)."),
     "jev_gate": ("Each jev_gate.md block that reads the description, its mode, add or report, and its threshold; "
                  "absent, add at 0.90: a posting it reads as a yes is skipped with no Claude call (§2.4)."),
     "jev_fields": ("Ask Jev which profile line each field of a form read asks for, and keep its read beside the word "
@@ -206,7 +212,7 @@ CHOICES = {"page_read": llm.PAGE_READ_MODES, "review_engine": llm.ENGINES, "revi
            "letter_plan": questions.LETTER_PLANS, "letter_claim_place": questions.CLAIM_PLACES,
            "letter_reads": llm.LETTER_READS, "letter_plan_check": llm.PLAN_CHECKS,
            "outside_reader": (*llm.OUTSIDE_READERS, None), "letter_review": writer.LETTER_REVIEWS,
-           "jev_deadline": deadline.MODES,
+           "jev_deadline": deadline.MODES, "title_read": gate.TITLE_READS,
            "effort": (*llm.EFFORTS, None), "thinking": (*llm.THINKING, None), "cache_ttl": (*llm.CACHE_TTLS, None)}
 
 FIXED = "{knob} is CLAUDE.md rule 8's cap, so it is never changed from the console."

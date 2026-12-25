@@ -304,6 +304,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/fixtures/plan_replay/exemplars-75f9ac9/cv-d-quant.tex`: named as one of his config/ files: a copy of his material
 - `tests/fixtures/plan_replay/exemplars-75f9ac9/cv-e-research.tex`: named as one of his config/ files: a copy of his material
 - `tests/fixtures/plan_replay/rf-final2.json`: holds his own text
+- `tests/fixtures/posting_read_cases.yaml`: holds his own text
 - `tests/fixtures/postings_reads/before_659.txt`: holds his own text
 - `tests/fixtures/profile_apply.yaml`: holds his own text
 - `tests/fixtures/profile_policy.yaml`: holds his own text
@@ -598,6 +599,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_form_truth.py`: holds his own text
 - `tests/test_framed_greenhouse_confirmation.py`: fails on the example data (tests/test_framed_greenhouse_confirmation.py)
 - `tests/test_funnel.py`: fails on the example data (tests/test_funnel.py)
+- `tests/test_gate.py`: fails on the example data (tests/test_gate.py::test_the_title_read_is_off_unless_the_policy_says_so)
 - `tests/test_hand_added.py`: fails on the example data (tests/test_hand_added.py)
 - `tests/test_held_link_race.py`: holds his own text
 - `tests/test_history_654.py`: holds his own text
@@ -706,6 +708,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_posting_notes_699.py`: holds his own text
 - `tests/test_posting_notes_archived_815.py`: fails on the example data (tests/test_posting_notes_archived_815.py)
 - `tests/test_posting_page_892.py`: fails on the example data (tests/test_posting_page_892.py)
+- `tests/test_posting_read.py`: holds his own text
 - `tests/test_posting_reads_contract.py`: fails on the example data (tests/test_posting_reads_contract.py)
 - `tests/test_posting_sections_708.py`: holds his own text
 - `tests/test_posting_skills.py`: holds his own text
@@ -753,7 +756,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_review_fixes_on_request.py`: fails on the example data (tests/test_review_fixes_on_request.py)
 - `tests/test_review_held_1003.py`: holds his own text
 - `tests/test_review_log.py`: holds his own text
-- `tests/test_review_quotes.py`: fails on the example data (tests/test_review_quotes.py)
+- `tests/test_review_quotes.py`: holds his own text
 - `tests/test_review_suite_typed.py`: fails on the example data (tests/test_review_suite_typed.py)
 - `tests/test_review_typed.py`: holds his own text
 - `tests/test_review_v2.py`: holds his own text
@@ -802,6 +805,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_runner_release_592.py`: holds his own text
 - `tests/test_runner_release_merge.py`: holds his own text
 - `tests/test_runner_release_no_hold.py`: holds his own text
+- `tests/test_runner_release_waits.py`: holds his own text
 - `tests/test_runner_reports.py`: holds his own text
 - `tests/test_runner_review_limit_509.py`: holds his own text
 - `tests/test_runner_review_order_525.py`: holds his own text
@@ -898,6 +902,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_work_regression_970.py`: holds his own text
 - `tests/test_work_rules_806.py`: holds his own text
 - `tests/test_workday_394.py`: holds his own text
+- `tests/test_worker.py`: holds his own text
 - `tests/test_workspace_450.py`: holds his own text
 - `tests/test_yc_boards.py`: holds his own text
 - `tests/test_yc_fix_round_2.py`: fails on the example data (tests/test_yc_fix_round_2.py)

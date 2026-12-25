@@ -213,7 +213,8 @@ def run(conn, *, idle_sleep: float = IDLE_SLEEP, stop: Callable[[], bool] = lamb
 def start_errors(lane: str = jobs.MAIN) -> list[str]:
     """What stops the worker before it takes the lock: the policy's errors and, in the main and triage lanes, a
     missing key, every one of them (§2.1). The fetch lane makes no model call, so it needs no key (§2.1, Lanes). The
-    triage lane, while jev_before_triage is on, needs Jev's price and the gateway's key too (§2.4; issue 528)."""
+    triage lane, while jev_before_triage is on, needs Jev's price and the gateway's key too (§2.4; issue 528), and under
+    title_read report or decide those and the description read's lines and price (§7; issue 1695)."""
     errors = []
     try:
         llm.check_policy()
@@ -226,7 +227,8 @@ def start_errors(lane: str = jobs.MAIN) -> list[str]:
             errors.append(str(e))
     if lane == jobs.TRIAGE:                          # Jev before each triage: its price and key, or no triage at all (#528)
         try:
-            errors += llm.jev_before_triage_errors()
+            # title_read's hold everything jev_before_triage's do, so only one of the two is named
+            errors += llm.title_read_errors() or llm.jev_before_triage_errors()
         except Exception:                            # an unreadable policy is named by check_policy above
             pass
     return errors

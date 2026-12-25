@@ -170,7 +170,7 @@ function PostingLine({ row, filters, ticked, onTick, night, opened }: {
       <td className="ps-verdict">
         {row.triage_verdict ? <Pill tone={TONE[row.triage_verdict] ?? "plain"}>{VERDICT_WORDS[row.triage_verdict]}</Pill> : null}
       </td>
-      <td className="ps-state">{stateWords(row)}</td>
+      <td className="ps-state">{stateWords(row, filters.view === "dropped")}</td>
       <td className="ps-date" title={fullDate(row.first_seen)}>{shortDate(row.first_seen)}</td>
       <td className="ps-date ps-fold" title={[fullDate(row.last_activity_at), row.last_activity_said].filter(Boolean).join(": ")}>
         {shortDate(row.last_activity_at)}

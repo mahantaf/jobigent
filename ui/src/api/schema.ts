@@ -5117,6 +5117,7 @@ export interface operations {
         hide_skipped?: boolean;
         hide_skip_blocked?: boolean;
         has_note?: boolean;
+        dropped?: boolean;
       };
     };
     responses: {
@@ -5246,6 +5247,7 @@ export interface operations {
         hide_skipped?: boolean;
         hide_skip_blocked?: boolean;
         has_note?: boolean;
+        dropped?: boolean;
       };
     };
     responses: {

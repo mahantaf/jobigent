@@ -4,8 +4,9 @@ docs/architecture.md §2.3 (Is it still open, issue 1278), with the `check_open`
 
 No model call and not an agent. The night's timer and `cli check-open` enqueue it (`jobs.enqueue_check_open`); it
 runs while `policy.poller_paused` is on, since it fetches no new posting and starts nothing that spends. It reads each
-posting whose state is neither `rejected` nor `expired`, that is not archived and that has a web address, the one
-read longest ago first (one never read before all), skipping one read in the last RECHECK_HOURS, each at its site's pace (ats/sites.py), for at most CHECK_SECONDS,
+posting whose state is neither `rejected` nor `expired`, that is not archived and that has a web address, and the
+rejected ones the queue holds as his own (db.OWN_QUEUED, issue 1686), the one read longest ago first (one never read
+before all), skipping one read in the last RECHECK_HOURS, each at its site's pace (ats/sites.py), for at most CHECK_SECONDS,
 then hands the rest to a `check_open` of its own at BACKGROUND, so a link he adds never waits behind the whole night.
 
 Each ATS answers from its own job-level read: Greenhouse's and Lever's job endpoints, Ashby's posting call, a YC job's
@@ -83,14 +84,16 @@ class Wait(Exception):
 def due(conn) -> list:
     """The postings to read (§2.3): live, not archived, with a web address, not read in the last RECHECK_HOURS; the one
     read longest ago first, one never read before all, then by id (issue 1436), so what a stop leaves unread one night
-    is read first the next. Applied, tailored, queued, parked and hand-added ones included. A run hands on no cursor:
-    what it has read is out by RECHECK_HOURS, a stopped site by its payload's `stopped`."""
+    is read first the next. Applied, tailored, queued, parked and hand-added ones included, and a rejected one the queue
+    holds as his own (db.OWN_QUEUED, issue 1686). A run hands on no cursor: what it has read is out by RECHECK_HOURS, a
+    stopped site by its payload's `stopped`."""
     return conn.execute(
-        """SELECT id, url, state, copy_of, closed_at, open_unknowns FROM posting
-           WHERE user_id = 1 AND state NOT IN ('rejected', 'expired') AND archived_at IS NULL
-             AND (url LIKE 'http://%' OR url LIKE 'https://%')
-             AND (open_checked_at IS NULL OR open_checked_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?))
-           ORDER BY open_checked_at IS NOT NULL, open_checked_at, id""", (f"-{RECHECK_HOURS} hours",)).fetchall()
+        f"""SELECT p.id, p.url, p.state, p.copy_of, p.closed_at, p.open_unknowns FROM posting p
+           WHERE p.user_id = 1 AND p.archived_at IS NULL
+             AND (p.state NOT IN ('rejected', 'expired') OR (p.state = 'rejected' AND {db.OWN_QUEUED}))
+             AND (p.url LIKE 'http://%' OR p.url LIKE 'https://%')
+             AND (p.open_checked_at IS NULL OR p.open_checked_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?))
+           ORDER BY p.open_checked_at IS NOT NULL, p.open_checked_at, p.id""", (f"-{RECHECK_HOURS} hours",)).fetchall()
 
 
 def past_the_night(until: str | None) -> bool:
@@ -206,9 +209,9 @@ def adapter_reads(url: str) -> bool:
 
 def record(conn, posting_id: int, result: str, stamp: str, *, counts: bool = True) -> bool:
     """One posting's read written (§2.3): open_checked_at, open_result and the unknowns in a row; closed sets closed_at
-    once and expires the posting, unless it is applied, or a lead with a live copy, which only record. An open read
-    clears closed_at. An unknown adds to the count only when `counts`, a read that could have found it open (issue
-    1347); otherwise the count goes back to 0. Whether its state changed."""
+    once and expires the posting, unless it is applied, a lead with a live copy, or rejected and not one the queue holds
+    as his own (issue 1686), which only record. An open read clears closed_at. An unknown adds to the count only when
+    `counts`, a read that could have found it open (issue 1347); otherwise the count goes back to 0. Whether its state changed."""
     now = conn.execute("SELECT state, copy_of, closed_at, open_unknowns, archived_at FROM posting WHERE id = ?",
                        (posting_id,)).fetchone()
     if now is None:
@@ -220,7 +223,8 @@ def record(conn, posting_id: int, result: str, stamp: str, *, counts: bool = Tru
     expire = False
     if result == "closed":
         fields["closed_at"] = now["closed_at"] or stamp
-        expire = (now["state"] not in ("applied", "rejected", "expired") and now["archived_at"] is None
+        expire = (now["state"] not in ("applied", "expired") and now["archived_at"] is None
+                  and (now["state"] != "rejected" or db.in_queue_by_hand(conn, posting_id))
                   and not (now["copy_of"] is None and db.live_copy(conn, posting_id)))
         if expire:
             fields["state"] = "expired"

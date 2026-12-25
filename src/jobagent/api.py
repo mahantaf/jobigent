@@ -1275,15 +1275,16 @@ def posting_filters(state: Literal[db.POSTING_STATES] | None = None, verdict: Li
                     score_check: Literal[db.SCORE_CHECK] | None = None,
                     evidence_read: Literal[db.GROUP_VALUES["evidence_read"]] | None = None,
                     added_by: Literal[db.GROUP_VALUES["added_by"]] | None = None, hide_skipped: bool = False,
-                    hide_skip_blocked: bool = False, has_note: bool = False) -> dict:
+                    hide_skip_blocked: bool = False, has_note: bool = False, dropped: bool = False) -> dict:
     """The Postings filters, one list for GET /api/postings and GET /api/triage-all (§5); a value outside these is a 422.
     hide_skipped leaves gate 1's skips out (issue 171); hide_skip_blocked leaves out every posting whose verdict is skip
     or blocked, whoever decided it, as the console's tables always do (issue 396, §6); has_note keeps only the postings
-    with a live note (issue 835). A request that sends none of them gets them all, as before."""
+    with a live note (issue 835); dropped keeps only the postings he dropped, whatever their verdict (issue 1686). A
+    request that sends none of them gets them all, as before."""
     return {"state": state, "verdict": verdict, "company": company, "q": q, "just_under": just_under,
             "decided_by": decided_by, "location_read": location_read, "score_check": score_check,
             "evidence_read": evidence_read, "added_by": added_by, "hide_skipped": hide_skipped,
-            "hide_skip_blocked": hide_skip_blocked, "has_note": has_note}
+            "hide_skip_blocked": hide_skip_blocked, "has_note": has_note, "dropped": dropped}
 
 
 def given(text: str | None) -> str | None:
@@ -1899,32 +1900,6 @@ def auto_said(conn, reply: dict, nightly: str) -> dict:
     if reply.get("posting_id") is not None and "untriaged" not in reply:
         said["untriaged"] = bool(db.posting(conn, reply["posting_id"])["awaits_triage"])
     return said
-
-
-IN_QUEUE = "It is in the queue."
-
-
-def skip_said(conn, reply: dict) -> dict:
-    """What an add's reply says when a rule skips the posting he added (issue 1678, §5): `skip_said`, the rule's reason
-    and that it is in the queue; {} when no rule does, or the queue doesn't hold it. The reason is the stored one once
-    triage or a hard stop decided it (`blocked` already gives it for one blocked by this add), else gate 1's own rules'
-    read of an untriaged one: a read alone, no verdict written and no model asked."""
-    posting_id = reply.get("posting_id")
-    if posting_id is None or not db.in_queue_by_hand(conn, posting_id):
-        return {}
-    row = db.get(conn, "posting", posting_id)
-    if row["state"] == "rejected":
-        if reply.get("blocked"):
-            return {"skip_said": IN_QUEUE}
-        head, why = "Blocked" if row["triage_verdict"] == "blocked" else "Skipped", row["triage_rationale"] or "no reason was kept"
-    elif row["state"] == "discovered" and not db.overridden(conn, posting_id) and (found := triage.gate_1(
-            row["title"] or "", row["jd_text"] or "", row["location"] or "", triage.company_name(conn, row),
-            source=row["source"])):
-        head, why = "A rule skips it", found["rationale"]
-    else:
-        return {}
-    why = why.removeprefix("Skip: ").rstrip(".")      # gate 1's title rule words its own "Skip: "
-    return {"skip_said": f"{head}: {why}. {IN_QUEUE}"}
 
 
 def back_untriaged(conn, posting_id: int, *, any_source: bool = False) -> dict:
@@ -4690,7 +4665,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
             if now:
                 reply = add_triaged_now(conn, reply)
             keep_quote(conn, reply.get("job_id"), body.quoted)   # a paste's triage: the range he was shown (issue 410)
-            return {**reply, **skip_said(conn, reply), **add_outcome(conn, reply.get("job_id")),
+            return {**reply, **discover.skip_said(conn, reply), **add_outcome(conn, reply.get("job_id")),
                     **({"pending_said": plain.waiting_said(reply["pending"])} if "pending" in reply else {}),   # issue 407
                     **(auto_said(conn, reply, nightly) if body.when == "auto" else {})}
 

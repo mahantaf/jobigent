@@ -1499,9 +1499,12 @@ def review_typed(conn: sqlite3.Connection, job_id: int | None, *, fields: dict, 
                 continue
             fixed = typed.typed_status(a["status"], a["quote"], printed, q["type"])
             votes[q["id"]].append({**fixed, "quote": a["quote"], "reason": a.get("reason", ""), "vote": vote})
-            # every printed bullet holding a place of the quote: two of them, and the quote names neither (issue 1668)
-            holders = [b for b in printed if b["kind"] == "bullet" and any(
-                review_score.place_found(p["place"], [b["text"]]) for p in fixed["places"])] if fixed["bullets"] else []
+            # the one printed bullet holding every place of the quote (issue 1676); else every bullet holding any place of
+            # it: two of them, and the quote names neither (issue 1668)
+            held_in = [(b, [review_score.place_found(p["place"], [b["text"]]) for p in fixed["places"]])
+                       for b in printed if b["kind"] == "bullet"] if fixed["bullets"] else []
+            whole = [b for b, found in held_in if all(found)]
+            holders = whole if len(whole) == 1 else [b for b, found in held_in if any(found)]
             rows.append({"factor": "requirement", "item_key": q["id"], "item_hash": review_score.text_hash(review_score.item_text(q)),
                          "vote": vote, "answer": fixed["status"], "quote": a["quote"] or None,
                          "quote_verified": int(bool(fixed["places"])), "reason": a.get("reason", "") or None,

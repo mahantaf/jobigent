@@ -6,7 +6,8 @@ import { describe, expect, it } from "vitest";
 import type { PostingCounts } from "../src/pages/postings/model";
 import {
   NO_FILTERS, NOT_READ_OFF, NOT_READ_TONIGHT, anywayWords, archivedWords, ariaSort, choices, lastPollWords, clicked, filtersOn,
-  filtersQuery, linkLabel, linksOf, listQuery, nightReads, offersAnyway, queuedWords, settled, startSize, verdictChips,
+  filtersQuery, linkLabel, linksOf, listQuery, nightReads, offersAnyway, queuedWords, settled, startSize, stateWords,
+  verdictChips,
 } from "../src/pages/postings/model";
 
 const COUNTS: PostingCounts = {
@@ -24,11 +25,13 @@ describe("the query", () => {
       .toEqual({ added_by: "you", hide_skip_blocked: true, sort: "added", dir: "desc", page: 2, size: 50 });
   });
 
-  it("asks Skipped by rules for gate 1's skips alone, Dropped by you for what a hand Skip rejected, Archived apart", () => {
+  it("asks Skipped by rules for gate 1's skips alone, Dropped by you for what he dropped whatever its verdict, Archived apart", () => {
     expect(filtersQuery("poller", { ...NO_FILTERS, view: "skipped" }))
       .toEqual({ added_by: "poller", decided_by: "gate_1", verdict: "skip" });
     expect(filtersQuery("poller", { ...NO_FILTERS, view: "dropped" }))
-      .toEqual({ added_by: "poller", hide_skip_blocked: true, state: "rejected" });
+      .toEqual({ added_by: "poller", dropped: true });
+    expect(stateWords({ state: "rejected", triage_verdict: "skip" }, true)).toBe("dropped by you");
+    expect(stateWords({ state: "rejected", triage_verdict: "skip" })).toBe("rejected");
     expect(listQuery("poller", { ...NO_FILTERS, view: "archived" }, { sort: "fit", dir: "desc" }, 1, 100, 7))
       .toMatchObject({ archived: true, open: 7, sort: "fit" });
   });
@@ -46,7 +49,7 @@ describe("the query", () => {
       expect(filtersQuery("poller", { ...words, view })).toEqual({ ...filtersQuery("poller", { ...NO_FILTERS, view }), q: "vantage" });
     }
     expect(filtersQuery("poller", { ...words, view: "archived" }).hide_skip_blocked).toBe(true);
-    expect(filtersQuery("poller", { ...words, view: "dropped" }).hide_skip_blocked).toBe(true);
+    expect(filtersQuery("poller", { ...words, view: "dropped" }).hide_skip_blocked).toBeUndefined();
   });
 
   it("counts the filters on, the search, a verdict, each facet and a view", () => {

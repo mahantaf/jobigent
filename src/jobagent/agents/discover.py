@@ -291,7 +291,8 @@ def ingest_url(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> dict:
     if known is not None:                                # you started it: earlier failures don't count (§5); one you
         mine = known["source"] == "manual"               # added yourself waits for you (Robin, Nov 8), but under now
         items = [] if held else (_asked(conn, known["id"]) if now else []) if mine else _triage(conn, posting_id=known["id"], started=True)
-        return {"posting_id": known["id"], "created": False, "enqueue": _chained(payload, items)}
+        return {"posting_id": known["id"], "created": False, **skip_said(conn, {"posting_id": known["id"]}),
+                "enqueue": _chained(payload, items)}
     if kind == "ycombinator" and (stop := db.yc_stopped(conn)) is not None:
         raise NeedsInput("yc_stopped", detail={"stop": stop})   # read once the next poll clears it (issue 180)
     if kind == "ycombinator" and (until := db.yc_limited(conn)) is not None:
@@ -333,7 +334,35 @@ def ingest_url(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> dict:
         (new_id,) = db.add_postings(conn, company["id"], match, source="manual")["new"]
         blocked = triage.block_on_add(conn, new_id)  # the two hard stops once its text is fetched; nothing else runs
     return {"posting_id": new_id, "created": True, "company_id": company["id"], "blocked": blocked,
+            **skip_said(conn, {"posting_id": new_id, "blocked": blocked}),
             "enqueue": _chained(payload, _asked(conn, new_id)) if now else []}
+
+
+IN_QUEUE = "It is in the queue."
+
+
+def skip_said(conn, reply: dict) -> dict:
+    """What an add's reply, and a link's ingest_url result once its page is read (issue 1686), says when a rule skips the
+    posting he added (issue 1678, §5): `skip_said`, the rule's reason and that it is in the queue; {} when no rule does,
+    or the queue doesn't hold it. The reason is the stored one once triage or a hard stop decided it (`blocked` already
+    gives it for one blocked by this add), else gate 1's own rules' read of an untriaged one: a read alone, no verdict
+    written and no model asked."""
+    posting_id = reply.get("posting_id")
+    if posting_id is None or not db.in_queue_by_hand(conn, posting_id):
+        return {}
+    row = db.get(conn, "posting", posting_id)
+    if row["state"] == "rejected":
+        if reply.get("blocked"):
+            return {"skip_said": IN_QUEUE}
+        head, why = "Blocked" if row["triage_verdict"] == "blocked" else "Skipped", row["triage_rationale"] or "no reason was kept"
+    elif row["state"] == "discovered" and not db.overridden(conn, posting_id) and (found := triage.gate_1(
+            row["title"] or "", row["jd_text"] or "", row["location"] or "", triage.company_name(conn, row),
+            source=row["source"])):
+        head, why = "A rule skips it", found["rationale"]
+    else:
+        return {}
+    why = why.removeprefix("Skip: ").rstrip(".")      # gate 1's title rule words its own "Skip: "
+    return {"skip_said": f"{head}: {why}. {IN_QUEUE}"}
 
 
 COMPANY_FIELD = "company_name"                       # the answer a link parked unnamed asks for (issue 1002)
