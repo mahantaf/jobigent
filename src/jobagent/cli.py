@@ -1820,7 +1820,7 @@ def jev_queue_cmd(*, yes: bool = False, cap: float = JEV_QUEUE_CAP, limit: int |
     if (conn := _current(path, out)) is None:
         return 1
     try:
-        rows = db.queue(conn, pol, detail=False)
+        rows = db.queue(conn, pol, detail=False, own=False)
         rows = rows[:limit] if limit else rows
         asked = [(r, *_jev_states(conn, r)) for r in rows]
         expected, worst, seconds = _jev_estimate([(st, d) for _, st, d, _ in asked], model, rate)
@@ -2025,7 +2025,7 @@ def _jev_test_run(*, queue: bool, untriaged: int, cap: float, yes: bool, path: s
     try:
         picked: dict[int, tuple[str, dict]] = {}
         if queue:
-            for r in db.queue(conn, pol, detail=False):
+            for r in db.queue(conn, pol, detail=False, own=False):
                 picked.setdefault(r["id"], ("queue", r))
         if untriaged:
             for r in _untriaged_passed(conn, untriaged, stamp):

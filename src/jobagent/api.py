@@ -607,6 +607,9 @@ def tonight_split(conn, pol: dict, asked: set[int], on: dict | None = None, q: s
     for r in queue:
         states = {j["state"] for j in on.get(r["id"], [])}
         parked, busy = "needs_input" in states, bool(states & set(db.MOVING_STATES))
+        if r["state"] == "discovered":               # brought back and not read yet, as his untriaged adds (issue 1678)
+            moving.append(r)
+            continue
         if not r["resume_path"]:                     # no page yet
             if not parked:                            # a parked tailor waits in Needs you
                 (moving if busy else to_tailor).append(r)
@@ -1898,6 +1901,31 @@ def auto_said(conn, reply: dict, nightly: str) -> dict:
     return said
 
 
+IN_QUEUE = "It is in the queue."
+
+
+def skip_said(conn, reply: dict) -> dict:
+    """What an add's reply says when a rule skips the posting he added (issue 1678, §5): `skip_said`, the rule's reason
+    and that it is in the queue; {} when no rule does, or the queue doesn't hold it. The reason is the stored one once
+    triage or a hard stop decided it (`blocked` already gives it for one blocked by this add), else gate 1's own rules'
+    read of an untriaged one: a read alone, no verdict written and no model asked."""
+    posting_id = reply.get("posting_id")
+    if posting_id is None or not db.in_queue_by_hand(conn, posting_id):
+        return {}
+    row = db.get(conn, "posting", posting_id)
+    if row["state"] == "rejected":
+        if reply.get("blocked"):
+            return {"skip_said": IN_QUEUE}
+        head, why = "Blocked" if row["triage_verdict"] == "blocked" else "Skipped", row["triage_rationale"] or "no reason was kept"
+    elif row["state"] == "discovered" and not db.overridden(conn, posting_id) and (found := triage.gate_1(
+            row["title"] or "", row["jd_text"] or "", row["location"] or "", triage.company_name(conn, row))):
+        head, why = "A rule skips it", found["rationale"]
+    else:
+        return {}
+    why = why.removeprefix("Skip: ").rstrip(".")      # gate 1's title rule words its own "Skip: "
+    return {"skip_said": f"{head}: {why}. {IN_QUEUE}"}
+
+
 def back_untriaged(conn, posting_id: int, *, any_source: bool = False) -> dict:
     """What a reply says of a posting you added that came back from the archive (§5): untriaged, waiting for your
     click, or blocked again by a hard stop, its rationale; of any posting with `any_source`, a held auto add's (#169)."""
@@ -2106,14 +2134,18 @@ def lifted(conn, posting_id: int, *, chain: bool = False, night: str | None = No
 def set_state(conn, posting_id: int, state: str) -> None:
     """PATCH's guard on both ends (§5): rejected only from the queue's states, recording the state it found in
     skipped_from; and Restore, `triaged` or the state db.restore_to names, only on a posting a Skip rejected, which goes
-    back where it was (issue 453, decision 14): db.restore_to."""
+    back where it was (issue 453, decision 14): db.restore_to. One of his own that a rule or triage skipped is already
+    rejected: his Skip records `triaged`, the mark that keeps it out of the queue, and Restore clears it (§2.5, issue
+    1678)."""
     with db.transaction(conn):
         row = db.get(conn, "posting", posting_id)
         refuse_archived(row)
         back = db.restore_to(conn, row)
         if state == "rejected" and row["state"] in db.QUEUE_STATES:
             fields = {"state": state, "skipped_from": row["state"]}
-        elif back is not None and state in ("triaged", back):
+        elif state == "rejected" and db.his_own(row) and db.ruled_out(row):   # dropped from the queue (issue 1678)
+            fields = {"skipped_from": "triaged"}
+        elif back is not None and state != "rejected" and state in ("triaged", back):
             fields = {"state": back, "skipped_from": None}
         else:
             raise HTTPException(409, f"This posting can't go from {row['state']} to {state}.")
@@ -4656,7 +4688,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
             if now:
                 reply = add_triaged_now(conn, reply)
             keep_quote(conn, reply.get("job_id"), body.quoted)   # a paste's triage: the range he was shown (issue 410)
-            return {**reply, **add_outcome(conn, reply.get("job_id")),
+            return {**reply, **skip_said(conn, reply), **add_outcome(conn, reply.get("job_id")),
                     **({"pending_said": plain.waiting_said(reply["pending"])} if "pending" in reply else {}),   # issue 407
                     **(auto_said(conn, reply, nightly) if body.when == "auto" else {})}
 

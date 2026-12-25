@@ -29,7 +29,7 @@ import { focusAfter, leave } from "./Cards";
 import { NOT_BUILT } from "./needs";
 import {
   type Action, type Filled, LANE_HINTS, LANE_TITLES, type Lane, type Row, type RunningJob, NO_SCORE, checkWord, grouped,
-  reviewWords, rowView,
+  reviewWords, rowView, ruledOut,
 } from "./model";
 import { useOpenAdd } from "../../add/Add";
 import { type Drawn, arrive, followRow, heldBy, landedFlash } from "./moves";
@@ -238,7 +238,7 @@ function PageRow({ lane, drawn, filled, jobs }: RowProps) {
 function PostRow({ lane, drawn, filled, jobs }: RowProps) {
   const { row } = drawn;
   const view = rowView(row, jobs);
-  const reason = row.verdict_line ?? row.triage_rationale;
+  const reason = ruledOut(row) ? row.triage_rationale : row.verdict_line ?? row.triage_rationale;   // why it was skipped (issue 1678)
   return (
     <Item lane={lane} drawn={drawn} className="tn-item post">
       <div className="tn-who">

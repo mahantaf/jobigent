@@ -2172,7 +2172,8 @@ class Ingested(Closed):
     `posting_id`, `created: true` and `blocked`; a known posting, `created: false` with `pending` and `pending_said`;
     one brought back from the archive, `unarchived: true` and, for his own or a held auto add's, `untriaged` and
     `blocked`. Each with `when` (api.add_outcome), `tonight` with `when: tonight`, and an auto add's `nightly` and
-    `untriaged` (api.auto_said); a Tonight add's `queued` and `not_started` (api.tonight_add, issue 1017)."""
+    `untriaged` (api.auto_said); a Tonight add's `queued` and `not_started` (api.tonight_add, issue 1017); and
+    `skip_said` when a rule skips the posting (api.skip_said, issue 1678)."""
     job_id: int | None
     posting_id: int = sometimes()                     # all but a link's fetch queued
     created: bool = sometimes()
@@ -2186,6 +2187,7 @@ class Ingested(Closed):
     nightly: Literal["on", "off", "no_budget"] = sometimes()   # an auto add's (#169)
     queued: int = sometimes()                         # a Tonight add's: the triages it started, 0 or 1 (issue 1017)
     not_started: NotStarted | None = sometimes()      # a Tonight add's: why it started none, else null (issue 1017)
+    skip_said: str = sometimes()                      # a rule skips it: why, and that it is in the queue (issue 1678)
 
 
 class Queued(Closed):

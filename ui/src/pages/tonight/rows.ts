@@ -7,7 +7,7 @@
 // versions; and the toasts of Skip, Restore, Cancel and Record as sent. Every word is the API's `*_said` or this file's.
 
 import { jobPageOf } from "../postings/JobPage";
-import { type Row, type RowView, TAILOR_ANYWAY, TAILOR_NOW } from "./model";
+import { type Row, type RowView, TAILOR_ANYWAY, TAILOR_NOW, ruledOut } from "./model";
 
 // --------------------------------------------------------------- the row's one button
 
@@ -26,7 +26,7 @@ const TABS: Record<string, string> = { "Compare the pages": "compare", "Fill the
 export function stepOf(row: Row, view: RowView): Step | null {
   if (view.button === null) return null;
   if (view.button === "Tailor" || view.button === TAILOR_NOW) return { does: "tailor" };   // Tailor now lifts it (#945)
-  if (view.button === TAILOR_ANYWAY) return { does: "anyway" };                          // past the knockout (#932)
+  if (view.button === TAILOR_ANYWAY) return { does: "anyway" };                          // past the knockout (#932) or a skip (#1678)
   if (view.button === "Review") return { does: "review" };
   const tab = TABS[view.button];
   if (tab !== undefined && row.application_id !== null) return { does: "open", to: `/page/${row.application_id}/${tab}` };
@@ -189,9 +189,11 @@ const TAILOR_MOVING = new Set(["queued", "running", "held", "waiting"]);
 
 /** A row Skip can take: a posting with no page, beside its Tailor or Tailor anyway, and while its tailor is queued,
  * waits for the night or runs, as the classic queue offered it beside Queued and Tailoring (issue 932). A parked
- * tailor's posting is a card in Needs you, not a row. */
+ * tailor's posting is a card in Needs you, not a row. One of his own that was skipped or blocked too, which keeps it out
+ * of the queue (issue 1678). */
 export function skippable(view: RowView, row: Row): boolean {
   if (row.resume_path !== null) return false;
+  if (ruledOut(row)) return true;
   if (view.button === "Tailor" || view.button === TAILOR_ANYWAY || view.button === TAILOR_NOW) return true;
   return (row.pending_job?.kind === "tailor_resume" && TAILOR_MOVING.has(row.pending_job.state))
     || (row.tailor_job_state !== null && TAILOR_MOVING.has(row.tailor_job_state));

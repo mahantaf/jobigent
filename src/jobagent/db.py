@@ -1438,22 +1438,38 @@ def hand_skip(p) -> bool:
     return p["state"] == "rejected" and p["triage_verdict"] in HAND_SKIP_VERDICTS
 
 
+def his_own(p) -> bool:
+    """A posting he added (source manual) or brought back (kept_at set): the queue holds it whatever its verdict (§2.5,
+    issue 1678)."""
+    return p["source"] == roles.MANUAL or p["kept_at"] is not None
+
+
+def ruled_out(p) -> bool:
+    """Rejected by gate 1, a hard stop or triage, and not dropped by him since (`skipped_from`; §2.5, issue 1678)."""
+    return p["state"] == "rejected" and p["triage_verdict"] in ("skip", "blocked") and p["skipped_from"] is None
+
+
 def restore_to(conn: sqlite3.Connection, p: dict) -> str | None:
     """Where Restore returns a rejected posting (issue 453, decision 14; §2.4, §5): the state its Skip found
     (`skipped_from`), a posting with no verdict included; `queued` only while its tailor is still to finish, else where
     Cancel puts a queued posting whose tailor no longer runs, `tailored` with an unsent page that has its PDF and
     otherwise the state its verdict gives (UNEXPIRED), none when that is rejected. A hand skip from before the record (db.hand_skip, no
-    `skipped_from`) goes to `triaged`, as it always did. None for any other posting: there is no skip to undo."""
+    `skipped_from`) goes to `triaged`, as it always did. One of his own (his_own) whose verdict is skip or blocked, dropped
+    with no page, stays `rejected` and is back in the queue with its reason (§2.5, issue 1678). None for any other
+    posting: there is no skip to undo."""
     if p["state"] != "rejected":
         return None
     was = p.get("skipped_from")
     if was is None:
         return "triaged" if hand_skip(p) else None
+    own = his_own(p) and UNEXPIRED.get(p["triage_verdict"]) == "rejected"
+    if was == "triaged" and own:
+        return "rejected"
     if was != "queued" or pending_tailor(conn, p["id"]):
         return was
     page = unsent_application(conn, p["id"])
     back = "tailored" if page and page["resume_path"] else UNEXPIRED.get(p["triage_verdict"], "rejected")
-    return None if back == "rejected" else back
+    return None if back == "rejected" and not own else back
 
 
 # A record of sending, undone (issue 453, decision 13; §5): what the record changed, kept in application.sent_record so
@@ -4215,7 +4231,7 @@ def senior_title(title: str | None) -> bool:
     return bool(SENIOR_TITLE.search(title or ""))
 
 
-def queue(conn: sqlite3.Connection, pol: dict, *, detail: bool = True) -> list[dict]:
+def queue(conn: sqlite3.Connection, pol: dict, *, detail: bool = True, own: bool = True) -> list[dict]:
     """The §2.5 queue: apply postings the queue can show and every posting you
     selected, by wave (none last), then titles without Senior, Sr or Lead before titles
     with one (senior_title, Robin, Nov 8), then the verdict, apply first, then the fit, no fit
@@ -4225,17 +4241,19 @@ def queue(conn: sqlite3.Connection, pol: dict, *, detail: bool = True) -> list[d
     refuses a place still shows, takes none and names the rule (place_refused). A posting of a company on
     policy.by_hand_companies carries `by_hand_priority`, its company's place on that list from 1; no other row has the
     key, so every other reply is as it was (issue 362). detail=False builds the same places
-    with none of each row's application and job lookups, for a count (stats, issue 309)."""
-    return queue_and(conn, pol, (), detail=detail)[0]
+    with none of each row's application and job lookups, for a count (stats, issue 309). After them come his own
+    postings the places left out (OWN_QUEUED, issue 1678); own=False leaves those out, for a command that pays for or
+    archives what the queue holds."""
+    return queue_and(conn, pol, (), detail=detail, own=own)[0]
 
 
-def queue_and(conn: sqlite3.Connection, pol: dict, also, *, detail: bool = True,
-              lean: bool = False) -> tuple[list[dict], dict[int, dict]]:
+def queue_and(conn: sqlite3.Connection, pol: dict, also, *, detail: bool = True, lean: bool = False,
+              own: bool = True) -> tuple[list[dict], dict[int, dict]]:
     """The queue (queue()), and beside it the postings `also`, none of which the queue holds (GET /api/tonight's close
     calls and his own adds, issue 409): read in the queue's one statement, each shaped as a queue row with no place
     refused and by_hand_priority for a listed company's, and given the queue's lookups in the same pass; by id. `lean`,
     every row a lean row (_listed), as GET /api/tonight's lanes carry them."""
-    kept, extra = queue_places(conn, pol, also)
+    kept, extra = queue_places(conn, pol, also, own=own)
     kept, extra = queue_rows(conn, kept, lean), queue_rows(conn, extra, lean)
     if not detail:                                   # the tiles count the places; the rows' lookups are the queue's own
         return kept, {r["id"]: r for r in extra}
@@ -4243,13 +4261,36 @@ def queue_and(conn: sqlite3.Connection, pol: dict, also, *, detail: bool = True,
     return shown[:len(kept)], {r["id"]: r for r in shown[len(kept):]}
 
 
+# His own postings the queue holds whatever their verdict or fit (issue 1678, §2.5; Robin, Dec 24: "A job I add or tailor
+# by hand is never hidden."): one he added or brought back, live and not expired, never applied to, and not one he
+# dropped, whose Skip wrote `skipped_from` (one from before it left an apply or consider, hand_skip).
+OWN_QUEUED = f"""{LIVE} AND (p.source = '{roles.MANUAL}' OR p.kept_at IS NOT NULL)
+                 AND (p.state IN ('discovered', 'triaged') OR (p.state = 'rejected'
+                      AND p.triage_verdict IN ('skip', 'blocked') AND p.skipped_from IS NULL))
+                 AND NOT EXISTS (SELECT 1 FROM application a WHERE a.posting_id = p.id AND a.submitted_at IS NOT NULL)"""
+
+
+def own_queued(conn: sqlite3.Connection) -> list[int]:
+    """The ids of OWN_QUEUED's postings, kept while the database is unchanged (read_kept): kept_at is in no index."""
+    return [r[0] for r in read_kept(conn, f"SELECT p.id FROM posting p WHERE {OWN_QUEUED} ORDER BY p.id")]
+
+
+def in_queue_by_hand(conn: sqlite3.Connection, posting_id: int) -> bool:
+    """Is this posting one the queue holds because it is his own (OWN_QUEUED)?"""
+    return conn.execute(f"SELECT 1 FROM posting p WHERE p.id = ? AND {OWN_QUEUED}", (posting_id,)).fetchone() is not None
+
+
+# What the queue places by its own rules (§2.5): an apply it can show, and every posting he selected.
+_PLACEABLE = f"""({LIVE} AND p.state IN ({', '.join(f"'{s}'" for s in QUEUE_STATES)})
+                  AND ((p.triage_verdict = 'apply' AND {SHOWN}) OR p.state IN ('queued', 'tailored')))"""
+
 # What placing the queue reads of each posting (issue 1389): the columns its order, its places, its filters and its sorts
 # need, and a triaged posting's check given up, from every check grouped once (ck, as _posting_sql joins it); never the
 # helpers a shown row joins, which queue_rows reads for the rows a reply holds alone.
 _QUEUE_PLACES = f"""WITH ck AS MATERIALIZED ({_CHECKS})
                     SELECT p.id, p.company_id, p.variant, p.state, p.title, p.location, p.first_seen, p.triage_verdict,
                            p.triage_score, p.triage_model, p.evidence_at, p.triage_fields, p.triage_scoring,
-                           c.name AS company, c.wave AS wave, ({fit_sql('p')}) AS fit,
+                           c.name AS company, c.wave AS wave, ({fit_sql('p')}) AS fit, {_PLACEABLE} AS placeable,
                            CASE WHEN p.state = 'triaged' THEN (SELECT {_GIVEN_UP_JOINED} FROM ck
                                 WHERE ck.posting_id = p.id AND ck.triage_at IS p.triage_at) END AS check_given_up
                     FROM posting p LEFT JOIN company c ON c.id = p.company_id"""
@@ -4259,10 +4300,12 @@ PLACE_KEYS = ("id", "company", "title", "variant", "triage_verdict", "location",
               "fit")
 
 
-def queue_places(conn: sqlite3.Connection, pol: dict, also=()) -> tuple[list[dict], list[dict]]:
+def queue_places(conn: sqlite3.Connection, pol: dict, also=(), *, own: bool = True) -> tuple[list[dict], list[dict]]:
     """The queue's places (queue_and, §2.5) and the postings `also` beside it, each a placed row: PLACE_KEYS,
     by_hand_priority for a listed company's and place_refused. No row is shaped and no helper
-    joined, so the tiles' count and a page's filters, sorts and page read no more than the places (issue 1389)."""
+    joined, so the tiles' count and a page's filters, sorts and page read no more than the places (issue 1389). With
+    `own`, his own postings the places left out follow them, newest added first, none taking a place, each `own` true and
+    naming the rule that refused it one, if any (OWN_QUEUED, issue 1678)."""
     also = set(also)
     limit, differ = pol["max_applications_per_company"], pol["second_must_differ_by_variant"]
     cutoff = _ago(conn, 24 * pol["reapply_cooldown_days"])
@@ -4274,15 +4317,16 @@ def queue_places(conn: sqlite3.Connection, pol: dict, also=()) -> tuple[list[dic
         places.setdefault(r["company_id"], []).append(r["variant"])
         placed.add(r["id"])
     kept, extra = [], []
-    among, given = _ids_sql(sorted(also))
+    his = set(own_queued(conn)) if own else set()
+    tail = []                                        # his own the places left out: (first_seen, id, row)
+    beyond = also | his
+    among, given = _ids_sql(sorted(beyond))
     rows = list(conn.execute(
-            _QUEUE_PLACES + f""" WHERE ({LIVE} AND p.state IN ({', '.join('?' * len(QUEUE_STATES))})   -- both below: posting_state finds them
-                              AND ((p.triage_verdict = 'apply' AND p.state IN ({', '.join('?' * len(QUEUE_STATES))})
-                                   AND {SHOWN}) OR p.state IN ('queued', 'tailored'))){f" OR p.id IN {among}" if also else ""}
+            _QUEUE_PLACES + f""" WHERE {_PLACEABLE}{f" OR p.id IN {among}" if beyond else ""}
                             ORDER BY c.wave IS NULL, c.wave, {verdict_rank('p.triage_verdict')}, ({fit_sql('p')}) IS NULL,
                                      ({fit_sql('p')}) DESC, p.first_seen DESC,
                                      p.id DESC""",
-            (*QUEUE_STATES, *QUEUE_STATES, *((given,) if also else ()))))
+            (given,) if beyond else ()))
     # Within a wave, titles without Senior, Sr or Lead first (Robin, Nov 8); a stable sort keeps the verdict, fit and date order
     rows.sort(key=lambda r: (r["wave"] is None, r["wave"] if r["wave"] is not None else 0, senior_title(r["title"])))
     from jobagent import llm                          # llm imports this module: on use
@@ -4300,18 +4344,23 @@ def queue_places(conn: sqlite3.Connection, pol: dict, also=()) -> tuple[list[dic
         if beside:                                   # beside the queue, never placed in it
             extra.append({**item, "place_refused": None})
             continue
-        if r["state"] == "triaged" and _waits_for_check(r):   # waits for its check (§2.5)
+        if not r["placeable"] or (r["state"] == "triaged" and _waits_for_check(r)):   # waits for its check (§2.5)
+            if r["id"] in his:
+                tail.append({**item, "own": True, "place_refused": None})
             continue
         held = places.setdefault(r["company_id"], [])
         refused = ("max_applications_per_company" if len(held) >= limit
                    else "second_must_differ_by_variant" if differ and r["variant"] is not None and r["variant"] in held else None)
         if refused and r["state"] not in SELECTED_STATES:
+            if r["id"] in his:
+                tail.append({**item, "own": True, "place_refused": refused})
             continue
         if not refused:
             held.append(r["variant"])
         item["place_refused"] = refused
         kept.append(item)
-    return kept, extra
+    tail.sort(key=lambda p: (p["first_seen"], p["id"]), reverse=True)   # newest added first (issue 1678)
+    return kept + tail, extra
 
 
 def _waits_for_check(r: sqlite3.Row) -> bool:
@@ -4434,13 +4483,14 @@ def page_jobs(conn: sqlite3.Connection) -> dict[int, list[dict]]:
 
 
 _CLOSE_CALL = (f"FROM posting p WHERE {LIVE} AND p.state = 'triaged' AND p.triage_verdict = 'consider'"
+               f" AND p.source IS NOT '{roles.MANUAL}' AND p.kept_at IS NULL"   # his own are the queue's (issue 1678)
                " AND NOT EXISTS (SELECT 1 FROM application a WHERE a.posting_id = p.id)")
 
 
 def close_calls(conn: sqlite3.Connection, limit: int = TO_LOOK, words: str | None = None) -> tuple[list[int], int]:
     """Worth a look (§5, GET /api/tonight's `to_look`): the ids of the triaged postings whose verdict is consider, live
-    (not archived, no copy), still triaged (so not expired, skipped or selected, which the queue lists), with no
-    application, by fit, no fit last, then newest; at most `limit`, and how many there are in all. `words`, GET
+    (not archived, no copy), still triaged (so not expired, skipped or selected, which the queue lists), not one he added
+    or brought back, which the queue lists too (issue 1678), with no application, by fit, no fit last, then newest; at most `limit`, and how many there are in all. `words`, GET
     /api/tonight's `q` (issue 1081): only the close calls whose company or title holds them, before the limit and in
     the count, as GET /api/queue's `q` reads them: lowered in Python, since SQLite's lower() leaves a capital outside
     ASCII as it is and "öl" would miss "Öl" here alone (issue 1491)."""
@@ -4541,7 +4591,7 @@ def queue_page(conn: sqlite3.Connection, pol: dict, *, q: str | None = None, var
     company or the title, as the Postings search reads them. review: the latest application's review verdict, or
     none. tailored: its latest application has a page. by_hand: its company is on policy.by_hand_companies.
     hide_skip_blocked: no skip or blocked verdict (issue 396), but a posting he selected, in SELECTED_STATES, always
-    stays: choosing it overrides the verdict (issue 1657). The sort: place, the queue's own order, or a column, a missing value last either way and ties in the queue's own order. A page past the last is
+    stays: choosing it overrides the verdict (issue 1657), and so does one he added or brought back (issue 1678). The sort: place, the queue's own order, or a column, a missing value last either way and ties in the queue's own order. A page past the last is
     the last. {rows, total, all, page, size}: total the rows passing the filters, all the whole queue."""
     placed = queue_places(conn, pol)[0]              # placed, never shaped: only the page's rows are (issue 1389)
     ids = [r["id"] for r in placed]
@@ -4558,7 +4608,7 @@ def queue_page(conn: sqlite3.Connection, pol: dict, *, q: str | None = None, var
                 and (not review or (a.get("review_verdict") or NONE) == review)
                 and (not tailored or bool(a.get("resume_path")) == (tailored == "yes"))
                 and (not by_hand or ("by_hand_priority" in p) == (by_hand == "yes"))
-                and (not hide_skip_blocked or p["state"] in SELECTED_STATES
+                and (not hide_skip_blocked or p["state"] in SELECTED_STATES or p.get("own", False)
                      or p.get("triage_verdict") not in ("skip", "blocked")))
 
     rows = [p for p in placed if passes(p)]

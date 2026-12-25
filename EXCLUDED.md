@@ -725,6 +725,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_questions_709.py`: holds his own text
 - `tests/test_queue_chosen_skips.py`: fails on the example data (tests/test_queue_chosen_skips.py)
 - `tests/test_queue_form.py`: fails on the example data (tests/test_queue_form.py)
+- `tests/test_queue_his_own.py`: holds his own text
 - `tests/test_queue_table_521.py`: holds his own text
 - `tests/test_readers_712.py`: holds his own text
 - `tests/test_recheck.py`: fails on the example data (tests/test_recheck.py)
@@ -943,6 +944,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/ui/test_tonight_465.py`: holds his own text
 - `tests/ui/test_tonight_466.py`: holds his own text
 - `tests/ui/test_tonight_fixtures_465.py`: fails on the example data (tests/ui/test_tonight_fixtures_465.py::test_every_state_tonight_draws_has_its_fixture)
+- `tests/ui/test_tonight_his_own.py`: fails on the example data (tests/ui/test_tonight_his_own.py)
 - `tests/ui/test_tonight_live_487.py`: fails on the example data (tests/ui/test_tonight_live_487.py)
 - `tests/ui/test_tonight_rows_flags.py`: holds his own text
 - `tests/ui/test_workspace_live_488.py`: fails on the example data (tests/ui/test_workspace_live_488.py)

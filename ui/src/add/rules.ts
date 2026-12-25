@@ -266,6 +266,8 @@ export interface AddReply {
   readonly tonight: string | null;
   /** Why a Tonight add started no triage, in the API's words (`not_started.said`, issue 1017); null when it started one. */
   readonly not_started: string | null;
+  /** Why a rule skips the posting, and that it is in the queue, in the API's words (issue 1678); null when none does. */
+  readonly skip_said: string | null;
 }
 
 function text(value: unknown): string | null {
@@ -285,7 +287,7 @@ export function readReply(reply: unknown): AddReply {
     blocked: text(r.blocked), pending: text(r.pending), pending_said: text(r.pending_said),
     unarchived: r.unarchived === true, untriaged: typeof r.untriaged === "boolean" ? r.untriaged : null,
     when: r.when === "now" || r.when === "tonight" ? r.when : null, tonight: text(r.tonight),
-    not_started: text(none.said),
+    not_started: text(none.said), skip_said: text(r.skip_said),
   };
 }
 
@@ -320,8 +322,14 @@ function notStartedWords(reply: AddReply): string {
 }
 
 /** The toast once an add is in, with no posting number (§6): what will actually happen, from the reply. A new posting
- * of his own waits untriaged (§5), so with Tonight chosen it is the night's run that reads it, from `nightHour`. */
+ * of his own waits untriaged (§5), so with Tonight chosen it is the night's run that reads it, from `nightHour`. When a
+ * rule skips it, the API's `skip_said` follows: why, and that it is in the queue (issue 1678). */
 export function addedWords(reply: AddReply, chosen: When, nightHour: string | null, timeZone?: string): string {
+  const line = happensWords(reply, chosen, nightHour, timeZone);
+  return !reply.skip_said ? line : `${line.replace(/\.$/, "")}. ${reply.skip_said}`;
+}
+
+function happensWords(reply: AddReply, chosen: When, nightHour: string | null, timeZone?: string): string {
   if (reply.not_started !== null) return notStartedWords(reply);
   const hour = reply.when === "tonight" ? clock(reply.tonight, timeZone) : null;
   if (reply.unarchived) {

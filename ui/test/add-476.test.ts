@@ -17,7 +17,7 @@ const night = { on: true, budget: 6, next_start: "2026-11-24T06:00:00Z" };
 
 function reply(part: Partial<AddReply>): AddReply {
   return { job_id: null, posting_id: null, created: null, blocked: null, pending: null, pending_said: null,
-           unarchived: false, untriaged: null, when: null, tonight: null, not_started: null, ...part };
+           unarchived: false, untriaged: null, when: null, tonight: null, not_started: null, skip_said: null, ...part };
 }
 
 describe("Add's address", () => {

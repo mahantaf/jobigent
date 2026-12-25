@@ -27,7 +27,7 @@ import { NO_ANSWER, REFUSED } from "../workspace/fill";
 import { CommentsDialog } from "./Comments";
 import { type Row, type RowView } from "./model";
 import { downloadCv } from "../postings/links";
-import { ANYWAY_HOVER, ANYWAY_LINE, ANYWAY_QUEUED, ARCHIVED, ARCHIVE_HOVER, knockoutWords, nameOf } from "../postings/model";
+import { ARCHIVED, ARCHIVE_HOVER, anywayWords, knockoutWords, nameOf } from "../postings/model";
 import {
   CANCEL_BILLED, type Cancelable, ENTRY_WORDS, FROM_TONIGHT, LET_CHOOSE, REVIEW_LINE,
   REVIEW_QUEUED, STOPPING_HINT,
@@ -112,6 +112,7 @@ export function NextStep({ row, view, kind }: { readonly row: Row; readonly view
     setAsking(step.does);
     setOpen(true);
   };
+  const anyway = anywayWords(row);                       // past a knockout, or past his own posting's skip (issue 1678)
   const versions = (
     <label htmlFor={id} className="tn-version">
       {VERSION_LABEL}{" "}
@@ -124,7 +125,7 @@ export function NextStep({ row, view, kind }: { readonly row: Row; readonly view
   return (
     <>
       <Button kind={kind} paid={step.does !== "open"} size="sm" onClick={click} disabled={filling} data-step=""
-              title={step.does === "anyway" ? [ANYWAY_HOVER, ...knockoutWords(row)].join(": ") : undefined}>
+              title={step.does === "anyway" ? [anyway.hover, ...knockoutWords(row)].join(": ") : undefined}>
         {filling ? ROW_FILLING : view.button}
       </Button>
       {asking === "tailor" ? (
@@ -134,8 +135,8 @@ export function NextStep({ row, view, kind }: { readonly row: Row; readonly view
       ) : null}
       {asking === "anyway" ? (
         <Ask open={open} onClose={() => setOpen(false)} action="tailor-anyway" values={{ posting_id: row.id }}
-             title={`Tailor ${nameOf(row)} anyway?`} go="Tailor anyway" lines={[ANYWAY_LINE, ...knockoutWords(row)]}
-             data-k="ask" onDone={() => toast(ANYWAY_QUEUED)} />
+             title={`Tailor ${nameOf(row)} anyway?`} go="Tailor anyway" lines={[anyway.line, ...knockoutWords(row)]}
+             data-k="ask" onDone={() => toast(anyway.queued)} />
       ) : null}
       {asking === "review" ? (
         <Ask open={open} onClose={() => setOpen(false)} action="review" body={{ posting_id: row.id }}

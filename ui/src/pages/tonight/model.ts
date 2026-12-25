@@ -7,7 +7,7 @@
 import type { components } from "../../api/schema";
 import { type Progress, tailorProgress, unknownProgress } from "../../kit/Progress";
 import { localTime } from "../../kit/time";
-import { tailorsAnyway } from "../postings/model";
+import { offersAnyway } from "../postings/model";
 
 type Schemas = components["schemas"];
 export type TonightRead = Schemas["Tonight"];
@@ -88,7 +88,8 @@ export interface RowView {
 /** A job queued for the night run (issue 945): the API's `night_said`, and the button that runs it now. */
 export const NIGHT_WAITS = "Waiting for the night run";
 export const TAILOR_NOW = "Tailor now";
-/** A posting whose knockout the tailor found (§2.6, Knockouts): its button tailors past it, asked first (issue 932). */
+/** A posting whose knockout the tailor found (§2.6, Knockouts), or one of his own that triage or a rule skipped (issue
+ * 1678): its button tailors past it, asked first (issue 932). */
 export const TAILOR_ANYWAY = "Tailor anyway";
 /** A review that only asks for the page's fixes, while it runs (§17.2, the classic console's busy label; issue 932). */
 export const ASKING_FIXES = "Asking for fixes";
@@ -104,6 +105,11 @@ function running(kind: string, job: RunningJob | undefined, asking = false): Pro
   if (kind === "revise_resume") return unknownProgress("Revising the page.", "Revising");
   if (kind === "triage_posting" || kind === "check_evidence") return unknownProgress("Being read.", "Reading the posting");
   return unknownProgress("Working on it.", "Working");
+}
+
+/** One of his own that a hard stop, a rule or triage rejected, which the queue holds with its reason (§2.5, issue 1678). */
+export function ruledOut(row: Pick<Row, "state" | "triage_verdict">): boolean {
+  return row.state === "rejected" && (row.triage_verdict === "skip" || row.triage_verdict === "blocked");
 }
 
 /** A row's view. Its step and next step follow the workspace's order (plain.workspace_step): a job in motion names
@@ -147,7 +153,11 @@ export function rowView(row: Row, jobs: ReadonlyMap<number, RunningJob> = new Ma
   if (row.awaits_triage || row.triage_verdict === null) {
     return { at, busy: null, queued: row.triage_pending_said ?? "Not read yet.", next: null, button: null, spends: false };
   }
-  if (!page && tailorsAnyway(row)) return { at, busy: null, queued: null, next: TAILOR_ANYWAY, button: TAILOR_ANYWAY, spends: true };
+  // His own that a hard stop blocked: its reason and no tailor, as Postings does (rule 1; issue 1678).
+  if (!page && ruledOut(row) && row.triage_verdict === "blocked") {
+    return { at, busy: null, queued: null, next: null, button: null, spends: false };
+  }
+  if (!page && offersAnyway(row)) return { at, busy: null, queued: null, next: TAILOR_ANYWAY, button: TAILOR_ANYWAY, spends: true };
   if (!page) return { at, busy: null, queued: null, next: "Tailor", button: "Tailor", spends: true };
   if (row.revise_waiting) return { at, busy: null, queued: null, next: "Compare the pages", button: "Compare the pages", spends: false };
   if (!reviewed && !projected) return { at, busy: null, queued: null, next: "Review this page", button: "Review", spends: true };

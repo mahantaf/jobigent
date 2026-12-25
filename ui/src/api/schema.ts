@@ -1863,7 +1863,8 @@ export interface components {
      * `posting_id`, `created: true` and `blocked`; a known posting, `created: false` with `pending` and `pending_said`;
      * one brought back from the archive, `unarchived: true` and, for his own or a held auto add's, `untriaged` and
      * `blocked`. Each with `when` (api.add_outcome), `tonight` with `when: tonight`, and an auto add's `nightly` and
-     * `untriaged` (api.auto_said); a Tonight add's `queued` and `not_started` (api.tonight_add, issue 1017).
+     * `untriaged` (api.auto_said); a Tonight add's `queued` and `not_started` (api.tonight_add, issue 1017); and
+     * `skip_said` when a rule skips the posting (api.skip_said, issue 1678).
      */
     Ingested: {
       /** Job Id */
@@ -1897,6 +1898,8 @@ export interface components {
       /** Queued */
       queued?: number;
       not_started?: components["schemas"]["NotStarted"] | null;
+      /** Skip Said */
+      skip_said?: string;
     };
     /**
      * ItemNote
