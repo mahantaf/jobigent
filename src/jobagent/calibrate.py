@@ -1,8 +1,9 @@
 """
 Triage calibration: Robin's labels, scores recomputed with no model call, the
 postings an older prompt or candidate block judged, and cli compare's and
-cli recheck's estimates and reports. Implements docs/architecture.md §2.4
-(Calibration).
+cli recheck's estimates and reports; and cli jev-replay's postings, what the new
+title and description reads make of each, and the lists by name (issue 1701).
+Implements docs/architecture.md §2.4 (Calibration; The replay by name).
 
 Nothing here migrates a database: the CLI checks db.require_current first, so
 dev code pointed at the live database can't upgrade it under the worker.
@@ -15,7 +16,7 @@ import sqlite3
 import unicodedata
 from pathlib import Path
 
-from jobagent import db, jobs, llm
+from jobagent import db, gate, jobs, llm, posting_read
 from jobagent.agents import triage
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -605,3 +606,133 @@ def recheck_report(run: dict) -> str:
         lines += differ
         lines += [f"  {len(calls)} calls", _cost_line("tokens", _tokens(calls))]
     return "\n".join(lines)
+
+
+# ------------------------------------------------------------- the replay by name (§2.4, issue 1701)
+
+REPLAY_RULES = ("short_term", "off_target", "not_engineering", "off_field")   # gate 1's title rules, Python's
+# The field families whose list Python stops reading when policy.title_read is decide (Fable, BUILD.md, The switch): what
+# they skipped comes back then, and what another list skipped only once that list is retired.
+REPLAY_LEAVING = ("platform", "associate", "ml", "mts", "cloud", "infrastructure")
+REPLAY_LISTS = {"would-come-back": "Python's title rules skipped it, and the new read does not",
+                "newly-skipped": "Python passed it and triage read it, and the new read would skip it",
+                "wrong-skips": "the new read would skip it, and triage judged it apply or consider, you tailored or "
+                               "applied to it, or it is one of your must-hold rows",
+                "both-skip": "Python skipped it, and the new read would too"}
+
+
+def replay_postings(conn: sqlite3.Connection, days: int) -> list[dict]:
+    """The postings a replay asks about (§2.4, The replay by name), newest first, no copy among them: each one a Python
+    title rule skipped in the last `days` days, and each one Python passed that triage then read in the same days, by
+    triage_at. Each with its facts as they stand now: {id, company, title, location, url, date, own (added or brought back
+    by him), described, open, verdict, tailored, sent, then: {skipped, group, leaving, words}}. A skip of Jev's or of
+    another rule is in neither set."""
+    families = {spec["label"]: f for f, spec in triage.OFF_FIELD.items()}
+    out = []
+    for r in conn.execute(
+            f"""SELECT p.id, p.title, p.location, p.url, p.first_seen, p.source, p.kept_at, p.open_result, p.open_checked_at,
+                       p.closed_at, p.triage_verdict, p.triage_model, p.triage_rationale, ({db.fit_sql('p')}) AS fit,
+                       TRIM(IFNULL(p.jd_text, '')) != '' AS described, json_type(p.triage_fields, '$.jev') AS jev,
+                       c.name AS company, IFNULL(a.tailored, 0) AS tailored, IFNULL(a.sent, 0) AS sent
+                FROM posting p LEFT JOIN company c ON c.id = p.company_id
+                LEFT JOIN (SELECT posting_id, MAX(resume_path IS NOT NULL) AS tailored, MAX(submitted_at IS NOT NULL) AS sent
+                           FROM application GROUP BY posting_id) a ON a.posting_id = p.id
+                WHERE p.triage_verdict IS NOT NULL AND {db.LEAD} AND julianday(p.triage_at) >= julianday('now', ?)
+                ORDER BY p.first_seen DESC, p.id DESC""", (f"-{days} days",)):
+        words = gate.clean(r["triage_rationale"])
+        if r["triage_model"] is not None:
+            fit = "no fit" if r["fit"] is None else f"fit {r['fit']}"
+            then = {"skipped": False, "group": "triage", "leaving": False,
+                    "words": f"triage: {r['triage_verdict']}, {fit}" + (", tailored" if r["tailored"] else "")
+                             + (", applied" if r["sent"] else "")}
+        else:
+            rule = next((k for k in REPLAY_RULES if words.startswith(db.GATE_1_RATIONALES[k].strip())), None)
+            if rule is None or r["triage_verdict"] != "skip" or r["jev"] is not None:
+                continue
+            group = db.GATE_1_SKIP_LABELS[rule]
+            if rule == "off_field":
+                group = words[len(db.GATE_1_RATIONALES[rule]):].split(": ", 1)[0]
+            then = {"skipped": True, "group": group, "leaving": families.get(group) in REPLAY_LEAVING, "words": words}
+        checked = f" at the check of {r['open_checked_at'][:10]}" if r["open_checked_at"] else ""
+        out.append({"id": r["id"], **{k: gate.clean(r[k]) for k in ("company", "title", "location")}, "url": r["url"],
+                    "date": r["first_seen"][:10], "own": r["source"] == "manual" or r["kept_at"] is not None,
+                    "described": bool(r["described"]),
+                    "open": (f"closed {r['closed_at'][:10]}" if r["closed_at"] else
+                             f"{r['open_result']}{checked}" if r["open_result"] else "open or not: never checked"),
+                    "verdict": r["triage_verdict"] if r["triage_model"] is not None else None,
+                    "tailored": bool(r["tailored"]), "sent": bool(r["sent"]), "then": then})
+    return out
+
+
+def replay_now(p: dict, answers: dict, blocks: list[dict], *, jev: dict | None = None, haiku: dict | None = None) -> dict:
+    """What the new read makes of one of replay_postings', from recorded answers (§2.4, The replay by name): `answers` the
+    first Jev call's, `jev` the description call's where the years run asked it, `haiku` one kept reply of the
+    description read (its `broken`, `skip` and `figure`). {skip, group (the block's label), words, unsure (its block, or
+    None), asks (the parts of the description read it would be asked for), would}. While both arms of the years are
+    measured, either one's skip is a skip and the words give both. His own posting is never skipped: `would` says
+    that a read would have."""
+    state = gate.state(p, p["company"])
+    found = gate.read(answers, state, blocks=blocks)
+    if found is not None:
+        group, words, unsure, asks = found["label"], gate.reason(found, state), None, []
+    else:
+        lean, reading = gate.lean(answers, state, blocks), gate.reads(answers, state, blocks)
+        unsure, asks, group = lean and lean["id"], posting_read.asked(answers, lean, reading=reading), None
+        said = ["the title read passes it" + (f", unsure: {lean['meta']['label']} (Jev {answers[unsure]:.2f})" if lean else "")]
+        if jev is not None:
+            second = {b["id"]: gate.FLOOR for b in blocks if gate.field(b) == gate.DESCRIPTION}   # measured, on report or not
+            arm = gate.read({**answers, **jev}, {**state, gate.DESCRIPTION: "read"}, blocks=blocks, added=second)
+            group = arm and arm["label"]
+            said.append(gate.reason(arm, state) if arm else
+                        "Jev's description call skips nothing (" + ", ".join(f"{k} {v:.2f}" for k, v in jev.items()) + ")")
+        if haiku is not None and (skip := haiku.get("skip")):
+            group = group or skip["label"]
+            said.append(db.GATE_1_RATIONALES[skip["rule"]] + posting_read.said(skip))
+        elif haiku is not None:
+            years = f" ({haiku['figure']} years required)" if haiku.get("figure") is not None else ""
+            said.append("Haiku's reply was broken, which skips nothing" if haiku["broken"] else f"Haiku's read skips nothing{years}")
+        elif asks:
+            said.append("description not read: " + ("Haiku would read it" if p["described"] else "none is stored"))
+        words = "; ".join(said[1:] if group else said)
+    skip = group is not None
+    if skip and p["own"]:
+        return {"skip": False, "group": group, "words": f"his own, which no read skips; for another's: {words}",
+                "unsure": unsure, "asks": asks, "would": True}
+    return {"skip": skip, "group": group, "words": words, "unsure": unsure, "asks": asks, "would": False}
+
+
+def must_hold(titles: list[dict]) -> set[tuple[str, str]]:
+    """(company, title) of his rows that must pass (gate_regression.yaml's `titles`), as `holds` compares them; the
+    company empty where the row names none."""
+    return {(gate.clean(r["company"]).casefold(), gate.clean(r["title"]).casefold()) for r in titles
+            if r.get("must_hold") and r["expected"] == "pass"}
+
+
+def holds(p: dict, must: set[tuple[str, str]]) -> bool:
+    """Is the posting one of his must-hold rows: the row's title, at its company where the row names one."""
+    title = p["title"].casefold()
+    return (p["company"].casefold(), title) in must or ("", title) in must
+
+
+def replay_lists(rows: list[dict]) -> dict:
+    """The lists he reads by name before `decide` (Robin, Dec 24, 7:24 PM; §2.4, The replay by name): {list: {group:
+    [rows]}} for each of REPLAY_LISTS, the largest group first, its rows newest first. Each row is replay_postings' with
+    `now`, replay_now's, and `must_hold`. A posting that both let through is on none. What Python skipped is grouped by
+    Python's rule or family, and what only the new read skips by its block. A wrong skip stays on its own list too."""
+    out: dict[str, dict[str, list]] = {name: {} for name in REPLAY_LISTS}
+    for r in sorted(rows, key=lambda r: (r["date"], r["id"]), reverse=True):
+        then, now = r["then"], r["now"]
+        if then["skipped"]:
+            out["both-skip" if now["skip"] else "would-come-back"].setdefault(then["group"], []).append(r)
+        elif now["skip"]:
+            out["newly-skipped"].setdefault(now["group"], []).append(r)
+        if now["skip"] and (r["verdict"] in ("apply", "consider") or r["tailored"] or r["sent"] or r["must_hold"]):
+            out["wrong-skips"].setdefault(now["group"], []).append(r)
+    return {name: dict(sorted(groups.items(), key=lambda kv: -len(kv[1]))) for name, groups in out.items()}
+
+
+def replay_line(r: dict) -> str:
+    """One posting of a list on one line: its id, company, title, date and link, what decided it then, whether it is
+    still open, and what would decide it now."""
+    return " | ".join((f"- {r['id']}", r["company"] or "no company", r["title"], r["date"], r["url"], r["open"],
+                       f"then: {r['then']['words']}", f"now: {r['now']['words']}") + (("a must-hold row",) if r["must_hold"] else ()))

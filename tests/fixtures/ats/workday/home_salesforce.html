@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+    <title></title>
+    <!-- Application Properties -->
+    <meta http-equiv="X-UA-Compatible" content="chrome=1;IE=EDGE"/>
+    <meta http-equiv="content-type" content="text/html; charset=UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=2.0">
+
+    <link rel="canonical" href="https://salesforce.wd12.myworkdayjobs.com/External_Career_Site" />
+
+    <!-- OpenGraph Tags -->
+    <meta name="title" property="og:title">
+    <meta name="description" property="og:description" content="We&#39;re Salesforce, the Customer Company, inspiring the future of business with AI + Data + CRM. Leading with our core values, we help companies across every industry blaze new trails and connect with customers in a whole new way. And, we empower you to be a Trailblazer, too — driving your performance and career growth, charting new paths, and improving the state of the world. If you believe in business as the greatest platform for change and in companies doing well and doing good – you&#39;ve come to the right place.">
+    <meta name="image" property="og:image" content="https://salesforce.wd12.myworkdayjobs.com/external_career_site/assets/logo">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://salesforce.wd12.myworkdayjobs.com/external_career_site">
+
+
+    <!-- SEO Tags -->
+    
+
+    
+
+    <script type="text/javascript">
+        window.workday = window.workday || {
+            tenant: "salesforce",
+            siteId: "external_career_site",
+            locale: "",
+            requestLocale: "en-US",
+            supportedLocales:["en-US","fr-FR","ja-JP"],
+            clientOrigin: "https://wd12.myworkday.com",
+            language: null,
+            cdnEndpoint: "prod-wd12.myworkdaycdn.com",
+            useCdn: true,
+            maintenancePageUrl: "https://wd12.myworkday.com/wday/drs/outage?t=salesforce&s=external_career_site",
+            token: "",
+            environment: "PROD",
+            isExternal: true,
+            appName: "cxs",
+            loggingEndpoint: "https://wd12.myworkday.com/wday/microscope/prelogin",
+            postingAvailable: null,
+            allowedFileTypes: [],
+            blockedFileTypes: ["bas","bat","com","exe","js","lnk","ocx","reg","sct","sys","vb","vbe","vbs","wsc","wsf","wsh"],
+            toggles: [],
+            branding: {"formFields":{"color":"#0176D3","textColor":"#222222"},"progressBar":{"color":"#0176D3"},"button":{"primary":{"color":"#0176D3","borderColor":"#0176D3","textColor":"#FFFFFF","hover":{"color":"#0B5CAB","borderColor":"#0B5CAB","textColor":"#FFFFFF"}},"secondary":{"color":"#EAEAEA","borderColor":"#EAEAEA","textColor":"#032D60","hover":{"color":"#032D60","borderColor":"#032D60","textColor":"#FFFFFF"}},"shape":"PILL"},"header":{"imageBanner":{"maintainAspectRatio":true,"image":{"id":"1c8715cf424a1001ad250a63abdb0000","altText":null}},"banner":{"color":"#FFFFFF","borderColor":"#0D9DDA","textColor":"#222222","image":{"id":"5ef5e519cc331001fe17acea751c0001","altText":null}}},"embedded":false},
+            geoIpCountryCode: "us" == null ? "": "us",
+
+        };
+        function createScriptTag (src) {
+            var scriptTag =  document.createElement('script');
+            scriptTag.src = src;
+            scriptTag.setAttribute('defer', 'true');
+            scriptTag.setAttribute('crossorigin', 'anonymous');
+            return scriptTag;
+        }
+        var isIE = typeof Symbol === 'undefined';
+        var sharedAssetPath = '/wday/asset/uic-shared-vendors';
+        var sharedVendorLoaderAsset = sharedAssetPath + '/shared-vendors.min.js';
+        var cdnOrigin = 'https://' + "prod-wd12.myworkdaycdn.com";
+        var sharedVendorsLoaderUrlOrigin = workday.clientOrigin !== '' ? workday.clientOrigin : cdnOrigin;
+        var sharedVendorsLoaderScript = createScriptTag(sharedVendorsLoaderUrlOrigin + sharedVendorLoaderAsset);
+        sharedVendorsLoaderScript.onload = function () {
+            var jobsScriptSrcFilename = isIE
+                ? 'cx-jobs-ie.min.js'
+                : 'cx-jobs.min.js';
+            var cxJobsAsset = '/wday/asset/candidate-experience-jobs/' + jobsScriptSrcFilename;
+            var jobsScript = createScriptTag(cdnOrigin + cxJobsAsset);
+            jobsScript.onerror = function () {
+                window.workday.useCdn = false;
+                var jobsScriptFromClientOrigin = createScriptTag(workday.clientOrigin + cxJobsAsset);
+                document.head.removeChild(jobsScript);
+                document.head.appendChild(jobsScriptFromClientOrigin);
+            }
+            document.head.appendChild(jobsScript);
+        };
+        document.head.appendChild(sharedVendorsLoaderScript);
+    </script>
+</head>
+<body>
+<div id="root"></div>
+</body>
+</html>

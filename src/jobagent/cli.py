@@ -37,8 +37,20 @@ and marks his keeps kept (issue 537), so no later Jev read archives them.
 
 `jev-regression` (issue 602, §2.4, On by default) measures a block that reads the description: `run` sends Fable's
 regression set, each case alone and the long cases embedded in his filler, checks the assembly first, prints the
-estimate and sends nothing without --yes, and prints bar 1 and bar 2; `report` lists from a jev-test file the postings
+estimate and sends nothing without --yes, and prints bar 1 and bar 2; `run --titles` measures the first call's blocks on
+Fable's title rows the same way, each row's outcome beside the one expected (issue 1699); `report` lists from a jev-test file the postings
 bar 3 asks Robin to read, with no call.
+
+`posting-read` (issue 1700, §2.4, The description read measured) measures posting_read.md, Claude Haiku's read of a
+description, on Fable's cases: `run` prints the estimate first and sends nothing without --yes or above --cap, one at a
+time or with --batch, and prints each case's answer beside the expected one, a wrong skip apart, and the shares of broken
+replies, quotes not found and answers with no quote; `report` prints each skip's quotes and reasoning, with no call.
+
+`jev-replay` (issue 1701, §2.4, The replay by name) asks the new title and description reads about the postings of the
+last 60 days, read from a `.backup` copy, and changes none: `titles` one Jev call for each company and title, `years` the
+500 newest Senior ones by both arms of the years, `unsure` up to 150 unsure ones by Haiku; each prints its estimate, sends
+nothing without --yes or above --cap, and goes on where a stopped run left off; `report` writes, with no call, what would
+come back, what is newly skipped and which of those skips look wrong, by name.
 
 `jev-text` (issue 1183, §2.6, The whole-text writer) measures jev_text.md on Fable's regression set: `run` builds every
 row's request, prints the number of calls and the estimate and sends nothing without --yes or above --cap, one call a
@@ -88,7 +100,7 @@ writes nothing and calls no model.
 the claims ledger and his two documents in config/writing/, and prints every refusal, or, when the file loads, each
 interest and topic, on or what it waits on, and the counts. It opens no database, writes nothing and calls no model.
 
-`browser-sends`, `calibrate`, `retriage`, `regate`, `jev-queue`, `jev-test`, `jev-regression`, `jev-text`, `jev-fields`, `posting-sections`, `questions`, `company-notes`, `recategorize`, `fold-copies`, `compare`, `recheck` and the backlog commands never migrate: they refuse a database
+`browser-sends`, `calibrate`, `retriage`, `regate`, `jev-queue`, `jev-test`, `jev-regression`, `posting-read`, `jev-replay`, `jev-text`, `jev-fields`, `posting-sections`, `questions`, `company-notes`, `recategorize`, `fold-copies`, `compare`, `recheck` and the backlog commands never migrate: they refuse a database
 at any version but the code's (db.require_current), so dev code pointed at the
 live database can't upgrade it under the running worker. `compare` and `recheck` never
 write the database they read at all: their calls go to a scratch
@@ -2235,40 +2247,47 @@ def _archive_rejected(conn: sqlite3.Connection, posting_id: int) -> str:
         return ARCHIVED
 
 
-# ------------------------------------------------------------- the citizenship block measured (§2.4, issue 602)
+# ------------------------------------------------------------- the gate's blocks measured (§2.4, issues 602 and 1699)
 
 JEV_REGRESSION_CAP = 0.50                            # dollars: jev-regression run refuses an estimate above it unless --cap says otherwise
 
 
 def jev_regression_cmd(action: str, *, yes: bool = False, cap: float = JEV_REGRESSION_CAP, repeat: int = 1,
-                       file: str | Path | None = None, path: str | Path | None = None, out: TextIO | None = None) -> int:
+                       titles: bool = False, file: str | Path | None = None, path: str | Path | None = None,
+                       out: TextIO | None = None) -> int:
     """cli jev-regression run|report (issue 602, §2.4, On by default). `run` measures Fable's first two bars for each
     block that reads the description: every regression case sent alone, `described` as the second call sends a
     posting's, each case with a position sent again embedded in Fable's filler, and each filler once without its
     excerpt as a control; one llm.decide call per case and repeat, the block alone asked. Fable's checks 1 to 4 on the
     assembly come first and refuse the whole run; then the estimate, and nothing sent without --yes or above --cap. Its
-    calls are logged in --db's llm_call, with no job, as jev-test's are. `report` lists, from the newest jev-test file
+    calls are logged in --db's llm_call, with no job, as jev-test's are. `run --titles` sends the title rows instead,
+    each as the first call sends a posting's, every block of that call asked, and prints each row's outcome beside the
+    one Fable expects (issue 1699, §2.4, The title rows). `report` lists, from the newest jev-test file
     or --file, what bar 3 asks Robin to read; it makes no call and opens no database."""
     path = db.DEFAULT_PATH if path is None else path   # read when called, so a test's fence covers it (issue 358)
     out = out or sys.stdout
     if action not in ("run", "report"):
         raise ValueError(f"jev-regression {action!r}: run or report")
+    if action == "report" and titles:
+        print("--titles goes with run: report lists what a jev-test file read in descriptions", file=out)
+        return 1
     if action == "report":
         return _jev_regression_report(file, out)
-    return _jev_regression_run(yes=yes, cap=cap, repeat=repeat, path=path, out=out)
+    return _jev_regression_run(yes=yes, cap=cap, repeat=repeat, titles=titles, path=path, out=out)
 
 
-def _jev_regression_requests(out: TextIO) -> tuple[list[str], list[dict]] | None:
-    """(the blocks measured, the requests) once the registry and the assembly pass, else None after printing why."""
+def _jev_regression_requests(out: TextIO, titles: bool = False) -> tuple[list[str], list[dict]] | None:
+    """(the blocks measured, the requests) once the registry and the assembly pass, else None after printing why. With
+    `titles`, the first call's blocks and the title rows; else the description's blocks and their cases."""
     from jobagent import gate
     if found := gate.problems():
         print(f"{gate.PROMPT}.md breaks its grammar, so nothing is asked:", file=out)
         for line in found:
             print(f"  {line}", file=out)
         return None
-    blocks = gate.calls()[1]
+    blocks = gate.calls()[0 if titles else 1]
     if not blocks:
-        print(f"no block of {gate.PROMPT}.md reads the description: nothing to measure", file=out)
+        print(f"no block of {gate.PROMPT}.md reads the {'title' if titles else 'description'}: nothing to measure", file=out)
         return None
     try:
         regression, filler = gate.load_fixture(gate.REGRESSION), gate.load_fixture(gate.FILLER)
@@ -2278,6 +2297,13 @@ def _jev_regression_requests(out: TextIO) -> tuple[list[str], list[dict]] | None
     if not isinstance(regression, dict):
         print(f"{gate.REGRESSION.name} is no mapping of blocks to cases, so nothing is sent", file=out)
         return None
+    if titles:
+        if found := gate.title_problems(regression):
+            print("the title rows are built wrong, so nothing is sent (a wrong row is never a Jev miss):", file=out)
+            for line in found:
+                print(f"  {line}", file=out)
+            return None
+        return blocks, gate.title_requests(regression)
     found = [f"block {b!r} has no case in {gate.REGRESSION.name}" for b in blocks if not regression.get(b)]
     found += [f"block {b!r}: case {c!r:.60} is not an id, an excerpt and an expected yes or no" for b in blocks
               for c in regression.get(b) or [] if not isinstance(c, dict) or not isinstance(c.get("id"), str)
@@ -2292,12 +2318,12 @@ def _jev_regression_requests(out: TextIO) -> tuple[list[str], list[dict]] | None
     return blocks, gate.regression_requests(regression, filler, blocks)
 
 
-def _jev_regression_run(*, yes: bool, cap: float, repeat: int, path: str | Path, out: TextIO) -> int:
+def _jev_regression_run(*, yes: bool, cap: float, repeat: int, titles: bool, path: str | Path, out: TextIO) -> int:
     from jobagent import gate
     if cap <= 0 or repeat < 1:
         print("--cap must be above 0 and --repeat 1 or more", file=out)
         return 1
-    if (got := _jev_regression_requests(out)) is None:
+    if (got := _jev_regression_requests(out, titles)) is None:
         return 1
     blocks, requests = got
     pol, model = llm.policy(), llm.JEV_MODEL
@@ -2308,15 +2334,21 @@ def _jev_regression_run(*, yes: bool, cap: float, repeat: int, path: str | Path,
         return 1
     expected = worst = 0.0
     for r in requests:
-        _, body = llm.decision_request(gate.PROMPT, model, r["state"], [r["block"]])
+        _, body = llm.decision_request(gate.PROMPT, model, r["state"], blocks if titles else [r["block"]])
         text = json.dumps(body, ensure_ascii=False, sort_keys=True)
         expected += len(text) / 4 * rate / 1_000_000 * repeat
         worst += len(text.encode()) * rate / 1_000_000 * repeat
     kinds = {k: sum(1 for r in requests if r["kind"] == k) for k in ("alone", "embedded", "control")}
-    print(f"jev-regression: {', '.join(blocks)}: {kinds['alone']} cases alone, {kinds['embedded']} embedded in the "
-          f"filler, {kinds['control']} filler{'' if kinds['control'] == 1 else 's'} without the excerpt as a control; "
-          f"each sent {repeat} time{'' if repeat == 1 else 's'}, one call each to Jev ({model}), the block alone asked; "
-          f"{len(requests) * repeat} calls; no Claude call", file=out)
+    sending = f"each sent {repeat} time{'' if repeat == 1 else 's'}, one call each to Jev ({model})"
+    if titles:
+        due = {e: sum(1 for r in requests if r["expected"] == e) for e in gate.TITLE_EXPECTED}
+        print(f"jev-regression: the title rows: {due['pass']} that pass, {due['skip']} still skipped, {due['report']} on "
+              f"report; {sending}, the first call's {len(blocks)} blocks asked; {len(requests) * repeat} calls; no Claude "
+              f"call", file=out)
+    else:
+        print(f"jev-regression: {', '.join(blocks)}: {kinds['alone']} cases alone, {kinds['embedded']} embedded in the "
+              f"filler, {kinds['control']} filler{'' if kinds['control'] == 1 else 's'} without the excerpt as a control; "
+              f"{sending}, the block alone asked; {len(requests) * repeat} calls; no Claude call", file=out)
     print(f"  estimate: about ${expected:.4f}, at most ${worst:.4f} (a token per byte); output is free", file=out)
     if expected > cap:
         print(f"the estimate, ${expected:.4f}, is above --cap ${cap:.2f}: nothing sent", file=out)
@@ -2338,9 +2370,12 @@ def _jev_regression_run(*, yes: bool, cap: float, repeat: int, path: str | Path,
         return 0
     stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
     GATE_DIR.mkdir(parents=True, exist_ok=True)
-    written = GATE_DIR / f"regression-{stamp}.json"
+    written = GATE_DIR / f"{'titles' if titles else 'regression'}-{stamp}.json"
     hashes = {b["id"]: b["hash"] for b in gate.categories() if b["id"] in blocks}
-    results = [{**{k: v for k, v in r.items() if k != "state"}, "values": [], "llm_call_ids": []} for r in requests]
+    if titles:                                       # a title's state is short, and its outcome is read from it
+        results = [{**r, "answers": [], "llm_call_ids": []} for r in requests]
+    else:
+        results = [{**{k: v for k, v in r.items() if k != "state"}, "values": [], "llm_call_ids": []} for r in requests]
     report = {"at": stamp, "model": model, "prompt": gate.PROMPT, "threshold": gate.FLOOR, "repeat": repeat,
               "db": str(Path(path).resolve()), "hashes": hashes, "cases": results}
     ids, code = [], 1
@@ -2350,9 +2385,12 @@ def _jev_regression_run(*, yes: bool, cap: float, repeat: int, path: str | Path,
                 before = conn.execute("SELECT COALESCE(MAX(id), 0) FROM llm_call").fetchone()[0]
                 try:   # a failed call or a Ctrl-C stops the run there; what it has is kept
                     got = llm.decide(gate.PROMPT, conn=conn, job_id=None, model=model, state=r["state"],
-                                     questions=[r["block"]])
+                                     questions=blocks if titles else [r["block"]])
                     ids.append(got.llm_call_id)
-                    res["values"].append(got.answers[r["block"]])
+                    if titles:
+                        res["answers"].append(got.answers)
+                    else:
+                        res["values"].append(got.answers[r["block"]])
                     res["llm_call_ids"].append(got.llm_call_id)
                 except (Exception, KeyboardInterrupt) as e:
                     ids += [i for (i,) in conn.execute(
@@ -2362,7 +2400,8 @@ def _jev_regression_run(*, yes: bool, cap: float, repeat: int, path: str | Path,
                                          "error": f"{type(e).__name__}: {e}"}
                     print(f"stopped at {r['block']} {r['id']} ({r['kind']}): {type(e).__name__}: {e}", file=out)
                     break
-                report["bars"] = gate.bars(results, repeat)
+                if not titles:                       # the title rows are judged once, at the end
+                    report["bars"] = gate.bars(results, repeat)
                 _write_regression(written, report, None)   # each value on disk at once: a dropped session loses none
             if "stopped" in report:
                 break
@@ -2372,9 +2411,9 @@ def _jev_regression_run(*, yes: bool, cap: float, repeat: int, path: str | Path,
                              f"({', '.join('?' * len(ids))})", ids).fetchone()[0] if ids else 0
     finally:
         conn.close()
-    report["bars"] = gate.bars(results, repeat)
+    report["bars"] = gate.title_bars(results, repeat) if titles else gate.bars(results, repeat)
     _write_regression(written, report, spent)
-    _print_regression(report, out)
+    (_print_titles if titles else _print_regression)(report, out)
     print(f"{len(ids)} call{'' if len(ids) == 1 else 's'}, ${spent:.4f} spent; everything in {written}", file=out)
     return code
 
@@ -2404,8 +2443,11 @@ def _print_regression(report: dict, out: TextIO) -> None:
             for i in long:
                 print(f"  {i:<{width}}  alone {said(by[(i, 'alone')])}  embedded {said(by[(i, 'embedded')])}  "
                       f"control {said(by.get((i, 'control'), []))}", file=out)
+        noes = sum(1 for r in mine if r["kind"] == "embedded" and r["expected"] == "no")
+        embedded = (f"the {len(long) - noes} long cases embedded at {gate.FLOOR:.2f} or above"
+                    + (f", the {noes} that {'is a no' if noes == 1 else 'are a no'} under it" if noes else ""))
         for name, words in (("bar_1", f"every yes at {gate.FLOOR:.2f} or above and every no under it"),
-                            ("bar_2", f"the {len(long)} long cases embedded at {gate.FLOOR:.2f} or above")):
+                            ("bar_2", embedded)):
             b = bar[name]
             tail = (f": {', '.join(b['fails'])}" if b["fails"] else
                     f": {len(b['missing'])} not measured" if b["missing"] else "")
@@ -2413,6 +2455,34 @@ def _print_regression(report: dict, out: TextIO) -> None:
         controls = ", ".join(f"{i} {said(v)}" for i, v in bar["control"].items())
         if controls:
             print(f"control, beside bar 2 (expected {gate.CLEAR_NO:.2f} or under; no bar): {controls}", file=out)
+
+
+def _print_titles(report: dict, out: TextIO) -> None:
+    """Each title row's outcome on each repeat beside the one expected, with what was wrong; the report rows with every
+    value above a clear no; the rows that lean; bar 1 (issue 1699, §2.4, The title rows). Every answer is in the file."""
+    from jobagent import gate
+    bar, rows = report["bars"], report["cases"]
+    said = lambda o: (f"skip: {o['skip']} {o['value']:.2f}" if o["skip"] else   # noqa: E731
+                      "pass" + (f", unsure: {o['lean']}" if o["lean"] else "") + (", description read" if o["read"] else ""))
+    width = max(len(r["id"]) for r in rows)
+    for expected, words in (("pass", "expected to pass"), ("skip", "expected to be skipped"),
+                            ("report", "on report, nothing expected")):
+        print(f"\n{words}:", file=out)
+        for r in (x for x in rows if x["expected"] == expected):
+            got = " | ".join(dict.fromkeys(said(o) for o in bar["outcomes"][r["id"]])) or "-"
+            wrong = f"  WRONG: {'; '.join(bar['fails'][r['id']])}" if r["id"] in bar["fails"] else ""
+            print(f"  {r['id']:<{width}}  {r['row']['title']}{'  (his)' if r['row'].get('must_hold') else ''}  {got}{wrong}",
+                  file=out)
+            if expected == "report" and r["answers"]:
+                high = [b for b in r["answers"][0] if any(a[b] > gate.CLEAR_NO for a in r["answers"])]
+                print("      " + ", ".join(f"{b} {' '.join(f'{a[b]:.2f}' for a in r['answers'])}" for b in high), file=out)
+    print(f"\nunsure, which fails nothing: {len(bar['leans'])} of the rows expected to pass"
+          + "".join(f"\n  {i}: {', '.join(blocks)}" for i, blocks in bar["leans"].items()), file=out)
+    if bar["back"]:
+        print(f"more than {gate.MOST_LEANS} rows are unsure: back to Fable: {', '.join(bar['back'])}", file=out)
+    tail = (f": {', '.join(bar['fails'])}" if bar["fails"] else
+            f": {len(bar['missing'])} not measured" if bar["missing"] else "")
+    print(f"bar 1 (every row as written, on each repeat): {bar['result']}{tail}", file=out)
 
 
 def _jev_regression_report(file: str | Path | None, out: TextIO) -> int:
@@ -2446,7 +2516,7 @@ def _jev_regression_report(file: str | Path | None, out: TextIO) -> int:
             print(f"{block}: the file was read with hash {then}, and the block's today is {today.get(block)}: its values "
                   f"measure the older wording", file=out)
         print(f"\n{block}: {b['read']} descriptions read; {b['high']} valued {gate.FLOOR:.2f} or above (bar 3: read "
-              f"each, and say any that doesn't require citizenship{'; the first ' + str(gate.TO_READ) if b['high'] > gate.TO_READ else ''}):",
+              f"each, and say any it reads wrongly{'; the first ' + str(gate.TO_READ) if b['high'] > gate.TO_READ else ''}):",
               file=out)
         for r, v in b["to_read"]:
             print(line(r, v), file=out)
@@ -2457,6 +2527,851 @@ def _jev_regression_report(file: str | Path | None, out: TextIO) -> int:
     print(f"\n{got['first_rejected'] + got['empty']} rows had no description read: {got['first_rejected']} the first "
           f"call rejected, {got['empty']} with an empty description", file=out)
     return 0
+
+
+# ------------------------------------------------------------- the description read measured (§2.4, issue 1700)
+
+POSTING_READ_CAP = 0.50                              # dollars: posting-read run refuses an estimate above it unless --cap says otherwise
+POSTING_READ_OUT = 300                               # a reply's tokens, about: Fable's cost of a read, DESIGN.md of Dec 24
+POSTING_READ_MOST = 0.05                             # above this share of broken replies, quotes not found or bare answers, back to Fable
+POSTING_READ_LOOK = 60                               # seconds between two looks at a --batch run's batch
+POSTING_READ_CASES = db.ROOT / "tests" / "fixtures" / "posting_read_cases.yaml"
+POSTING_READ_SETS = {                                # a set of the cases file: (the part it asks for, its words, its bar, a wrong skip's name)
+    "years": ("years", "the years, under a Senior title", "bar 4, step 1", "wrong skip"),
+    "work": ("work", "a machine learning title that names no AI", "bar 5", "wrong classic"),
+    "fact": ("fact", "an unsure title", "bar 6, unsure titles", "wrong skipping side"),
+    "mts": ("fact", "a Member of Technical Staff title that names no work", "bar 6, Member of Technical Staff",
+            "wrong skipping side"),
+}
+
+
+def posting_read_cmd(action: str, *, yes: bool = False, cap: float = POSTING_READ_CAP, repeat: int = 1,
+                     batch: bool = False, file: str | Path | None = None, path: str | Path | None = None,
+                     out: TextIO | None = None, api=None, sleep: Callable[[float], None] = time.sleep) -> int:
+    """cli posting-read run|report (issue 1700, §2.4, The description read measured). `run` sends Fable's cases
+    (tests/fixtures/posting_read_cases.yaml) to posting_read.md, each through posting_read.py's own fields, checks and
+    comparison: the years cases alone, the long ones again embedded in their filler, and each filler alone as a control;
+    the machine learning, unsure title and Member of Technical Staff cases once. The estimate first, at the read's own
+    model's price, and nothing sent without --yes, above --cap or past the day's room; --repeat N reads each case N
+    times, --batch sends each repeat as one batch at the Batches API's price. Every reply and its checked form goes to
+    out/gate/posting-read-<stamp>.json as it comes. Its calls are logged in --db's llm_call, with no job; it reads and
+    changes no posting and follows no switch. `report` reads the newest such file or --file, with no call and no
+    database, and prints each skip's reason, quotes and Haiku's reasoning for Robin to read. `api` and `sleep` are the tests'."""
+    path = db.DEFAULT_PATH if path is None else path   # read when called, so a test's fence covers it (issue 358)
+    out = out or sys.stdout
+    if action not in ("run", "report"):
+        raise ValueError(f"posting-read {action!r}: run or report")
+    if action == "report":
+        return _posting_read_report(file, out)
+    return _posting_read_run(yes=yes, cap=cap, repeat=repeat, batch=batch, path=path, out=out, api=api, sleep=sleep)
+
+
+def _posting_read_requests() -> list[dict]:
+    """Every case of the cases file as the read takes it, in the file's order: {case: what the run's file keeps of it,
+    posting, answers, unsure, reading, asked}. A case's `skips_at` is the answer that skips it, None for the years,
+    whose skip is a number. Raises on a case built wrong: the filler failing Fable's checks 1 to 4 (gate.filler_problems)
+    or Python asking for another part than its set's."""
+    from jobagent import gate, posting_read as pr
+    data, filler = gate.load_fixture(POSTING_READ_CASES), gate.load_fixture(gate.FILLER)
+    long = [c for c in data["years"] if "filler" in c]
+    found = gate.filler_problems({"years": [{**c, "position": True} for c in long]},
+                                 {"parts": filler["parts"], "cases": [{**c["filler"], "id": c["id"]} for c in long]}, ["years"])
+    if found:
+        raise ValueError("; ".join(found))
+    parts = {p["id"]: p["text"] for p in filler["parts"]}
+    blocks = {b["id"]: b for b in gate.categories()}
+    out = []
+
+    def add(name: str, c: dict, text: str, answers: dict, *, title: str, kind: str = "alone", unsure: dict | None = None):
+        reading = gate.reads(answers, gate.state({"title": title}, c.get("company") or data["mts_company"]))
+        asked = pr.asked(answers, unsure, reading=reading)
+        part, expected = POSTING_READ_SETS[name][0], c.get("expected")
+        if asked != ([] if name in ("fact", "mts") and expected is None else [part]):
+            raise ValueError(f"{name} case {c['id']!r}: Python asks for {', '.join(asked) or 'nothing'}")
+        side = pr.question(answers, unsure, reading)
+        out.append({"posting": {"title": title, "jd_text": text}, "answers": answers, "unsure": unsure,
+                    "reading": reading, "asked": asked, "case": {
+                        "set": name, "id": c["id"], "kind": kind, "title": title,
+                        "expected": [expected] if isinstance(expected, str) else expected, "figure": c.get("figure"),
+                        "skip": c["outcome"] == "skip", "skips_at": "classic" if name == "work" else side and side["answer"],
+                        "asked": bool(asked), "answers": []}})
+
+    for c in data["years"]:
+        add("years", c, c["excerpt"], data["years_answers"], title=data["years_title"])
+    for c in long:
+        add("years", c, gate.assemble(c["filler"], parts, c["excerpt"]), data["years_answers"], title=data["years_title"],
+            kind="embedded")
+    for c in long:
+        add("years", {**data["control"], "id": c["id"]}, gate.control(c["filler"], parts), data["years_answers"],
+            title=data["years_title"], kind="control")
+    for c in data["work"]:
+        add("work", c, c["description"], data["work_answers"], title=data["work_title"])
+    for c in data["fact"]:
+        add("fact", c, c["description"], c["answers"], title=c["title"], unsure=blocks[c["block"]])
+    for c in data["mts"]:
+        add("mts", c, c["description"], data["mts_answers"], title=data["mts_title"])
+    return out
+
+
+def _posting_read_run(*, yes: bool, cap: float, repeat: int, batch: bool, path: str | Path, out: TextIO, api, sleep) -> int:
+    from jobagent import gate, posting_read as pr
+    if cap <= 0 or repeat < 1:
+        print("--cap must be above 0 and --repeat 1 or more", file=out)
+        return 1
+    if found := gate.problems():
+        print(f"{gate.PROMPT}.md breaks its grammar, so nothing is asked:", file=out)
+        for line in found:
+            print(f"  {line}", file=out)
+        return 1
+    try:
+        requests = _posting_read_requests()
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        print(f"the cases can't be built ({type(e).__name__}: {e}), so nothing is sent (a wrong build is never Haiku's miss)",
+              file=out)
+        return 1
+    pol = llm.policy()
+    if not _posting_read_ready(pol, out):
+        return 1
+    model = pol["models"][pr.PROMPT]
+    asked = [r for r in requests if r["asked"]]
+    raw, _ = llm.load(pr.PROMPT)
+    expected, worst = (repeat * d for d in _posting_read_estimate(asked, pol, batch))
+    kinds = {k: sum(1 for r in asked if r["case"]["set"] == "years" and r["case"]["kind"] == k)
+             for k in ("alone", "embedded", "control")}
+    count = {s: sum(1 for r in asked if r["case"]["set"] == s) for s in POSTING_READ_SETS}
+    silent = [r["case"]["id"] for r in requests if not r["asked"]]
+    print(f"posting-read: {kinds['alone']} years cases alone, {kinds['embedded']} embedded in the filler, {kinds['control']} "
+          f"fillers alone as a control; {count['work']} machine learning, {count['fact']} unsure titles, {count['mts']} "
+          f"Member of Technical Staff; each read {repeat} time{'' if repeat == 1 else 's'} by {model}"
+          f"{', each repeat one batch' if batch else ''}; {len(asked) * repeat} calls", file=out)
+    print(f"  Python asks nothing for {', '.join(silent)}, as expected: not sent", file=out)
+    print(f"  estimate: about ${expected:.4f}, at most ${worst:.4f}{', at the batch price' if batch else ''}", file=out)
+    if expected > cap:
+        print(f"the estimate, ${expected:.4f}, is above --cap ${cap:.2f}: nothing sent", file=out)
+        return 1
+    if yes and api is None and llm.REPLAY_DIR is None:
+        try:
+            llm.check_key()
+        except ValueError as e:
+            print(e, file=out)
+            return 1
+    if (conn := _current(path, out)) is None:
+        return 1
+    if _no_room(conn, worst, out):                   # the day's budget, read before the first call (issue 611)
+        conn.close()
+        return 1
+    if not yes:
+        print("nothing sent: run again with --yes to spend it", file=out)
+        conn.close()
+        return 0
+    stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+    GATE_DIR.mkdir(parents=True, exist_ok=True)
+    written = GATE_DIR / f"posting-read-{stamp}.json"
+    report = {"at": stamp, "model": model, "prompt": pr.PROMPT, "prompt_hash": llm.prompt_hash(raw), "repeat": repeat,
+              "batch": batch, "db": str(Path(path).resolve()), "cases": [r["case"] for r in requests]}
+    first = conn.execute("SELECT COALESCE(MAX(id), 0) FROM llm_call").fetchone()[0]
+    run = {"conn": conn, "pol": pol, "cap": cap, "first": first, "report": report, "written": written, "out": out}
+    try:
+        with llm.keeping(GATE_DIR / f"posting-read-{stamp}-replies"):   # each raw, so a broken one can be read too
+            for _ in range(repeat):
+                why = (_posting_read_batch(run, asked, api, sleep) if batch else _posting_read_pass(run, asked))
+                if why is not None:
+                    report["stopped"] = why
+                    print(f"stopped {why}", file=out)
+                    break
+        calls, spent = _posting_read_spent(conn, first)
+    finally:
+        conn.close()
+    _write_regression(written, report, spent)
+    _print_posting_read(report, out)
+    print(f"{calls} call{'' if calls == 1 else 's'}, ${spent:.4f} spent; everything in {written}; each skip's quotes and "
+          f"reasoning: python -m jobagent.cli posting-read report", file=out)
+    return 1 if "stopped" in report or any(c.get("failed") for c in report["cases"]) else 0
+
+
+def _posting_read_ready(pol: dict, out: TextIO) -> bool:
+    """Whether the profile gives the description read its model, its max_tokens and its price; prints what it lacks."""
+    from jobagent import posting_read as pr
+    if missing := [f"{key}.{pr.PROMPT}" for key in ("models", "max_tokens") if pr.PROMPT not in (pol.get(key) or {})]:
+        print(f"the profile lacks {', '.join(missing)}: give the description read its lines under policy:", file=out)
+        return False
+    try:
+        llm.price(pol, pol["models"][pr.PROMPT])
+    except KeyError as e:
+        print(f"{e.args[0]}: give its price in the profile's prices: lines", file=out)
+        return False
+    return True
+
+
+def _posting_read_estimate(asked: list[dict], pol: dict, batch: bool) -> tuple[float, float]:
+    """(about, at most) in dollars for one read of each request, a --batch at the Batches API's price: characters over
+    four and POSTING_READ_OUT tokens of reply; a token per byte and max_tokens."""
+    from jobagent import posting_read as pr
+    rate, most_out, body = llm.price(pol, pol["models"][pr.PROMPT]), pol["max_tokens"][pr.PROMPT], llm.load(pr.PROMPT)[1]
+    factor = (llm.BATCH_PRICE_FACTOR if batch else 1.0) / 1_000_000
+    filled = ["".join(llm.fill(body, _posting_read_fields(r))) for r in asked]
+    return (sum(len(f) / 4 * rate["input"] + POSTING_READ_OUT * rate["output"] for f in filled) * factor,
+            sum(len(f.encode()) * rate["input"] + most_out * rate["output"] for f in filled) * factor)
+
+
+def _posting_read_fields(r: dict) -> dict:
+    from jobagent import posting_read as pr
+    return pr.fields(r["posting"], r["unsure"], reading=r["reading"])
+
+
+def _posting_read_spent(conn: sqlite3.Connection, first: int) -> tuple[int, float]:
+    """(the run's calls, their dollars): the read's rows with no job since `first`; a triage slot's has a job (#611)."""
+    from jobagent import posting_read as pr
+    return tuple(conn.execute("SELECT COUNT(*), COALESCE(SUM(cost), 0) FROM llm_call WHERE id > ? AND prompt = ? AND job_id IS NULL",
+                              (first, pr.PROMPT)).fetchone())
+
+
+def _posting_read_one(run: dict, r: dict) -> None:
+    """One case read once through llm.call, its reply checked and compared as a triage would, and kept on the case. A
+    reply that came back and can't be read, cut off, refused, no JSON or not the shape, is kept as `broken`; anything
+    else, a call that got no reply, raises."""
+    from jobagent import gate, posting_read as pr
+    from pydantic import ValidationError
+    try:
+        got = llm.call(pr.PROMPT, conn=run["conn"], job_id=None, reply=pr.PostingRead, **_posting_read_fields(r))
+    except (llm.InvalidReply, ValidationError, jobs.NeedsInput) as e:
+        if isinstance(e, jobs.NeedsInput) and "llm_call_id" not in (e.detail or {}):
+            raise                                    # parked before it was sent: no reply to judge
+        r["case"]["answers"].append({"broken": f"{type(e).__name__}: {e}"})
+        return
+    checked = pr.verified(got.fields, gate.described(r["posting"]["jd_text"])[0])
+    skip = pr.compare(checked, r["answers"], r["unsure"], reading=r["reading"])
+    r["case"]["answers"].append({
+        "broken": None, "reply": got.fields, "checked": checked, "llm_call_id": got.llm_call_id, "skip": skip,
+        "figure": pr.figure(checked["years"]["entries"]) if checked["years"]["sound"] else None,
+        "said": pr.said(skip) if skip else None})
+
+
+def _posting_read_pass(run: dict, asked: list[dict]) -> str | None:
+    """Each case read once, one call after another; why it stopped, or None. A failed call or a Ctrl-C stops the run
+    there, as does a run that has spent its cap; what it has is kept."""
+    for r in asked:
+        at = f"at {r['case']['set']} {r['case']['id']} ({r['case']['kind']})"
+        if (spent := _posting_read_spent(run["conn"], run["first"])[1]) >= run["cap"]:
+            return f"{at}: ${spent:.4f} spent, the --cap"
+        try:
+            _posting_read_one(run, r)
+        except (Exception, KeyboardInterrupt) as e:
+            return f"{at}: {type(e).__name__}: {e}"
+        _write_regression(run["written"], run["report"], None)   # each reply on disk at once: a dropped session loses none
+    return None
+
+
+def _posting_read_batch(run: dict, asked: list[dict], api, sleep) -> str | None:
+    """Each case read once, all in one batch at the Batches API's price (llm.bench_batched); why it stopped, or None. The
+    batch's id is in the run's file as soon as it is sent. Its `batch` row is written once it has ended, with no night:
+    the live worker looks at every batch still open in its database and would cancel this one as its own. A request the
+    batch didn't answer is kept as `failed` on its case, and no later batch is sent. While its answers aren't in, the
+    file's `uncollected` names it, and a run that finds one there (jev-replay's, issue 1701) collects it and sends none:
+    it is paid for already. Two cases with one text (two fillers
+    are the same without their excerpt) are one request, and share its answer."""
+    from jobagent import posting_read as pr
+    conn, report = run["conn"], run["report"]
+    if (spent := _posting_read_spent(conn, run["first"])[1]) >= run["cap"]:
+        return f"before the next batch: ${spent:.4f} spent, the --cap"
+    now = lambda: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())   # noqa: E731
+    with llm.bench_batched((pr.PROMPT,)) as held:
+        try:
+            for r in asked:
+                with contextlib.suppress(llm.BenchPending):
+                    _posting_read_one(run, r)
+            batches = (api or llm.client()).messages.batches
+            if (sent := report.get("uncollected")) is None:
+                made = batches.create(requests=[{"custom_id": k, "params": p["params"]} for k, p in held["pending"].items()])
+                sent = {"api_id": made.id, "size": len(held["pending"]), "sent_at": now()}
+                report["uncollected"] = sent
+                report.setdefault("batches", []).append(sent)
+                _write_regression(run["written"], report, None)
+                print(f"  batch {sent['api_id']} sent: {sent['size']} requests", file=run["out"], flush=True)
+        except (Exception, KeyboardInterrupt) as e:
+            return f"before its batch was sent: {type(e).__name__}: {e}"
+        try:
+            while batches.retrieve(sent["api_id"]).processing_status != "ended":
+                sleep(POSTING_READ_LOOK)
+            results = list(batches.results(sent["api_id"]))
+        except (Exception, KeyboardInterrupt) as e:
+            return f"waiting for batch {sent['api_id']}, which may still be billed: {type(e).__name__}: {e}"
+        with db.transaction(conn):
+            row = db.insert(conn, "batch", {**sent, "night_of": "", "state": "ended", "ended_at": now()})
+        for entry in results:
+            if entry.custom_id in held["pending"]:
+                llm.bench_result(conn, run["pol"], entry.custom_id, row, entry.result)
+        for k in held["pending"]:
+            held["answers"].setdefault(k, {"failed": "unanswered"})
+        failed = 0
+        for r in asked:
+            try:
+                _posting_read_one(run, r)
+            except llm.BenchBatchFailed as e:
+                r["case"].setdefault("failed", []).append(e.reason)
+                failed += 1
+        del report["uncollected"]
+        _write_regression(run["written"], report, None)
+    return f"after batch {sent['api_id']}: {failed} of its requests got no answer" if failed else None
+
+
+def _posting_read_judged(report: dict) -> dict:
+    """A run's file judged from its replies: per set, {result, wrong: {id: [what]}, missed, differs, missing: [ids]}, and
+    `shares`. Haiku's named answer is what is judged. `wrong` is the skipping answer where the posting should go to
+    triage (for the years, a skip Python made), `missed` a case that should be skipped and isn't, `differs` any other
+    answer than the expected one, which fails nothing: a figure that is off under a right outcome, `other` for `both`. A
+    set fails on a wrong one and, but for the years, whose misses are only counted (TEST.md, bars 4 to 6), on a missed
+    one."""
+    sets = {s: {"wrong": {}, "missed": {}, "differs": {}, "missing": []} for s in POSTING_READ_SETS}
+    for c in (x for x in report["cases"] if x["asked"]):
+        got = sets[c["set"]]
+        name = c["id"] if c["kind"] == "alone" else f"{c['id']} ({c['kind']})"
+        for a in c["answers"]:
+            said = "a broken reply" if a["broken"] else _posting_read_said(c, a)
+            if c["set"] == "years":
+                wrong, right = bool(a.get("skip")) and not c["skip"], a["broken"] or a["figure"] == c["figure"]
+            else:
+                answer = None if a["broken"] else _posting_read_answer(c, a)
+                wrong, right = answer is not None and answer == c["skips_at"] and not c["skip"], a["broken"] or answer in c["expected"]
+            kind = "wrong" if wrong else "missed" if c["skip"] and not a.get("skip") else None if right else "differs"
+            if kind and said not in got[kind].setdefault(name, []):
+                got[kind][name].append(said)
+        if len(c["answers"]) < report["repeat"]:
+            got["missing"].append(name)
+    for s, got in sets.items():
+        got["result"] = ("fails" if got["wrong"] or (got["missed"] and s != "years") else
+                         "incomplete" if got["missing"] else "passes")
+    return {"sets": sets, "shares": _posting_read_shares([a for c in report["cases"] for a in c["answers"]])}
+
+
+def _posting_read_shares(replies: list[dict]) -> dict:
+    """[how many, of how many] replies are broken, quotes are not found in the text, and named answers have no quote."""
+    whole = [a for a in replies if not a["broken"]]
+    quotes = [q["found"] for a in whole for p in ("years", "work", "fact")
+              for q in a["checked"][p]["entries" if p == "years" else "quotes"]]
+    named = [bool(a["checked"][p]["quotes"]) for a in whole for p, key in (("work", "mainly"), ("fact", "side"))
+             if a["checked"][p][key] not in (None, "unclear")]     # `unclear` is what the prompt asks for with no quote
+    return {"broken": [len(replies) - len(whole), len(replies)], "not_found": [quotes.count(False), len(quotes)],
+            "bare": [named.count(False), len(named)]}
+
+
+def _posting_read_answer(case: dict, answer: dict) -> str | None:
+    """Haiku's named answer on the part the case asks for: work.mainly or fact.side."""
+    return answer["checked"]["work"]["mainly"] if case["set"] == "work" else answer["checked"]["fact"]["side"]
+
+
+def _posting_read_said(case: dict, answer: dict) -> str:
+    """One reply in words: the figure or the named answer, and what Python made of it."""
+    checked = answer["checked"][POSTING_READ_SETS[case["set"]][0]]
+    if case["set"] == "years":
+        what = "none" if answer["figure"] is None else str(answer["figure"])
+        why = "" if checked["sound"] else ", an entry not verified"
+    else:
+        what = _posting_read_answer(case, answer) or "no answer"
+        why = "" if checked["sound"] else ", a quote not found" if checked["quotes"] else ", no quote"
+    return f"{what}{why}, {'skip' if answer['skip'] else 'triage'}"
+
+
+def _print_posting_read(report: dict, out: TextIO) -> None:
+    """Each case's answers beside the expected one, by set, a wrong skip in capitals and any other difference in words;
+    each set's bar; and the three shares, with the 5% past which the prompt goes back."""
+    judged = _posting_read_judged(report)
+    for s, (_, words, bar, wrong) in POSTING_READ_SETS.items():
+        got, mine = judged["sets"][s], [c for c in report["cases"] if c["set"] == s]
+        width = max((len(c["id"]) for c in mine), default=0)
+        print(f"\n{words}:", file=out)
+        for c in mine:
+            name = c["id"] if c["kind"] == "alone" else f"{c['id']} ({c['kind']})"
+            if not c["asked"]:
+                print(f"  {c['id']:<{width}}  not asked, triage", file=out)
+                continue
+            figure = "none" if c["figure"] is None else c["figure"]
+            due = f"{figure if s == 'years' else ' or '.join(c['expected'])}, {'skip' if c['skip'] else 'triage'}"
+            said = " | ".join(dict.fromkeys("a broken reply" if a["broken"] else _posting_read_said(c, a) for a in c["answers"]))
+            mark = (f"  {wrong.upper()}" if name in got["wrong"] else "  missed" if name in got["missed"] else
+                    "  differs" if name in got["differs"] else "")
+            kind = "" if c["kind"] == "alone" else f" ({c['kind']})"
+            print(f"  {c['id']:<{width}}{kind}  expected {due}; read {said or '-'}{mark}", file=out)
+        listed = lambda k: ", ".join(got[k]) or "none"   # noqa: E731
+        print(f"{bar}: {got['result']}; {wrong}: {listed('wrong')}; should be skipped and isn't: {listed('missed')}"
+              f"{' (counted, no bar)' if s == 'years' else ''}; another difference, which fails nothing: {listed('differs')}"
+              + (f"; {len(got['missing'])} not measured on every repeat" if got["missing"] else ""), file=out)
+    print("", file=out)
+    _print_shares(judged["shares"], out)
+
+
+def _print_shares(shares: dict, out: TextIO) -> None:
+    """The three shares of a Haiku run, each past 5% saying that the prompt goes back."""
+    for key, words in (("broken", "broken replies"), ("not_found", "quotes not found in the text"),
+                       ("bare", "answers with no quote behind them, `unclear` left out")):
+        n, of = shares[key]
+        share = n / of if of else 0.0
+        high = f": above {POSTING_READ_MOST:.0%}, the prompt goes back before anything ships" if share > POSTING_READ_MOST else ""
+        print(f"{words}: {n} of {of} ({share:.1%}){high}", file=out)
+
+
+def _posting_read_report(file: str | Path | None, out: TextIO) -> int:
+    """The newest posting-read file, or --file, judged again and its skips printed whole (issue 1700): each skip's reason
+    in posting_read.said's words, every quote behind it and Haiku's reasoning, one that is wrong marked. No call, no
+    database."""
+    from jobagent import posting_read as pr
+    found = Path(file) if file else next(iter(sorted(GATE_DIR.glob("posting-read-*.json"), reverse=True)), None)
+    if found is None or not found.is_file():
+        print("no posting-read file: run `python -m jobagent.cli posting-read run --yes` first", file=out)
+        return 1
+    try:
+        report = json.loads(found.read_text(encoding="utf-8"))
+        if report["prompt"] != pr.PROMPT or not isinstance(report["repeat"], int):
+            raise ValueError("it is another prompt's")
+        judged = _posting_read_judged(report)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+        print(f"{found} is no posting-read file ({type(e).__name__}: {e}); name one with --file", file=out)
+        return 1
+    print(f"posting-read report: {found}, {report['model']}, each case read {report['repeat']} time"
+          f"{'' if report['repeat'] == 1 else 's'}", file=out)
+    if report["prompt_hash"] != (today := llm.prompt_hash(llm.load(pr.PROMPT)[0])):
+        print(f"read with {pr.PROMPT}.md at hash {report['prompt_hash']}, and today's is {today}: these answers measure the "
+              f"older wording", file=out)
+    if "stopped" in report:
+        print(f"the run stopped {report['stopped']}", file=out)
+    _print_posting_read(report, out)
+    skips = [(c, n, a) for c in report["cases"] for n, a in enumerate(c["answers"], 1) if a.get("skip")]
+    print(f"\n{len(skips)} skip{'' if len(skips) == 1 else 's'} to read:", file=out)
+    for c, n, a in skips:
+        name = c["id"] if c["kind"] == "alone" else f"{c['id']} ({c['kind']})"
+        wrong = f"  {POSTING_READ_SETS[c['set']][3].upper()}" if name in judged["sets"][c["set"]]["wrong"] else ""
+        print(f"\n{name}{f', repeat {n}' if report['repeat'] > 1 else ''}: {c['title']}{wrong}\n  {a['said']}", file=out)
+        for q in a["skip"]["quotes"]:
+            print(f'    "{q}"', file=out)
+        print(f"  Haiku's reasoning: {a['skip']['reasoning'] or 'none asked for the years'}", file=out)
+    return 0
+
+
+# ------------------------------------------------------------- the replay by name (§2.4, issue 1701)
+
+REPLAY_CAPS = {"titles": 2.60, "years": 0.20, "unsure": 0.04}   # dollars: the caps of Fable's TEST.md, runs 4 to 6
+REPLAY_DAYS = 60
+REPLAY_YEARS = 500                                   # years: the newest Senior postings read
+REPLAY_UNSURE = 150                                  # unsure: the newest unsure ones read
+REPLAY_READ = {"years": 60, "unsure": 40}            # how many skips he reads before `decide` (TEST.md, bars 4 and 6)
+
+
+def jev_replay_cmd(action: str, *, yes: bool = False, cap: float | None = None, days: int | None = None,
+                   limit: int | None = None, new: bool = False, replay: str | Path | None = None,
+                   path: str | Path | None = None, out: TextIO | None = None, api=None,
+                   sleep: Callable[[float], None] = time.sleep) -> int:
+    """cli jev-replay titles|years|unsure|report (issue 1701, §2.4, The replay by name). `titles` lists the postings of
+    calibrate.replay_postings from a `.backup` copy of --db and sends one first Jev call for each company and title;
+    `years` reads the 500 newest Senior ones' descriptions by both arms, Jev's description call and Haiku's read; `unsure`
+    reads up to 150 unsure ones by Haiku, both in a batch. Each prints its estimate and sends nothing without --yes, above
+    --cap or past the day's room; its calls are logged in --db's llm_call, with no job. Everything is in one folder,
+    out/gate/replay-<stamp>/, each answer on disk as it comes, and a command goes on with the newest folder (or --replay)
+    where it stopped, never asking again what is answered; `titles --new` starts another. `report`, no call and no
+    database, writes the lists by name. No posting is changed, and no switch is followed. `api` and `sleep` are the tests'."""
+    from jobagent import gate
+    path = db.DEFAULT_PATH if path is None else path   # read when called, so a test's fence covers it (issue 358)
+    out = out or sys.stdout
+    if action not in (*REPLAY_CAPS, "report"):
+        raise ValueError(f"jev-replay {action!r}: titles, years, unsure or report")
+    cap = REPLAY_CAPS.get(action) if cap is None else cap
+    if any(n is not None and n <= 0 for n in (cap, days, limit)):
+        print("--cap, --days and --limit must be above 0", file=out)
+        return 1
+    if action != "titles" and (new or days or limit):
+        print("--new, --days and --limit go with titles", file=out)
+        return 1
+    folder = Path(replay) if replay else None if new else next(iter(sorted(
+        (p.parent for p in GATE_DIR.glob("replay-*/replay.json")), reverse=True)), None)
+    try:
+        kept = _replay_load(folder) if folder else None
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        print(f"{folder} is no replay's folder ({type(e).__name__}: {e}); name one with --replay", file=out)
+        return 1
+    if action == "report":
+        if kept is None:
+            print("no replay yet: run `python -m jobagent.cli jev-replay titles --yes` first", file=out)
+            return 1
+        return _replay_report(kept, out)
+    if found := gate.problems():
+        print(f"{gate.PROMPT}.md breaks its grammar, so nothing is asked:", file=out)
+        for line in found:
+            print(f"  {line}", file=out)
+        return 1
+    if kept is not None and (kept["head"]["hashes"] != _replay_hashes() or kept["head"]["model"] != llm.JEV_MODEL):
+        print(f"{folder} was asked with other wordings of {gate.PROMPT}.md, or another Jev: start again with `jev-replay "
+              f"titles --new`", file=out)
+        return 1
+    run = {"action": action, "yes": yes, "cap": cap, "path": path, "out": out, "api": api, "sleep": sleep}
+    if action == "titles":
+        return _replay_titles(run, kept, days, limit)
+    return _replay_descriptions(run, kept)
+
+
+def _replay_hashes() -> dict:
+    from jobagent import gate
+    return {b["id"]: b["hash"] for b in gate.categories()}
+
+
+def _replay_key(p: dict) -> tuple[str, str]:
+    """What one title request answers for: the company and the title as Jev reads them."""
+    return p["company"], p["title"]
+
+
+def _replay_load(folder: Path) -> dict:
+    """A replay's folder read: `head` (replay.json, its postings frozen when it started), `titles` {(company, title): its
+    line}, `jev` {posting id: the description call's line}, `haiku` {posting id: its one kept reply} and `files`, the two
+    Haiku runs' own. A line a dropped session cut short is not read."""
+    def lines(name: str) -> list[dict]:
+        got = []
+        for text in (folder / name).read_text(encoding="utf-8").splitlines() if (folder / name).is_file() else ():
+            with contextlib.suppress(json.JSONDecodeError):
+                got.append(json.loads(text))
+        return got
+
+    head = json.loads((folder / "replay.json").read_text(encoding="utf-8"))
+    files = {name: json.loads((folder / f"{name}.json").read_text(encoding="utf-8"))
+             for name in ("years", "unsure") if (folder / f"{name}.json").is_file()}
+    return {"folder": folder, "head": {k: v for k, v in head.items() if k != "postings"}, "postings": head["postings"],
+            "titles": {(r["company"], r["title"]): r for r in lines("titles.jsonl")},
+            "jev": {r["posting_id"]: r for r in lines("years-jev.jsonl")}, "files": files,
+            "haiku": {c["posting_id"]: c["answers"][0] for f in files.values() for c in f["cases"] if c["answers"]}}
+
+
+def _replay_append(file: Path, line: dict) -> None:
+    """One answer on disk at once, on its own line, after a line a dropped session cut short too."""
+    with open(file, "ab+") as f:
+        if f.tell():
+            f.seek(-1, os.SEEK_END)
+            if f.read(1) != b"\n":
+                f.write(b"\n")
+        f.write(json.dumps(line, ensure_ascii=False).encode() + b"\n")
+
+
+@contextlib.contextmanager
+def _replay_copy(path: str | Path):
+    """A connection to a `sqlite3 .backup` copy of the database, gone at the end: the postings are read from it alone."""
+    with tempfile.TemporaryDirectory(prefix="jobagent-replay-") as folder:
+        with contextlib.closing(db.read_only(path)) as source, \
+                contextlib.closing(sqlite3.connect(Path(folder) / "copy.db")) as copy:
+            source.backup(copy)
+            copy.row_factory = sqlite3.Row
+            yield copy
+
+
+def _replay_answers(p: dict, asked: dict, blocks: list[dict]) -> dict:
+    """The title answers as they hold for one posting: all of them, but a location block's when the request named another
+    location than the posting's, so nothing is read from a place it isn't in."""
+    from jobagent import gate
+    if gate.state(p, p["company"])["location"] == asked["location"]:
+        return asked["answers"]
+    placed = {b["id"] for b in blocks if gate.field(b) == "location"}
+    return {k: v for k, v in asked["answers"].items() if k not in placed}
+
+
+def _replay_rows(kept: dict) -> list[dict]:
+    """Every posting whose title is answered, with what the new read makes of it (calibrate.replay_now) and `must_hold`."""
+    from jobagent import gate
+    blocks, must = gate.categories(), calibrate.must_hold(gate.load_fixture(gate.REGRESSION)[gate.TITLES])
+    rows = []
+    for p in kept["postings"]:
+        if (asked := kept["titles"].get(_replay_key(p))) is None:
+            continue
+        answers, jev = _replay_answers(p, asked, blocks), kept["jev"].get(p["id"])
+        rows.append({**p, "answers": answers, "must_hold": calibrate.holds(p, must),
+                     "now": calibrate.replay_now(p, answers, blocks, jev=jev and jev["answers"], haiku=kept["haiku"].get(p["id"]))})
+    return rows
+
+
+def _replay_go(run: dict, expected: float, worst: float) -> sqlite3.Connection | None:
+    """The estimate printed, then the open database when the run may spend it: under --cap, room for it in the day's
+    budget, --yes, and both keys it needs. None, after saying why, when nothing is to be sent. The room is asked for the
+    expected cost and not the most, a token a byte: each call checks the budget again, and a run it stops goes on later."""
+    from jobagent import refresh
+    out = run["out"]
+    print(f"  estimate: about ${expected:.4f}, at most ${worst:.4f}", file=out)
+    if expected > run["cap"]:
+        print(f"the estimate, ${expected:.4f}, is above --cap ${run['cap']:.2f}: nothing sent"
+              + (" (--limit N asks the N newest, and the next run goes on from there)" if run["action"] == "titles" else ""),
+              file=out)
+        run["code"] = 1
+        return None
+    run["code"] = 1
+    if run["yes"] and llm.REPLAY_DIR is None:
+        try:
+            if run["jev"]:
+                llm.check_gateway_key()
+            if run["haiku"] and run["api"] is None:
+                llm.check_key()
+        except ValueError as e:
+            print(e, file=out)
+            return None
+    if (conn := _current(run["path"], out)) is None:
+        return None
+    if (why := refresh.budget_refusal(conn, expected, bound="about")) is not None:
+        print(f"{why}. Nothing sent.", file=out)
+    elif not run["yes"]:
+        print("nothing sent: run again with --yes to spend it", file=out)
+        run["code"] = 0
+    else:
+        return conn
+    conn.close()
+    return None
+
+
+def _replay_ask(run: dict, conn: sqlite3.Connection, requests: list[tuple], questions: list[str], file: Path) -> str | None:
+    """Jev asked each request in turn, (its state, what the line keeps beside the answers), each answer on disk at once;
+    why it stopped, or None. A failed call, a Ctrl-C or --cap spent stops it there. `run` counts the calls and dollars."""
+    from jobagent import gate
+    for n, (state, line) in enumerate(requests):
+        if run["spent"] >= run["cap"]:
+            return f"after {n} of {len(requests)}: ${run['spent']:.4f} spent, the --cap"
+        try:
+            got = llm.decide(gate.PROMPT, conn=conn, job_id=None, model=llm.JEV_MODEL, state=state, questions=questions)
+            _replay_append(file, {**line, "answers": dict(got.answers), "llm_call_id": got.llm_call_id})
+            run["calls"] += 1
+            run["spent"] += conn.execute("SELECT COALESCE(gateway_cost, cost, 0) FROM llm_call WHERE id = ?",
+                                         (got.llm_call_id,)).fetchone()[0]
+        except (Exception, KeyboardInterrupt) as e:
+            return f"after {n} of {len(requests)}: {type(e).__name__}: {e}"
+    return None
+
+
+def _replay_titles(run: dict, kept: dict | None, days: int | None, limit: int | None) -> int:
+    """Run 4 of Fable's TEST.md: one first Jev call for each company and title among the postings, newest first."""
+    from jobagent import gate
+    out, first = run["out"], gate.calls()[0]
+    if kept is not None and days not in (None, kept["head"]["days"]):
+        print(f"{kept['folder']} covers {kept['head']['days']} days: go on without --days, or start another with --new", file=out)
+        return 1
+    try:
+        rate = llm.price(llm.policy(), llm.JEV_MODEL)["input"]
+    except KeyError as e:
+        print(f"{e.args[0]}: give Jev's price in the profile's prices: lines", file=out)
+        return 1
+    if kept is None:
+        if (conn := _current(run["path"], out)) is None:     # no database, or not at this code's version
+            return 1
+        conn.close()
+        stamp, days = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()), days or REPLAY_DAYS
+        with _replay_copy(run["path"]) as copy:
+            postings = calibrate.replay_postings(copy, days)
+        kept = {"folder": GATE_DIR / f"replay-{stamp}", "postings": postings, "titles": {}, "jev": {}, "haiku": {}, "files": {},
+                "head": {"at": stamp, "days": days, "db": str(Path(run["path"]).resolve()), "model": llm.JEV_MODEL,
+                         "prompt": gate.PROMPT, "hashes": _replay_hashes()}}
+    postings, folder = kept["postings"], kept["folder"]
+    whole: dict[tuple, dict] = {}
+    for p in postings:                               # newest first, so the request names the newest one's location
+        whole.setdefault(_replay_key(p), p)
+    todo = [p for key, p in whole.items() if key not in kept["titles"]]
+    skipped = sum(1 for p in postings if p["then"]["skipped"])
+    print(f"jev-replay titles: {len(postings)} postings of {kept['head']['days']} days ({skipped} a Python title rule skipped, "
+          f"{len(postings) - skipped} triage read), {len(whole)} different companies and titles; {len(whole) - len(todo)} "
+          f"answered already", file=out)
+    if not todo:
+        print(f"nothing left to ask{f' in {folder}; `titles --new` starts another replay' if whole else ''}", file=out)
+        return 0
+    todo = todo[:limit]
+    requests = [(gate.state(p, p["company"]), {"posting_id": p["id"], "company": p["company"], "title": p["title"],
+                                               "location": gate.state(p, p["company"])["location"]}) for p in todo]
+    said = lambda s: json.dumps(s, ensure_ascii=False, sort_keys=True)   # noqa: E731
+    fixed = said(llm.decision_request(gate.PROMPT, llm.JEV_MODEL, requests[0][0], first)[1])   # all but the state is one text
+    more = [said(state) for state, _ in requests]
+    chars = lambda size: sum(size(fixed) - size(more[0]) + size(m) for m in more)   # noqa: E731
+    print(f"  {len(todo)} calls to Jev ({llm.JEV_MODEL}), {len(first)} questions each; no Claude call", file=out)
+    run.update(jev=True, haiku=False, calls=0, spent=0.0)
+    if (conn := _replay_go(run, chars(len) / 4 * rate / 1_000_000, chars(lambda t: len(t.encode())) * rate / 1_000_000)) is None:
+        return run["code"]
+    try:
+        if not folder.is_dir():
+            folder.mkdir(parents=True)
+            _write_regression(folder / "replay.json", {**kept["head"], "postings": postings}, None)
+        stopped = _replay_ask(run, conn, requests, first, folder / "titles.jsonl")
+    finally:
+        conn.close()
+    return _replay_end(run, folder, stopped)
+
+
+def _replay_descriptions(run: dict, kept: dict | None) -> int:
+    """Runs 5 and 6 of Fable's TEST.md: descriptions of postings the title read passed, his own left out since nothing
+    skips those. `years` the newest whose senior_title is at 0.90 or above, `unsure` the newest unsure on a question a
+    description can settle. A posting either run has a reply for is not read by Haiku again: one reply answers all."""
+    from jobagent import gate, posting_read as pr
+    out, action = run["out"], run["action"]
+    left = None if kept is None else len({_replay_key(p) for p in kept["postings"]} - set(kept["titles"]))
+    if left != 0:
+        print("run `python -m jobagent.cli jev-replay titles --yes` first" if left is None else
+              f"{left} titles are not asked yet: finish `python -m jobagent.cli jev-replay titles --yes` first", file=out)
+        return 1
+    pol = llm.policy()
+    if not _posting_read_ready(pol, out):
+        return 1
+    phash, model = llm.prompt_hash(llm.load(pr.PROMPT)[0]), pol["models"][pr.PROMPT]
+    if any((f["prompt_hash"], f["model"]) != (phash, model) for f in kept["files"].values()):
+        print(f"{kept['folder']} was read with another wording of {pr.PROMPT}.md or another model: start again with "
+              f"`jev-replay titles --new`", file=out)
+        return 1
+    if (conn := _current(run["path"], out)) is None:
+        return 1
+    conn.close()
+    blocks = gate.categories()
+    rows = [r for r in _replay_rows({**kept, "jev": {}, "haiku": {}}) if r["described"] and not r["own"] and not r["now"]["skip"]]
+    if action == "years":
+        rows = [r for r in rows if r["answers"].get("senior_title", 0) >= gate.FLOOR][:REPLAY_YEARS]
+    else:
+        rows = [r for r in rows if r["now"]["unsure"] and "fact" in r["now"]["asks"]][:REPLAY_UNSURE]
+    with _replay_copy(run["path"]) as copy:
+        texts = {r["id"]: (copy.execute("SELECT jd_text FROM posting WHERE id = ?", (r["id"],)).fetchone() or [None])[0] for r in rows}
+    asked, jev = [], []
+    for r in rows:
+        described, said = gate.description_state({"jd_text": texts[r["id"]]})
+        if described is None:                        # its description went since the replay started
+            continue
+        if action == "years" and r["id"] not in kept["jev"]:
+            rough = min((int(m) for m in triage.YEARS.findall(texts[r["id"]])), default=None)
+            jev.append((described, {"posting_id": r["id"], "description": said, "rough": rough}))
+        if r["id"] not in kept["haiku"]:
+            state = gate.state(r, r["company"])
+            asked.append({"posting": {"title": r["title"], "jd_text": texts[r["id"]]}, "answers": r["answers"],
+                          "unsure": gate.lean(r["answers"], state, blocks), "reading": gate.reads(r["answers"], state, blocks),
+                          "case": {"posting_id": r["id"], "answers": []}})
+    file = kept["files"].get(action) or {"at": time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()), "model": model,
+                                         "prompt": pr.PROMPT, "prompt_hash": phash, "cases": []}
+    file["cases"] = [c for c in file["cases"] if c["answers"]] + [r["case"] for r in asked]
+    file.pop("stopped", None)
+    waiting = file.get("uncollected")
+    second = gate.calls()[1]
+    print(f"jev-replay {action}: {len(rows)} postings; {len(jev)} calls to Jev ({llm.JEV_MODEL}), {len(second)} questions each, and "
+          f"{len(asked)} reads by {model}"
+          + (f", in batch {waiting['api_id']}, sent before and paid for: its answers are collected" if waiting else " in one batch"),
+          file=out)
+    if not jev and not asked:
+        print("nothing left to ask", file=out)
+        return 0
+    try:
+        about, most, _ = _jev_estimate([(None, d) for d, _ in jev], llm.JEV_MODEL, llm.price(pol, llm.JEV_MODEL)["input"])
+    except KeyError as e:
+        print(f"{e.args[0]}: give Jev's price in the profile's prices: lines", file=out)
+        return 1
+    reads = (0.0, 0.0) if waiting else _posting_read_estimate(asked, pol, True)
+    run.update(jev=bool(jev), haiku=bool(asked), calls=0, spent=0.0)
+    if (conn := _replay_go(run, about + reads[0], most + reads[1])) is None:
+        return run["code"]
+    folder = kept["folder"]
+    first = conn.execute("SELECT COALESCE(MAX(id), 0) FROM llm_call").fetchone()[0]
+    try:
+        stopped = _replay_ask(run, conn, jev, second, folder / "years-jev.jsonl")
+        if stopped is None and asked:
+            with llm.keeping(folder / "replies"):    # each raw, so a broken one can be read too
+                stopped = _posting_read_batch({"conn": conn, "pol": pol, "cap": run["cap"] - run["spent"], "first": first,
+                                               "report": file, "written": folder / f"{action}.json", "out": out},
+                                              asked, run["api"], run["sleep"])
+            calls, spent = _posting_read_spent(conn, first)
+            run["calls"] += calls
+            run["spent"] += spent
+    finally:
+        conn.close()
+    if any(c["answers"] for c in file["cases"]):
+        _print_shares(_posting_read_shares([a for c in file["cases"] for a in c["answers"]]), out)
+    return _replay_end(run, folder, stopped)
+
+
+def _replay_end(run: dict, folder: Path, stopped: str | None) -> int:
+    """A paid run's last lines: why it stopped, the lists written from all there is, and what it spent."""
+    out = run["out"]
+    _replay_report(_replay_load(folder), out)
+    if stopped is not None:
+        print(f"stopped {stopped}; run the same command again to go on: what is answered is not asked twice", file=out)
+    print(f"{run['calls']} call{'' if run['calls'] == 1 else 's'}, ${run['spent']:.4f} spent; everything in {folder}", file=out)
+    return 0 if stopped is None else 1
+
+
+def _replay_report(kept: dict, out: TextIO) -> int:
+    """The lists by name, each written whole to the replay's folder with a first page, index.md, which is printed too: no
+    call and no database."""
+    from jobagent import gate
+    folder, head, rows = kept["folder"], kept["head"], _replay_rows(kept)
+    lists = calibrate.replay_lists(rows)
+    count = lambda groups: sum(len(g) for g in groups.values())   # noqa: E731
+    page = [f"# The replay of {head['at']}: {len(kept['postings'])} postings of {head['days']} days", ""]
+    if missing := len(kept["postings"]) - len(rows):
+        page += [f"{missing} postings are not asked yet, so they are on no list.", ""]
+    if head["hashes"] != _replay_hashes():
+        page += ["The registry has changed since: these answers measure the older wording.", ""]
+    for name, words in calibrate.REPLAY_LISTS.items():
+        groups = lists[name]
+        page += [f"## {name}: {count(groups)}", "", f"{words}. All of them: {folder / f'{name}.md'}", ""]
+        page += [f"- {group}: {len(mine)}" for group, mine in groups.items()] + [""]
+        if name == "would-come-back":
+            back = sum(len(mine) for mine in groups.values() if mine[0]["then"]["leaving"])
+            page += [f"Setting `title_read` to `decide` brings back only the {back} of the families {', '.join(calibrate.REPLAY_LEAVING)}, "
+                     f"less any that another list of Python's also names; Python's own lists keep skipping the other "
+                     f"{count(groups) - back} until step 2.", ""]
+        text = [f"# {name}: {count(groups)}", "", f"{words}.", ""]
+        for group, mine in groups.items():
+            text += [f"## {group}: {len(mine)}", "", *(calibrate.replay_line(r) for r in mine), ""]
+        (folder / f"{name}.md").write_text("\n".join(text), encoding="utf-8")
+    page += ["## The title read alone, by what decided it then", "",
+             "Skipped, passed and unsure on the title; then how many of the last two Haiku would be asked to read.", ""]
+    tally: dict[str, list[int]] = {}
+    blocks = gate.categories()
+    for r in rows:
+        now = calibrate.replay_now({**r, "own": False}, r["answers"], blocks)
+        n = tally.setdefault(r["then"]["group"], [0, 0, 0, 0])
+        n[0 if now["skip"] else 2 if now["unsure"] else 1] += 1
+        n[3] += bool(now["asks"])
+    page += [f"- {group}: {a} skipped, {b} passed, {c} unsure; {d} to read" for group, (a, b, c, d) in
+             sorted(tally.items(), key=lambda kv: -sum(kv[1][:3]))] + [""]
+    if his := [r for r in rows if r["now"]["would"]]:
+        page += [f"## His own that a read would have skipped, and never does: {len(his)}", "",
+                 *(calibrate.replay_line(r) for r in his), ""]
+    page += _replay_readings(kept, rows)
+    (folder / "index.md").write_text("\n".join(page), encoding="utf-8")
+    print("\n".join(page), file=out)
+    print(f"the first page: {folder / 'index.md'}", file=out)
+    return 0
+
+
+def _replay_readings(kept: dict, rows: list[dict]) -> list[str]:
+    """The first page's lines on the descriptions read, and their two files: years.md, every posting an arm of the years
+    would skip, then every one where the arms, or Python's rough pattern (the lowest "N+ years"), disagree; and
+    haiku-skips.md, every other skip of Haiku's with its quotes and its reasoning."""
+    from jobagent import gate, posting_read as pr
+    by_id = {r["id"]: r for r in rows}
+    page, skips, apart = [], [], []
+    arms = {"both": 0, "Jev's alone": 0, "Haiku's alone": 0, "neither": 0}
+    for i in (i for i in by_id if i in kept["jev"] and i in kept["haiku"]):
+        line, a = kept["jev"][i], kept["haiku"][i]
+        value, rough = line["answers"].get("six_years_required", 0.0), line["rough"]
+        one, two = value >= gate.FLOOR, not a["broken"] and (a["skip"] or {}).get("part") == "years"
+        arms["both" if one and two else "Jev's alone" if one else "Haiku's alone" if two else "neither"] += 1
+        read = ("a broken reply" if a["broken"] else f'skips: "{gate.clean(a["skip"]["quote"])}"' if two else
+                f"passes, {'no years' if a['figure'] is None else a['figure']}")
+        r = by_id[i]
+        said = (f"- {i} | {r['company']} | {r['title']} | {r['date']} | {r['url']} | Jev {'skips' if one else 'passes'}, {value:.2f} | "
+                f"Haiku {read} | rough pattern: {'none' if rough is None else rough}")
+        if one or two:
+            skips.append(said)
+        if one != two or two != (rough is not None and rough >= pr.CUTOFF):
+            apart.append(said)
+    if any(arms.values()):
+        file = kept["folder"] / "years.md"
+        file.write_text("\n".join([f"# An arm of the years would skip: {len(skips)}", "",
+                                   f"Read the first {REPLAY_READ['years']}, and mark the wrong ones.", "", *skips, "",
+                                   f"# The arms, or the rough pattern, disagree: {len(apart)}", "", *apart, ""]), encoding="utf-8")
+        page += ["## The years, by both arms", "", ", ".join(f"{k}: {n}" for k, n in arms.items()) + " would skip. "
+                 f"{len(apart)} disagreements, Python's rough pattern among them: {file}", ""]
+    others = [(by_id[i], a["skip"]) for i, a in kept["haiku"].items() if i in by_id and a.get("skip") and a["skip"]["part"] != "years"]
+    if kept["haiku"]:
+        others.sort(key=lambda x: (x[0]["date"], x[0]["id"]), reverse=True)
+        file = kept["folder"] / "haiku-skips.md"
+        text = [f"# Haiku's read of the description would skip: {len(others)}", "", f"Read the first {REPLAY_READ['unsure']}.", ""]
+        for r, skip in others:
+            text += [calibrate.replay_line(r), *(f'    "{gate.clean(q)}"' for q in skip["quotes"]),
+                     f"    Haiku's reasoning: {gate.clean(skip['reasoning'])}", ""]
+        file.write_text("\n".join(text), encoding="utf-8")
+        page += ["## The descriptions Haiku read, the years aside", "",
+                 f"{len(kept['haiku'])} read, {len(others)} it would skip, each with its quotes and reasoning: {file}", ""]
+    return page
 
 
 # ------------------------------------------------------------- jev_text.md's regression set (§2.6, issue 1183)
@@ -4444,13 +5359,31 @@ def main(argv: list[str] | None = None) -> int:
     jt.add_argument("--yes", action="store_true", help="run: spend the estimate; archive: archive the list and mark your keeps kept")
     jt.add_argument("--file", help="label, score, archive: a test file under out/gate (default: the newest)")
     jt.add_argument("--db", default=str(db.DEFAULT_PATH), help="the database, never migrated")
-    jr = commands.add_parser("jev-regression", help="the citizenship block measured: run Fable's bars 1 and 2, report bar 3's list (§2.4)")
+    jr = commands.add_parser("jev-regression", help="the Jev gate's blocks measured: run Fable's cases or, with --titles, his title rows; report bar 3's list (§2.4)")
     jr.add_argument("action", choices=("run", "report"))
     jr.add_argument("--yes", action="store_true", help="run: spend the estimate")
     jr.add_argument("--cap", type=float, default=JEV_REGRESSION_CAP, help="run: dollars, refused above it (default 0.50)")
     jr.add_argument("--repeat", type=int, default=1, help="run: send each case N times (default 1)")
+    jr.add_argument("--titles", action="store_true", help="run: the title rows, read by the first call's blocks")
     jr.add_argument("--file", help="report: a jev-test file under out/gate (default: the newest)")
     jr.add_argument("--db", default=str(db.DEFAULT_PATH), help="run: the database its calls are logged in, never migrated")
+    pd = commands.add_parser("posting-read", help="Haiku's read of a description measured on Fable's cases: run them (estimate first), report each skip (§2.4)")
+    pd.add_argument("action", choices=("run", "report"))
+    pd.add_argument("--yes", action="store_true", help="run: spend the estimate")
+    pd.add_argument("--cap", type=float, default=POSTING_READ_CAP, help="run: dollars, refused above it (default 0.50)")
+    pd.add_argument("--repeat", type=int, default=1, help="run: read each case N times (default 1)")
+    pd.add_argument("--batch", action="store_true", help="run: each repeat as one batch, at the Batches API's price; the run waits for it")
+    pd.add_argument("--file", help="report: a posting-read file under out/gate (default: the newest)")
+    pd.add_argument("--db", default=str(db.DEFAULT_PATH), help="run: the database its calls are logged in, never migrated")
+    jy = commands.add_parser("jev-replay", help="the last 60 days' postings read by the new title and description reads, and the lists by name (§2.4)")
+    jy.add_argument("action", choices=(*REPLAY_CAPS, "report"))
+    jy.add_argument("--yes", action="store_true", help="titles, years, unsure: spend the estimate")
+    jy.add_argument("--cap", type=float, help="dollars, refused above it (default: titles 2.60, years 0.20, unsure 0.04)")
+    jy.add_argument("--days", type=int, help=f"titles: how many days back (default {REPLAY_DAYS})")
+    jy.add_argument("--limit", type=int, help="titles: ask only the N newest left; the next run goes on from there")
+    jy.add_argument("--new", action="store_true", help="titles: start another replay instead of going on with the newest")
+    jy.add_argument("--replay", help="a replay's folder under out/gate (default: the newest)")
+    jy.add_argument("--db", default=str(db.DEFAULT_PATH), help="the database read through a copy, its calls logged in it; never migrated")
     jx = commands.add_parser("jev-text", help="jev_text.md's regression set: run it (estimate first), report each block against its bar (§2.6)")
     jx.add_argument("action", choices=("run", "report"))
     jx.add_argument("--yes", action="store_true", help="run: spend the estimate")
@@ -4815,8 +5748,14 @@ def dispatch(args: argparse.Namespace) -> int:
         return jev_test_cmd(args.action, queue=args.queue, untriaged=args.untriaged, cap=args.cap, yes=args.yes,
                             file=args.file, path=args.db)
     if args.command == "jev-regression":
-        return jev_regression_cmd(args.action, yes=args.yes, cap=args.cap, repeat=args.repeat, file=args.file,
-                                  path=args.db)
+        return jev_regression_cmd(args.action, yes=args.yes, cap=args.cap, repeat=args.repeat, titles=args.titles,
+                                  file=args.file, path=args.db)
+    if args.command == "posting-read":
+        return posting_read_cmd(args.action, yes=args.yes, cap=args.cap, repeat=args.repeat, batch=args.batch,
+                                file=args.file, path=args.db)
+    if args.command == "jev-replay":
+        return jev_replay_cmd(args.action, yes=args.yes, cap=args.cap, days=args.days, limit=args.limit, new=args.new,
+                              replay=args.replay, path=args.db)
     if args.command == "jev-text":
         return jev_text_cmd(args.action, yes=args.yes, cap=args.cap, file=args.file, path=args.db)
     if args.command == "jev-fields":

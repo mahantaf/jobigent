@@ -18,7 +18,9 @@
 // its page block (PageBlock.tsx), the page's next step and its review's comments; a posting's text and its
 // requirements are drawn without the escapes its board wrote (kit/plain.ts).
 // Issue 1092 (Robin's review of Dec 6): a posting with a page has Your CV, opened or downloaded, and Form questions,
-// its form's questions and drafts (DrawerPage.tsx), which a row's Questions opens the drawer at.
+// its form's questions and drafts (DrawerPage.tsx), which a row's Questions opens the drawer at. Issue 1706: a link whose
+// page isn't read yet says so, with Retry and Paste the description once its read failed, and a posting he added has Add
+// its link, or Change its link, under its places (LinkRead.tsx).
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
@@ -30,6 +32,7 @@ import { Ask } from "../../kit/Ask";
 import { Button } from "../../kit/Button";
 import { Drawer } from "../../kit/Drawer";
 import { ClosedTag, openCheckWords } from "./OpenCheck";
+import { LinkControl, LinkReadActions, LinkReadLine, titleOf } from "./LinkRead";
 import { Fit, Pill, Tag, type Tone } from "../../kit/Marks";
 import { type BoxNote, PostingNotes } from "../../kit/Notes";
 import { unescaped } from "../../kit/plain";
@@ -86,7 +89,14 @@ function Where({ p }: { p: PostingDetail }) {
             <a href={p.url} target="_blank" rel="noopener noreferrer" data-job-page="">{`The job page, ${linkLabel(p.url)}`}</a>
           </>
         )}
+        {" "}<LinkControl p={p} />
       </p>
+      {p.link_read ? (
+        <div className="pd-block" data-part="link-read">
+          <LinkReadLine row={p} />
+          <div className="lr-acts"><LinkReadActions row={p} /></div>
+        </div>
+      ) : null}
       {p.copies.length ? (
         <div data-also="">
           <h3 className="pd-h">Also posted at</h3>
@@ -444,7 +454,7 @@ export function PostingDrawer({ id, onClose, from = "/postings" }: PostingDrawer
   if (id !== null && id !== shown) setShown(id);
   const read = useQuery({ ...queryOptions("posting", { postingId: shown ?? 0 }), enabled: shown !== null });
   const p = read.data as PostingDetail | undefined;          // its open parts typed (planned.ts)
-  const title = p ? p.title ?? "No title" : read.error ? "This posting" : "Loading the posting";
+  const title = p ? titleOf(p) ?? "No title" : read.error ? "This posting" : "Loading the posting";
   const sub = p ? p.company ?? "No company" : undefined;
   const full = p ? fullPageOf(p) : null;
   const site = p ? jobPostingOf(p) : null;

@@ -14,7 +14,9 @@
 // #/tonight/posting/:id, whose Open full page goes on to a page's workspace (issue 892). Each row carries Job page
 // (issue 1091), and on a page CV and Questions (issue 1092), as buttons under its title (postings/RowLinks.tsx), and a
 // row with a page shows its fit beside its review (issue 1092, Robin's review of Dec 6, items 6, 9 and 11). A posting
-// the night's open check found closed has a "closed" tag with its date after its title (§2.3, issue 1278).
+// the night's open check found closed has a "closed" tag with its date after its title (§2.3, issue 1278). A link whose
+// page isn't read yet says it is being read, or Failed, why, Retry and Paste the description (postings/LinkRead.tsx,
+// issue 1706), and goes by its link while it has no title.
 
 import { type ReactNode, memo, useLayoutEffect, useRef } from "react";
 import { useNavigate } from "react-router";
@@ -38,6 +40,7 @@ import { knockoutWords } from "../postings/model";
 import { FROM_TONIGHT, OPENED_HERE, openTo, pageOf, skippable } from "./rows";
 import { RowLinks } from "../postings/RowLinks";
 import { ClosedTag } from "../postings/OpenCheck";
+import { LinkReadActions, LinkReadLine, titleOf } from "../postings/LinkRead";
 
 export { NOT_BUILT };
 
@@ -64,12 +67,12 @@ function Title({ row }: { readonly row: Row }) {
   return (
     <>
       <div className="tn-ti-line">
-        <div className="tn-ti">{row.title}</div>
+        <div className="tn-ti">{titleOf(row)}</div>
         {row.note_count > 0 ? <NoteMark first={row.note_first} /> : null}
         <ClosedTag p={row} />
       </div>
       <div className="tn-links">
-        <RowLinks url={row.url} applicationId={pageOf(row)} name={[row.company, row.title].filter(Boolean).join(", ")}
+        <RowLinks url={row.url} applicationId={pageOf(row)} name={[row.company, titleOf(row)].filter(Boolean).join(", ")}
                   drawer={{ pathname: openTo(row), state: OPENED_HERE.state }} />
       </div>
     </>
@@ -186,7 +189,7 @@ function Item({ lane, drawn, className, children }: { readonly lane: Lane; reado
           if (rowClickOpens(event)) navigate(openTo(row), OPENED_HERE);
         }}
         data-leaving={leaving ? "" : undefined} data-nav={leaving ? undefined : ""} tabIndex={leaving ? undefined : -1}
-        aria-label={leaving ? undefined : [row.company, row.title].filter(Boolean).join(", ")} inert={leaving}>
+        aria-label={leaving ? undefined : [row.company, titleOf(row)].filter(Boolean).join(", ")} inert={leaving}>
       {children}
     </li>
   );
@@ -249,6 +252,7 @@ function PostRow({ lane, drawn, filled, jobs }: RowProps) {
         <span><FitOrNone row={row} /><CheckWord row={row} /></span>
       </div>
       <div className="tn-state">
+        <LinkReadLine row={row} />
         {view.busy ? <Job progress={view.busy} /> : null}
         {view.queued ? <p className="soft">{view.queued}</p> : null}
         {!view.busy && !view.queued && reason ? <p className="tn-reason soft" title={reason}>{reason}</p> : null}
@@ -264,6 +268,7 @@ function PostRow({ lane, drawn, filled, jobs }: RowProps) {
       <div className="tn-end">
         <div className="tn-acts">
           <NextStep row={row} view={view} kind={buttonKind(filled, lane, row, view.spends)} />
+          <LinkReadActions row={row} kind={buttonKind(filled, lane, row, false)} />
           {skippable(view, row) ? <SkipButton row={row} /> : null}
         </div>
         <RowMenu row={row} />

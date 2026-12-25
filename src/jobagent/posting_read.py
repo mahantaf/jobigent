@@ -1,12 +1,13 @@
 """The description read: what a posting's description says where its title alone cannot decide. Implements
-docs/architecture.md §2.4 (The description read; issue 1694, Fable's design of Dec 24, docs/jev-titles/dec24/DESIGN.md
-sections 4 and 5) and §3 (posting_read.md).
+docs/architecture.md §2.4 (The description read; issues 1694 and 1715, Fable's design of Dec 24,
+docs/jev-titles/dec24/DESIGN.md sections 4 and 5) and §3 (posting_read.md).
 
 One Claude Haiku call a posting answers three points: the years the description asks for, what the work mainly is, and
-the question of the title block that was unsure. This module holds when each point is asked (`asked`), what the prompt
-is sent (`fields`), the reply's shape (`PostingRead`), the checks on it (`verified`), the years as one number
-(`figure`), the one skip the read completes (`compare`, by the table READS) and its words (`said`). It makes no call,
-and nothing calls it yet: `policy.title_read` and the triage job join it in the later builds of issue 1677.
+the open question: the one a block with a `read` line asks, else that of the title block that was unsure. This module
+holds when each point is asked (`asked`), what the prompt is sent (`fields`), the reply's shape (`PostingRead`), the
+checks on it (`verified`), the years as one number (`figure`), the one skip the read completes (`compare`, by the table
+READS) and its words (`said`). It makes no call, and only `cli posting-read`, which measures it, calls it yet: `policy.title_read` and the triage job join it in the later
+builds of issue 1677.
 
 What is Python's here is exact: is a quote in the description, is a number in its quote, is the highest required number
 6 or more. What the work mainly is and which side a question settles to are the model's named answers, taken as given:
@@ -14,7 +15,8 @@ no quote is read for its words, counted past one or weighed (Robin, Dec 1 and 13
 not found, an empty answer or a broken reply never skips a posting.
 
 `answers` is Jev's `{block id: probability}`; `unsure` is the block of jev_gate.md the title read leaned on, as
-gate.categories gives it, or None.
+gate.lean gives it, or None; `reading` is gate.reads' answer, the block whose `read` line asks and the block whose
+question it asks, or None. With both, `reading`'s question is the one asked, and `unsure`'s is not.
 """
 
 import re
@@ -27,12 +29,12 @@ from jobagent import gate
 PROMPT = "posting_read"
 LEAN = 0.50                                          # the middle: a title answer from here to gate.FLOOR leans to yes
 CUTOFF = 6                                           # a Senior title is skipped at this many required years (Robin, Dec 24)
-NONE = "none"                                        # the question and its two sides when no block was unsure
-THIS = "this posting"                                # what the unsure block's backticked field reads as in the question
+NONE = "none"                                        # the question and its two sides when no block has one
+THIS = "this posting"                                # what the asked block's backticked field reads as in the question
 
 # The three skips the read may complete, in the order they are tried: the part of the reply, the block of jev_gate.md
 # whose title answer it completes, the answer that skips, and the gate 1 rule and label its reason is filed under. The
-# `fact` row's four are the unsure block's own.
+# `fact` row's four are the registry's (`question`).
 READS = (
     {"part": "years", "block": "senior_title", "answer": CUTOFF, "rule": "off_target",
      "label": "senior, 6 or more years required"},
@@ -61,7 +63,7 @@ class Work(BaseModel):
 
 
 class Fact(BaseModel):
-    """The unsure block's question put to the description: the lines quoted, the reasoning, then the side."""
+    """The open question put to the description: the lines quoted, the reasoning, then the side."""
     model_config = ConfigDict(extra="allow", strict=True)
     quotes: list[str]
     reasoning: str
@@ -93,22 +95,41 @@ def leaned(answers: dict, unsure: dict | None) -> bool:
     return unsure["meta"].get("skip") == "no" and gate.CLEAR_NO < value <= LEAN
 
 
-def asked(answers: dict, unsure: dict | None, reads=READS) -> list[str]:
+def question(answers: dict, unsure: dict | None, reading: dict | None) -> dict | None:
+    """Whose open question the posting is asked, and what its answer completes, or None: `reading`'s first, then the
+    unsure block's when its own answer leaned. {block, answer, rule, label}: the block whose skip it is, with its rule
+    and label, and the side that skips, which is the skipping side of the block whose question is asked. For `reading`
+    those are two blocks: a Member of Technical Staff that names no work is asked builds_software_or_research's
+    question, and skipped on its `no` under its own rule and label."""
+    if reading is not None:
+        blocks = {b["id"]: b for b in gate.categories()}
+        own, asks = blocks[reading["block"]], blocks[reading["asks"]]
+    elif leaned(answers, unsure):
+        own = asks = unsure
+    else:
+        return None
+    return {"block": own["id"], "answer": asks["meta"]["skip"], "rule": own["meta"]["rule"],
+            "label": own["meta"]["label"]}
+
+
+def asked(answers: dict, unsure: dict | None, reads=READS, *, reading: dict | None = None) -> list[str]:
     """Which parts of the reply this posting is asked for, in the table's order, [] for no call: `years` when
-    senior_title is LEAN or above; `work` when ml_role is a clear yes and ai_named is not; `fact` when the title read
-    is unsure on a block whose own answer leaned. A missing answer asks for nothing. For a posting no title block
-    rejected, the caller's to know."""
+    senior_title is LEAN or above; `work` when ml_role is a clear yes and ai_named is not; `fact` when a block's `read`
+    line asks, or the title read is unsure on a block whose own answer leaned (`question`). A missing
+    answer asks for nothing. For a posting no title block rejected, the caller's to know."""
     senior, ml, ai = (answers.get(k) for k in ("senior_title", "ml_role", "ai_named"))
     wanted = {"years": senior is not None and senior >= LEAN,
               "work": ml is not None and ai is not None and ml >= gate.FLOOR > ai,
-              "fact": leaned(answers, unsure)}
+              "fact": question(answers, unsure, reading) is not None}
     return [row["part"] for row in reads if wanted[row["part"]]]
 
 
-def fields(posting: dict, block: dict | None) -> dict:
-    """posting_read.md's fields: the title, the description as the gate cuts it, and `block`'s instruction and two
-    criteria as the open question, its backticked field written as `this posting`, each the word none with no block."""
+def fields(posting: dict, unsure: dict | None, *, reading: dict | None = None) -> dict:
+    """posting_read.md's fields: the title, the description as the gate cuts it, and one block's instruction and two
+    criteria as the open question, its backticked field written as `this posting`: the block `reading` asks for, else
+    the unsure block, each the word none with neither."""
     texts = (NONE,) * 3
+    block = unsure if reading is None else next(b for b in gate.categories() if b["id"] == reading["asks"])
     if block is not None:
         named = f"`{gate.field(block)}`"
         texts = [t.replace(named, THIS)
@@ -200,14 +221,15 @@ def figure(entries: list[dict]) -> int | None:
     return max((e["figure"] for e in applying(entries)), default=None)
 
 
-def compare(checked: dict | None, answers: dict, unsure: dict | None, reads=READS) -> dict | None:
+def compare(checked: dict | None, answers: dict, unsure: dict | None, reads=READS, *,
+            reading: dict | None = None) -> dict | None:
     """The one skip the read completes, the first of the table's, or None (no reply that parsed is None too). Only a
     part the posting was asked for is read. `years`: senior_title a clear yes, every entry verified, the figure CUTOFF
-    or more. `work`: sound, and its answer the row's. `fact`: sound, and its side the one the unsure block skips at.
+    or more. `work`: sound, and its answer the row's. `fact`: sound, and its side the one `question` skips at.
     {part, block, rule, label, value (Jev's), answer, quote (the one that decided, or the first), quotes, reasoning}."""
     if not checked:
         return None
-    wanted = asked(answers, unsure, reads)
+    wanted = asked(answers, unsure, reads, reading=reading)
     for row in reads:
         part = row["part"]
         got = checked[part]
@@ -221,8 +243,7 @@ def compare(checked: dict | None, answers: dict, unsure: dict | None, reads=READ
             quote = next(e["quote"] for e in applying(got["entries"]) if e["figure"] == highest)
         else:
             if part == "fact":
-                row = {**row, "block": unsure["id"], "answer": unsure["meta"]["skip"],
-                       "rule": unsure["meta"]["rule"], "label": unsure["meta"]["label"]}
+                row = {**row, **question(answers, unsure, reading)}
             answer = got["mainly" if part == "work" else "side"]
             if answer != row["answer"]:
                 continue

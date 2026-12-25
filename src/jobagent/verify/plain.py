@@ -265,6 +265,7 @@ REASONS = {
     "not_on_board": "The link isn't a posting on the company's board.",
     "unsupported_url": "The link isn't on a job board the pipeline reads.",
     "unparseable": "The page couldn't be read as a posting.",
+    "no_description": "The page gave no job description.",   # issue 1705
     "company_unnamed": "The career site doesn't say which company it is, and a link is never a company's name.",   # issue 1002
     "yc_stopped": "YC refused this server, so no YC page is read until the next poll.",   # issue 180, §2.3
     "yc_limited": "YC asked for a pause, so it waits to read YC again.",
@@ -289,6 +290,37 @@ REASONS = {
     "crashed": "It was left running when the worker stopped.",
 }
 UNKNOWN_REASON = "It stopped and waits for you."
+
+
+# How a link he added stands while its posting has no text (issue 1705, §5): db.link_reads builds `link_read` with these.
+READING = "Reading the page"
+LINK_FAILED = {
+    "unanswered": "The site didn't answer, or its answer couldn't be read, on every try.",
+    "crashed": "The read stopped partway each time it ran.",
+    "cancelled": "You stopped the read.",
+    "dismissed": "You dismissed the read.",
+    "archived": "The read stopped when the posting was archived.",
+    "lost": "The read ended without the page's text.",
+}
+
+
+def link_failed_said(job: dict | None) -> tuple[str, str]:
+    """Why a saved link's page isn't read, (code, sentence), from its newest ingest_url job, None with none (issue 1705,
+    §5): a parked job's own reason; one failed past its retries, unanswered or crashed; one stopped, dismissed or ended
+    by the archive; and `lost` for no job, or one that ended with the page still unread."""
+    result = (job or {}).get("result")
+    result = result if isinstance(result, dict) else {}
+    state = (job or {}).get("state")
+    if state == "needs_input" and result.get("reason"):
+        return result["reason"], reason_said(result["reason"])
+    if state == "failed":
+        code = "crashed" if (job.get("error") or "").startswith("crashed") else "unanswered"
+    elif state == "dismissed":
+        code = "archived" if result.get("archived") or result.get("reason") == "archived" else \
+            "cancelled" if result.get("reason") == "cancelled" else "dismissed"
+    else:
+        code = "lost"
+    return code, LINK_FAILED[code]
 
 
 def reason_said(reason: str | None) -> str | None:
@@ -756,6 +788,7 @@ NEXT_SAID = {
     "not_on_board": "Check that the link is the posting's own page on its board, then add it again.",
     "unsupported_url": "Add the posting's page on a job board the pipeline reads, or paste its text.",
     "unparseable": "Check that the link opens the posting, then add it again, or paste its text.",
+    "no_description": "Paste its description, or run it again if the page shows one now.",
     "company_unnamed": "Answer with the company's name, and the link is read again.",
     "yc_stopped": "Run it again after the next poll, when YC is tried again.",
     "yc_limited": "Run it again after YC's pause.",

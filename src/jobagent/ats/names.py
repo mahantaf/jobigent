@@ -5,8 +5,9 @@ from a link) and §5 (How ingest_url ingests), issue 1002.
 A search platform's slug is a host, or a host and a path (`thomsonreuters.wd5.myworkdayjobs.com/external_career_site`),
 so a company made from one of its links was once named by that slug. Its name now comes, in order, from the site's own
 company where the site is one company's (`OWN`: amazon.jobs is Amazon's), else from the site's own page (`page_name`:
-its `og:site_name`, else a title such as "Careers at Thomson Reuters"), else from Robin's answer. A name read here is
-never a host or a URL (`is_url_name`). Workday's job details carry `hiringOrganization`, a legal entity with its code
+its `og:site_name`, else a title such as "Careers at Thomson Reuters"), else from the one stored company a Workday
+site's first label spells (`label_key`, issue 1707), else from Robin's answer. A name read here is never a host or a URL
+(`is_url_name`). Workday's job details carry `hiringOrganization`, a legal entity with its code
 ("8413 LSI Corporation" on Broadcom's site), so no ATS company field is read.
 """
 
@@ -15,7 +16,7 @@ import re
 from urllib.parse import urlsplit
 
 from jobagent import ats
-from jobagent.ats import sites
+from jobagent.ats import sites, workday
 
 # The sites that are one company's, by their slug (§2.3): a link on one names that company, with nothing fetched.
 OWN = {"amazon.jobs": "Amazon", "www.google.com": "Google", "jobs.apple.com": "Apple", "www.metacareers.com": "Meta",
@@ -141,3 +142,16 @@ def site_name(client, kind: str, slug: str) -> tuple[str, str] | None:
         return None
     name = page_name(body.decode("utf-8", errors="replace"))
     return (name, "page") if name else None
+
+
+def spelled(name: str) -> str:
+    """A name's letters as `label_key` compares them: any case, its spaces, hyphens and dots aside (§2.3)."""
+    return re.sub(r"[\s.-]+", "", name).casefold()
+
+
+def label_key(kind: str, slug: str) -> str | None:
+    """A Workday site's own first label, `salesforce` in `salesforce.wd12.myworkdayjobs.com/..`, as `spelled` writes it,
+    or None on any other platform (§2.3, issue 1707). It only finds a company already stored; it never names one."""
+    if kind != workday.NAME:
+        return None
+    return spelled(slug.split("/")[0].split(".")[0]) or None

@@ -292,8 +292,8 @@ export function settled(row: Pick<PostingRow, "state" | "sent">): boolean {
 }
 
 /** A row no model has read with no triage in line: Triage and Tailor, and it counts toward Triage all. */
-export function notRead(row: Pick<PostingRow, "triage_verdict" | "triage_pending" | "archived_at">): boolean {
-  return row.triage_verdict === null && !row.triage_pending && row.archived_at === null;
+export function notRead(row: Pick<PostingRow, "triage_verdict" | "triage_pending" | "archived_at" | "link_read">): boolean {
+  return !row.link_read && row.triage_verdict === null && !row.triage_pending && row.archived_at === null;
 }
 
 export const NOT_READ_TONIGHT = "Not read yet. Tonight's run reads it, or read it now.";

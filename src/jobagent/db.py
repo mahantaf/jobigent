@@ -1541,6 +1541,55 @@ def posting_by_url(conn: sqlite3.Connection, url: str, *, nocase: bool = False) 
     return get(conn, "posting", found["id"]) if found else None
 
 
+# A link he added whose page isn't read yet (issue 1705, §5, How ingest_url ingests): the row the add saved, whose
+# `jd_fetched_at` no read, paste or poll has written, and the ingest_url job naming it, written with it. No column says so:
+# these do. It is never triaged, tailored, expired by a board or read by the open check until it has its description.
+# typeof answers from the row's head, where IS NULL reads on past the posting's text (as _NIGHT_COUNTED), and the jobs'
+# postings are one set, read once a statement and never once a posting (issue 309); a null in it would make NOT IN null.
+UNFILLED_SQL = (f"(p.source = '{roles.MANUAL}' AND typeof(p.jd_fetched_at) = 'null' AND p.id IN ("
+                "SELECT CAST(json_extract(uj.payload, '$.posting_id') AS INTEGER) FROM job uj"
+                " WHERE uj.kind = 'ingest_url' AND json_extract(uj.payload, '$.posting_id') IS NOT NULL))")
+
+
+def unfilled(conn: sqlite3.Connection, p) -> bool:
+    """Is this posting a saved link whose page isn't read yet (UNFILLED_SQL)?"""
+    return p["source"] == roles.MANUAL and p["jd_fetched_at"] is None and link_job(conn, p["id"]) is not None
+
+
+def fill_posting(conn: sqlite3.Connection, posting_id: int, p: dict, company_id: int | None) -> None:
+    """An unfilled posting takes what its page, its board or his paste gave, a canonical posting (§2.3), and its company
+    (issue 1705, §5), inside the caller's transaction. It becomes readable now, so nothing from before counts as its triage."""
+    stamp = now(conn)
+    update(conn, "posting", posting_id, {
+        "company_id": company_id, "url": p["url"], "title": p["title"], "location": p["location"],
+        "remote": None if p["remote"] is None else int(p["remote"]), "jd_text": p["jd"], "jd_html": p.get("jd_html"),
+        "jd_fetched_at": stamp, "last_seen": stamp, "published": p.get("published")})
+
+
+def link_job(conn: sqlite3.Connection, posting_id: int) -> dict | None:
+    """The posting's newest ingest_url job, the one that says how its page's read stands, or None (issue 1705, §5)."""
+    found = latest_job(conn, "ingest_url", posting_id)
+    return get(conn, "job", found["id"]) if found else None
+
+
+def link_reads(conn: sqlite3.Connection, ids) -> dict[int, dict]:
+    """How each unfilled posting among `ids` stands, by id (issue 1705, §5): `link_read` {state, said, reason, field,
+    job_id, link}, from its newest ingest_url job and never kept on the posting. `reading` while that job is still to
+    run or running, else `failed`, `said` its reason in words (plain.link_failed_said) and `field` what a parked one asks
+    him for. A posting with its text has no entry."""
+    out = {}
+    among, given = _ids_sql(ids)
+    for r in conn.execute(f"SELECT p.id, p.url FROM posting p WHERE p.id IN {among} AND {UNFILLED_SQL}", (given,)).fetchall():
+        job = link_job(conn, r["id"])
+        reading = job is not None and job["state"] in ("queued", "running", "held", "waiting")
+        reason, said = (None, plain.READING) if reading else plain.link_failed_said(job)
+        parked = job is not None and job["state"] == "needs_input"
+        out[r["id"]] = {"state": "reading" if reading else "failed", "said": said, "reason": reason,
+                        "field": (job["result"] or {}).get("field") if parked else None,
+                        "job_id": job["id"] if job else None, "link": r["url"]}
+    return out
+
+
 def add_postings(conn: sqlite3.Connection, company_id: int, postings: list[dict], *, source: str,
                  marked: bool = False) -> dict:
     """Write canonical postings: a new URL is inserted with jd_fetched_at and last_seen now; a
@@ -1573,6 +1622,12 @@ def add_postings(conn: sqlite3.Connection, company_id: int, postings: list[dict]
                     revive_lead(conn, lead)
                 continue
             seen += 1
+            if unfilled(conn, known) and (p["jd"] or "").strip():   # a link he added, unread: the board has it (issue 1705)
+                from jobagent.agents import triage       # triage imports db: read at call time
+                fill_posting(conn, known["id"], p, company_id)
+                triage.block_on_add(conn, known["id"])
+                settle_link_jobs(conn, known["id"])
+                continue
             fields = {"last_seen": stamp}
             if p.get("published") is not None:               # the board's own date, as it says it today (issue 1376)
                 fields["published"] = p["published"]
@@ -1582,6 +1637,33 @@ def add_postings(conn: sqlite3.Connection, company_id: int, postings: list[dict]
             if known["copy_of"] is not None:
                 revive_lead(conn, known["copy_of"])
     return {"new": new, "copies": copies, "seen": seen}
+
+
+def absorb_link(conn: sqlite3.Connection, saved_id: int, posting_id: int) -> None:
+    """An unfilled posting gives way to the pasted posting its link is given to (issue 1705, §5), inside the caller's
+    transaction: its notes and its ingest_url jobs become that posting's, its parked jobs end as its adds, and the empty
+    row goes, since its URL, all it held, is the other's now. Refused for a posting with its text."""
+    if not unfilled(conn, get(conn, "posting", saved_id)):
+        raise ValueError(f"posting {saved_id} has its description: only a link whose page isn't read gives way (§5)")
+    conn.execute("UPDATE posting_note SET posting_id = ? WHERE posting_id = ?", (posting_id, saved_id))
+    conn.execute("UPDATE job SET payload = json_set(payload, '$.posting_id', ?) WHERE kind = 'ingest_url'"
+                 " AND json_extract(payload, '$.posting_id') = ?", (posting_id, saved_id))
+    settle_link_jobs(conn, posting_id)
+    conn.execute("DELETE FROM posting WHERE id = ?", (saved_id,))
+
+
+def settle_link_jobs(conn: sqlite3.Connection, posting_id: int, job_ids=None) -> list[int]:
+    """The parked ingest_url jobs naming this posting, or `job_ids`, end `done` as its adds, `settled` true, inside the
+    caller's transaction (issue 1705, §5): it has its description or its link another way, so nothing is left to ask, and
+    a job that is done can't be answered. The ids settled."""
+    if job_ids is None:
+        job_ids = [r[0] for r in conn.execute(
+            "SELECT id FROM job WHERE kind = 'ingest_url' AND state = 'needs_input'"
+            " AND json_extract(payload, '$.posting_id') = ? ORDER BY id", (posting_id,))]
+    for job_id in job_ids:
+        update(conn, "job", job_id, {"state": "done", "finished_at": now(conn),
+                                     "result": {"posting_id": posting_id, "created": False, "settled": True}})
+    return list(job_ids)
 
 
 # ------------------------------------------------------------- one job at several locations (issue 194, §2.3)
@@ -1759,7 +1841,8 @@ def expire_missing(conn: sqlite3.Connection, board: str, urls: set[str], *, noth
     if not urls and not nothing_listed:
         return 0
     rows = conn.execute("SELECT id, url, copy_of FROM posting p WHERE substr(url, 1, length(?)) = ?"
-                        " AND state NOT IN ('applied', 'expired') AND p.archived_at IS NULL", (board, board)).fetchall()
+                        " AND state NOT IN ('applied', 'expired') AND p.archived_at IS NULL"
+                        f" AND NOT {UNFILLED_SQL}", (board, board)).fetchall()   # a saved link waits for its read (issue 1705)
     gone = sorted((r for r in rows if r["url"] not in urls), key=lambda r: (r["copy_of"] is None, r["id"]))
     expired = 0
     with transaction(conn):
@@ -1902,7 +1985,7 @@ def untriaged(conn: sqlite3.Connection, *, company_id: int | None = None,
     never counts as your asking (the check of 156343a); once you have asked, its triage follows these rules. A posting
     the poller marked (poll_gate set: stored under policy.poll_triage false, issue 171) is read the same way, whatever
     the knob says now, except that `started`, your adding it again, is your asking (§5, "you started it")."""
-    where, args = ["p.state = 'discovered'", LIVE], []
+    where, args = ["p.state = 'discovered'", LIVE, f"NOT {UNFILLED_SQL}"], []   # never a link whose page isn't read (issue 1705)
     if company_id is not None:
         where.append("p.company_id = ?")
         args.append(company_id)
@@ -1940,7 +2023,7 @@ def asked_triage(conn: sqlite3.Connection, posting_id: int) -> list[dict]:
     asking, so a posting you added is triaged too, whatever the Nov 8 rule says of other paths. One payload, its override
     kept, for a posting untriaged, not archived and with no triage pending; else none."""
     row = conn.execute("SELECT * FROM posting WHERE id = ?", (posting_id,)).fetchone()
-    if row is None or not untriaged_posting(dict(row)) or pending_triage(conn, posting_id):
+    if row is None or not untriaged_posting(dict(row)) or pending_triage(conn, posting_id) or unfilled(conn, row):
         return []
     return [{"posting_id": posting_id, **({"skip_gate_1": True} if overridden(conn, posting_id) else {})}]
 
@@ -3236,7 +3319,9 @@ def _lean_over(rows: str) -> str:
             + f", (CASE WHEN {_REQUIREMENTS_SQL} THEN NOT {_asked_sql('x.triage_scoring')} ELSE 0 END) AS nothing_to_check"
             + ", x.check_given_up"
             + ", (CASE WHEN x.state = 'discovered' AND x.triage_verdict IS NULL AND x.archived_at IS NULL"
-              " THEN x.triage_pending IS NULL ELSE 0 END) AS ready"   # its pending triage read for an untriaged one only
+              " THEN x.triage_pending IS NULL"                        # its pending triage read for an untriaged one only
+              f" AND NOT (x.source = '{roles.MANUAL}' AND EXISTS (SELECT 1 FROM posting p WHERE p.id = x.id AND {UNFILLED_SQL}))"
+              " ELSE 0 END) AS ready"                                 # nor a link whose page isn't read (issue 1705)
             + f" FROM ({rows}) x WHERE x.copy_of IS NULL")   # a group is one row, its lead's (issue 194)
 
 
@@ -3679,7 +3764,7 @@ def read_once():
 # as `columns`.
 _NIGHT_ROWS = "p.id, p.source, p.role_group, p.company_id, p.kept_at, p.poll_gate"
 _NIGHT_UNTRIED = f"""SELECT {{columns}} FROM posting p
-            WHERE {UNTRIAGED_SQL} AND {{which}} AND {{full}} AND p.id NOT IN (
+            WHERE {UNTRIAGED_SQL} AND NOT {UNFILLED_SQL} AND {{which}} AND {{full}} AND p.id NOT IN (
               SELECT CAST(json_extract(payload, '$.posting_id') AS INTEGER) FROM job
               WHERE kind = 'triage_posting'
                 AND (state IN ({', '.join('?' * len(PENDING))}) OR created_at >= ? OR started_at >= ?)
@@ -5432,7 +5517,7 @@ def role_stats(conn: sqlite3.Connection, source: str = "all") -> dict:
     where = {"all": "", "poller": f" AND p.source IN {_in(POLLER_SOURCES)}", "you": f" AND p.source NOT IN {_in(POLLER_SOURCES)}"}[source]
     rows = conn.execute(
         f"""SELECT p.role_kind, p.role_group, p.triage_verdict, p.triage_model, p.triage_rationale,
-                   ({UNTRIAGED_SQL}) AND pt.posting_id IS NULL AS ready,
+                   ({UNTRIAGED_SQL}) AND pt.posting_id IS NULL AND NOT {UNFILLED_SQL} AS ready,
                    IFNULL(pa.tailored, 0) AS tailored, IFNULL(pa.sent, 0) AS sent
             FROM posting p LEFT JOIN ({_PENDING_TRIAGE}) pt ON pt.posting_id = p.id
             LEFT JOIN (SELECT posting_id, MAX(resume_path IS NOT NULL) AS tailored, MAX(submitted_at IS NOT NULL) AS sent

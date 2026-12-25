@@ -9,8 +9,9 @@ The words a block's `except_title` lists are the registry's own, read here (issu
 
 There is no model call here: `llm.decide` asks Jev, and this module reads what came back. `problems` is the guard a
 block's wording must pass before anything is asked; `read` decides from the answers, and `lean` says which block a
-title it rejected nothing for is unsure of (issue 1689); `score` sets Jev's decisions
-against Robin's blind labels (§2.4, The blind test of Jev; issue 530).
+title it rejected nothing for is unsure of (issue 1689); `reads` says whether a block that never skips sends the
+description to be read (issue 1690); `score` sets Jev's decisions against Robin's blind labels (§2.4, The blind test
+of Jev; issue 530).
 
 Two calls a posting (issue 551, §2.4, Jev reads the description): the first asks every block about `{company, title,
 location}`, and the second, only when the first rejects nothing, asks the blocks that name `description` about the
@@ -21,7 +22,9 @@ issue 612).
 
 The regression set measured (issue 602, §2.4, On by default): `filler_problems` checks the long cases' assembly from
 Fable's filler, `regression_requests` builds what `cli jev-regression run` sends, `bars` reads Fable's first two bars
-from its values, and `report_rows` lists what bar 3 asks Robin to read from a jev-test file. No call here either."""
+from its values, and `report_rows` lists what bar 3 asks Robin to read from a jev-test file. The title rows measured
+(issue 1699, §2.4, The title rows): `title_problems` checks them, `title_requests` builds what `run --titles` sends, and
+`title_bars` reads each row's outcome from `read`, `lean` and `reads`. No call here either."""
 
 import re
 
@@ -41,8 +44,8 @@ CUT = " [...] "
 MODES = ("report", "add")                            # policy.jev_gate's modes for a description block; absent is add (issue 612)
 TITLE_READS = ("off", "report", "decide")            # policy.title_read; absent is off (§7; issue 1688)
 NOT_STATED = "not stated"                            # an empty location as the state says it: never outside the US
-KEYS = ("skip", "rule", "label", "python", "unless", "with", "except_company", "except_title", "helps", "group", "kind",
-        "since", "weight")
+KEYS = ("skip", "rule", "label", "python", "unless", "with", "read", "except_company", "except_title", "helps", "group",
+        "kind", "since", "weight")
 RULE_ORDER = ("citizenship", "outside_us", "short_term", "off_target", "not_engineering", "off_field")   # gate 1's (§2.4)
 OPENERS = ("Is", "Does", "Do", "Are")
 NEGATIONS = re.compile(r"\b(?:not|no|never|none|without|except|unless|neither|nor)\b|n't\b", re.I)
@@ -184,6 +187,11 @@ def examples(text: str) -> list[str] | None:
     return QUOTED.findall(m[1]) if m else None
 
 
+def helped(block: dict) -> list[str]:
+    """The blocks a block's `helps` line names, separated by commas, [] with none (issue 1690)."""
+    return [name.strip() for name in block["meta"].get("helps", "").split(",") if name.strip()]
+
+
 def problems(blocks: list[dict] | None = None) -> list[str]:
     """Every way the registry breaks its grammar, as sentences; [] when it is sound (§2.4, The Jev gate's registry).
     Nothing is asked while this is not empty."""
@@ -220,14 +228,21 @@ def problems(blocks: list[dict] | None = None) -> list[str]:
             out.append(f"{said}: its sent text is over {MOST_SENT} characters")
         if "{" in sent or "}" in sent:
             out.append(f"{said}: a brace in its sent text")
-        if not any(k in meta for k in ("skip", "helps", "group", "kind", "weight")):
-            out.append(f"{said}: it neither skips, helps, groups nor kinds")
-        if "skip" in meta:
-            if meta["skip"] not in ("yes", "no"):
+        if not any(k in meta for k in ("skip", "read", "helps", "group", "kind", "weight")):
+            out.append(f"{said}: it neither skips, reads, helps, groups nor kinds")
+        if "skip" in meta and "read" in meta:
+            out.append(f"{said}: a block skips or reads, never both")
+        if "read" in meta:
+            if "skip" not in ids.get(meta["read"], {}).get("meta", {}):
+                out.append(f"{said}: read {meta['read']!r} must name a block that skips")
+            if field(b) != "title":
+                out.append(f"{said}: read is for a block that reads `title`")
+        if "skip" in meta or "read" in meta:
+            if meta.get("skip", "yes") not in ("yes", "no"):
                 out.append(f"{said}: skip is yes or no")
             missing = [k for k in ("rule", "label", "python", "since") if k not in meta]
             if missing:
-                out.append(f"{said}: a block that skips names its {', '.join(missing)}")
+                out.append(f"{said}: a block that {'skips' if 'skip' in meta else 'reads'} names its {', '.join(missing)}")
             rule = meta.get("rule")
             if rule is not None and rule not in RULE_ORDER:
                 out.append(f"{said}: rule {rule!r} is none of gate 1's ({', '.join(RULE_ORDER)})")
@@ -240,8 +255,10 @@ def problems(blocks: list[dict] | None = None) -> list[str]:
                     out.append(f"{said}: its label is block {labels[meta['label']]!r}'s too")
                 labels[meta["label"]] = name
         else:
-            out += [f"{said}: only a block that skips has {k}"
-                    for k in ("unless", "with", "except_company", "except_title", "rule", "label") if k in meta]
+            out += [f"{said}: only a block that skips or reads has {k}"
+                    for k in ("unless", "except_company", "rule", "label") if k in meta]
+        if "skip" not in meta:
+            out += [f"{said}: only a block that skips has {k}" for k in ("with", "except_title") if k in meta]
         if "except_title" in meta:
             words = [w.strip() for w in meta["except_title"].split(",")]
             if field(b) != "title":
@@ -249,11 +266,11 @@ def problems(blocks: list[dict] | None = None) -> list[str]:
             if not all(w.isascii() and w.isalpha() for w in words) or len({w.casefold() for w in words}) != len(words):
                 out.append(f"{said}: except_title lists single words of letters, separated by commas, none twice")
         out += [f"{said}: {k} {meta[k]!r} must name a block that helps it" for k in ("unless", "with")
-                if k in meta and ids.get(meta[k], {}).get("meta", {}).get("helps") != name]
-        if "helps" in meta:
-            helped = ids.get(meta["helps"], {}).get("meta", {})
-            if name not in (helped.get("unless"), helped.get("with")):
-                out.append(f"{said}: helps {meta['helps']!r} must name a block whose unless names it, or whose with does")
+                if k in meta and (meta[k] not in ids or name not in helped(ids[meta[k]]))]
+        for other in helped(b) or ([""] if "helps" in meta else []):
+            its = ids.get(other, {}).get("meta", {})
+            if name not in (its.get("unless"), its.get("with")):
+                out.append(f"{said}: helps {other!r} must name a block whose unless names it, or whose with does")
         if meta.get("group") not in (None, *roles.ROLE_GROUPS):
             out.append(f"{said}: group {meta['group']!r} is none of roles.ROLE_GROUPS")
         if meta.get("kind") not in (None, *roles.ROLE_KINDS):
@@ -267,9 +284,9 @@ def read(answers: dict, posting_state: dict, threshold: float = FLOOR, blocks: l
     block fires at or above `threshold`, never under FLOOR; a `skip: no` block at or under CLEAR_NO; with `unless`, only
     when that block's answer is at or under CLEAR_NO too; with `with`, only when that block's is at or above FLOOR as
     well (issue 1689); with `except_company`, never at a company it lists; with
-    `except_title`, never on a title holding one of its words, a whole word in any case, a final s allowed, as gate 1
-    reads its family's `unless` (issue 1658: Associate Software Engineer is kept, Research Associate is not); never on
-    an empty field, so no location is never outside the US. A block that reads the description fires only when
+    `except_title`, never on a title holding one of its words, a whole word in any case, a final s allowed (issue 1658;
+    no block of the registry holds one since issue 1690); never on an empty field, so no location is never outside the
+    US. A block with a `read` line never fires here (`reads`). A block that reads the description fires only when
     `added` (`adding()`'s, read from the policy when None) holds it, at its threshold there (issue 551). With `titles`
     False, a posting he added himself, no block that reads the title rejects it (issue 1682). A missing
     answer decides nothing, and is never a 0 or a 1. {block, rule, label, value, unless_value, with_value, rationale}:
@@ -296,6 +313,31 @@ def lean(answers: dict, posting_state: dict, blocks: list[dict] | None = None) -
     blocks = categories() if blocks is None else blocks
     return next((b for b in blocks if title_rule(b, blocks)
                  and _rejects(b, answers, posting_state, blocks, None, yes=LEAN, no=LEAN, sure=LEAN)), None)
+
+
+def reads(answers: dict, posting_state: dict, blocks: list[dict] | None = None) -> dict | None:
+    """The first block with a `read` line, in the file's order, whose own answer sends the description to be read, or
+    None (§2.4; issue 1690): at FLOOR or above, its `unless` at CLEAR_NO or under, off its `except_company`, never on an
+    empty field. It skips nothing: `asks` names the block whose question is put to the description. A missing answer
+    asks nothing. {block, asks, value, unless_value}."""
+    blocks = categories() if blocks is None else blocks
+    for b in blocks:
+        meta, value = b["meta"], answers.get(b["id"])
+        if "read" not in meta or value is None or value < FLOOR:
+            continue
+        if not (posting_state.get(field(b) or "") or "").strip() or _excepted(meta, posting_state):
+            continue
+        other = answers.get(meta["unless"]) if "unless" in meta else None
+        if "unless" in meta and (other is None or other > CLEAR_NO):
+            continue
+        return {"block": b["id"], "asks": meta["read"], "value": value, "unless_value": other}
+    return None
+
+
+def _excepted(meta: dict, posting_state: dict) -> bool:
+    """Whether the posting's company is one the block's `except_company` lists, letter case aside."""
+    company = (posting_state.get("company") or "").strip().casefold()
+    return bool(company) and company in {c.strip().casefold() for c in meta.get("except_company", "").split(",")}
 
 
 def title_rule(block: dict, blocks: list[dict]) -> bool:
@@ -331,8 +373,7 @@ def _rejects(block: dict, answers: dict, posting_state: dict, blocks: list[dict]
         other = answers.get(meta["with"])
         if other is None or other < sure or meta["with"] not in ids:
             return False
-    company = (posting_state.get("company") or "").strip().casefold()
-    if company and company in {c.strip().casefold() for c in meta.get("except_company", "").split(",") if c.strip()}:
+    if _excepted(meta, posting_state):
         return False
     words = [w.strip() for w in meta.get("except_title", "").split(",") if w.strip()]
     return not (words and re.search(r"(?<!\w)(?:" + "|".join(map(re.escape, words)) + r")s?(?!\w)", asked, re.I))
@@ -562,3 +603,122 @@ def report_rows(rows: list[dict], blocks: list[str]) -> dict:
         out["blocks"][block] = {"read": len(read), "high": len(high), "to_read": high[:TO_READ],
                                 "unclear": len(unclear), "unclear_shown": unclear[:UNCLEAR_SHOWN]}
     return out
+
+
+# ------------------------------------------------- the title rows measured (issue 1699, §2.4, The title rows)
+
+TITLES = "titles"                                    # the regression file's rows for the first call, no block's own
+TITLE_KEYS = ("id", "company", "title", "expected", "by", "values", "no_block_at_yes", "read", "must_hold", "plain", "why")
+TITLE_EXPECTED = ("pass", "skip", "report")          # gate.read's outcome; a report row's values are only printed
+SIDES = {"yes": lambda v: v >= FLOOR, "no": lambda v: v < FLOOR, "clear no": lambda v: v <= CLEAR_NO,
+         "not clear no": lambda v: v > CLEAR_NO}     # what a row's `values` may ask of a block's answer
+READ_ASKED = {"asked": True, "not asked": False}     # a row's `read`: whether the description is to be read
+MOST_LEANS = 5                                       # pass rows unsure past this: the block goes back to Fable (bar 1)
+
+
+def title_problems(regression: dict, blocks: list[dict] | None = None) -> list[str]:
+    """Every way the title rows are built wrong, one line each, [] when sound: a wrong row is never read as a Jev miss
+    (issue 1699). Each has its own id, a title, a company (empty where none is named) and an expected outcome; a skip
+    row names in `by` the blocks that may skip it, and `values` and `by` name blocks the first call asks."""
+    blocks = categories() if blocks is None else blocks
+    rows = regression.get(TITLES) if isinstance(regression, dict) else None
+    if not isinstance(rows, list) or not rows:
+        return [f"{REGRESSION.name} has no list of {TITLES}"]
+    first, out, seen = set(calls(blocks)[0]), [], set()
+    skips = {b["id"] for b in blocks if "skip" in b["meta"]} & first
+    for row in rows:
+        if not isinstance(row, dict) or not isinstance(row.get("id"), str):
+            out.append(f"title row {row!r:.60} has no id")
+            continue
+        said = f"title row {row['id']!r}"
+        if row["id"] in seen:
+            out.append(f"{said} is listed twice")
+        seen.add(row["id"])
+        out += [f"{said}: unknown key {k!r}" for k in row if k not in TITLE_KEYS]
+        if not isinstance(row.get("title"), str) or not clean(row["title"]) or not isinstance(row.get("company"), str):
+            out.append(f"{said}: a title, and a company or an empty one")
+        if row.get("expected") not in TITLE_EXPECTED:
+            out.append(f"{said}: expected {row.get('expected')!r}, not one of {', '.join(TITLE_EXPECTED)}")
+        by = row.get("by")
+        if (row.get("expected") == "skip") != ("by" in row) or ("by" in row and (not isinstance(by, list) or not by)):
+            out.append(f"{said}: a skip row, and no other, lists in by the blocks that may skip it")
+        elif by and (wrong := [b for b in by if b not in skips]):
+            out.append(f"{said}: by names {wrong[0]!r}, no block of the first call that skips")
+        values = row.get("values", {})
+        if not isinstance(values, dict):
+            out.append(f"{said}: values is a mapping of blocks to answers")
+        else:
+            out += [f"{said}: values names {b!r}, no block of the first call" for b in values if b not in first]
+            out += [f"{said}: {b} {v!r}, not one of {', '.join(SIDES)}" for b, v in values.items()
+                    if not isinstance(v, str) or v not in SIDES]
+        if row.get("read", "asked") not in READ_ASKED:
+            out.append(f"{said}: read {row['read']!r}, not one of {', '.join(READ_ASKED)}")
+        if row.get("no_block_at_yes", True) is not True:
+            out.append(f"{said}: no_block_at_yes is true or left out")
+    return out
+
+
+def title_requests(regression: dict) -> list[dict]:
+    """What `cli jev-regression run --titles` sends (issue 1699), in the file's order: each title row as the first call
+    sends a posting's, `state` with no location, every block of that call asked. {block: titles, id, kind: title,
+    expected, row, state}. Assumes title_problems found nothing."""
+    return [{"block": TITLES, "id": row["id"], "kind": "title", "expected": row["expected"], "row": row,
+             "state": state({"title": row["title"]}, row["company"])} for row in regression[TITLES]]
+
+
+def _title_outcome(answers: dict, posting_state: dict, blocks: list[dict]) -> dict:
+    """One repeat's outcome as the pipeline would take it: {skip, value: the block that rejects and its answer, lean: the
+    unsure block when none does, read: whether the description is then to be read}."""
+    if found := read(answers, posting_state, blocks=blocks):
+        return {"skip": found["block"], "value": found["value"], "lean": None, "read": False}
+    unsure = lean(answers, posting_state, blocks)
+    return {"skip": None, "value": None, "lean": unsure and unsure["id"],
+            "read": reads(answers, posting_state, blocks) is not None}
+
+
+def _title_misses(row: dict, answers: dict, got: dict, blocks: list[dict]) -> list[str]:
+    """What one repeat got wrong on a pass or a skip row, in words, [] when it came out as written."""
+    order = [b["id"] for b in blocks]
+    sides = {b["id"]: b["meta"].get("skip") for b in blocks}
+    at = lambda name: f"{name} {answers[name]:.2f}"   # noqa: E731
+    out = []
+    if row["expected"] == "pass" and got["skip"]:
+        out.append(f"skipped by {at(got['skip'])}")
+    if row["expected"] == "skip":
+        if got["skip"] is None:
+            out.append("not skipped")
+        elif order.index(got["skip"]) > max(order.index(b) for b in row["by"]):
+            out.append(f"skipped by {at(got['skip'])}, a block after {' and '.join(row['by'])}")
+        if not any(SIDES["yes" if sides[b] == "yes" else "clear no"](answers[b]) for b in row["by"]):
+            out.append(f"{' and '.join(at(b) for b in row['by'])}, short of a skip")
+    out += [f"{at(b)}, expected {side}" for b, side in (row.get("values") or {}).items() if not SIDES[side](answers[b])]
+    if row.get("no_block_at_yes"):
+        out += [f"{at(b)}, expected no block at yes" for b in order if sides[b] == "yes" and answers.get(b, 0) >= FLOOR]
+    if "read" in row and got["read"] != READ_ASKED[row["read"]]:
+        out.append(f"the description read is {'asked' if got['read'] else 'not asked'}, expected {row['read']}")
+    return out
+
+
+def title_bars(results: list[dict], repeat: int) -> dict:
+    """Bar 1 of the title rows on a run's results (issue 1699, §2.4, The title rows): every pass and skip row comes out
+    as written on each repeat, so one repeat on the wrong side fails it. Each result is title_requests' own with
+    `answers`, one mapping a repeat. {result: passes, fails or incomplete, fails: {id: [what was wrong, once]}, missing:
+    [ids], leans: {id: [blocks]} (pass rows unsure on some repeat, which fail nothing), back: [the blocks leaned on when
+    more than MOST_LEANS rows lean, which go back to Fable], outcomes: {id: [each repeat's]}, every row's}."""
+    blocks = categories()
+    fails, missing, leans, outcomes = {}, [], {}, {}
+    for r in results:
+        got = [(a, _title_outcome(a, r["state"], blocks)) for a in r.get("answers") or []]
+        outcomes[r["id"]] = [o for _, o in got]
+        if r["expected"] == "report":
+            continue
+        wrong = [w for a, o in got for w in _title_misses(r["row"], a, o, blocks)]
+        if wrong:
+            fails[r["id"]] = list(dict.fromkeys(wrong))
+        elif len(got) < repeat:
+            missing.append(r["id"])
+        if r["expected"] == "pass" and (unsure := [o["lean"] for _, o in got if o["lean"]]):
+            leans[r["id"]] = list(dict.fromkeys(unsure))
+    back = list(dict.fromkeys(b for named in leans.values() for b in named)) if len(leans) > MOST_LEANS else []
+    return {"result": "fails" if fails else "incomplete" if missing else "passes", "fails": fails, "missing": missing,
+            "leans": leans, "back": back, "outcomes": outcomes}

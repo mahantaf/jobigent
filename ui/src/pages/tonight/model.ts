@@ -7,6 +7,7 @@
 import type { components } from "../../api/schema";
 import { type Progress, tailorProgress, unknownProgress } from "../../kit/Progress";
 import { localTime } from "../../kit/time";
+import { readFailed } from "../postings/LinkRead";
 import { offersAnyway } from "../postings/model";
 
 type Schemas = components["schemas"];
@@ -116,6 +117,8 @@ export function ruledOut(row: Pick<Row, "state" | "triage_verdict">): boolean {
  * what it does; no page yet is tailored; a revised page waiting is compared; a page with no review is reviewed, a
  * projected one's new page too; a page whose review says send is filled; any other is revised. */
 export function rowView(row: Row, jobs: ReadonlyMap<number, RunningJob> = new Map()): RowView {
+  // A link whose page isn't read: its state and its two ways on are its own (postings/LinkRead.tsx, issue 1706).
+  if (row.link_read) return { at: 0, busy: null, queued: null, next: null, button: null, spends: false };
   const page = row.resume_path !== null;
   const reviewed = row.review_score !== null;
   const projected = row.review_projected !== null;
@@ -208,7 +211,7 @@ export function needKey(need: Need, index: number): string {
 
 /** The first thing to act on, in the page's order (§4.1; issue 1085): the first Ready to send row, else the first
  * Almost ready row with a step of his, else the first Needs you item's first action while that section is open, else
- * the first row of Next to tailor and then Worth a look, else, while Needs you is closed over a need with an action, its
+ * the first row of Next to tailor and then Worth a look, else the first link whose read failed, its Retry (issue 1706), else, while Needs you is closed over a need with an action, its
  * Show button (issue 1458); with none, the empty page's Add a posting. Exactly one a page. */
 export function filledAt(read: TonightRead, jobs: ReadonlyMap<number, RunningJob> = new Map(), needsOpen = true): Filled {
   const first = read.needs.findIndex((n) => n.next.actions.length > 0);
@@ -220,11 +223,14 @@ export function filledAt(read: TonightRead, jobs: ReadonlyMap<number, RunningJob
     }
     return null;
   };
+  const stopped = read.moving.find(readFailed);
   return lanes(["ready", "almost"]) ?? (needsOpen ? need : null) ?? lanes(["to_tailor", "to_look"])
+    ?? (stopped ? { at: "row" as const, lane: "moving" as const, id: stopped.id } : null)
     ?? (need !== null ? { at: "needs" } : { at: "add" });
 }
 
-/** Nothing for him to act on: no need, and no row with a button in any lane. In motion may still hold rows. */
+/** Nothing for him to act on: no need, no row with a button in any lane and no link whose read failed. In
+ * motion may still hold rows. */
 export function isEmpty(read: TonightRead): boolean {
   return filledAt(read).at === "add";
 }

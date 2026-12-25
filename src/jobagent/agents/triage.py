@@ -1332,6 +1332,8 @@ def triage_posting(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> d
         posting = yc_described(conn, posting)
     if skip_gate_1 and unread_search(posting):       # nor a search platform's job's (issues 373, 390)
         posting = search_described(conn, posting)
+    if db.unfilled(conn, posting):                           # a link whose page isn't read: nothing to triage (§5, issue 1705)
+        return {"posting_id": posting_id, "skipped": "page not read"}
     if posting["state"] != "discovered":               # a re-run repeats nothing (P3), but its check still comes
         return {"posting_id": posting_id, "skipped": posting["state"], **successors(conn, posting_id, payload, job_id)}
     if (full := full_skipped(conn, posting_id, payload, job_id, rationale=True)) is not None:   # before any call (#983)

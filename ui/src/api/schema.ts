@@ -140,6 +140,10 @@ export interface paths {
     /** Unarchive Posting */
     post: operations["unarchive_posting_api_postings__posting_id__unarchive_post"];
   };
+  "/api/postings/{posting_id}/bring-back": {
+    /** Bring Back Posting */
+    post: operations["bring_back_posting_api_postings__posting_id__bring_back_post"];
+  };
   "/api/postings/{posting_id}": {
     /** Posting */
     get: operations["posting_api_postings__posting_id__get"];
@@ -162,6 +166,18 @@ export interface paths {
   "/api/postings/{posting_id}/application-link": {
     /** Application Link Route */
     post: operations["application_link_route_api_postings__posting_id__application_link_post"];
+  };
+  "/api/postings/{posting_id}/read": {
+    /** Read Link Route */
+    post: operations["read_link_route_api_postings__posting_id__read_post"];
+  };
+  "/api/postings/{posting_id}/description": {
+    /** Describe Posting */
+    post: operations["describe_posting_api_postings__posting_id__description_post"];
+  };
+  "/api/postings/{posting_id}/link": {
+    /** Set Link Route */
+    put: operations["set_link_route_api_postings__posting_id__link_put"];
   };
   "/api/postings/{posting_id}/override": {
     /** Override Posting */
@@ -540,7 +556,8 @@ export interface components {
     /**
      * AnswerIn
      * @description One answer, {field, value}; several at once, {answers: {field: value, …}} (§5; Robin's first fills, Nov 9); or none,
-     * which only requeues.
+     * which only requeues. `untriaged`, the ops runner's: a link parked on its company's name, its page read and no triage
+     * started, whatever its add asked (issue 1708).
      */
     AnswerIn: {
       quoted?: components["schemas"]["QuoteIn"] | null;
@@ -552,6 +569,11 @@ export interface components {
       answers?: {
         [key: string]: string;
       } | null;
+      /**
+       * Untriaged
+       * @default false
+       */
+      untriaged?: boolean;
     };
     /**
      * AnswerOrigin
@@ -1183,6 +1205,35 @@ export interface components {
       /** Deadline */
       deadline?: string | null;
       archived?: components["schemas"]["DeadlineArchive"];
+    };
+    /**
+     * Described
+     * @description POST /api/postings/:id/description: the triage its add had asked for, null for none; the hard stop's words, null for
+     * none; and the posting as a row shows it (issue 1705).
+     */
+    Described: {
+      /** Job Id */
+      job_id: number | null;
+      /** Blocked */
+      blocked: string | null;
+      /** Posting */
+      posting: {
+        [key: string]: unknown;
+      };
+    };
+    /**
+     * DescriptionIn
+     * @description {jd_text, title?, company_name?, location?}: a saved link's description, pasted by him (issue 1705, §5).
+     */
+    DescriptionIn: {
+      /** Jd Text */
+      jd_text: string;
+      /** Title */
+      title?: string | null;
+      /** Company Name */
+      company_name?: string | null;
+      /** Location */
+      location?: string | null;
     };
     /** DropReasons */
     DropReasons: {
@@ -1853,13 +1904,14 @@ export interface components {
       /** Allow Duplicate */
       allow_duplicate?: boolean | null;
       /** When */
-      when?: ("now" | "tonight" | "auto") | null;
+      when?: ("now" | "tonight" | "auto" | "untriaged") | null;
       /** Confirm */
       confirm?: "triage_posting" | null;
     };
     /**
      * Ingested
-     * @description POST /api/ingest, every shape in one model (§5): a link's fetch queued, `job_id` alone; a pasted posting written,
+     * @description POST /api/ingest, every shape in one model (§5): a link saved, `posting_id` and `created`, `job_id` its page's
+     * read, false for one saved or known before (issue 1705); a pasted posting written,
      * `posting_id`, `created: true` and `blocked`; a known posting, `created: false` with `pending` and `pending_said`;
      * one brought back from the archive, `unarchived: true` and, for his own or a held auto add's, `untriaged` and
      * `blocked`. Each with `when` (api.add_outcome), `tonight` with `when: tonight`, and an auto add's `nightly` and
@@ -1870,9 +1922,9 @@ export interface components {
       /** Job Id */
       job_id: number | null;
       /** Posting Id */
-      posting_id?: number;
+      posting_id: number;
       /** Created */
-      created?: boolean;
+      created: boolean;
       /** Blocked */
       blocked?: string | null;
       /** Pending */
@@ -2137,6 +2189,52 @@ export interface components {
     LinkIn: {
       /** Url */
       url?: string | null;
+    };
+    /**
+     * LinkRead
+     * @description How a link he added stands while its page isn't read (db.link_reads, issue 1705): reading, or failed with why, in
+     * code and in words, what a parked read asks him for, the job that reads it and the link itself.
+     */
+    LinkRead: {
+      /**
+       * State
+       * @enum {string}
+       */
+      state: "reading" | "failed";
+      /** Said */
+      said: string;
+      /** Reason */
+      reason: string | null;
+      /** Field */
+      field: string | null;
+      /** Job Id */
+      job_id: number | null;
+      /** Link */
+      link: string;
+    };
+    /**
+     * LinkReadAgain
+     * @description POST /api/postings/:id/read: the job reading the saved link's page, and the posting as a row shows it (issue 1705).
+     */
+    LinkReadAgain: {
+      /** Job Id */
+      job_id: number;
+      /** Posting */
+      posting: {
+        [key: string]: unknown;
+      };
+    };
+    /**
+     * LinkSet
+     * @description PUT /api/postings/:id/link: the parked adds of that link it settled, and the posting as a row shows it (issue 1705).
+     */
+    LinkSet: {
+      /** Settled */
+      settled: number[];
+      /** Posting */
+      posting: {
+        [key: string]: unknown;
+      };
     };
     /**
      * Live
@@ -3035,6 +3133,7 @@ export interface components {
       copies: components["schemas"]["GroupCopy"][];
       /** Has Text */
       has_text: boolean;
+      link_read?: components["schemas"]["LinkRead"];
       /** Note Count */
       note_count: number;
       /** Note First */
@@ -3090,6 +3189,14 @@ export interface components {
       deadline_read: components["schemas"]["DeadlineRead"];
       /** Notes */
       notes: components["schemas"]["PostingNote"][];
+    };
+    /**
+     * PostingLinkIn
+     * @description {url}: a pasted posting's own link (issue 1705, §5).
+     */
+    PostingLinkIn: {
+      /** Url */
+      url: string;
     };
     /**
      * PostingNote
@@ -3291,6 +3398,7 @@ export interface components {
       copies: components["schemas"]["GroupCopy"][];
       /** Has Text */
       has_text: boolean;
+      link_read?: components["schemas"]["LinkRead"];
       /** Note Count */
       note_count: number;
       /** Note First */
@@ -3867,6 +3975,7 @@ export interface components {
       copies: components["schemas"]["GroupCopy"][];
       /** Has Text */
       has_text: boolean;
+      link_read?: components["schemas"]["LinkRead"];
       /** Note Count */
       note_count: number;
       /** Note First */
@@ -5551,6 +5660,28 @@ export interface operations {
       };
     };
   };
+  /** Bring Back Posting */
+  bring_back_posting_api_postings__posting_id__bring_back_post: {
+    parameters: {
+      path: {
+        posting_id: number;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   /** Posting */
   posting_api_postings__posting_id__get: {
     parameters: {
@@ -5698,6 +5829,82 @@ export interface operations {
       200: {
         content: {
           "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Read Link Route */
+  read_link_route_api_postings__posting_id__read_post: {
+    parameters: {
+      path: {
+        posting_id: number;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["LinkReadAgain"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Describe Posting */
+  describe_posting_api_postings__posting_id__description_post: {
+    parameters: {
+      path: {
+        posting_id: number;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DescriptionIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["Described"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Set Link Route */
+  set_link_route_api_postings__posting_id__link_put: {
+    parameters: {
+      path: {
+        posting_id: number;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PostingLinkIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["LinkSet"];
         };
       };
       /** @description Validation Error */

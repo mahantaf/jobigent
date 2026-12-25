@@ -5,3 +5,12 @@
 .row-links { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-6); min-width: 0; }
 a.btn.row-link { text-decoration: none; white-space: nowrap; flex: none; }
 a.btn.row-link:hover { text-decoration: none; }
+
+/* A saved link whose page isn't read (issue 1706, LinkRead.tsx): its state on up to three lines, Failed in the stop
+   color, and the fields of its two dialogs. */
+.lr-line { margin: 0; font-size: var(--t-sm); color: var(--ink-2); overflow-wrap: anywhere; display: -webkit-box;
+           -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.lr-failed .tag { margin-left: 0; color: var(--stop); border-color: var(--stop); }
+.lr-form { display: grid; gap: var(--sp-12); }
+.pd-body .lr-line { display: block; }
+.lr-acts { display: flex; flex-wrap: wrap; gap: var(--sp-8); }

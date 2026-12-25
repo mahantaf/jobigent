@@ -1,13 +1,14 @@
 <!--
 posting_read.md: what a posting's description says on three points gate 1 cannot read from a title (architecture.md
 2.4, The description read). One Claude Haiku call a posting, made only when the title read asks for it: the title
-says Senior, the title is a machine learning job with no AI named, or a block of jev_gate.md was unsure. For the
+says Senior, the title is a machine learning job with no AI named, a block of jev_gate.md was unsure, or a block
+with a read line asks (a Member of Technical Staff title that names no work). For the
 years it extracts, with exact quotes. For the work and for the open question it quotes first, then gives its
 reasoning, then a named answer: what the role is, never a rating of the job and never apply or skip.
 
 Fields: {title} {description} {question} {yes} {no}
-({question}, {yes} and {no} are the unsure block's instruction and its two criteria from jev_gate.md, its field
-written as "this posting"; each is the word none when no block was unsure.)
+({question}, {yes} and {no} are one block's instruction and its two criteria from jev_gate.md, its field written as
+"this posting": the block a read line names, else the unsure block; each is the word none when there is neither.)
 
 Then Python (posting_read.py) checks only what is exact: every quote must be in the description word for word,
 whitespace aside; a years entry's number must be in its quote beside the word year, and the lower end counts when

@@ -86,10 +86,11 @@ def due(conn) -> list:
     read longest ago first, one never read before all, then by id (issue 1436), so what a stop leaves unread one night
     is read first the next. Applied, tailored, queued, parked and hand-added ones included, and a rejected one the queue
     holds as his own (db.OWN_QUEUED, issue 1686). A run hands on no cursor: what it has read is out by RECHECK_HOURS, a
-    stopped site by its payload's `stopped`."""
+    stopped site by its payload's `stopped`. A link he added whose page isn't read yet is its read's, never this
+    check's, so none closes before he has seen it (issue 1705)."""
     return conn.execute(
         f"""SELECT p.id, p.url, p.state, p.copy_of, p.closed_at, p.open_unknowns FROM posting p
-           WHERE p.user_id = 1 AND p.archived_at IS NULL
+           WHERE p.user_id = 1 AND p.archived_at IS NULL AND NOT {db.UNFILLED_SQL}
              AND (p.state NOT IN ('rejected', 'expired') OR (p.state = 'rejected' AND {db.OWN_QUEUED}))
              AND (p.url LIKE 'http://%' OR p.url LIKE 'https://%')
              AND (p.open_checked_at IS NULL OR p.open_checked_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?))

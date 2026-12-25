@@ -13,7 +13,8 @@
 // items 3, 9 and 11; RowLinks), and the page's review under the fit ("page 72.3, revise", item 6). Issue 1081, the
 // same review's items 19, 20 and 17: every sortable header marked as one, a faint arrow on those not in use; Select all
 // in the Tick column's header (and above the cards on a phone), the rows of this page only; and every cell's text
-// wrapping inside its own column.
+// wrapping inside its own column. A link whose page isn't read yet has its state in Why, with Retry and Paste the
+// description once its read failed, in place of Triage and Tailor (LinkRead.tsx, issue 1706).
 
 import { type ReactNode, useRef } from "react";
 import { Link, useLocation } from "react-router";
@@ -23,6 +24,7 @@ import { followTitle } from "../../kit/rowClick";
 import { EdgeBar } from "../../kit/Table";
 import { RowLinks } from "./RowLinks";
 import { ClosedTag } from "./OpenCheck";
+import { LinkReadActions, LinkReadLine, titleOf } from "./LinkRead";
 import { pageReviewWords } from "./links";
 import { NightCancelButton, RestoreButton, RowMenu, TailorAnywayButton, TailorButton, TriageButton, UnarchiveButton } from "./Actions";
 import {
@@ -99,6 +101,7 @@ function Actions({ row, filters, name }: { row: PostingRow; filters: Filters; na
   let buttons: ReactNode = null;
   if (row.archived_at !== null) buttons = <UnarchiveButton row={row} />;
   else if (filters.view === "dropped" && row.state === "rejected") buttons = <RestoreButton row={row} />;
+  else if (row.link_read) buttons = <LinkReadActions row={row} />;
   else if (nightTailor(row)) buttons = <><TailorButton row={row} now /><NightCancelButton row={row} /></>;   // issue 945
   else if (notRead(row)) {
     buttons = <><TriageButton row={row} /><TailorButton row={row} />{tailorsAnyway(row) ? <TailorAnywayButton row={row} /> : null}</>;
@@ -121,7 +124,8 @@ function PostingLine({ row, filters, ticked, onTick, night, opened }: {
 }) {
   const why = whyOf(row, night(row));
   const { search } = useLocation();                    // the address's Has a note stays as the drawer opens
-  const name = [row.company, row.title].filter(Boolean).join(", ") || `Posting ${row.id}`;
+  const title = titleOf(row);
+  const name = [row.company, title].filter(Boolean).join(", ") || `Posting ${row.id}`;
   const tickable = takesTick(row);
   const rule = row.decided_by === "gate_1" && row.gate_1_reason ? RULE_TAGS[row.gate_1_reason] ?? null : null;
   const classes = ["ps-row", ticked ? "ticked" : "", rule && row.triage_verdict === "skip" ? "dim" : "",
@@ -157,7 +161,7 @@ function PostingLine({ row, filters, ticked, onTick, night, opened }: {
       <td className="ps-role">
         <span className="ps-title-line">
           <Link to={{ pathname: `/postings/${row.id}`, search }} state={FROM_ROW} className="ps-title"
-                title={row.title ?? undefined} data-open-posting={row.id}>{row.title ?? "No title"}</Link>
+                title={title ?? undefined} data-open-posting={row.id}>{title ?? "No title"}</Link>
           {row.note_count > 0 ? <NoteMark first={row.note_first} /> : null}
           <ClosedTag p={row} />
         </span>
@@ -165,7 +169,8 @@ function PostingLine({ row, filters, ticked, onTick, night, opened }: {
       </td>
       <td className="ps-fit">{fit}</td>
       <td className="ps-why">
-        <span className={`ps-why-text ${why.kind}`} title={why.text}>{why.text}</span>
+        {row.link_read ? <LinkReadLine row={row} />
+          : <span className={`ps-why-text ${why.kind}`} title={why.text}>{why.text}</span>}
       </td>
       <td className="ps-verdict">
         {row.triage_verdict ? <Pill tone={TONE[row.triage_verdict] ?? "plain"}>{VERDICT_WORDS[row.triage_verdict]}</Pill> : null}

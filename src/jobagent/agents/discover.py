@@ -272,27 +272,89 @@ def _stored_url(conn: sqlite3.Connection, kind: str, slug: str, posting_id: str)
 def known_posting(conn: sqlite3.Connection, url: str) -> dict | None:
     """The posting a link names, read as ingest_url reads it, or None: POST /api/ingest
     asks before enqueuing, so a posting already waiting can move up (§5)."""
-    found = ats.recognize(url)
-    if found is None or found[2] is None:
+    canonical = link_url(conn, url)
+    return None if canonical is None else db.posting_by_url(conn, canonical, nocase=True)
+
+
+def link_url(conn: sqlite3.Connection, url: str) -> str | None:
+    """A job link's canonical URL as ingest_url stores it, the stored slug in it, or None when it names no posting of a
+    board the pipeline reads (§5): what `/en-US/`, a location or a query in the link never changes."""
+    try:
+        found = ats.recognize(url)
+    except ValueError:                               # "http://[x" and the like: no URL at all
         return None
-    return db.posting_by_url(conn, _stored_url(conn, *found)[1], nocase=True)
+    return None if found is None or found[2] is None else _stored_url(conn, *found)[1]
+
+
+COMPANY_MADE = "company_made"                        # payload: the add made its company, dormant until the page is read (issue 1705)
+
+
+def given_company(conn: sqlite3.Connection, name: str | None) -> tuple[int | None, bool]:
+    """(its id, whether this made it) for a company he named: found by name in any case, keeping its status, else
+    inserted `dormant`, so it is neither polled nor discovered (§5); (None, False) for no name."""
+    if not name:
+        return None, False
+    if (company := db.company_by_name(conn, name)) is not None:
+        return company["id"], False
+    return db.insert(conn, "company", {"name": name, "status": "dormant"}), True
+
+
+def save_link(conn: sqlite3.Connection, url: str, *, title: str | None = None, name: str | None = None) -> tuple[int, bool]:
+    """The posting a job link names, written before anything reads its page, inside the caller's transaction (issue 1705,
+    §5; Robin, Dec 24: "Save the job row the moment I press add"): its canonical URL, `source` `manual`, and only what
+    he gave, his title and company, or the company already holding the board; no text and no `jd_fetched_at`, so it is
+    `db.unfilled` until its read. An older add of the same link parked with no posting ends as this one's. (its id,
+    whether his company was made for it)."""
+    kind, slug, posting_id = ats.recognize(url)
+    slug, canonical = _stored_url(conn, kind, slug, posting_id)
+    holder = db.company_by_slug(conn, kind, slug)
+    company_id, made = (holder["id"], False) if holder is not None else given_company(conn, name)
+    new_id = db.insert(conn, "posting", {"company_id": company_id, "url": canonical, "title": title, "source": "manual"})
+    settle_adds(conn, canonical, new_id)
+    return new_id, made
+
+
+def settle_adds(conn: sqlite3.Connection, url: str, posting_id: int) -> list[int]:
+    """Every parked add of this link ends as this posting's (db.settle_link_jobs), so answering one later never writes a
+    second posting (issue 1705, §5): links compared in canonical form, in any case, as ingest_url compares them."""
+    same = []
+    for r in conn.execute("SELECT id, json_extract(payload, '$.url') AS url FROM job WHERE kind = 'ingest_url'"
+                          " AND state = 'needs_input' ORDER BY id").fetchall():
+        if isinstance(r["url"], str) and (link_url(conn, r["url"]) or "").lower() == url.lower():
+            same.append(r["id"])
+    return db.settle_link_jobs(conn, posting_id, same)
+
+
+def _todays(conn: sqlite3.Connection, job_id: int, payload: dict) -> None:
+    """The payload as its job row holds it now, read inside the write's transaction and kept in the same dict, which
+    jobs.run_job reads `night` from: the same link added again while its page is being read is this job's too, and what
+    that add asked, Tonight or a triage now, is written on the job (issue 1705, §5)."""
+    row = conn.execute("SELECT payload FROM job WHERE id = ? AND kind = 'ingest_url'", (job_id,)).fetchone()
+    if row is not None:
+        now = json.loads(row["payload"])
+        payload.clear()
+        payload.update(now)
+
+
+def wants_triage(payload: dict) -> bool:
+    """Does the add ask for a triage once its page is read: a one-click Add under add_triage now (issue 178), or Tonight,
+    which is his asking too (issue 1017); never a held one, added while nothing runs tonight (issue 214)."""
+    return payload.get(jobs.HOLD) is not True and (payload.get(jobs.TRIAGE_NOW) is True
+                                                   or payload.get(jobs.TONIGHT_ASKED) is True)
 
 
 def ingest_url(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> dict:
+    """Read a link's page and fill in the posting its add saved (issue 1705, §5, How ingest_url ingests); whatever stops
+    it leaves that posting as it is, and the stop is this job's. A job with no saved posting, queued before the add
+    saved one, writes it."""
     found = ats.recognize(payload["url"])
     if found is None or found[2] is None:
         raise NeedsInput("unsupported_url")
     kind, slug, posting_id = found
     slug, url = _stored_url(conn, kind, slug, posting_id)
     known = db.posting_by_url(conn, url, nocase=True)   # slugs and Lever and Ashby ids match in any case (§5)
-    now = payload.get(jobs.TRIAGE_NOW) is True           # a one-click Add under add_triage now: your asking (issue 178)
-    held = payload.get(jobs.HOLD) is True                # an auto add while nothing runs tonight starts no triage (issue 214)
-    now = now or payload.get(jobs.TONIGHT_ASKED) is True  # a Tonight add is your asking too, its triage overnight (issue 1017)
-    if known is not None:                                # you started it: earlier failures don't count (§5); one you
-        mine = known["source"] == "manual"               # added yourself waits for you (Robin, Nov 8), but under now
-        items = [] if held else (_asked(conn, known["id"]) if now else []) if mine else _triage(conn, posting_id=known["id"], started=True)
-        return {"posting_id": known["id"], "created": False, **skip_said(conn, {"posting_id": known["id"]}),
-                "enqueue": _chained(payload, items)}
+    if known is not None and not db.unfilled(conn, known):
+        return _known(conn, known, payload)
     if kind == "ycombinator" and (stop := db.yc_stopped(conn)) is not None:
         raise NeedsInput("yc_stopped", detail={"stop": stop})   # read once the next poll clears it (issue 180)
     if kind == "ycombinator" and (until := db.yc_limited(conn)) is not None:
@@ -318,24 +380,50 @@ def ingest_url(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> dict:
         raise NeedsInput("unparseable")                # listed, but won't parse (§5)
     if not match:
         raise NeedsInput("not_on_board")
-    name = link_name(conn, payload, kind, slug)
+    name, named_by = link_name(conn, payload, kind, slug)
     with db.transaction(conn):
+        _todays(conn, job_id, payload)
+        saved = db.posting_by_url(conn, url, nocase=True)   # read again: he may have pasted its description meanwhile
+        if saved is not None and not db.unfilled(conn, saved):
+            return _known(conn, saved, payload)
         company = db.company_by_slug(conn, kind, slug)
         if company is None:
             company = db.company_by_name(conn, name)
             if company is None:
                 db.insert(conn, "company", {"name": name})
                 company = db.company_by_name(conn, name)
-            if not company["ats_slug"]:
+            if not company["ats_slug"] and not company["searches"]:   # a board or searches it has are kept (§2.3)
                 fields = {"ats": kind, "ats_slug": slug, "resolution_method": "manual", "resolved_at": db.now(conn)}
-                if company["status"] == "needs_review":     # resolved now, so polled; dormant stays (§5)
-                    fields["status"] = "active"
+                if company["status"] == "needs_review" or (company["status"] == "dormant" and payload.get(COMPANY_MADE)):
+                    fields["status"] = "active"         # resolved now, or made by this add, so polled; dormant stays (§5)
                 db.update(conn, "company", company["id"], fields)
-        (new_id,) = db.add_postings(conn, company["id"], match, source="manual")["new"]
-        blocked = triage.block_on_add(conn, new_id)  # the two hard stops once its text is fetched; nothing else runs
-    return {"posting_id": new_id, "created": True, "company_id": company["id"], "blocked": blocked,
+        new_id = saved["id"] if saved is not None else save_link(conn, payload["url"])[0]
+        if described := bool((match[0]["jd"] or "").strip()):
+            db.fill_posting(conn, new_id, match[0], company["id"])
+            blocked = triage.block_on_add(conn, new_id)   # the two hard stops once its text is fetched; nothing else runs
+        else:                                        # what the page did give; it waits for a description (issue 1705)
+            gave = {k: match[0][k] for k in ("url", "title", "location")}
+            db.update(conn, "posting", new_id, {"company_id": company["id"], **gave})
+            conn.execute("UPDATE job SET payload = json_set(payload, '$.posting_id', ?) WHERE id = ? AND kind = 'ingest_url'",
+                         (new_id, job_id))
+    if not described:
+        raise NeedsInput("no_description")
+    return {"posting_id": new_id, "created": True, "company_id": company["id"], "named_by": named_by, "blocked": blocked,
             **skip_said(conn, {"posting_id": new_id, "blocked": blocked}),
-            "enqueue": _chained(payload, _asked(conn, new_id)) if now else []}
+            "enqueue": _chained(payload, _asked(conn, new_id)) if wants_triage(payload) else []}
+
+
+def _known(conn: sqlite3.Connection, known: dict, payload: dict) -> dict:
+    """A link whose posting has its text already: nothing read, nothing written (§5). You started it, so earlier triage
+    failures don't count; one you added yourself waits for you (Robin, Nov 8), unless the add asked for its triage."""
+    if payload.get(jobs.HOLD) is True:
+        items = []
+    elif known["source"] == "manual":
+        items = _asked(conn, known["id"]) if wants_triage(payload) else []
+    else:
+        items = _triage(conn, posting_id=known["id"], started=True)
+    return {"posting_id": known["id"], "created": False, **skip_said(conn, {"posting_id": known["id"]}),
+            "enqueue": _chained(payload, items)}
 
 
 IN_QUEUE = "It is in the queue."
@@ -351,6 +439,8 @@ def skip_said(conn, reply: dict) -> dict:
     if posting_id is None or not db.in_queue_by_hand(conn, posting_id):
         return {}
     row = db.get(conn, "posting", posting_id)
+    if db.unfilled(conn, row):                       # no rule reads a page nobody has read (issue 1705)
+        return {}
     if row["state"] == "rejected":
         if reply.get("blocked"):
             return {"skip_said": IN_QUEUE}
@@ -368,31 +458,45 @@ def skip_said(conn, reply: dict) -> dict:
 COMPANY_FIELD = "company_name"                       # the answer a link parked unnamed asks for (issue 1002)
 
 
-def link_name(conn: sqlite3.Connection, payload: dict, kind: str, slug: str) -> str | None:
-    """The name a company made from this link takes, never a URL (§2.3, A company named from a link; issue 1002): the
-    name sent with the link or his answer to `company_unnamed`; None when a company already holds the board, so none is
-    made; a Greenhouse, Lever, Ashby or YC slug percent-decoded, as written; a search platform's site's own company or
-    the name its page gives (ats/names.py). A search platform's site that names none parks `company_unnamed`, asking
-    for `company_name`, the site in `detail.site`: a host is never a company's name. A name or answer that is not words
+def link_name(conn: sqlite3.Connection, payload: dict, kind: str, slug: str) -> tuple[str | None, str]:
+    """(the name a company made from this link takes, never a URL; where it came from, the result's `named_by`) (§2.3, A
+    company named from a link; issues 1002 and 1707): the name sent with the link, `given`, or his answer to
+    `company_unnamed`, `answer`; None when a company already holds the board, `board`, so none is made; a Greenhouse,
+    Lever, Ashby or YC slug percent-decoded, as written, `slug`; a search platform's site's own company, `own`, or the
+    name its page gives, `page` (ats/names.py); the one stored company a Workday site's first label spells, `label`. A
+    search platform's site that none of these names parks `company_unnamed`, asking for `company_name`, the site in
+    `detail.site`: a host is never a company's name. A name or answer that is not words
     (a JSON number, a list) parks `company_unnamed` again, `detail.why` saying so (issue 1127). A site whose page no
     answer reached raises its BoardError, so the link retries (names.site_name)."""
-    for given in (payload.get("company_name"), (payload.get("answers") or {}).get(COMPANY_FIELD)):
+    for given, source in ((payload.get("company_name"), "given"),
+                          ((payload.get("answers") or {}).get(COMPANY_FIELD), "answer")):
         if given is None or given == "":
             continue
         if not isinstance(given, str):
             raise NeedsInput("company_unnamed", field=COMPANY_FIELD, detail={
                 "site": slug, "why": f"The company's name must be words, not {type(given).__name__} {given!r}."})
         if given.strip():
-            return given.strip()
+            return given.strip(), source
     if db.company_by_slug(conn, kind, slug) is not None:
-        return None
+        return None, "board"
     if kind not in ats.PLATFORMS:
-        return unquote(slug)                         # the slug as words; it stays as written (§2.3)
+        return unquote(slug), "slug"                 # the slug as words; it stays as written (§2.3)
     with ats.client() as client:
         found = names.site_name(client, kind, slug)
+    if found is None and (stored := label_company(conn, kind, slug)) is not None:
+        found = stored, "label"
     if found is None:
         raise NeedsInput("company_unnamed", field=COMPANY_FIELD, detail={"site": slug})
-    return found[0]
+    return found
+
+
+def label_company(conn: sqlite3.Connection, kind: str, slug: str) -> str | None:
+    """The stored name of the one company a Workday site's first label spells (names.label_key), None for no company or
+    for two (§2.3, issue 1707)."""
+    if (key := names.label_key(kind, slug)) is None:
+        return None
+    same = [r["name"] for r in conn.execute("SELECT name FROM company WHERE user_id = 1") if names.spelled(r["name"]) == key]
+    return same[0] if len(same) == 1 else None
 
 
 def search_job(conn: sqlite3.Connection, kind: str, host: str, job_id: str, *, client) -> dict:

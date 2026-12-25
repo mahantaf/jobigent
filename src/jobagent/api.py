@@ -182,8 +182,22 @@ class IngestIn(Quoted):
     title: str | None = None
     location: str | None = None
     allow_duplicate: StrictBool | None = None
-    when: Literal["now", "tonight", "auto"] | None = None   # absent is now; auto, the extension's (§2.1, Overnight; §5, #169)
+    # absent is now; auto, the extension's (§2.1, Overnight; §5, #169); untriaged, the ops runner's: no triage at all (issue 1708)
+    when: Literal["now", "tonight", "auto", "untriaged"] | None = None
     confirm: Literal["triage_posting"] | None = None  # you said yes to the paid triage the add starts (#32, fix round 1)
+
+
+class DescriptionIn(Body):
+    """{jd_text, title?, company_name?, location?}: a saved link's description, pasted by him (issue 1705, §5)."""
+    jd_text: str
+    title: str | None = None
+    company_name: str | None = None
+    location: str | None = None
+
+
+class PostingLinkIn(Body):
+    """{url}: a pasted posting's own link (issue 1705, §5)."""
+    url: str
 
 
 class PostingIn(Body):
@@ -442,10 +456,12 @@ class FormAnswerIn(Body):
 
 class AnswerIn(Quoted):
     """One answer, {field, value}; several at once, {answers: {field: value, …}} (§5; Robin's first fills, Nov 9); or none,
-    which only requeues."""
+    which only requeues. `untriaged`, the ops runner's: a link parked on its company's name, its page read and no triage
+    started, whatever its add asked (issue 1708)."""
     field: StrictStr | None = None
     value: StrictStr | None = None
     answers: dict[StrictStr, StrictStr] | None = None
+    untriaged: StrictBool = False
 
     @model_validator(mode="after")
     def answered(self):
@@ -1342,6 +1358,16 @@ def pasted_url(text: str) -> str:
     return "pasted:" + hashlib.sha256(" ".join(text.split()).casefold().encode()).hexdigest()
 
 
+def description(jd: str) -> str:
+    """A pasted description, cleaned (ats.clean) and within JD_LENGTH; else ValueError, in words (§5)."""
+    text = ats.clean(jd)
+    if len(text) < JD_LENGTH[0]:
+        raise ValueError(TOO_SHORT)
+    if len(text) > JD_LENGTH[1]:
+        raise ValueError(TOO_LONG)
+    return text
+
+
 def route_ingest(body: IngestIn) -> tuple[str, dict]:
     """What POST /api/ingest does with a body (§5): ("ingest_url", its payload)
     for one of the three ATS posting shapes, or ("paste", the posting) for a
@@ -1355,9 +1381,9 @@ def route_ingest(body: IngestIn) -> tuple[str, dict]:
     if kind == "invalid":
         raise ValueError(NOT_A_URL)
     if kind == "posting":
-        if jd is not None or title is not None or location is not None or allow:
+        if jd is not None or location is not None or allow:
             raise ValueError(LINK_ALONE)
-        return "ingest_url", {"url": url, **({"company_name": name} if name else {})}
+        return "ingest_url", {"url": url, **({"company_name": name} if name else {}), **({"title": title} if title else {})}
     if kind == "board":
         raise ValueError(BOARD)
     if jd is None:
@@ -1366,11 +1392,7 @@ def route_ingest(body: IngestIn) -> tuple[str, dict]:
         raise ValueError("company_name is required for a pasted job description")
     if title is None:
         raise ValueError("title is required for a pasted job description")
-    text = ats.clean(jd)
-    if len(text) < JD_LENGTH[0]:
-        raise ValueError(TOO_SHORT)
-    if len(text) > JD_LENGTH[1]:
-        raise ValueError(TOO_LONG)
+    text = description(jd)
     return "paste", {"url": canonical_link(url) if url is not None else pasted_url(text), "company": name,
                      "title": title, "location": location, "jd": text, "allow_duplicate": allow}
 
@@ -1467,6 +1489,7 @@ def select(conn, posting: dict, variant: str | None, *, states: tuple = TAILORAB
         {"state": posting["state"], **({"archived_at": cleared_archive} if cleared_archive else {})}
     posting_id = posting["id"]
     refuse_archived(posting)
+    refuse_unfilled(conn, posting)
     if posting["state"] not in states:
         raise HTTPException(409, f"This posting is {posting['state']}; it can't be tailored.")
     if db.sent_application(conn, posting_id):
@@ -1633,6 +1656,10 @@ def tailor_paste(conn, pasted: dict, variant: str | None) -> dict:
                 "url": pasted["url"], "title": pasted["title"], "location": pasted["location"],
                 "jd": pasted["jd"], "remote": None}], source="manual")["new"]
             posting = db.get(conn, "posting", posting_id)
+        elif db.unfilled(conn, posting):                   # a saved link its page never filled: this is its description (issue 1705)
+            db.fill_posting(conn, posting["id"], {**pasted, "url": posting["url"], "remote": None}, posting["company_id"])
+            db.settle_link_jobs(conn, posting["id"])
+            posting = db.get(conn, "posting", posting["id"])
         decided = None if db.overridden(conn, posting["id"]) else (
             triage.hard_stop_decision(pasted["title"], pasted["jd"])
             or ((posting["state"] == "discovered" or was_archived)
@@ -1657,17 +1684,28 @@ def tailor_paste(conn, pasted: dict, variant: str | None) -> dict:
 
 
 def ingest_link(conn, payload: dict, night: str | None = None, *, confirmed: bool = False, hold: bool = False,
-                now: bool = False, asked: bool = False) -> dict:
-    """A posting link, in one transaction (§5): a known posting that is archived
+                now: bool = False, asked: bool = False, untriaged: bool = False) -> dict:
+    """A posting link, in one transaction (§5). A new one is saved here, before anything reads its page, and its
+    ingest_url reads it for that posting (discover.save_link, issue 1705), so every reply names a posting; one saved
+    before and still unread is read again, never twice at once (read_again). A known posting that is archived
     comes back (bring_back); one whose triage is pending has that job lifted and
     returned; anything else enqueues ingest_url, a chain job that runs now, since it makes
     no model call and a link it can't read should park while you are here; with `night`, the
     triage it enqueues is overnight from that start (payload.night; §2.1, Overnight). With `hold`, an auto add while
     nothing runs tonight, a known posting is answered in the route with nothing enqueued or lifted and nothing asked,
     and a new one's ingest_url, `hold` in its payload, fetches it untriaged and enqueues nothing, even for a posting the
-    poller stored between the add and the fetch (held_add; §5, #169, issue 214)."""
+    poller stored between the add and the fetch (held_add; §5, #169, issue 214). `untriaged`, with `hold`, also takes
+    away a triage an earlier add of an unread link asked for, so this add never starts one (issue 1708)."""
     with db.transaction(conn):
         known = discover.known_posting(conn, payload["url"])
+        title, name = payload.get("title"), payload.get("company_name")
+        flags = {**({jobs.NIGHT: night} if night else {}), **({jobs.TRIAGE_NOW: True} if now else {}),
+                 **({jobs.HOLD: True} if hold else {}),   # held: a posting the poller stores meanwhile isn't triaged (issue 214)
+                 **({jobs.TONIGHT_ASKED: True} if asked else {})}   # Tonight: triaged once read, whoever added it (issue 1017)
+        if known is not None and db.unfilled(conn, known):
+            job_id = read_again(conn, known, title=title, name=name, flags=flags, untriaged=untriaged)
+            return {"job_id": job_id, "posting_id": known["id"], "created": False,
+                    **({"unarchived": True, "untriaged": True} if known["archived_at"] is not None else {})}
         if not hold:
             ask_before_triage(conn, known, confirmed)    # a paid triage of the poller's posting: asked first (#32)
         if known is not None and known["archived_at"] is not None:   # you added it again: it comes back (§5)
@@ -1677,10 +1715,177 @@ def ingest_link(conn, payload: dict, night: str | None = None, *, confirmed: boo
         if known is not None and (pending := lifted(conn, known["id"], chain=True, night=night)):
             return {"job_id": pending["id"], "posting_id": known["id"], "created": False,
                     "pending": pending["state"]}
-        payload = {**payload, db.CHAIN: True, **({jobs.NIGHT: night} if night else {}), **({jobs.TRIAGE_NOW: True} if now else {}),
-                   **({jobs.HOLD: True} if hold else {}),   # held: a posting the poller stores meanwhile isn't triaged (issue 214)
-                   **({jobs.TONIGHT_ASKED: True} if asked else {})}   # Tonight: triaged once read, whoever added it (issue 1017)
-        return {"job_id": jobs.enqueue(conn, "ingest_url", payload, priority=CONSOLE_PRIORITY)}
+        posting_id, made = ((known["id"], False) if known is not None
+                            else discover.save_link(conn, payload["url"], title=title, name=name))
+        payload = {**{k: v for k, v in payload.items() if k != "title"}, "posting_id": posting_id, db.CHAIN: True, **flags,
+                   **({discover.COMPANY_MADE: True} if made else {})}
+        return {"job_id": jobs.enqueue(conn, "ingest_url", payload, priority=CONSOLE_PRIORITY), "posting_id": posting_id,
+                "created": known is None}
+
+
+def without_triage(payload: dict) -> dict:
+    """An ingest_url payload that starts no triage once its page is read, whatever its add asked (issue 1708, §5)."""
+    return {**{k: v for k, v in payload.items() if k not in (jobs.TRIAGE_NOW, jobs.TONIGHT_ASKED, jobs.NIGHT)},
+            jobs.HOLD: True}
+
+
+def answer_untriaged(conn, job_id: int, body: AnswerIn) -> None:
+    """POST /api/jobs/:id/answer with `untriaged` (issue 1708, §5), inside the caller's transaction: only for a link
+    parked on its company's name, whose payload loses the triage its add asked for before it can run again."""
+    job = db.get(conn, "job", job_id)
+    reason = job["result"].get("reason") if isinstance(job["result"], dict) else None
+    if job["kind"] != "ingest_url" or job["state"] != "needs_input" or reason != "company_unnamed":
+        raise HTTPException(409, NOT_UNNAMED)
+    if body.field != discover.COMPANY_FIELD or body.answers is not None or not body.value.strip():
+        raise HTTPException(422, f"Answer {discover.COMPANY_FIELD} alone, with the company's name.")
+    db.update(conn, "job", job_id, {"payload": without_triage(job["payload"])})
+
+
+NOT_UNNAMED = "This job isn't a link waiting for its company's name."   # issue 1708, §5
+
+
+def read_again(conn, posting: dict, *, title: str | None = None, name: str | None = None, flags: dict | None = None,
+               untriaged: bool = False) -> int:
+    """A saved link's page read again, inside the caller's transaction (issue 1705, §5): the same link added again, with
+    what that add gave and asked (`flags`), or Read again, with none. An archived one comes back first. Its ingest_url
+    still to finish is the one that runs: a parked one is answered with nothing, a queued one moves up, a running one
+    keeps going and takes the new ask as it writes (discover._todays). With none, a new one carries what the last held,
+    his answers and what he asked, less its night, as an answered job does. A held add never takes an earlier ask away;
+    an `untriaged` one does (issue 1708). The job's id."""
+    posting_id = posting["id"]
+    if posting["archived_at"] is not None:
+        bring_back(conn, posting)                    # his own: untriaged, nothing enqueued
+    if title and not posting["title"]:
+        db.update(conn, "posting", posting_id, {"title": title})
+    made = False
+    if name and posting["company_id"] is None:
+        company_id, made = discover.given_company(conn, name)
+        db.update(conn, "posting", posting_id, {"company_id": company_id})
+    job = db.link_job(conn, posting_id)
+    live = job is not None and job["state"] in db.PENDING
+    if live and job["state"] == "needs_input":
+        jobs.answer(conn, job["id"], priority=CONSOLE_PRIORITY)
+        keep_stop(conn, job["id"], (job["result"] or {}).get("reason"))
+    elif live and job["state"] in ("queued", "held") and not (job["result"] or {}).get("reason"):   # a deferral keeps its wait
+        raise_priority(conn, job["id"])
+    held = db.get(conn, "job", job["id"])["payload"] if job else {}
+    if not live:
+        held = {k: v for k, v in held.items() if k not in (jobs.NIGHT, db.STOPS)}
+    asked = dict(flags or {})
+    if asked.pop(jobs.HOLD, None):
+        if not (held.get(jobs.TRIAGE_NOW) or held.get(jobs.TONIGHT_ASKED)):
+            held[jobs.HOLD] = True
+    elif flags is not None:
+        held.pop(jobs.HOLD, None)
+    if asked.get(jobs.TRIAGE_NOW):                   # now wins over an earlier Tonight
+        held.pop(jobs.NIGHT, None)
+    payload = {**held, "url": held.get("url") or posting["url"], "posting_id": posting_id, db.CHAIN: True, **asked,
+               **({"company_name": name} if name else {}), **({discover.COMPANY_MADE: True} if made else {})}
+    if untriaged:
+        payload = without_triage(payload)
+    if live:
+        db.update(conn, "job", job["id"], {"payload": payload})
+        return job["id"]
+    return jobs.enqueue(conn, "ingest_url", payload, priority=CONSOLE_PRIORITY)
+
+
+UNFILLED = "This posting's page isn't read yet. Read it again or paste its description first."   # issue 1705, §5
+HAS_TEXT = "This posting already has its description."
+LINK_STAYS = "Only a posting you added takes a link; this one's is its board's."
+LINK_TAKEN = "That link is already another posting's: {named}."
+
+
+def refuse_unfilled(conn, posting: dict) -> None:
+    """The 409 for a triage or a tailor of a saved link whose page isn't read yet: it has no description (issue 1705)."""
+    if db.unfilled(conn, posting):
+        raise HTTPException(409, UNFILLED)
+
+
+def read_link(conn, posting_id: int) -> int:
+    """POST /api/postings/:id/read (issue 1705, §5), in one transaction: a saved link's page read again. The job's id;
+    409 for a posting with its description, or an archived one."""
+    with db.transaction(conn):
+        posting = db.get(conn, "posting", posting_id)
+        refuse_archived(posting)
+        if not db.unfilled(conn, posting):
+            raise HTTPException(409, HAS_TEXT)
+        return read_again(conn, posting)
+
+
+def describe(conn, posting_id: int, body: DescriptionIn) -> dict:
+    """POST /api/postings/:id/description (issue 1705, §5), in one transaction: his pasted description completes a saved
+    link, with the title and the company where the posting has none, each required then; what it has stays. Its parked
+    read ends as done, a queued or running one finds the text and changes nothing. Checked for the two hard stops, it
+    waits for his click as any add of his does, unless its add asked for a triage, which a read that failed never
+    started: that starts now, or at the night the add named. {job_id, blocked}."""
+    try:
+        text = description(body.jd_text)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+    with db.transaction(conn):
+        posting = db.get(conn, "posting", posting_id)
+        refuse_archived(posting)
+        if not db.unfilled(conn, posting):
+            raise HTTPException(409, HAS_TEXT)
+        name = given(body.company_name)
+        if posting["company_id"] is None and name is None:
+            raise HTTPException(422, "company_name is required for a pasted job description")
+        title = posting["title"] or given(body.title)
+        if title is None:
+            raise HTTPException(422, "title is required for a pasted job description")
+        company_id = posting["company_id"] if posting["company_id"] is not None else discover.given_company(conn, name)[0]
+        read = db.link_job(conn, posting_id)
+        db.fill_posting(conn, posting_id, {"url": posting["url"], "title": title, "jd": text, "remote": None,
+                                           "location": given(body.location) or posting["location"]}, company_id)
+        blocked = triage.block_on_add(conn, posting_id)
+        db.settle_link_jobs(conn, posting_id)
+        job_id = None
+        if read is not None and read["state"] in ("needs_input", "failed") and discover.wants_triage(read["payload"]):
+            if found := db.asked_triage(conn, posting_id):
+                job_id = chain_triage(conn, found[0], read["payload"].get(jobs.NIGHT))
+        return {"job_id": job_id, "blocked": blocked}
+
+
+def set_link(conn, posting_id: int, url: str) -> list[int]:
+    """PUT /api/postings/:id/link (issue 1705, §5; Robin, Dec 24: "Let me attach the real link to a job I pasted."), in
+    one transaction: the link of a posting he added, pasted or read from its own link (issue 1706), any http or https one, canonical where it is a known board's
+    posting and as a paste's link is otherwise. The posting, its page and its applications stay. A form found at the old
+    link (`apply_url`), what the open check read there, and an unsent application's form address go, so Fill the form
+    opens the new one. A link another posting has is a 409 naming it, but a saved link whose read failed holds nothing
+    else, and gives way (db.absorb_link). Every parked add of the link ends as this posting's (discover.settle_adds).
+    The ids of the adds settled."""
+    from jobagent.agents import apply as apply_agent
+    link = apply_agent.web_link(url)
+    if link is None:
+        raise HTTPException(422, apply_agent.NOT_A_LINK)
+    with db.transaction(conn):
+        posting = db.get(conn, "posting", posting_id)
+        refuse_archived(posting)
+        refuse_unfilled(conn, posting)
+        if posting["source"] != roles.MANUAL:            # the poller's: its board's link
+            raise HTTPException(409, LINK_STAYS)
+        board = discover.link_url(conn, link)
+        stored = board or canonical_link(link)
+        settled = discover.settle_adds(conn, stored, posting_id)
+        holder = db.posting_by_url(conn, stored, nocase=board is not None)
+        if holder is not None and holder["id"] != posting_id:
+            if not db.unfilled(conn, holder) or db.link_reads(conn, [holder["id"]])[holder["id"]]["state"] == "reading":
+                company = db.posting_company(conn, holder["id"])
+                named = " at ".join(w for w in (holder["title"], company) if w) or holder["url"]
+                raise HTTPException(409, {"message": LINK_TAKEN.format(named=f"{named} (posting {holder['id']})"),
+                                          "posting": {"id": holder["id"], "title": holder["title"], "company": company}})
+            db.absorb_link(conn, holder["id"], posting_id)
+        if stored == posting["url"]:                 # its own link again: nothing it opens changes
+            return settled
+        db.update(conn, "posting", posting_id, {"url": stored, "apply_url": None, "apply_url_source": None,
+                                                "open_checked_at": None, "open_result": None, "closed_at": None,
+                                                "open_unknowns": 0})
+        for row in conn.execute("SELECT id FROM application WHERE posting_id = ? AND submitted_at IS NULL",
+                                (posting_id,)).fetchall():
+            answers = db.get(conn, "application", row["id"])["answers"] or {}
+            db.update(conn, "application", row["id"], {"answers": {k: v for k, v in answers.items()
+                                                                   if k not in ("url", "form_link")}})
+        return settled
 
 
 # What a Tonight add that starts no triage says, by db.tonight_triage's reason (issue 1017, §5).
@@ -1722,7 +1927,7 @@ def tonight_add(conn, kind: str, payload: dict, night: str, *, confirmed: bool) 
     with db.transaction(conn):
         known = (db.posting_by_url(conn, payload["url"]) if kind == "paste"
                  else discover.known_posting(conn, payload["url"]))
-        if known is None:
+        if known is None or (kind != "paste" and db.unfilled(conn, known)):   # a new link, or one still unread (issue 1705)
             if kind != "paste":
                 return {**ingest_link(conn, payload, night, confirmed=confirmed, asked=True), "queued": 1,
                         "not_started": None}
@@ -1956,6 +2161,35 @@ def unarchive(conn, posting_id: int) -> dict | None:
         return bring_back(conn, row)
 
 
+NOT_SKIPPED = "This posting is {state}, not skipped, so there is nothing to bring back."      # issue 1708, §5
+NOT_HIS = "Only a posting you added comes back untriaged; the poller found this one."
+HAS_PAGE = "This posting has an application or a tailor, so Undo skip is what returns it."
+SKIP_PENDING = "A triage of this posting is still pending, so bringing it back would run it."
+
+
+def bring_back_skipped(conn, posting_id: int) -> dict:
+    """POST /api/postings/:id/bring-back (issue 1708, §5), in one transaction: a skipped (`rejected`) posting he added,
+    archived or not, back to untriaged as bring_back does with `hold`, no job enqueued or lifted; the two hard stops
+    are checked again. 409, changing nothing, for any other state, the poller's posting, a copy, one with an application
+    or that he skipped after sending it to the tailor, and one whose triage is pending. {untriaged, blocked}."""
+    with db.transaction(conn):
+        row = db.get(conn, "posting", posting_id)
+        if row["copy_of"] is not None:
+            raise HTTPException(409, COPY_REFUSAL)
+        if row["state"] != "rejected":
+            raise HTTPException(409, NOT_SKIPPED.format(state=row["state"]))
+        if row["source"] != roles.MANUAL:
+            raise HTTPException(409, NOT_HIS)
+        if (row["skipped_from"] in ("queued", "tailored") or db.pending_tailor(conn, posting_id)
+                or conn.execute("SELECT 1 FROM application WHERE posting_id = ? LIMIT 1", (posting_id,)).fetchone()):
+            raise HTTPException(409, HAS_PAGE)
+        if db.pending_triage(conn, posting_id):
+            raise HTTPException(409, SKIP_PENDING)
+        bring_back(conn, row, hold=True)
+        db.update(conn, "posting", posting_id, {"skipped_from": None})
+        return back_untriaged(conn, posting_id)
+
+
 def triage_now(conn, posting_id: int) -> dict:
     """POST /api/postings/:id/triage (§5; Robin, Nov 8): an untriaged posting triaged because you asked, gate 1 and the
     model triage, now, at console priority, an override kept. Triage alone: a plain triage_posting, as the poller's
@@ -1965,6 +2199,7 @@ def triage_now(conn, posting_id: int) -> dict:
     with db.transaction(conn):
         posting = db.get(conn, "posting", posting_id)
         refuse_archived(posting)
+        refuse_unfilled(conn, posting)
         if posting["state"] != "discovered":
             raise HTTPException(409, f"This posting is {posting['state']}; it has been triaged.")
         if pending := lifted(conn, posting_id):
@@ -2022,7 +2257,8 @@ def triage_all(conn, posting_ids: list[int]) -> dict:
         found = []
         for posting_id in dict.fromkeys(posting_ids):
             row = conn.execute("SELECT * FROM posting WHERE id = ?", (posting_id,)).fetchone()
-            if row is None or not db.untriaged_posting(dict(row)) or db.pending_triage(conn, posting_id):
+            if row is None or not db.untriaged_posting(dict(row)) or db.pending_triage(conn, posting_id) \
+                    or db.unfilled(conn, row):       # a link whose page isn't read has nothing to triage (issue 1705)
                 skipped += 1
                 continue
             found.append(dict(row))
@@ -2173,12 +2409,17 @@ def with_row_items(conn, rows: list[dict]) -> list[dict]:
     """Queue and Postings rows (and the posting detail) with what their ⋯ menu reads: `fill_job_id`, and `has_text`, whether
     the posting has stored text for The posting to show (§5, §6; Robin, Nov 10); and its group, `copies` and `links`
     (db.with_copies, issue 194); and `note_count`, the posting's live notes, with `note_first`, the first line of its newest
-    live note or None, read in one query for the rows (issues 699 and 835)."""
+    live note or None, read in one query for the rows (issues 699 and 835). A link he added whose page isn't read yet
+    carries `link_read` too, how its read stands (db.link_reads, issue 1705), and doesn't await a triage; no other row has
+    the key."""
     ids = [r.get("id") for r in rows if r.get("id") is not None]   # only the rows returned, never every posting's text (issue 309)
     texts = {r[0] for r in conn.execute("SELECT id FROM posting WHERE id IN (SELECT value FROM json_each(?))"
                                         " AND TRIM(COALESCE(jd_text, '')) <> ''", (json.dumps(ids),))} if ids else set()
     heads = db.posting_note_heads(conn, ids)
-    return [{**r, "has_text": r.get("id") in texts, **dict(zip(("note_count", "note_first"), heads.get(r.get("id"), (0, None))))}
+    unread = [r["id"] for r in rows if r.get("source") == roles.MANUAL and r.get("id") not in (None, *texts)]
+    reads = db.link_reads(conn, unread) if unread else {}
+    unread = lambda r: {"link_read": reads[r["id"]], "awaits_triage": False} if r.get("id") in reads else {}   # issue 1705
+    return [{**r, "has_text": r.get("id") in texts, **unread(r), **dict(zip(("note_count", "note_first"), heads.get(r.get("id"), (0, None))))}
             for r in db.with_copies(conn, with_fill_jobs(conn, rows))]
 
 
@@ -3987,6 +4228,11 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
             return {"job_id": job and job["id"], "pending": job and job["state"], "posting": db.posting(conn, posting_id),
                     **back_untriaged(conn, posting_id)}
 
+    @app.post("/api/postings/{posting_id}/bring-back")
+    def bring_back_posting(posting_id: int):         # a skipped posting he added, untriaged (issue 1708, §5)
+        with connect() as conn:
+            return {**bring_back_skipped(conn, posting_id), "posting": db.posting(conn, posting_id)}
+
     @app.get("/api/postings/{posting_id}", responses=contract.responses("/api/postings/{posting_id}"))   # the drawer (issue 831)
     def posting(posting_id: int):
         with connect() as conn:
@@ -4031,6 +4277,23 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
     def application_link_route(posting_id: int, body: LinkIn):
         with connect() as conn:
             return application_link(conn, posting_id, body.url)
+
+    @app.post("/api/postings/{posting_id}/read", responses=contract.responses("/api/postings/{posting_id}/read"))
+    def read_link_route(posting_id: int):
+        with connect() as conn:
+            return {"job_id": read_link(conn, posting_id), "posting": with_row_items(conn, [db.posting(conn, posting_id)])[0]}
+
+    @app.post("/api/postings/{posting_id}/description",
+              responses=contract.responses("/api/postings/{posting_id}/description"))
+    def describe_posting(posting_id: int, body: DescriptionIn):
+        with connect() as conn:
+            return {**describe(conn, posting_id, body), "posting": with_row_items(conn, [db.posting(conn, posting_id)])[0]}
+
+    @app.put("/api/postings/{posting_id}/link", responses=contract.responses("/api/postings/{posting_id}/link"))
+    def set_link_route(posting_id: int, body: PostingLinkIn):
+        with connect() as conn:
+            return {"settled": set_link(conn, posting_id, body.url),
+                    "posting": with_row_items(conn, [db.posting(conn, posting_id)])[0]}
 
     @app.post("/api/postings/{posting_id}/override")
     def override_posting(posting_id: int):
@@ -4081,7 +4344,10 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
             refuse_settling_a_waiting_page(conn, job_id)
             parked = db.get(conn, "job", job_id)["result"]   # the stop it leaves, for the job log (issue 410)
             try:
-                jobs.answer(conn, job_id, body.field, body.value, priority=CONSOLE_PRIORITY, answers=body.answers)
+                with db.transaction(conn):           # the triage taken away before a worker can claim it (issue 1708)
+                    if body.untriaged:
+                        answer_untriaged(conn, job_id, body)
+                    jobs.answer(conn, job_id, body.field, body.value, priority=CONSOLE_PRIORITY, answers=body.answers)
             except jobs.UnlistedAnswer as e:         # a field it never asked for: named, never its value (§2.1)
                 raise HTTPException(422, str(e)) from None
             except ValueError as e:                  # not needs_input (§2.1)
@@ -4653,7 +4919,8 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
             if nightly == "on" and auto in (None, "tonight"):
                 night = llm.tonight_start(n)         # inside the window: its start, so it runs tonight (fix round 1)
         # auto never refuses, and never triages at the standard price unless add_triage says now (#169, issue 178)
-        hold = auto == "never" or (auto == "tonight" and nightly != "on")
+        untriaged = body.when == "untriaged"         # never a triage, whatever the policy or an earlier add asked (issue 1708)
+        hold = untriaged or auto == "never" or (auto == "tonight" and nightly != "on")
         now = auto == "now"                          # the add is your asking: no question, its triage at once (issue 178)
         with connect() as conn, db.transaction(conn):
             confirmed = body.confirm == "triage_posting" or now
@@ -4661,7 +4928,8 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
                 reply = tonight_add(conn, kind, payload, night, confirmed=confirmed)
             else:
                 reply = (paste(conn, payload, night, confirmed=confirmed, hold=hold) if kind == "paste"
-                         else ingest_link(conn, payload, night, confirmed=confirmed, hold=hold, now=now))
+                         else ingest_link(conn, payload, night, confirmed=confirmed, hold=hold, now=now,
+                                          untriaged=untriaged))
             if now:
                 reply = add_triaged_now(conn, reply)
             keep_quote(conn, reply.get("job_id"), body.quoted)   # a paste's triage: the range he was shown (issue 410)

@@ -833,6 +833,17 @@ class PlaceSaid(Closed):
     sentence: str
 
 
+class LinkRead(Closed):
+    """How a link he added stands while its page isn't read (db.link_reads, issue 1705): reading, or failed with why, in
+    code and in words, what a parked read asks him for, the job that reads it and the link itself."""
+    state: Literal["reading", "failed"]
+    said: str
+    reason: str | None
+    field: str | None
+    job_id: int | None
+    link: str
+
+
 class ListedPosting(Closed):
     """A posting as a list shows it (db._listed, api.with_row_items): its listed columns less db.LEAN_LEFT_OUT, what the
     console groups on, the words beside its codes, its pending job, its group and whether it has text. Tonight's lane
@@ -910,6 +921,7 @@ class ListedPosting(Closed):
     links: list[GroupLink]
     copies: list[GroupCopy]
     has_text: bool
+    link_read: LinkRead = sometimes()                 # only a link whose page isn't read yet (issue 1705)
     note_count: int                                   # the posting's live notes (issue 699)
     note_first: str | None                            # its newest live note's first line, trimmed (issue 835)
 
@@ -2168,15 +2180,16 @@ class NotStarted(Closed):
 
 
 class Ingested(Closed):
-    """POST /api/ingest, every shape in one model (§5): a link's fetch queued, `job_id` alone; a pasted posting written,
+    """POST /api/ingest, every shape in one model (§5): a link saved, `posting_id` and `created`, `job_id` its page's
+    read, false for one saved or known before (issue 1705); a pasted posting written,
     `posting_id`, `created: true` and `blocked`; a known posting, `created: false` with `pending` and `pending_said`;
     one brought back from the archive, `unarchived: true` and, for his own or a held auto add's, `untriaged` and
     `blocked`. Each with `when` (api.add_outcome), `tonight` with `when: tonight`, and an auto add's `nightly` and
     `untriaged` (api.auto_said); a Tonight add's `queued` and `not_started` (api.tonight_add, issue 1017); and
     `skip_said` when a rule skips the posting (api.skip_said, issue 1678)."""
     job_id: int | None
-    posting_id: int = sometimes()                     # all but a link's fetch queued
-    created: bool = sometimes()
+    posting_id: int                                   # every add has its posting (issue 1705)
+    created: bool
     blocked: str | None = sometimes()                 # a paste's hard stop; one brought back that is his own
     pending: JobState | None = sometimes()            # a known posting's pending triage, as it stands
     pending_said: str | None = sometimes()            # beside `pending` (issue 407)
@@ -2210,6 +2223,26 @@ class Unarchived(Closed):
     posting: Open
     untriaged: bool = sometimes()
     blocked: str | None = sometimes()
+
+
+class LinkReadAgain(Closed):
+    """POST /api/postings/:id/read: the job reading the saved link's page, and the posting as a row shows it (issue 1705)."""
+    job_id: int
+    posting: Open
+
+
+class Described(Closed):
+    """POST /api/postings/:id/description: the triage its add had asked for, null for none; the hard stop's words, null for
+    none; and the posting as a row shows it (issue 1705)."""
+    job_id: int | None
+    blocked: str | None
+    posting: Open
+
+
+class LinkSet(Closed):
+    """PUT /api/postings/:id/link: the parked adds of that link it settled, and the posting as a row shows it (issue 1705)."""
+    settled: list[int]
+    posting: Open
 
 
 ROUTES: dict[str, type[BaseModel]] = {
@@ -2259,6 +2292,9 @@ ROUTES: dict[str, type[BaseModel]] = {
     "/api/postings/{posting_id}/lift": Lifted,
     "/api/postings/{posting_id}/unarchive": Unarchived,
     "/api/search": Search,                            # Search and jump (issue 999)
+    "/api/postings/{posting_id}/read": LinkReadAgain,  # a saved link's two, and a pasted posting's link (issue 1705)
+    "/api/postings/{posting_id}/description": Described,
+    "/api/postings/{posting_id}/link": LinkSet,
     "/api/postings/{posting_id}": PostingDetail,      # the drawer's two reads and Stopped by rules' (issue 831)
     "/api/postings/{posting_id}/cost": ApplicationCost,
     "/api/gate-1": Gate1,

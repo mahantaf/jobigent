@@ -52,7 +52,8 @@ export function sentOn(p: Pick<PostingDetail, "decided_by" | "state">): boolean 
 /** How it was decided, in one line: "Sent to the model." for a rule's decision he overrode, a rule's own line, a
  * triage in line by its job's state, or not read yet. Null for a model's verdict, whose verdict line says it. */
 export function decidedWords(p: Pick<PostingDetail, "decided_by" | "state" | "triage_verdict" | "triage_pending" |
-                                    "triage_pending_said">): string | null {
+                                    "triage_pending_said" | "link_read">): string | null {
+  if (p.link_read) return null;                        // its read's own line says it (LinkRead.tsx, issue 1706)
   if (sentOn(p)) return "Sent to the model.";
   if (p.triage_pending) return p.triage_pending_said ?? "Triage in line.";
   if (p.decided_by === "gate_1") return "Decided by a rule: no model read it.";
