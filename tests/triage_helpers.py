@@ -51,12 +51,12 @@ def scored(reply=None, *, title="Software Engineer", jd="", facts=None):
 
 
 def posting(c, *, title="Software Engineer", jd="Build developer tools in Python.", location="Remote, US",
-            company="Acme", state="discovered"):
+            company="Acme", state="discovered", source="poll"):
     company_id = None if company is None else (db.company_by_name(c, company) or {}).get("id")
     if company is not None and company_id is None:
         company_id = db.insert(c, "company", {"name": company})
     return db.insert(c, "posting", {"company_id": company_id, "url": f"https://example.com/{title}/{jd}",
-                                    "title": title, "location": location, "source": "manual",
+                                    "title": title, "location": location, "source": source,
                                     "jd_text": jd, "state": state})
 
 

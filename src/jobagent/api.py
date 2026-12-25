@@ -1918,7 +1918,8 @@ def skip_said(conn, reply: dict) -> dict:
             return {"skip_said": IN_QUEUE}
         head, why = "Blocked" if row["triage_verdict"] == "blocked" else "Skipped", row["triage_rationale"] or "no reason was kept"
     elif row["state"] == "discovered" and not db.overridden(conn, posting_id) and (found := triage.gate_1(
-            row["title"] or "", row["jd_text"] or "", row["location"] or "", triage.company_name(conn, row))):
+            row["title"] or "", row["jd_text"] or "", row["location"] or "", triage.company_name(conn, row),
+            source=row["source"])):
         head, why = "A rule skips it", found["rationale"]
     else:
         return {}
@@ -1998,21 +1999,22 @@ def triage_now(conn, posting_id: int) -> dict:
 
 
 # Gate 1's answer for each posting Triage all's forecast has read, by the four texts gate 1 reads, the description by
-# its SHA-256, and the rules' own function (issue 659): gate 1 reads nothing else, so an answer kept is the one it
-# would give again, and the forecast runs its rules only on a posting new to this process or changed since. Its two
-# phrases' patterns read each description through, about 0.2 ms a posting, 0.7 s over the 3,000 untriaged on live.
+# its SHA-256, whether he added it himself (issue 1682), and the rules' own function (issue 659): gate 1 reads nothing
+# else, so an answer kept is the one it would give again, and the forecast runs its rules only on a posting new to this
+# process or changed since. Its two phrases' patterns read each description through, about 0.2 ms a posting, 0.7 s over the 3,000 untriaged on live.
 GATE_1_KEPT = 100_000                                # the most kept, emptied when full
 _gate_1_kept: dict[tuple, bool] = {}
 
 
 def gate_1_stops(p: dict) -> bool:
-    """Whether gate 1 would stop the posting `p` ({title, jd_text, location, company}) with no model call (§2.4)."""
+    """Whether gate 1 would stop the posting `p` ({title, jd_text, location, company, source}) with no model call (§2.4)."""
     title, jd, location, company = p["title"] or "", p["jd_text"] or "", p["location"] or "", p["company"] or ""
-    key = (triage.gate_1, title, location, company, hashlib.sha256(jd.encode()).digest())
+    source = roles.MANUAL if p["source"] == roles.MANUAL else None
+    key = (triage.gate_1, source, title, location, company, hashlib.sha256(jd.encode()).digest())
     if (stops := _gate_1_kept.get(key)) is None:
         if len(_gate_1_kept) >= GATE_1_KEPT:
             _gate_1_kept.clear()
-        stops = _gate_1_kept[key] = triage.gate_1(title, jd, location, company) is not None
+        stops = _gate_1_kept[key] = triage.gate_1(title, jd, location, company, source=source) is not None
     return stops
 
 

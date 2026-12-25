@@ -111,11 +111,12 @@ def match_warning(match: dict, where: str = "this database") -> str | None:
 def gate_1(posting: dict, overridden: bool) -> dict | None:
     """Gate 1's decision on a posting as the pipeline would make it today, as
     {verdict, gate_1: its rationale}; None when it goes to gate 2 or its latest
-    triage job overrode gate 1 (§2.4). The posting carries its company name, which the field rule reads (issue 189)."""
+    triage job overrode gate 1 (§2.4). The posting carries its company name, which the field rule reads (issue 189), and
+    its source, since no title rule reads one he added himself (issue 1682; none in an older compare file)."""
     if overridden:
         return None
     decided = triage.gate_1(posting["title"] or "", posting.get("jd_text", posting.get("jd")) or "",
-                            posting["location"] or "", posting["company"] or "")
+                            posting["location"] or "", posting["company"] or "", source=posting.get("source"))
     return {"verdict": decided["verdict"], "gate_1": decided["rationale"]} if decided else None
 
 
@@ -257,7 +258,8 @@ def gate_1_now(conn: sqlite3.Connection, posting_ids: list[int] | None = None) -
 def _judged(conn: sqlite3.Connection, also: str, args: list, posting_ids: list[int] | None) -> list[sqlite3.Row]:
     """The postings a retriage may choose: triage_model set, not archived, in triaged or
     rejected and not a hand skip, no triage job pending, and `also` (§2.4)."""
-    sql = f"""SELECT p.id, p.state, p.triage_verdict, p.title, p.location, p.jd_text, c.name AS company FROM posting p
+    sql = f"""SELECT p.id, p.state, p.triage_verdict, p.title, p.location, p.jd_text, p.source,
+                     c.name AS company FROM posting p
               LEFT JOIN company c ON c.id = p.company_id
               WHERE p.triage_model IS NOT NULL AND {db.LIVE}
                 AND p.state IN ({', '.join('?' * len(RETRIAGE_STATES))})

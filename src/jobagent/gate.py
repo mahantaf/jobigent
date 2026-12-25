@@ -237,14 +237,15 @@ def problems(blocks: list[dict] | None = None) -> list[str]:
 
 
 def read(answers: dict, posting_state: dict, threshold: float = FLOOR, blocks: list[dict] | None = None,
-         added: dict | None = None) -> dict | None:
+         added: dict | None = None, *, titles: bool = True) -> dict | None:
     """The first block, in the file's order, that rejects the posting from Jev's answers, or None (§2.4). A `skip: yes`
     block fires at or above `threshold`, never under FLOOR; a `skip: no` block at or under CLEAR_NO; with `unless`, only
     when that block's answer is at or under CLEAR_NO too; with `except_company`, never at a company it lists; with
     `except_title`, never on a title holding one of its words, a whole word in any case, a final s allowed, as gate 1
     reads its family's `unless` (issue 1658: Associate Software Engineer is kept, Research Associate is not); never on
     an empty field, so no location is never outside the US. A block that reads the description fires only when
-    `added` (`adding()`'s, read from the policy when None) holds it, at its threshold there (issue 551). A missing
+    `added` (`adding()`'s, read from the policy when None) holds it, at its threshold there (issue 551). With `titles`
+    False, a posting he added himself, no block that reads the title rejects it (issue 1682). A missing
     answer decides nothing, and is never a 0 or a 1. {block, rule, label, value, unless_value, rationale}: the rationale
     is gate 1's words for the rule with the label and Jev's values, `outside the US (Jev 0.97, 0.03)`."""
     blocks = categories() if blocks is None else blocks
@@ -253,7 +254,7 @@ def read(answers: dict, posting_state: dict, threshold: float = FLOOR, blocks: l
     company = (posting_state.get("company") or "").strip().casefold()
     for b in blocks:
         meta, value = b["meta"], answers.get(b["id"])
-        if "skip" not in meta or value is None:
+        if "skip" not in meta or value is None or (not titles and field(b) == "title"):
             continue
         asked = posting_state.get(field(b) or "") or ""
         if not asked.strip() or asked == NOT_STATED:

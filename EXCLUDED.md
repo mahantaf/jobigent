@@ -878,6 +878,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_travis_setup_889.py`: fails on the example data (tests/test_travis_setup_889.py::test_the_script_parses_and_is_executable)
 - `tests/test_travis_skip_889.py`: fails on the example data (tests/test_travis_skip_889.py)
 - `tests/test_triage.py`: holds his own text
+- `tests/test_triage_his_own.py`: holds his own text
 - `tests/test_triage_lane_376.py`: holds his own text
 - `tests/test_triage_order_single_companies.py`: fails on the example data (tests/test_triage_order_single_companies.py)
 - `tests/test_two_kinds_730.py`: fails on the example data (tests/test_two_kinds_730.py)

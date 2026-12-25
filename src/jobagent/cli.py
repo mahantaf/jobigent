@@ -937,7 +937,7 @@ def compare_cmd(*, path: str | Path | None = None, triage_models: list[str] | No
     block = triage.candidate_block()
     postings = [{"posting_id": pid, "company": rows[pid]["company"], "title": rows[pid]["title"] or "",
                  "location": rows[pid]["location"] or "", "jd": rows[pid]["jd_text"] or "",
-                 "skip_gate_1": pid in overrides}
+                 "source": rows[pid]["source"], "skip_gate_1": pid in overrides}
                 for pid in dict.fromkeys(ids) if pid in rows]   # a match has a company
     for p in postings:                               # gate 1 decides with no call, as in the pipeline
         if (decided := calibrate.gate_1(p, p["skip_gate_1"])) is not None:

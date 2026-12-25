@@ -36,7 +36,7 @@ from typing import ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from jobagent import ats, db, deadline, gate, jobs, llm
+from jobagent import ats, db, deadline, gate, jobs, llm, roles
 from jobagent.jobs import NeedsInput
 from jobagent.verify import ledger, record
 
@@ -615,11 +615,13 @@ def regate(conn, *, dry_run: bool = False) -> dict:
             "untriaged": read - sum(rules.values())}
 
 
-def gate_1(title: str, jd: str, location: str, company: str) -> dict | None:
+def gate_1(title: str, jd: str, location: str, company: str, *, source: str | None = None) -> dict | None:
     """Gate 1's decision (§2.4), the same for the pipeline, cli calibrate,
     cli compare and cli regate: the hard stops, then the location rule, then the short-term
     title rule, then the off-target title rule, then the no-engineering title rule,
     then the field rule, which reads the posting's company name ("" for none).
+    `source` is the posting's: one he added himself (roles.MANUAL) meets only the
+    hard stops and the location rule, never a title rule (Robin, Dec 24; issue 1682).
     {verdict, rationale, result}, result the job result's own keys; None when
     no rule decides and the posting goes to gate 2."""
     if decided := hard_stop_decision(title, jd):
@@ -627,6 +629,8 @@ def gate_1(title: str, jd: str, location: str, company: str) -> dict | None:
     if outside_us(location):
         return {"verdict": "skip", "rationale": db.GATE_1_RATIONALES["outside_us"] + location,
                 "result": {"outside_us": location}}
+    if source == roles.MANUAL:                       # his own: no title rule skips it (rule 1, issue 1682)
+        return None
     if (match := short_term(title)) is not None:
         return {"verdict": "skip", "rationale": db.GATE_1_RATIONALES["short_term"] + match,
                 "result": {"short_term": match}}
@@ -1333,7 +1337,8 @@ def triage_posting(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> d
     if (full := full_skipped(conn, posting_id, payload, job_id, rationale=True)) is not None:   # before any call (#983)
         return full
     title, jd = posting["title"] or "", posting["jd_text"] or ""
-    if not skip_gate_1 and (decided := gate_1(title, jd, posting["location"] or "", company_name(conn, posting))):
+    if not skip_gate_1 and (decided := gate_1(title, jd, posting["location"] or "", company_name(conn, posting),
+                                              source=posting["source"])):
         db.update(conn, "posting", posting_id, gate_1_fields(conn, posting_id, decided))
         return {"posting_id": posting_id, "verdict": decided["verdict"], **decided["result"],
                 **picked_next(conn, posting_id, payload, job_id, tailor=False)}
@@ -1440,7 +1445,8 @@ def jev_read(conn: sqlite3.Connection, posting: dict, company: str, job_id: int)
     of the first call asked, read at gate.FLOOR (gate.read); then, only when it rejects nothing, a second call on the
     description alone (gate.description_state), the blocks that name `description` asked, none when the description
     is empty. {state, answers, found, model, prompt_hash, description}: `answers` both calls', `found` the block that
-    rejects it, or None when Jev keeps it, `description` {read, cut, length} once the first call kept it. A failed call
+    rejects it, or None when Jev keeps it, never a block that reads the title for a posting he added himself (issue
+    1682), `description` {read, cut, length} once the first call kept it. A failed call
     raises, as any call does, and decides nothing (§2.1). A broken registry (gate.problems(), a hand edit after the lane
     started) raises before the first call, so nothing is paid or skipped (issue 599)."""
     if found := gate.problems():
@@ -1448,8 +1454,8 @@ def jev_read(conn: sqlite3.Connection, posting: dict, company: str, job_id: int)
     state = gate.state(posting, company)
     first, second = gate.calls()
     got = llm.decide(gate.PROMPT, conn=conn, job_id=job_id, model=llm.JEV_MODEL, state=state, questions=first)
-    out = {"state": state, "answers": dict(got.answers), "found": gate.read(got.answers, state), "model": got.model,
-           "prompt_hash": got.prompt_hash}
+    found = gate.read(got.answers, state, titles=posting["source"] != roles.MANUAL)
+    out = {"state": state, "answers": dict(got.answers), "found": found, "model": got.model, "prompt_hash": got.prompt_hash}
     if out["found"] is not None or not second:
         return out
     described, out["description"] = gate.description_state(posting)
