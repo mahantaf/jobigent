@@ -855,6 +855,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_tailor.py`: holds his own text
 - `tests/test_tailor_facts.py`: holds his own text
 - `tests/test_tailor_plan.py`: holds his own text
+- `tests/test_tailor_retired_modes.py`: fails on the example data (tests/test_tailor_retired_modes.py)
 - `tests/test_talentbrew_421.py`: fails on the example data (tests/test_talentbrew_421.py)
 - `tests/test_test_times_883.py`: fails on the example data (tests/test_test_times_883.py)
 - `tests/test_timers_stay_on.py`: holds his own text
@@ -1014,7 +1015,7 @@ saying "left out of the public code: the working candidate's own material".
 - `src/jobagent/agents/poll.py`: 2 passages
 - `src/jobagent/agents/review.py`: 1 passage
 - `src/jobagent/agents/tailor.py`: 37 passages
-- `src/jobagent/agents/tailor_facts.py`: 5 passages
+- `src/jobagent/agents/tailor_facts.py`: 3 passages
 - `src/jobagent/agents/tailor_skills.py`: 5 passages
 - `src/jobagent/bench.py`: 297 passages
 - `src/jobagent/bench_select.py`: 2 passages

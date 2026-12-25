@@ -40,7 +40,7 @@ from pypdf.errors import PyPdfError as PdfError
 
 from jobagent import db, fields, jobs, llm, stories
 from jobagent.agents import review, tailor_skills
-from jobagent.verify import ai_tells, clarity, knockouts, ledger, page_read, pdf, plain, record, review_inputs, review_score, review_typed, scorecard, voice
+from jobagent.verify import ai_tells, clarity, knockouts, ledger, pdf, plain, record, review_inputs, review_score, review_typed, scorecard, voice
 
 ROOT = Path(__file__).resolve().parents[3]
 CONFIG = ROOT / "config"                             # tests point this at a tiny ledger and bank of their own
@@ -1070,7 +1070,7 @@ def plan_role(corpus: Corpus, bid: str) -> str:
 
 
 def plan_view(corpus: Corpus, reply: dict) -> dict:
-    """The reply in the facts mode's shape, so its renderer and page checks build the page: each role's bank bullets in
+    """The reply in the shape tailor_facts renders and checks, so they build the page: each role's bank bullets in
     print order, under the role they print under, a rewrite marked so its text prints under its own ID (§2.6, The plan;
     the rf-final2 run, Nov 10)."""
     entries: dict[str, list[dict]] = {}
@@ -1679,8 +1679,7 @@ def facts_block(corpus: Corpus, projects: list[dict], *, summary: bool = False) 
 
 
 class Readers:
-    """The judges and the page read, each verdict remembered for this run, so
-    a later pass pays only for what changed (§2.6)."""
+    """The judges, each verdict remembered for this run, so a later pass pays only for what changed (§2.6)."""
 
     def __init__(self, conn: sqlite3.Connection, job_id: int):
         self.conn, self.job_id = conn, job_id
@@ -1690,30 +1689,6 @@ class Readers:
     def _stamp(self, prompt: str, reply: llm.Reply) -> dict:
         self.models[prompt] = {"model": reply.model, "prompt_hash": reply.prompt_hash}
         return reply.fields
-
-    def page_read(self, page: str, targets: dict, corpus: Corpus) -> dict:
-        """One reader call and one judge call per distinct page, a stopped reading remembered like a
-        finished one, so the same page raises the same stop and pays nothing (§2.6). A reply that points
-        nowhere is invalid, the retry rule."""
-        key = ("page_read", page)
-        if key not in self.memo:
-            try:
-                self.memo[key] = self._read_once(page, targets, corpus)
-            except Exception as stop:
-                self.memo[key] = stop
-        if isinstance(found := self.memo[key], Exception):
-            raise found
-        return found
-
-    def _read_once(self, page: str, targets: dict, corpus: Corpus) -> dict:
-        reader = self._stamp("page_read", llm.call("page_read", conn=self.conn, job_id=self.job_id, reply=PageReadReply, page=page))
-        try:
-            rows = page_read.takeaway_rows(reader, targets)
-            judge = self._stamp("page_read_judge", llm.call("page_read_judge", conn=self.conn, job_id=self.job_id, reply=PageJudgeReply,
-                                                            facts=judge_facts(corpus, targets), takeaways=page_read.takeaways_field(rows)))
-            return page_read.classify(rows, reader, judge, targets)
-        except ValueError as e:
-            raise llm.InvalidReply(str(e)) from None
 
     def rewrite_judge(self, rewrites: str) -> dict:
         """One call per pass, on every rewrite left; the same rewrites again pay nothing (§2.6)."""
@@ -1761,13 +1736,6 @@ def page_targets(corpus: Corpus, reply: dict, labels: dict) -> dict:
         else:
             targets[label] = {"kind": line["kind"], "where": line["text"], "new": False, "projects": []}
     return targets
-
-
-def read_page(corpus: Corpus, reply: dict, compiled: Compiled, readers: Readers) -> dict:
-    """The page read on a page that passed its layers (§2.6): what it came to, by verify/page_read.classify."""
-    tex = compiled.pdf.with_suffix(".tex").read_text(encoding="utf-8")
-    page, labels = page_read.page_view(tex, corpus.bank_src, corpus.bank, [s["text"] for s in reply["summary"]])
-    return readers.page_read(page, page_targets(corpus, reply, labels), corpus)
 
 
 def rule_failure(corpus: Corpus, bullet: dict, domain: str, reader: ledger.Reading | None = None) -> tuple[str, str] | None:
@@ -1859,12 +1827,6 @@ def judged_fallbacks(corpus: Corpus, reply: dict, readers: Readers) -> list[dict
         elif verdict[b["id"]]:
             fallen.append(fall_back(reply, b["id"], "rewrite_judge", "; ".join(c["claim"] for c in verdict[b["id"]])))
     return fallen
-
-
-def page_read_failures(found: dict) -> list[dict]:
-    """A misread of new text fails the pass under `gate`; every other finding is a note (§2.6)."""
-    return [fail("page_read", m["where"], f"{m['where']}: misread: {m['text']} ({m['because']})", text=m["text"], because=m["because"])
-            for m in found["misreads"] if m["fails"]]
 
 
 def outsider_failures(where: str, read: dict) -> list[str]:
@@ -2310,9 +2272,9 @@ def plan_page(run: Run, n: int, reply: dict, allowed: tuple, applied: list | Non
 
 
 def built_plan_page(run: Run, n: int | str, reply: dict, allowed: tuple, applied: list | None) -> tuple[Compiled, list[dict]]:
-    """A plan page compiled and checked: a skills row whose wrapped line holds one term is reordered as the facts mode
-    orders it, each order compiled, the order that clears it kept and recorded in `applied`; every failure left says
-    what to do (the check of 35b545d)."""
+    """A plan page compiled and checked: a skills row whose wrapped line holds one term is reordered
+    (`tailor_facts.settle_skills`), each order compiled, the order that clears it kept and recorded in `applied`; every
+    failure left says what to do (the check of 35b545d)."""
     from jobagent.agents import tailor_facts as tf
     corpus, built = run.corpus, {}
 
@@ -2485,7 +2447,7 @@ def page_checked(run: Run, n: int, reply: dict, applied: list | None = None) -> 
     failures, warnings, report = rule_layers(corpus, reply, domain=run.domain, posting=getattr(run, "posting", None) or {},
                                              reader=run_names(run))
     allowed = founding_printed(corpus, reply)        # L21's own words, on every page that prints them (issue 76)
-    if planned:                                      # the order's page, from the shared blocks, as the facts mode builds it
+    if planned:                                      # the order's page, from the shared blocks (tailor_facts.render)
         compiled, page = plan_page(run, n, reply, allowed, applied)
         if len(reply["phrases"]) < MIN_PHRASES:      # what's left once code dropped the unprinted ones (rf-final2)
             warnings.append(f"phrases: only {len(reply['phrases'])} claimed from the posting, fewer than {MIN_PHRASES}")
@@ -2582,20 +2544,6 @@ def run_pass(run: Run, n: int, *, reviewed: bool, fill: bool = False) -> Page | 
              **({"applied": applied} if (applied := [*(run.pre_applied if len(run.history) == 0 else []), *applied]) else {}), **said,
              "placed": placed(corpus, reply), "changes": reply.get("changes") or [], "reply": own}
     run.history.append(entry)
-    if not failures and (mode := llm.policy()["page_read"]) != "skip":       # only a page that passed its layers, once per distinct page (§2.6)
-        try:
-            entry["page_read"] = read_page(corpus, reply, compiled, run.readers)
-        except Exception as stop:                    # report fails nothing, whatever stopped it (§2.6)
-            if mode == "gate":
-                raise
-            entry["page_read"] = {"stopped": (getattr(stop, "reason", None) or f"{type(stop).__name__}: {stop}")[:STOP_CHARS]}
-            if not isinstance(stop, EXPECTED_STOPS) and not llm.is_api_error(stop):
-                print(f"job {run.job_id}: the page read stopped on pass {n}; report mode fails nothing", file=sys.stderr)
-                traceback.print_exception(stop, file=sys.stderr)
-        else:
-            prep = [*prep, *entry["page_read"]["questions"]]
-            if mode == "gate":
-                failures += page_read_failures(entry["page_read"])
     plain.annotate(entry, view_names(corpus, reply))   # each line's sentence, stored beside it (§2.6)
     if failures:
         run.revision = revision_field(reply, failures + run.standing)
@@ -2722,10 +2670,6 @@ def tailor_loop(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> dict
         return {"posting_id": posting_id, "skipped": "knockout", "knockout": found}
     posting = db.get(conn, "posting", posting_id)    # as the check left it: a list it extracted is the one every pass reads (issue #65)
     tectonic()                                       # before anything is paid for
-    if llm.tailor_mode() == "facts":                 # the second mode: bullets written from facts, sections ordered (Robin, Nov 9)
-        from jobagent.agents import tailor_facts     # imported on use: it builds on this module
-        shutil.rmtree(work_dir(job_id), ignore_errors=True)
-        return tailor_facts.facts_loop(conn, job_id, posting)
     passes = llm.policy()["tailor_passes"]
     reviewed = review_in_tailor()
     shutil.rmtree(work_dir(job_id), ignore_errors=True)
