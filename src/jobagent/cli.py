@@ -44,7 +44,8 @@ bar 3 asks Robin to read, with no call.
 `posting-read` (issue 1700, §2.4, The description read measured) measures posting_read.md, Claude Haiku's read of a
 description, on Fable's cases: `run` prints the estimate first and sends nothing without --yes or above --cap, one at a
 time or with --batch, and prints each case's answer beside the expected one, a wrong skip apart, and the shares of broken
-replies, quotes not found and answers with no quote; `report` prints each skip's quotes and reasoning, with no call.
+replies, quotes not found and answers with no quote; a run stopped while its batch was out is gone on with by the next,
+which collects it; `report` prints each skip's quotes and reasoning, with no call.
 
 `jev-replay` (issue 1701, §2.4, The replay by name) asks the new title and description reads about the postings of the
 last 60 days, read from a `.backup` copy, and changes none: `titles` one Jev call for each company and title, `years` the
@@ -949,7 +950,7 @@ def compare_cmd(*, path: str | Path | None = None, triage_models: list[str] | No
     block = triage.candidate_block()
     postings = [{"posting_id": pid, "company": rows[pid]["company"], "title": rows[pid]["title"] or "",
                  "location": rows[pid]["location"] or "", "jd": rows[pid]["jd_text"] or "",
-                 "source": rows[pid]["source"], "skip_gate_1": pid in overrides}
+                 "source": rows[pid]["source"], "kept_at": rows[pid]["kept_at"], "skip_gate_1": pid in overrides}
                 for pid in dict.fromkeys(ids) if pid in rows]   # a match has a company
     for p in postings:                               # gate 1 decides with no call, as in the pipeline
         if (decided := calibrate.gate_1(p, p["skip_gate_1"])) is not None:
@@ -2535,6 +2536,7 @@ POSTING_READ_CAP = 0.50                              # dollars: posting-read run
 POSTING_READ_OUT = 300                               # a reply's tokens, about: Fable's cost of a read, DESIGN.md of Dec 24
 POSTING_READ_MOST = 0.05                             # above this share of broken replies, quotes not found or bare answers, back to Fable
 POSTING_READ_LOOK = 60                               # seconds between two looks at a --batch run's batch
+POSTING_READ_MISSES = 15                             # looks in a row that failed before the run stops, its batch left to the next run
 POSTING_READ_CASES = db.ROOT / "tests" / "fixtures" / "posting_read_cases.yaml"
 POSTING_READ_SETS = {                                # a set of the cases file: (the part it asks for, its words, its bar, a wrong skip's name)
     "years": ("years", "the years, under a Senior title", "bar 4, step 1", "wrong skip"),
@@ -2554,8 +2556,9 @@ def posting_read_cmd(action: str, *, yes: bool = False, cap: float = POSTING_REA
     the machine learning, unsure title and Member of Technical Staff cases once. The estimate first, at the read's own
     model's price, and nothing sent without --yes, above --cap or past the day's room; --repeat N reads each case N
     times, --batch sends each repeat as one batch at the Batches API's price. Every reply and its checked form goes to
-    out/gate/posting-read-<stamp>.json as it comes. Its calls are logged in --db's llm_call, with no job; it reads and
-    changes no posting and follows no switch. `report` reads the newest such file or --file, with no call and no
+    out/gate/posting-read-<stamp>.json as it comes, and a run stopped while a batch was out is gone on with by the next
+    `run`: that batch is collected, never sent again, then the repeats left are sent (issue 1745). Its calls are logged
+    in --db's llm_call, with no job; it reads and changes no posting and follows no switch. `report` reads the newest such file or --file, with no call and no
     database, and prints each skip's reason, quotes and Haiku's reasoning for Robin to read. `api` and `sleep` are the tests'."""
     path = db.DEFAULT_PATH if path is None else path   # read when called, so a test's fence covers it (issue 358)
     out = out or sys.stdout
@@ -2633,9 +2636,24 @@ def _posting_read_run(*, yes: bool, cap: float, repeat: int, batch: bool, path: 
     if not _posting_read_ready(pol, out):
         return 1
     model = pol["models"][pr.PROMPT]
+    phash = llm.prompt_hash(llm.load(pr.PROMPT)[0])
+    left, cut = repeat, None
+    written, report = _posting_read_waiting() or (None, None)
+    if report is not None:                           # a batch sent by a stopped run and paid for: its run is gone on with
+        bare = lambda cases: [json.loads(json.dumps({k: v for k, v in c.items() if k not in ("answers", "failed")}))   # noqa: E731
+                              for c in cases]
+        repeat, batch, waiting = report["repeat"], True, report["uncollected"]["api_id"]
+        left = repeat - len(report["batches"])
+        if (report["prompt_hash"], report["model"], bare(report["cases"])) == (phash, model, bare(r["case"] for r in requests)):
+            for r, c in zip(requests, report["cases"]):
+                r["case"] = c
+        elif left:
+            left, cut = 0, f"after batch {waiting}: the cases, the prompt or the model changed since, so the repeats left are not sent"
+        print(f"{written} has batch {waiting}, sent before and paid for: this run goes on with it, its answers collected and "
+              f"never asked again, and {left} of its {repeat} repeats left to send (to start over without it, move the file away)",
+              file=out)
     asked = [r for r in requests if r["asked"]]
-    raw, _ = llm.load(pr.PROMPT)
-    expected, worst = (repeat * d for d in _posting_read_estimate(asked, pol, batch))
+    expected, worst = (left * d for d in _posting_read_estimate(asked, pol, batch))
     kinds = {k: sum(1 for r in asked if r["case"]["set"] == "years" and r["case"]["kind"] == k)
              for k in ("alone", "embedded", "control")}
     count = {s: sum(1 for r in asked if r["case"]["set"] == s) for s in POSTING_READ_SETS}
@@ -2643,7 +2661,7 @@ def _posting_read_run(*, yes: bool, cap: float, repeat: int, batch: bool, path: 
     print(f"posting-read: {kinds['alone']} years cases alone, {kinds['embedded']} embedded in the filler, {kinds['control']} "
           f"fillers alone as a control; {count['work']} machine learning, {count['fact']} unsure titles, {count['mts']} "
           f"Member of Technical Staff; each read {repeat} time{'' if repeat == 1 else 's'} by {model}"
-          f"{', each repeat one batch' if batch else ''}; {len(asked) * repeat} calls", file=out)
+          f"{', each repeat one batch' if batch else ''}; {len(asked) * left} calls", file=out)
     print(f"  Python asks nothing for {', '.join(silent)}, as expected: not sent", file=out)
     print(f"  estimate: about ${expected:.4f}, at most ${worst:.4f}{', at the batch price' if batch else ''}", file=out)
     if expected > cap:
@@ -2655,26 +2673,33 @@ def _posting_read_run(*, yes: bool, cap: float, repeat: int, batch: bool, path: 
         except ValueError as e:
             print(e, file=out)
             return 1
-    if (conn := _current(path, out)) is None:
+    if (conn := _current(path, out, patient=True)) is None:   # the workers write to it too: a paid reply's row waits (issue 1745)
         return 1
-    if _no_room(conn, worst, out):                   # the day's budget, read before the first call (issue 611)
+    if left and _no_room(conn, worst, out):          # the day's budget, read before the first call (issue 611)
         conn.close()
         return 1
     if not yes:
         print("nothing sent: run again with --yes to spend it", file=out)
         conn.close()
         return 0
-    stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
-    GATE_DIR.mkdir(parents=True, exist_ok=True)
-    written = GATE_DIR / f"posting-read-{stamp}.json"
-    report = {"at": stamp, "model": model, "prompt": pr.PROMPT, "prompt_hash": llm.prompt_hash(raw), "repeat": repeat,
-              "batch": batch, "db": str(Path(path).resolve()), "cases": [r["case"] for r in requests]}
+    turns, before = left, 0.0
+    if report is None:
+        stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+        GATE_DIR.mkdir(parents=True, exist_ok=True)
+        written = GATE_DIR / f"posting-read-{stamp}.json"
+        report = {"at": stamp, "model": model, "prompt": pr.PROMPT, "prompt_hash": phash, "repeat": repeat,
+                  "batch": batch, "db": str(Path(path).resolve()), "cases": [r["case"] for r in requests]}
+    else:
+        turns, before = left + 1, report.pop("spent", None) or 0.0   # the first turn collects the batch that waits
+        report.pop("stopped", None)
     first = conn.execute("SELECT COALESCE(MAX(id), 0) FROM llm_call").fetchone()[0]
     run = {"conn": conn, "pol": pol, "cap": cap, "first": first, "report": report, "written": written, "out": out}
     try:
-        with llm.keeping(GATE_DIR / f"posting-read-{stamp}-replies"):   # each raw, so a broken one can be read too
-            for _ in range(repeat):
+        with llm.keeping(written.with_name(f"{written.stem}-replies")):   # each raw, so a broken one can be read too
+            for turn in range(turns):
                 why = (_posting_read_batch(run, asked, api, sleep) if batch else _posting_read_pass(run, asked))
+                if why is None and turn == turns - 1:
+                    why = cut
                 if why is not None:
                     report["stopped"] = why
                     print(f"stopped {why}", file=out)
@@ -2682,11 +2707,23 @@ def _posting_read_run(*, yes: bool, cap: float, repeat: int, batch: bool, path: 
         calls, spent = _posting_read_spent(conn, first)
     finally:
         conn.close()
-    _write_regression(written, report, spent)
+    _write_regression(written, report, before + spent)
     _print_posting_read(report, out)
+    if "uncollected" in report:
+        print(f"batch {report['uncollected']['api_id']} is paid for: run `python -m jobagent.cli posting-read run --batch --yes` "
+              f"again, which collects it and sends it no second time", file=out)
     print(f"{calls} call{'' if calls == 1 else 's'}, ${spent:.4f} spent; everything in {written}; each skip's quotes and "
           f"reasoning: python -m jobagent.cli posting-read report", file=out)
     return 1 if "stopped" in report or any(c.get("failed") for c in report["cases"]) else 0
+
+
+def _posting_read_waiting() -> tuple[Path, dict] | None:
+    """The newest posting-read file whose batch was sent and not collected, and what it holds; None when no run waits."""
+    for file in sorted(GATE_DIR.glob("posting-read-*.json"), reverse=True):
+        with contextlib.suppress(OSError, ValueError):
+            if isinstance(kept := json.loads(file.read_text(encoding="utf-8")), dict) and "uncollected" in kept:
+                return file, kept
+    return None
 
 
 def _posting_read_ready(pol: dict, out: TextIO) -> bool:
@@ -2726,14 +2763,15 @@ def _posting_read_spent(conn: sqlite3.Connection, first: int) -> tuple[int, floa
                               (first, pr.PROMPT)).fetchone())
 
 
-def _posting_read_one(run: dict, r: dict) -> None:
-    """One case read once through llm.call, its reply checked and compared as a triage would, and kept on the case. A
+def _posting_read_one(run: dict, r: dict, *, daily: bool = True) -> None:
+    """One case read once through llm.call, its reply checked and compared as a triage would, and kept on the case.
+    `daily` False asks no room in the day's budget, for a reply that is paid for already. A
     reply that came back and can't be read, cut off, refused, no JSON or not the shape, is kept as `broken`; anything
     else, a call that got no reply, raises."""
     from jobagent import gate, posting_read as pr
     from pydantic import ValidationError
     try:
-        got = llm.call(pr.PROMPT, conn=run["conn"], job_id=None, reply=pr.PostingRead, **_posting_read_fields(r))
+        got = llm.call(pr.PROMPT, conn=run["conn"], job_id=None, reply=pr.PostingRead, daily_ceiling=daily, **_posting_read_fields(r))
     except (llm.InvalidReply, ValidationError, jobs.NeedsInput) as e:
         if isinstance(e, jobs.NeedsInput) and "llm_call_id" not in (e.detail or {}):
             raise                                    # parked before it was sent: no reply to judge
@@ -2763,56 +2801,106 @@ def _posting_read_pass(run: dict, asked: list[dict]) -> str | None:
 
 
 def _posting_read_batch(run: dict, asked: list[dict], api, sleep) -> str | None:
-    """Each case read once, all in one batch at the Batches API's price (llm.bench_batched); why it stopped, or None. The
-    batch's id is in the run's file as soon as it is sent. Its `batch` row is written once it has ended, with no night:
-    the live worker looks at every batch still open in its database and would cancel this one as its own. A request the
-    batch didn't answer is kept as `failed` on its case, and no later batch is sent. While its answers aren't in, the
-    file's `uncollected` names it, and a run that finds one there (jev-replay's, issue 1701) collects it and sends none:
-    it is paid for already. Two cases with one text (two fillers
-    are the same without their excerpt) are one request, and share its answer."""
+    """Each case read once, all in one batch at the Batches API's price (llm.bench_batched); why it stopped, or None. As
+    soon as it is sent the run's file has it under `uncollected`: its id, each request as sent and what each reply is
+    judged by. A run that finds one there collects it and sends none, `asked` not read: it is paid for already
+    (issues 1701, 1745). Two cases with one text (two fillers are the same without their excerpt) are one request, and
+    share its answer."""
     from jobagent import posting_read as pr
     conn, report = run["conn"], run["report"]
+    if "uncollected" in report:
+        return _posting_read_collect(run, api, sleep)
     if (spent := _posting_read_spent(conn, run["first"])[1]) >= run["cap"]:
         return f"before the next batch: ${spent:.4f} spent, the --cap"
-    now = lambda: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())   # noqa: E731
+    place, reads = {id(c): n for n, c in enumerate(report["cases"])}, []
     with llm.bench_batched((pr.PROMPT,)) as held:
         try:
             for r in asked:
-                with contextlib.suppress(llm.BenchPending):
+                try:
                     _posting_read_one(run, r)
-            batches = (api or llm.client()).messages.batches
-            if (sent := report.get("uncollected")) is None:
-                made = batches.create(requests=[{"custom_id": k, "params": p["params"]} for k, p in held["pending"].items()])
-                sent = {"api_id": made.id, "size": len(held["pending"]), "sent_at": now()}
-                report["uncollected"] = sent
-                report.setdefault("batches", []).append(sent)
-                _write_regression(run["written"], report, None)
-                print(f"  batch {sent['api_id']} sent: {sent['size']} requests", file=run["out"], flush=True)
+                except llm.BenchPending as e:
+                    reads.append({"custom_id": e.key, "case": place[id(r["case"])],
+                                  **{k: r[k] for k in ("posting", "answers", "unsure", "reading")}})
+            requests = [{"custom_id": k, "params": p["params"]} for k, p in held["pending"].items()]
+            made = (api or llm.client()).messages.batches.create(requests=requests)
         except (Exception, KeyboardInterrupt) as e:
             return f"before its batch was sent: {type(e).__name__}: {e}"
-        try:
-            while batches.retrieve(sent["api_id"]).processing_status != "ended":
-                sleep(POSTING_READ_LOOK)
-            results = list(batches.results(sent["api_id"]))
-        except (Exception, KeyboardInterrupt) as e:
-            return f"waiting for batch {sent['api_id']}, which may still be billed: {type(e).__name__}: {e}"
-        with db.transaction(conn):
-            row = db.insert(conn, "batch", {**sent, "night_of": "", "state": "ended", "ended_at": now()})
-        for entry in results:
-            if entry.custom_id in held["pending"]:
-                llm.bench_result(conn, run["pol"], entry.custom_id, row, entry.result)
-        for k in held["pending"]:
-            held["answers"].setdefault(k, {"failed": "unanswered"})
-        failed = 0
-        for r in asked:
-            try:
-                _posting_read_one(run, r)
-            except llm.BenchBatchFailed as e:
-                r["case"].setdefault("failed", []).append(e.reason)
-                failed += 1
-        del report["uncollected"]
+        print(f"  batch {made.id} sent: {len(requests)} requests", file=run["out"], flush=True)
+        sent = {"api_id": made.id, "size": len(requests), "sent_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+        report.setdefault("batches", []).append(sent)
+        report["uncollected"] = {**sent, "reads": reads,
+                                 "requests": [{**q, "row": held["pending"][q["custom_id"]]["row"]} for q in requests]}
         _write_regression(run["written"], report, None)
-    return f"after batch {sent['api_id']}: {failed} of its requests got no answer" if failed else None
+    return _posting_read_collect(run, api, sleep)
+
+
+def _posting_read_collect(run: dict, api, sleep) -> str | None:
+    """The batch under the file's `uncollected` waited for and its answers kept, read against the requests as they were
+    sent, whatever a description or the profile says since (issue 1745); why it stopped, or None. A look that fails is
+    taken again, POSTING_READ_MISSES in a row. The `batch` row is written once it has ended, with no night: the live
+    worker looks at every batch still open in its database and would cancel this one as its own. That row and every
+    reply's are one transaction, and those of a collection that stopped after it are written anew, so no reply counts
+    twice. The cases get their answers, and the file loses `uncollected`, only when all are read: a stop before that
+    leaves the batch to the next run. A request the batch didn't answer is kept as `failed` on its case."""
+    from jobagent import posting_read as pr
+    conn, report = run["conn"], run["report"]
+    sent, results, missed = report["uncollected"], None, 0
+    at = sent["api_id"]
+    try:
+        batches = (api or llm.client()).messages.batches
+        while results is None:
+            try:
+                if batches.retrieve(at).processing_status == "ended":
+                    results = list(batches.results(at))
+                else:
+                    missed = 0
+            except Exception:
+                missed += 1
+                if missed >= POSTING_READ_MISSES:
+                    raise
+            if results is None:
+                sleep(POSTING_READ_LOOK)
+    except (Exception, KeyboardInterrupt) as e:
+        return f"waiting for batch {at}, which may still be billed: {type(e).__name__}: {e}"
+    read = []                                        # (its case, its answers, why it has none)
+    with llm.bench_batched((pr.PROMPT,)) as held:
+        for q in sent["requests"]:
+            texts = [b["text"] for b in q["params"]["messages"][0]["content"]]
+            held["pending"][q["custom_id"]] = {**q, "filled": f"{llm.CACHE_MARK}\n".join(texts)}
+        try:
+            with db.transaction(conn):
+                if (row := conn.execute("SELECT id FROM batch WHERE api_id = ?", (at,)).fetchone()) is not None:
+                    row = row[0]
+                    conn.execute("DELETE FROM llm_call WHERE batch_id = ?", (row,))
+                else:
+                    row = db.insert(conn, "batch", {
+                        **{k: sent[k] for k in ("api_id", "size", "sent_at")}, "night_of": "", "state": "ended",
+                        "ended_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
+                for entry in results:
+                    if entry.custom_id in held["pending"]:
+                        llm.bench_result(conn, run["pol"], entry.custom_id, row, entry.result)
+            for r in sent["reads"]:
+                answer = held["answers"].setdefault(r["custom_id"], {"failed": "unanswered"})
+                one, why = {**r, "case": {"answers": []}}, None
+                try:
+                    try:
+                        _posting_read_one(run, one, daily=False)
+                    except llm.BenchPending as e:    # the profile's settings changed since: the same read under another key
+                        held["answers"][e.key] = answer
+                        _posting_read_one(run, one, daily=False)
+                except llm.BenchBatchFailed as e:
+                    why = e.reason
+                read.append((report["cases"][r["case"]], one["case"]["answers"], why))
+        except (Exception, KeyboardInterrupt) as e:
+            return f"keeping the answers of batch {at}, which the next run collects again: {type(e).__name__}: {e}"
+    for case, answers, why in read:
+        case["answers"] += answers
+        if why is not None:
+            case.setdefault("failed", []).append(why)
+    del report["uncollected"]
+    _write_regression(run["written"], report, None)
+    failed = sum(1 for _, _, why in read if why is not None)
+    return f"after batch {at}: {failed} of its requests got no answer" if failed else None
 
 
 def _posting_read_judged(report: dict) -> dict:
@@ -2953,6 +3041,9 @@ REPLAY_CAPS = {"titles": 2.60, "years": 0.20, "unsure": 0.04}   # dollars: the c
 REPLAY_DAYS = 60
 REPLAY_YEARS = 500                                   # years: the newest Senior postings read
 REPLAY_UNSURE = 150                                  # unsure: the newest unsure ones read
+REPLAY_PAUSES = (5, 20, 60)                          # seconds before each further try of a Jev call that got no answer
+REPLAY_FAILED = 3                                    # calls in a row with no answer, each after its tries, that stop a run
+REPLAY_COUNT = 300                                   # a run of Jev calls prints how far it is after this many
 REPLAY_READ = {"years": 60, "unsure": 40}            # how many skips he reads before `decide` (TEST.md, bars 4 and 6)
 
 
@@ -3105,9 +3196,9 @@ def _replay_go(run: dict, expected: float, worst: float) -> sqlite3.Connection |
         except ValueError as e:
             print(e, file=out)
             return None
-    if (conn := _current(run["path"], out)) is None:
+    if (conn := _current(run["path"], out, patient=True)) is None:   # the workers write to it too (issue 1745)
         return None
-    if (why := refresh.budget_refusal(conn, expected, bound="about")) is not None:
+    if expected > 0 and (why := refresh.budget_refusal(conn, expected, bound="about")) is not None:
         print(f"{why}. Nothing sent.", file=out)
     elif not run["yes"]:
         print("nothing sent: run again with --yes to spend it", file=out)
@@ -3118,22 +3209,56 @@ def _replay_go(run: dict, expected: float, worst: float) -> sqlite3.Connection |
     return None
 
 
+def _replay_again(e: Exception) -> bool:
+    """Is a failed Jev call worth another try: no reply, a rate limit, the gateway's own fault or a reply that can't be
+    read. Anything else, a refused key, the day's budget or the database, would fail the next call too."""
+    if isinstance(e, llm.DecideError):
+        return e.status is None or e.status in (408, 429) or e.status >= 500
+    return isinstance(e, llm.InvalidReply)
+
+
 def _replay_ask(run: dict, conn: sqlite3.Connection, requests: list[tuple], questions: list[str], file: Path) -> str | None:
     """Jev asked each request in turn, (its state, what the line keeps beside the answers), each answer on disk at once;
-    why it stopped, or None. A failed call, a Ctrl-C or --cap spent stops it there. `run` counts the calls and dollars."""
+    why it stopped, or None. A failed call is tried again after each of REPLAY_PAUSES, then left to the next run;
+    REPLAY_FAILED such in a row stop it there, as do a Ctrl-C, --cap spent and a failure another try can't mend
+    (_replay_again). `run` counts the answered calls and every try's dollars, and a line says how far it is every
+    REPLAY_COUNT requests (issue 1745)."""
     from jobagent import gate
+    seen = conn.execute("SELECT COALESCE(MAX(id), 0) FROM llm_call").fetchone()[0]
+    of, unanswered, in_row = len(requests), 0, 0
     for n, (state, line) in enumerate(requests):
-        if run["spent"] >= run["cap"]:
-            return f"after {n} of {len(requests)}: ${run['spent']:.4f} spent, the --cap"
-        try:
-            got = llm.decide(gate.PROMPT, conn=conn, job_id=None, model=llm.JEV_MODEL, state=state, questions=questions)
-            _replay_append(file, {**line, "answers": dict(got.answers), "llm_call_id": got.llm_call_id})
-            run["calls"] += 1
-            run["spent"] += conn.execute("SELECT COALESCE(gateway_cost, cost, 0) FROM llm_call WHERE id = ?",
-                                         (got.llm_call_id,)).fetchone()[0]
-        except (Exception, KeyboardInterrupt) as e:
-            return f"after {n} of {len(requests)}: {type(e).__name__}: {e}"
-    return None
+        if n and n % REPLAY_COUNT == 0:
+            print(f"  {n} of {of} asked, ${run['spent']:.4f} spent", file=run["out"], flush=True)
+        for pause in (*REPLAY_PAUSES, None):
+            if run["spent"] >= run["cap"]:
+                return f"after {n} of {of}: ${run['spent']:.4f} spent, the --cap"
+            failed = None
+            try:
+                got = llm.decide(gate.PROMPT, conn=conn, job_id=None, model=llm.JEV_MODEL, state=state, questions=questions)
+                _replay_append(file, {**line, "answers": dict(got.answers), "llm_call_id": got.llm_call_id})
+                run["calls"] += 1
+            except (Exception, KeyboardInterrupt) as e:
+                failed = e
+            last, spent = conn.execute("""SELECT COALESCE(MAX(id), ?), COALESCE(SUM(COALESCE(gateway_cost, cost, timeout_cost, 0)), 0)
+                                          FROM llm_call WHERE id > ? AND prompt = ? AND job_id IS NULL""",
+                                       (seen, seen, gate.PROMPT)).fetchone()   # a broken reply or a timeout may be billed too
+            seen, run["spent"] = last, run["spent"] + spent
+            if failed is None:
+                in_row = 0
+                break
+            why = f"{type(failed).__name__}: {failed}"
+            if isinstance(failed, KeyboardInterrupt) or not _replay_again(failed):
+                return f"after {n} of {of}: {why}"
+            if pause is None:
+                unanswered, in_row = unanswered + 1, in_row + 1
+                if in_row >= REPLAY_FAILED:
+                    return f"after {n + 1} of {of}: {in_row} calls in a row got no answer, the last {why}"
+                break
+            try:
+                run["sleep"](pause)
+            except KeyboardInterrupt as e:
+                return f"after {n} of {of}: {type(e).__name__}: {e}"
+    return f"at the end: {unanswered} of {of} calls got no answer" if unanswered else None
 
 
 def _replay_titles(run: dict, kept: dict | None, days: int | None, limit: int | None) -> int:
@@ -3206,7 +3331,14 @@ def _replay_descriptions(run: dict, kept: dict | None) -> int:
     if not _posting_read_ready(pol, out):
         return 1
     phash, model = llm.prompt_hash(llm.load(pr.PROMPT)[0]), pol["models"][pr.PROMPT]
-    if any((f["prompt_hash"], f["model"]) != (phash, model) for f in kept["files"].values()):
+    waiting, other = (kept["files"].get(name, {}).get("uncollected") for name in
+                      ((action, "unsure") if action == "years" else (action, "years")))
+    if other and not waiting:                        # both may read one posting: its answer is paid for already (issue 1745)
+        owner = "unsure" if action == "years" else "years"
+        print(f"batch {other['api_id']} of `{owner}` is sent and not collected, and may hold postings `{action}` reads: collect it "
+              f"first with `python -m jobagent.cli jev-replay {owner} --replay {kept['folder']} --yes`; nothing sent", file=out)
+        return 1
+    if not waiting and any((f["prompt_hash"], f["model"]) != (phash, model) for f in kept["files"].values()):
         print(f"{kept['folder']} was read with another wording of {pr.PROMPT}.md or another model: start again with "
               f"`jev-replay titles --new`", file=out)
         return 1
@@ -3229,22 +3361,21 @@ def _replay_descriptions(run: dict, kept: dict | None) -> int:
         if action == "years" and r["id"] not in kept["jev"]:
             rough = min((int(m) for m in triage.YEARS.findall(texts[r["id"]])), default=None)
             jev.append((described, {"posting_id": r["id"], "description": said, "rough": rough}))
-        if r["id"] not in kept["haiku"]:
+        if not waiting and r["id"] not in kept["haiku"]:     # a batch that waits is collected first, as it was sent
             state = gate.state(r, r["company"])
             asked.append({"posting": {"title": r["title"], "jd_text": texts[r["id"]]}, "answers": r["answers"],
                           "unsure": gate.lean(r["answers"], state, blocks), "reading": gate.reads(r["answers"], state, blocks),
                           "case": {"posting_id": r["id"], "answers": []}})
     file = kept["files"].get(action) or {"at": time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()), "model": model,
                                          "prompt": pr.PROMPT, "prompt_hash": phash, "cases": []}
-    file["cases"] = [c for c in file["cases"] if c["answers"]] + [r["case"] for r in asked]
-    file.pop("stopped", None)
-    waiting = file.get("uncollected")
+    if not waiting:                                  # its requests name their cases by place in the file
+        file["cases"] = [c for c in file["cases"] if c["answers"]] + [r["case"] for r in asked]
     second = gate.calls()[1]
     print(f"jev-replay {action}: {len(rows)} postings; {len(jev)} calls to Jev ({llm.JEV_MODEL}), {len(second)} questions each, and "
-          f"{len(asked)} reads by {model}"
+          f"{waiting['size'] if waiting else len(asked)} reads by {file['model']}"
           + (f", in batch {waiting['api_id']}, sent before and paid for: its answers are collected" if waiting else " in one batch"),
           file=out)
-    if not jev and not asked:
+    if not jev and not asked and not waiting:
         print("nothing left to ask", file=out)
         return 0
     try:
@@ -3252,19 +3383,20 @@ def _replay_descriptions(run: dict, kept: dict | None) -> int:
     except KeyError as e:
         print(f"{e.args[0]}: give Jev's price in the profile's prices: lines", file=out)
         return 1
-    reads = (0.0, 0.0) if waiting else _posting_read_estimate(asked, pol, True)
-    run.update(jev=bool(jev), haiku=bool(asked), calls=0, spent=0.0)
+    reads = _posting_read_estimate(asked, pol, True)
+    run.update(jev=bool(jev), haiku=bool(asked or waiting), calls=0, spent=0.0)
     if (conn := _replay_go(run, about + reads[0], most + reads[1])) is None:
         return run["code"]
     folder = kept["folder"]
     first = conn.execute("SELECT COALESCE(MAX(id), 0) FROM llm_call").fetchone()[0]
     try:
         stopped = _replay_ask(run, conn, jev, second, folder / "years-jev.jsonl")
-        if stopped is None and asked:
+        if waiting or (stopped is None and asked):   # a batch paid for is collected whatever Jev's calls came to
             with llm.keeping(folder / "replies"):    # each raw, so a broken one can be read too
-                stopped = _posting_read_batch({"conn": conn, "pol": pol, "cap": run["cap"] - run["spent"], "first": first,
-                                               "report": file, "written": folder / f"{action}.json", "out": out},
-                                              asked, run["api"], run["sleep"])
+                why = _posting_read_batch({"conn": conn, "pol": pol, "cap": run["cap"] - run["spent"], "first": first,
+                                           "report": file, "written": folder / f"{action}.json", "out": out},
+                                          asked, run["api"], run["sleep"])
+            stopped = stopped or why
             calls, spent = _posting_read_spent(conn, first)
             run["calls"] += calls
             run["spent"] += spent

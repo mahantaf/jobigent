@@ -1023,7 +1023,7 @@ def triage_per_company(pol: dict | None = None) -> int:
 
 def unsure_per_night(pol: dict | None = None) -> int:
     """policy.jev_unsure_per_night: at most this many postings the title read left unsure are triaged a night, 0 being
-    none; absent is 25 (§7; issue 1688). Nothing asks for it until the build that applies the cap."""
+    none; absent is 25 (§2.4, Unsure titles; §7; issues 1688 and 1698)."""
     pol = policy() if pol is None else pol
     return pol.get("jev_unsure_per_night", UNSURE_PER_NIGHT)
 

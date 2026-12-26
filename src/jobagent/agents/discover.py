@@ -447,7 +447,7 @@ def skip_said(conn, reply: dict) -> dict:
         head, why = "Blocked" if row["triage_verdict"] == "blocked" else "Skipped", row["triage_rationale"] or "no reason was kept"
     elif row["state"] == "discovered" and not db.overridden(conn, posting_id) and (found := triage.gate_1(
             row["title"] or "", row["jd_text"] or "", row["location"] or "", triage.company_name(conn, row),
-            source=row["source"])):
+            own=triage.own(row))):
         head, why = "A rule skips it", found["rationale"]
     else:
         return {}

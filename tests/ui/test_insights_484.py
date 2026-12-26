@@ -172,6 +172,7 @@ def test_kinds_draws_four_charts_and_the_grid_behind_them_holds_their_numbers(ha
     general = rules.locator("tbody tr", has_text="Software, unqualified")
     general.locator("summary").click()
     assert "outside your field 60: security 60" in general.inner_text()
+    assert page.inner_text("[data-unsure]") == "12 unsure postings are waiting; the oldest has waited 2 days."   # issue 1716
     assert page.inner_text("[data-order]").startswith("The model reads in this order: the postings you added first")
 
 

@@ -162,6 +162,7 @@ export function KindsTab({ stats, source, onSource }: KindsTabProps) {
         <ChartPanel grow spec={rulesSpec(stats)} sub={RULES_SUB} level={2} table={grid} />
         <ChartPanel grow spec={sentSpec(stats)} sub={SENT_SUB} level={2} table={grid} empty="No page tailored yet." />
       </div>
+      {stats.unsure_waiting.said && <p className="in-note" data-unsure="">{stats.unsure_waiting.said}</p>}
       <p className="in-note" data-order="">
         The model reads in this order: the postings you added first, then Other, then Research, then Testing and QA,
         then Senior. A posting whose triage is waiting or running isn't counted as not read yet until it ends.

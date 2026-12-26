@@ -518,6 +518,7 @@ export interface components {
       /** Night Companies */
       night_companies: components["schemas"]["NightCompany"][];
       closed_overnight: components["schemas"]["ClosedOvernight"];
+      unsure_waiting: components["schemas"]["UnsureWaiting"];
       batch: components["schemas"]["Batch"];
       /** Submit Window */
       submit_window: string | null;
@@ -532,7 +533,7 @@ export interface components {
        * Kind
        * @enum {string}
        */
-      kind: "empty_board" | "poller_paused" | "stale_poll" | "seed_error" | "yc_stopped" | "open_unknown" | "needs_review" | "failed_jobs" | "daily_ceiling" | "connection_errors" | "wrong_note" | "backup_failed" | "ui_build_missing";
+      kind: "empty_board" | "poller_paused" | "stale_poll" | "seed_error" | "yc_stopped" | "open_unknown" | "unsure_waiting" | "needs_review" | "failed_jobs" | "daily_ceiling" | "connection_errors" | "wrong_note" | "backup_failed" | "ui_build_missing";
       /**
        * Sev
        * @enum {string}
@@ -1915,7 +1916,8 @@ export interface components {
      * `posting_id`, `created: true` and `blocked`; a known posting, `created: false` with `pending` and `pending_said`;
      * one brought back from the archive, `unarchived: true` and, for his own or a held auto add's, `untriaged` and
      * `blocked`. Each with `when` (api.add_outcome), `tonight` with `when: tonight`, and an auto add's `nightly` and
-     * `untriaged` (api.auto_said); a Tonight add's `queued` and `not_started` (api.tonight_add, issue 1017); and
+     * `untriaged` (api.auto_said); `link_read` while the posting's page isn't read (api.unread_said, issue 1747), no
+     * other reply having it; a Tonight add's `queued` and `not_started` (api.tonight_add, issue 1017); and
      * `skip_said` when a rule skips the posting (api.skip_said, issue 1678).
      */
     Ingested: {
@@ -1952,6 +1954,7 @@ export interface components {
       not_started?: components["schemas"]["NotStarted"] | null;
       /** Skip Said */
       skip_said?: string;
+      link_read?: components["schemas"]["LinkRead"];
     };
     /**
      * ItemNote
@@ -3788,6 +3791,7 @@ export interface components {
       /** Kinds */
       kinds: components["schemas"]["KindRow"][];
       total: components["schemas"]["KindRow"];
+      unsure_waiting: components["schemas"]["UnsureWaiting"];
     };
     /**
      * RouteAction
@@ -4626,6 +4630,21 @@ export interface components {
        * @enum {string}
        */
       state: "discovered" | "triaged" | "queued" | "tailored" | "applied" | "rejected" | "expired";
+    };
+    /**
+     * UnsureWaiting
+     * @description The postings whose title Jev's read left unsure and no triage has read (db.unsure_shown, issue 1716): how many,
+     * the oldest's title read and its age in whole days, and the words; the last three null with none.
+     */
+    UnsureWaiting: {
+      /** Count */
+      count: number;
+      /** Oldest At */
+      oldest_at: string | null;
+      /** Oldest Days */
+      oldest_days: number | null;
+      /** Said */
+      said: string | null;
     };
     /**
      * Untriaged

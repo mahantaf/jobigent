@@ -44,7 +44,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from starlette.routing import Match
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, model_validator
 
-from jobagent import ats, contract, db, jobs, llm, roles, settings, worker
+from jobagent import ats, contract, db, gate, jobs, llm, roles, settings, worker
 from jobagent.ats import greenhouse_form as gh_form
 from jobagent.agents import discover, triage
 from jobagent.verify import plain
@@ -1851,7 +1851,7 @@ def set_link(conn, posting_id: int, url: str) -> list[int]:
     one transaction: the link of a posting he added, pasted or read from its own link (issue 1706), any http or https one, canonical where it is a known board's
     posting and as a paste's link is otherwise. The posting, its page and its applications stay. A form found at the old
     link (`apply_url`), what the open check read there, and an unsent application's form address go, so Fill the form
-    opens the new one. A link another posting has is a 409 naming it, but a saved link whose read failed holds nothing
+    opens the new one, and one `expired` by the old link goes back to the state its verdict gives (issue 1747). A link another posting has is a 409 naming it, but a saved link whose read failed holds nothing
     else, and gives way (db.absorb_link). Every parked add of the link ends as this posting's (discover.settle_adds).
     The ids of the adds settled."""
     from jobagent.agents import apply as apply_agent
@@ -1879,7 +1879,9 @@ def set_link(conn, posting_id: int, url: str) -> list[int]:
             return settled
         db.update(conn, "posting", posting_id, {"url": stored, "apply_url": None, "apply_url_source": None,
                                                 "open_checked_at": None, "open_result": None, "closed_at": None,
-                                                "open_unknowns": 0})
+                                                "open_unknowns": 0,   # and `expired`, read at the old link too (issue 1747)
+                                                **({"state": db.UNEXPIRED[posting["triage_verdict"]]}
+                                                   if posting["state"] == "expired" else {})})
         for row in conn.execute("SELECT id FROM application WHERE posting_id = ? AND submitted_at IS NULL",
                                 (posting_id,)).fetchall():
             answers = db.get(conn, "application", row["id"])["answers"] or {}
@@ -2107,6 +2109,15 @@ def auto_said(conn, reply: dict, nightly: str) -> dict:
     return said
 
 
+def unread_said(conn, reply: dict) -> dict:
+    """What any add's reply says of a posting whose page isn't read yet (issue 1747, §5): `link_read`, as its row has it
+    (db.link_reads), the one field that tells a link being read from every other reply, and `untriaged` false where the
+    reply has one, since nothing can triage it yet; {} for a posting with its description."""
+    posting_id = reply.get("posting_id")
+    read = db.link_reads(conn, [posting_id]).get(posting_id) if posting_id is not None else None
+    return {} if read is None else {"link_read": read, **({"untriaged": False} if "untriaged" in reply else {})}
+
+
 def back_untriaged(conn, posting_id: int, *, any_source: bool = False) -> dict:
     """What a reply says of a posting you added that came back from the archive (§5): untriaged, waiting for your
     click, or blocked again by a hard stop, its rationale; of any posting with `any_source`, a held auto add's (#169)."""
@@ -2209,22 +2220,25 @@ def triage_now(conn, posting_id: int) -> dict:
 
 
 # Gate 1's answer for each posting Triage all's forecast has read, by the four texts gate 1 reads, the description by
-# its SHA-256, whether he added it himself (issue 1682), and the rules' own function (issue 659): gate 1 reads nothing
-# else, so an answer kept is the one it would give again, and the forecast runs its rules only on a posting new to this
-# process or changed since. Its two phrases' patterns read each description through, about 0.2 ms a posting, 0.7 s over the 3,000 untriaged on live.
+# its SHA-256, whether it is his own (triage.own, issues 1682 and 1696), policy.title_read, which says whether six of
+# the field rule's families match (issue 1696), and the rules' own function (issue 659): gate 1 reads nothing else, so
+# an answer kept is the one it would give again, and the forecast runs its rules only on a posting new to this process
+# or changed since. Its two phrases' patterns read each description through, about 0.2 ms a posting, 0.7 s over the
+# 3,000 untriaged on live.
 GATE_1_KEPT = 100_000                                # the most kept, emptied when full
 _gate_1_kept: dict[tuple, bool] = {}
 
 
-def gate_1_stops(p: dict) -> bool:
-    """Whether gate 1 would stop the posting `p` ({title, jd_text, location, company, source}) with no model call (§2.4)."""
+def gate_1_stops(p: dict, switch: str) -> bool:
+    """Whether gate 1 would stop the posting `p` ({title, jd_text, location, company, source, kept_at}) with no model
+    call (§2.4), `switch` being policy.title_read as the forecast read it (gate.title_read)."""
     title, jd, location, company = p["title"] or "", p["jd_text"] or "", p["location"] or "", p["company"] or ""
-    source = roles.MANUAL if p["source"] == roles.MANUAL else None
-    key = (triage.gate_1, source, title, location, company, hashlib.sha256(jd.encode()).digest())
+    own = triage.own(p)
+    key = (triage.gate_1, switch, own, title, location, company, hashlib.sha256(jd.encode()).digest())
     if (stops := _gate_1_kept.get(key)) is None:
         if len(_gate_1_kept) >= GATE_1_KEPT:
             _gate_1_kept.clear()
-        stops = _gate_1_kept[key] = triage.gate_1(title, jd, location, company, source=source) is not None
+        stops = _gate_1_kept[key] = triage.gate_1(title, jd, location, company, own=own) is not None
     return stops
 
 
@@ -2238,7 +2252,8 @@ def triage_all_forecast(conn, filters: dict, *, kind: str | None = None, group: 
     overridden = db.overridden_ids(conn)
     ready = [p for p in db.ready_to_triage(conn, **filters)
              if (kind is None or p["role_kind"] == kind) and (group is None or p["role_group"] == group)]
-    stopped = sum(1 for p in ready if p["id"] not in overridden and gate_1_stops(p))
+    switch = gate.title_read()                       # read once: the policy's file and settings, not once a posting
+    stopped = sum(1 for p in ready if p["id"] not in overridden and gate_1_stops(p, switch))
     tiers = [roles.tier(p["source"], p["role_group"]) for p in ready]
     return {"postings": len(ready), "gate_1": stopped, "model": len(ready) - stopped,
             "posting_ids": [p["id"] for p in ready], "estimate": db.estimates(conn)["triage_posting"],
@@ -4027,6 +4042,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
                 "night_untaken": db.night_untaken(conn),   # night jobs dismissed as the night run didn't take them (#945)
                 "night_companies": db.night_companies(conn),   # each company's triages, waiting and full archives (#1028)
                 "closed_overnight": db.closed_overnight(conn),   # postings the open check found closed (issue 1278)
+                "unsure_waiting": db.unsure_shown(conn),   # unsure titles no triage has read, the oldest's age (issue 1716)
                 "batch": llm.batch_status(conn),        # jobs waiting for a batch, batches in flight (§2.1, §5)
                 "submit_window": submit_window(conn),   # his window is open (§2.7, §6)
             }
@@ -4162,7 +4178,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
     @app.get("/api/stats/kinds", responses=contract.responses("/api/stats/kinds"))   # Insights reads it (issue 484)
     def role_stats(source: Literal[db.STATS_SOURCES] = "all"):
         with connect() as conn:                   # the Stats view (issue 193, §5): counted now, nothing stored
-            return db.role_stats(conn, source)
+            return {**db.role_stats(conn, source), "unsure_waiting": db.unsure_shown(conn)}   # whatever the source (issue 1716)
 
     @app.post("/api/triage-all")
     def triage_all_route(body: TriageAllIn):
@@ -4933,9 +4949,10 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
             if now:
                 reply = add_triaged_now(conn, reply)
             keep_quote(conn, reply.get("job_id"), body.quoted)   # a paste's triage: the range he was shown (issue 410)
-            return {**reply, **discover.skip_said(conn, reply), **add_outcome(conn, reply.get("job_id")),
+            said = {**reply, **discover.skip_said(conn, reply), **add_outcome(conn, reply.get("job_id")),
                     **({"pending_said": plain.waiting_said(reply["pending"])} if "pending" in reply else {}),   # issue 407
                     **(auto_said(conn, reply, nightly) if body.when == "auto" else {})}
+            return {**said, **unread_said(conn, said)}
 
     @app.get("/api/ingest/check", responses=contract.responses("/api/ingest/check"))
     def ingest_check(url: str | None = None):

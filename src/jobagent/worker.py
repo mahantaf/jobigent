@@ -234,6 +234,13 @@ def start_errors(lane: str = jobs.MAIN) -> list[str]:
     return errors
 
 
+def title_read_line_errors(pol: dict) -> list[str]:
+    """The profile's lines title_read report or decide needs and lacks (issue 1748; §7), each named: llm.title_read_errors'
+    `models`, `max_tokens` and `prices` lines, without the gateway's key or the registry, which no policy holds. Settings
+    and `--check-policy` ask it, so the switch is never on where every triage slot would refuse its next start."""
+    return [e for e in llm.title_read_errors(pol) if e.startswith(("models.", "max_tokens.", "prices."))]
+
+
 def policy_gaps(path: str | Path | None = None) -> list[str]:
     """The worker's policy check (§2.1) as names alone, never a value: each §7 knob the profile lacks or holds as the
     wrong type, or one line saying the profile can't be read, naming only the error's type. The server's setup script
@@ -242,7 +249,8 @@ def policy_gaps(path: str | Path | None = None) -> list[str]:
         pol = llm.policy(path)
     except Exception as e:                           # a missing file, a YAML error (whose message quotes the text), no block
         return [f"config/profile.yaml can't be read as a policy ({type(e).__name__})"]
-    return [error.split(" (", 1)[0] for error in llm.knob_errors(pol) + llm.jev_price_errors(pol)]   # no key: no env here
+    errors = llm.knob_errors(pol) + llm.jev_price_errors(pol) + title_read_line_errors(pol)   # no key: no env here
+    return list(dict.fromkeys(error.split(" (", 1)[0] for error in errors))   # Jev's price once, whichever switches ask
 
 
 def check_policy_main(path: str | Path | None = None, out=None, db_path: str | Path | None = None) -> int:

@@ -222,6 +222,15 @@ class ClosedOvernight(Closed):
     applied: int
 
 
+class UnsureWaiting(Closed):
+    """The postings whose title Jev's read left unsure and no triage has read (db.unsure_shown, issue 1716): how many,
+    the oldest's title read and its age in whole days, and the words; the last three null with none."""
+    count: int
+    oldest_at: str | None
+    oldest_days: int | None
+    said: str | None
+
+
 class Activity(Closed):
     """GET /api/activity: the three lanes, the backlog and the budget, the latest jobs, the night and the batches."""
     worker: Worker
@@ -236,6 +245,7 @@ class Activity(Closed):
     night_untaken: list[NightUntaken]
     night_companies: list[NightCompany]
     closed_overnight: ClosedOvernight
+    unsure_waiting: UnsureWaiting
     batch: Batch
     submit_window: str | None
 
@@ -278,8 +288,8 @@ class Next(Closed):
 class Alarm(Closed):
     """One alarm of §5; `data` differs by kind, an open object (§6); `next`, what to do (issue 410; a "This is wrong"
     note's, issue 454)."""
-    kind: Literal["empty_board", "poller_paused", "stale_poll", "seed_error", "yc_stopped", "open_unknown", "needs_review",
-                  "failed_jobs", "daily_ceiling", "connection_errors", "wrong_note", "backup_failed",
+    kind: Literal["empty_board", "poller_paused", "stale_poll", "seed_error", "yc_stopped", "open_unknown", "unsure_waiting",
+                  "needs_review", "failed_jobs", "daily_ceiling", "connection_errors", "wrong_note", "backup_failed",
                   "ui_build_missing"]
     sev: Literal["bad", "warn"]
     title: str
@@ -602,6 +612,7 @@ class RoleStats(Closed):
     rules: list[Named]
     kinds: list[KindRow]
     total: KindRow
+    unsure_waiting: UnsureWaiting
 
 
 # ------------------------------------------------------------- GET /api/triage-all (Insights, issue 484)
@@ -2185,7 +2196,8 @@ class Ingested(Closed):
     `posting_id`, `created: true` and `blocked`; a known posting, `created: false` with `pending` and `pending_said`;
     one brought back from the archive, `unarchived: true` and, for his own or a held auto add's, `untriaged` and
     `blocked`. Each with `when` (api.add_outcome), `tonight` with `when: tonight`, and an auto add's `nightly` and
-    `untriaged` (api.auto_said); a Tonight add's `queued` and `not_started` (api.tonight_add, issue 1017); and
+    `untriaged` (api.auto_said); `link_read` while the posting's page isn't read (api.unread_said, issue 1747), no
+    other reply having it; a Tonight add's `queued` and `not_started` (api.tonight_add, issue 1017); and
     `skip_said` when a rule skips the posting (api.skip_said, issue 1678)."""
     job_id: int | None
     posting_id: int                                   # every add has its posting (issue 1705)
@@ -2201,6 +2213,7 @@ class Ingested(Closed):
     queued: int = sometimes()                         # a Tonight add's: the triages it started, 0 or 1 (issue 1017)
     not_started: NotStarted | None = sometimes()      # a Tonight add's: why it started none, else null (issue 1017)
     skip_said: str = sometimes()                      # a rule skips it: why, and that it is in the queue (issue 1678)
+    link_read: LinkRead = sometimes()                 # only a link whose page isn't read yet (issue 1747)
 
 
 class Queued(Closed):

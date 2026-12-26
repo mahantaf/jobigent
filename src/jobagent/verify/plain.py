@@ -730,6 +730,19 @@ def company_night_said(c: dict) -> str:
     return f"{c.get('company') or 'Company ' + str(c.get('company_id'))}: {', '.join(parts) or 'nothing triaged'}."
 
 
+def unsure_words(waiting: dict) -> str:
+    """The unsure postings waiting for a triage and the oldest's age (db.unsure_waiting; §2.4, Unsure titles; issue
+    1716): "12 unsure postings are waiting; the oldest has waited 6 days"."""
+    n, days = waiting["count"], waiting["oldest_days"]
+    aged = count(days, "day") if days else "less than a day"
+    return f"{count(n, 'unsure posting')} {'is' if n == 1 else 'are'} waiting; the oldest has waited {aged}"
+
+
+def unsure_said(waiting: dict) -> str | None:
+    """unsure_words as a sentence, for the morning report beside the night's counts and the Stats view; None with none."""
+    return f"{unsure_words(waiting)}." if waiting["count"] else None
+
+
 def night_said(night: dict, now: str) -> str:
     """The latest night in one line (§5, GET /api/tonight's headline): with no budget, that none runs; while its window
     is open, what it has done so far; after it, what it did and what it spent, or why it ran nothing. `now` and the
@@ -894,6 +907,7 @@ ALARM_SAID = {
     "poller_paused": "Turn the nightly poll on.",
     "yc_stopped": "Nothing to do: it is tried again at the next poll.",
     "open_unknown": "Open each posting's link; archive the ones that are closed. Applied ones are never listed here.",   # issues 1278, 1347
+    "unsure_waiting": "Raise jev_unsure_per_night in Settings, or archive the ones you don't want.",   # issue 1716
     "connection_errors": "The server can't reach the model's API; the jobs wait and try again on their own.",
     "backup_failed": "Read its journal, fix what it names, then run it again: `systemctl --user start jobagent-backup`.",
     "ui_build_missing": "Nothing to do: the runner builds it on the next update.",
@@ -919,7 +933,7 @@ def alarm_next(kind: str, data) -> dict:
     elif kind == "needs_review":
         actions = [route_action("Add company", "POST", "/api/companies", {"name": c["name"]})
                    for c in data.get("companies") or [] if isinstance(c, dict) and isinstance(c.get("name"), str)]
-    elif kind in ("daily_ceiling", "poller_paused"):
+    elif kind in ("daily_ceiling", "poller_paused", "unsure_waiting"):
         actions = [page_action("Open Settings", SETTINGS_PAGE)]
     elif kind == "wrong_note" and type(data.get("note_id")) is int:   # a "This is wrong" note: Clear it (issue 454)
         from jobagent import db
@@ -945,7 +959,8 @@ YOU_PAGE = "#/you"
 # The workspace's tab a parked job opens on, by its stop (need_stop); any other stop opens its history.
 STOP_TABS = {"answers": "form", "fill_stopped": "form", "went_through": "form", "revised_page": "compare",
              "review_held": "review"}
-ALARM_PAGES = {"daily_ceiling": SETTINGS_PAGE, "poller_paused": SETTINGS_PAGE, "wrong_note": YOU_PAGE}
+ALARM_PAGES = {"daily_ceiling": SETTINGS_PAGE, "poller_paused": SETTINGS_PAGE, "unsure_waiting": SETTINGS_PAGE,
+               "wrong_note": YOU_PAGE}
 FILLED_WHAT = "the form is filled and waits for Submit"
 FILLED_SAID = "Check what it filled, then submit it."
 

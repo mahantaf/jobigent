@@ -116,6 +116,12 @@
     "closed": 0,
     "applied": 0
   },
+  "unsure_waiting": {
+    "count": 0,
+    "oldest_at": null,
+    "oldest_days": null,
+    "said": null
+  },
   "batch": {
     "waiting": 0,
     "in_flight": 0,

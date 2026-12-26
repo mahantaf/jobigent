@@ -358,5 +358,11 @@
     "blocked": 0,
     "tailored": 5,
     "sent": 2
+  },
+  "unsure_waiting": {
+    "count": 12,
+    "oldest_at": "2026-11-21T20:12:00Z",
+    "oldest_days": 2,
+    "said": "12 unsure postings are waiting; the oldest has waited 2 days."
   }
 }

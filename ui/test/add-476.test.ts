@@ -17,7 +17,7 @@ const night = { on: true, budget: 6, next_start: "2026-11-24T06:00:00Z" };
 
 function reply(part: Partial<AddReply>): AddReply {
   return { job_id: null, posting_id: null, created: null, blocked: null, pending: null, pending_said: null,
-           unarchived: false, untriaged: null, when: null, tonight: null, not_started: null, skip_said: null, ...part };
+           unarchived: false, untriaged: null, when: null, tonight: null, not_started: null, skip_said: null, link_read: false, ...part };
 }
 
 describe("Add's address", () => {
@@ -111,9 +111,9 @@ describe("the replies", () => {
       .toBe("Added. Tonight's run reads it from 10:00 PM. It shows under In motion on Tonight.");
     expect(addedWords(reply({ created: true, posting_id: 7 }), "now", null))
       .toBe("Added the posting. Not triaged yet: triage runs when you ask for it, or in tonight's run.");
-    expect(addedWords(reply({ job_id: 5, when: "now" }), "now", null))
+    expect(addedWords(reply({ job_id: 5, created: true, when: "now", link_read: true }), "now", null))
       .toBe("Added. It is read from its board now. It shows under In motion on Tonight.");
-    expect(addedWords(reply({ job_id: 5, when: "tonight", tonight: "2026-11-24T06:00:00Z" }), "tonight", null, UTC))
+    expect(addedWords(reply({ job_id: 5, created: true, link_read: true, when: "tonight", tonight: "2026-11-24T06:00:00Z" }), "tonight", null, UTC))
       .toBe("Added. It is read from its board now and triaged tonight from 6:00 AM. It shows under In motion on Tonight.");
     expect(addedWords(reply({ created: true, blocked: "It says \"U.S. Person\"." }), "tonight", null))
       .toBe("Added the posting, blocked: It says \"U.S. Person\".");

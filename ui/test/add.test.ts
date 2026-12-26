@@ -28,10 +28,11 @@ const CHECKS: Record<string, Json> = {
               kind_said: "LinkedIn can't be read. Paste the job description too, or use the company's link behind Apply." },
   other: { kind: "other", kind_said: "This site can't be read. Paste the job description too.", ats: null },
 };
+const READ = { state: "reading", said: "Reading the page", reason: null, field: null, job_id: 501, link: LINK };
 const REPLIES: Record<string, Json> = {
   pasted: { job_id: null, posting_id: 77, created: true, blocked: null, when: null },
-  link: { job_id: 501, when: "now" },
-  "link-tonight": { job_id: 502, when: "tonight", tonight: "2026-11-24T06:00:00Z" },
+  link: { job_id: 501, posting_id: 78, created: true, when: "now", link_read: READ },
+  "link-tonight": { job_id: 502, posting_id: 78, created: true, when: "tonight", tonight: "2026-11-24T06:00:00Z", link_read: READ },
   waiting: { job_id: 90, posting_id: 38, created: false, pending: "waiting", when: "now",
              pending_said: "Already being triaged: it waits for the night's batch." },
   lift: { job_id: 92, pending: "queued" },
@@ -182,7 +183,7 @@ describe("the Posting tab", () => {
     expect(body!.confirm).toBe("triage_posting");
     expect(body).toHaveProperty("quoted");
     expect(body!.url).toBe(LINK);
-    expect(await toast(page)).toBe("Added. It is read from its board now. It shows under In motion on Tonight.");
+    expect(await toast(page)).toBe("Added. It is read from its board now. It shows under In motion on Tonight.Open it");   // its button
     await page.go("/tonight?add=posting");
     await page.until(() => said("[data-k=add] .add-when [role=tab][aria-selected=true]").startsWith("Tonight"));
   });

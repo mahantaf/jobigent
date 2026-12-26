@@ -26,6 +26,7 @@ export const NAMES: Readonly<Record<string, string>> = {
   night_poller: "Triage the poller's postings at night",
   add_triage: "Triage a posting you add",
   jev_before_triage: "Jev reads a posting before triage",
+  title_read: "Read titles with Jev and Haiku",
   evidence_check: "Check the evidence after triage",
   review_in_tailor: "Review inside the tailor loop",
   fixes_mode: "Write a review's fixes",

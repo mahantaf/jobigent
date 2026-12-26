@@ -358,5 +358,11 @@
     "blocked": 0,
     "tailored": 0,
     "sent": 0
+  },
+  "unsure_waiting": {
+    "count": 0,
+    "oldest_at": null,
+    "oldest_days": null,
+    "said": null
   }
 }

@@ -251,7 +251,7 @@ export const FREE_LINE = "Adding it is free: a posting you add is checked only f
 
 // --------------------------------------------------------------- the replies
 
-/** `POST /api/ingest`'s reply (§5): a link's fetch queued (job_id alone), a pasted posting written, or a known one,
+/** `POST /api/ingest`'s reply (§5): a link saved, its page still to read (`link_read`), a pasted posting written, or a known one,
  * lifted, brought back from the archive, or left as it is; with what will happen, `when`, and `tonight` its start. */
 export interface AddReply {
   readonly job_id: number | null;
@@ -268,6 +268,8 @@ export interface AddReply {
   readonly not_started: string | null;
   /** Why a rule skips the posting, and that it is in the queue, in the API's words (issue 1678); null when none does. */
   readonly skip_said: string | null;
+  /** The posting is a link whose page isn't read yet: the API sends `link_read` for one, and for no other (issue 1747). */
+  readonly link_read: boolean;
 }
 
 function text(value: unknown): string | null {
@@ -288,6 +290,7 @@ export function readReply(reply: unknown): AddReply {
     unarchived: r.unarchived === true, untriaged: typeof r.untriaged === "boolean" ? r.untriaged : null,
     when: r.when === "now" || r.when === "tonight" ? r.when : null, tonight: text(r.tonight),
     not_started: text(none.said), skip_said: text(r.skip_said),
+    link_read: r.link_read !== null && typeof r.link_read === "object",
   };
 }
 
@@ -332,6 +335,11 @@ export function addedWords(reply: AddReply, chosen: When, nightHour: string | nu
 function happensWords(reply: AddReply, chosen: When, nightHour: string | null, timeZone?: string): string {
   if (reply.not_started !== null) return notStartedWords(reply);
   const hour = reply.when === "tonight" ? clock(reply.tonight, timeZone) : null;
+  if (reply.link_read) {                                         // a link: its page is read now, then triaged as `when` says
+    if (reply.created) return `Added. It is read from its board now${hour ? ` and triaged tonight from ${hour}` : ""}. ${IN_MOTION}`;
+    const again = `${reply.unarchived ? "Brought back from the archive." : "Already saved."} Reading the page again.`;
+    return `${again}${hour ? ` It is triaged tonight from ${hour}.` : ""} ${IN_MOTION}`;
+  }
   if (reply.unarchived) {
     if (reply.blocked) return `Brought back from the archive; blocked: ${reply.blocked}`;
     if (reply.untriaged) return `Brought back from the archive. ${ASK_LINE}`;
@@ -339,10 +347,6 @@ function happensWords(reply: AddReply, chosen: When, nightHour: string | null, t
     return reply.job_id !== null ? "Brought back from the archive; triage queued." : "Brought back from the archive; it stays expired.";
   }
   if (reply.blocked) return `Added the posting, blocked: ${reply.blocked}`;
-  if (reply.created === null && reply.job_id !== null) {         // a link: fetched now, then read as `when` says
-    if (hour) return `Added. It is read from its board now and triaged tonight from ${hour}. ${IN_MOTION}`;
-    return `Added. It is read from its board now. ${IN_MOTION}`;
-  }
   if (hour) return `Added. It runs tonight from ${hour}: triage, then a tailored page and its review if it's worth applying.`;
   if (reply.created === false) return `Already in your postings${reply.job_id !== null ? ", triage queued." : "."}`;
   if (reply.when === "now") return `Added. The model is reading it now. ${IN_MOTION}`;

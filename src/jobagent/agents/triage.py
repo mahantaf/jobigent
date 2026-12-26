@@ -36,7 +36,7 @@ from typing import ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from jobagent import ats, db, deadline, gate, jobs, llm, roles
+from jobagent import ats, db, deadline, gate, jobs, llm, posting_read, roles
 from jobagent.jobs import NeedsInput
 from jobagent.verify import ledger, record
 
@@ -509,10 +509,17 @@ def role_of(title: str) -> str:
     return (text[:m.start()] if m else text).strip()
 
 
+# The families that leave Python's table under policy.title_read `decide`, where Jev and the description read decide
+# those titles (§2.4, The switch; Fable's design of Dec 24, issue 1696). Every other family decides whatever it says.
+JEV_FAMILIES = ("platform", "associate", "ml", "mts", "cloud", "infrastructure")
+
+
 def off_field(title: str, company: str) -> dict | None:
     """Gate 1's field rule (§2.4, issue 189): the first family of OFF_FIELD, in order, whose anywhere terms the
     title names or whose role terms its role names, unless one of its unless terms is anywhere in the title or the
-    company, trimmed and in any case, is one of its companies. {family, label, match}, the match as written and the
+    company, trimmed and in any case, is one of its companies. Under policy.title_read `decide` (gate.title_read) the
+    six of JEV_FAMILIES match nothing, so no title is skipped by both Python and Jev (issue 1696); the policy is read
+    only when one of the six would match. {family, label, match}, the match as written and the
     first in the title; None when no family matches."""
     text, role = ats.visible(title), role_of(title)
     name = (company or "").strip().casefold()
@@ -525,6 +532,8 @@ def off_field(title: str, company: str) -> dict | None:
         if terms["unless"] is not None and terms["unless"].search(text):
             continue
         if name in {c.casefold() for c in spec["companies"]}:
+            continue
+        if family in JEV_FAMILIES and gate.title_read() == "decide":
             continue
         return {"family": family, "label": spec["label"], "match": min(found, key=lambda m: m.start())[0]}
     return None
@@ -575,7 +584,7 @@ def gate_on_poll(conn, *, company_id: int | None = None) -> dict:
         for posting_id in db.poll_waiting(conn, company_id=company_id):
             posting = db.get(conn, "posting", posting_id)
             decided = gate_1(posting["title"] or "", posting["jd_text"] or "", posting["location"] or "",
-                             company_name(conn, posting))
+                             company_name(conn, posting), own=own(posting))
             fields = {"poll_gate": db.POLL_GATE_DONE}
             if decided is None:
                 counts["passed"] += 1
@@ -600,7 +609,7 @@ def regate(conn, *, dry_run: bool = False) -> dict:
             read += 1
             posting = db.get(conn, "posting", posting_id)
             decided = gate_1(posting["title"] or "", posting["jd_text"] or "", posting["location"] or "",
-                             company_name(conn, posting))
+                             company_name(conn, posting), own=own(posting))
             if decided is None:
                 continue
             rules[next(r for r, start in db.GATE_1_RATIONALES.items() if decided["rationale"].startswith(start))] += 1
@@ -615,13 +624,20 @@ def regate(conn, *, dry_run: bool = False) -> dict:
             "untriaged": read - sum(rules.values())}
 
 
-def gate_1(title: str, jd: str, location: str, company: str, *, source: str | None = None) -> dict | None:
+def own(posting: dict) -> bool:
+    """Is this posting his own (db.his_own): one he added (source manual) or brought back (kept_at set)? No title rule
+    and no description read skips it (§2.4; Robin, Dec 24; issues 1682 and 1696). A posting that carries neither field,
+    as in an older compare file, is not."""
+    return db.his_own({"source": posting.get("source"), "kept_at": posting.get("kept_at")})
+
+
+def gate_1(title: str, jd: str, location: str, company: str, *, own: bool = False) -> dict | None:
     """Gate 1's decision (§2.4), the same for the pipeline, cli calibrate,
     cli compare and cli regate: the hard stops, then the location rule, then the short-term
     title rule, then the off-target title rule, then the no-engineering title rule,
     then the field rule, which reads the posting's company name ("" for none).
-    `source` is the posting's: one he added himself (roles.MANUAL) meets only the
-    hard stops and the location rule, never a title rule (Robin, Dec 24; issue 1682).
+    `own` is own()'s answer for the posting: one he added or brought back himself meets only the
+    hard stops and the location rule, never a title rule (Robin, Dec 24; issues 1682 and 1696).
     {verdict, rationale, result}, result the job result's own keys; None when
     no rule decides and the posting goes to gate 2."""
     if decided := hard_stop_decision(title, jd):
@@ -629,7 +645,7 @@ def gate_1(title: str, jd: str, location: str, company: str, *, source: str | No
     if outside_us(location):
         return {"verdict": "skip", "rationale": db.GATE_1_RATIONALES["outside_us"] + location,
                 "result": {"outside_us": location}}
-    if source == roles.MANUAL:                       # his own: no title rule skips it (rule 1, issue 1682)
+    if own:                                          # his own: no title rule skips it (issues 1682, 1696)
         return None
     if (match := short_term(title)) is not None:
         return {"verdict": "skip", "rationale": db.GATE_1_RATIONALES["short_term"] + match,
@@ -1340,7 +1356,7 @@ def triage_posting(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> d
         return full
     title, jd = posting["title"] or "", posting["jd_text"] or ""
     if not skip_gate_1 and (decided := gate_1(title, jd, posting["location"] or "", company_name(conn, posting),
-                                              source=posting["source"])):
+                                              own=own(posting))):
         db.update(conn, "posting", posting_id, gate_1_fields(conn, posting_id, decided))
         return {"posting_id": posting_id, "verdict": decided["verdict"], **decided["result"],
                 **picked_next(conn, posting_id, payload, job_id, tailor=False)}
@@ -1355,9 +1371,22 @@ def triage_posting(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> d
         if read is not None else {}
     fields = prompt_fields(conn, posting)
     threshold = yoe_threshold()                        # read before the call: a bad knob wastes nothing
-    jev = jev_read(conn, posting, fields["company"], job_id) if jev_asks(conn, posting, skip_gate_1, job_id) else None
+    switch = gate.title_read()                         # once, so a change in Settings while Jev answers waits for the next job
+    jev = (jev_read(conn, posting, fields["company"], job_id, switch)
+           if jev_asks(conn, posting, skip_gate_1, job_id, switch) else None)
+    if jev is not None and switch == "report":   # what Jev would have skipped, kept and not acted on (#1696)
+        jev["would"], jev["found"] = jev["found"], None
     if jev is not None and jev["found"] is not None:   # Jev rejects it: a gate 1 skip, no Claude call (§2.4, issue 528)
         return {**jev_skipped(conn, posting_id, payload, job_id, jev), **said}
+    said |= {"jev": jev_held(conn, posting_id, job_id, jev)} if jev is not None else jev_back(posting, job_id)
+    if not unsure_place(conn, posting_id, said.get("jev"), job_id):          # the night's unsure ones done: no Haiku (issue 1698)
+        return {**unsure_held(conn, posting_id, payload, job_id), **said}
+    if (read := described_read(conn, posting, said.get("jev"), job_id)) is not None:   # Haiku, before Claude (issue 1697)
+        if read["skip"] is not None:
+            return {**read_skipped(conn, posting_id, payload, job_id, said["jev"], read), **said}
+        said["read"] = {k: v for k, v in read.items() if k != "skip"}
+    if not unsure_place(conn, posting_id, said.get("jev"), job_id, take=True):   # others took the last ones meanwhile
+        return {**unsure_held(conn, posting_id, payload, job_id), **said}
     block = fields["candidate_block"]
     reply = llm.call("triage", conn=conn, job_id=job_id, reply=TriageReply,
                      candidate_block=block, company=fields["company"],
@@ -1377,7 +1406,7 @@ def triage_posting(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> d
         columns.update(list_columns(conn, posting_id, requirement_items(got)))
         db.update(conn, "posting", posting_id, {**columns, "triage_at": db.STAMP})
     return {"posting_id": posting_id, "verdict": verdict, "score": columns["triage_score"],
-            "flags": flags, **({"jev": jev_kept(jev)} if jev is not None else {}), **said,
+            "flags": flags, **said,
             **successors(conn, posting_id, payload, job_id)}
 
 
@@ -1433,46 +1462,131 @@ def full_swept(conn: sqlite3.Connection, posting_id: int) -> dict:
     return {"company_full": {"company_id": company_id, "places": places, "archived": archived}} if archived else {}
 
 
-def jev_asks(conn: sqlite3.Connection, posting: dict, skip_gate_1: bool, job_id: int) -> bool:
-    """Does this triage ask Jev first (§2.4, Jev before triage; issue 528)? Not with policy.jev_before_triage off, not
-    for a posting you overrode (skip_gate_1) or brought back by hand (kept_at: your Bring back undoes a Jev archive),
-    and not on the run that takes a batch's reply: Jev kept the posting on the run that sent the request, and asking
-    again could throw away a reply already paid for (db.batch_held)."""
-    return (llm.jev_before_triage() and not skip_gate_1 and posting.get("kept_at") is None
-            and not db.batch_held(conn, job_id))
+def jev_asks(conn: sqlite3.Connection, posting: dict, skip_gate_1: bool, job_id: int, switch: str) -> bool:
+    """Does this triage ask Jev first (§2.4, Jev before triage; issues 528 and 1696)? Under policy.title_read `report` or
+    `decide` (`switch`, as the job read it), yes, one he brought back included, whose reads are only his to look at; under `off`, as
+    policy.jev_before_triage says, and never for one brought back (kept_at). Under any, not for a posting you overrode
+    (skip_gate_1), and not on the run that takes a batch's reply: Jev kept the posting on the run that sent the request,
+    and asking again could throw away a reply already paid for (db.batch_held)."""
+    asked = switch != "off" or (llm.jev_before_triage() and posting.get("kept_at") is None)
+    return asked and not skip_gate_1 and not db.batch_held(conn, job_id)
 
 
-def jev_read(conn: sqlite3.Connection, posting: dict, company: str, job_id: int) -> dict:
+def jev_read(conn: sqlite3.Connection, posting: dict, company: str, job_id: int, switch: str) -> dict:
     """Jev before triage (§2.4, issues 528 and 551): one jev_gate call on the posting's state (gate.state), every block
     of the first call asked, read at gate.FLOOR (gate.read); then, only when it rejects nothing, a second call on the
     description alone (gate.description_state), the blocks that name `description` asked, none when the description
     is empty. {state, answers, found, model, prompt_hash, description}: `answers` both calls', `found` the block that
-    rejects it, or None when Jev keeps it, never a block that reads the title for a posting he added himself (issue
-    1682), `description` {read, cut, length} once the first call kept it. A failed call
+    rejects it, or None when Jev keeps it, never a block that reads the title or the description for his own posting
+    (own; issues 1682 and 1696), `description` {read, cut, length} once the first call kept it. A failed call
     raises, as any call does, and decides nothing (§2.1). A broken registry (gate.problems(), a hand edit after the lane
-    started) raises before the first call, so nothing is paid or skipped (issue 599)."""
+    started) raises before the first call, so nothing is paid or skipped (issue 599).
+
+    Under policy.title_read `report` or `decide` (`switch`, as the job read it; issue 1696) the first call is the posting's title read: kept in
+    `posting.title_read` as soon as it answers, so a retry never pays for it twice, and not asked while the kept one
+    stands (db.title_read_current). The second reading takes both calls' answers together, so a description block whose
+    `with` reads the title can fire, and `unsure` is the id of the block the title is unsure of (gate.lean), None when
+    it is sure, skipped or his own. Under `off` nothing of this is kept or read, and the second call's answers are read
+    alone, as before."""
     if found := gate.problems():
         raise ValueError(f"{gate.PROMPT}.md breaks its grammar, so Jev is not asked: {'; '.join(found)}")
     state = gate.state(posting, company)
     first, second = gate.calls()
-    got = llm.decide(gate.PROMPT, conn=conn, job_id=job_id, model=llm.JEV_MODEL, state=state, questions=first)
-    found = gate.read(got.answers, state, titles=posting["source"] != roles.MANUAL)
-    out = {"state": state, "answers": dict(got.answers), "found": found, "model": got.model, "prompt_hash": got.prompt_hash}
-    if out["found"] is not None or not second:
-        return out
-    described, out["description"] = gate.description_state(posting)
-    if described is not None:
-        more = llm.decide(gate.PROMPT, conn=conn, job_id=job_id, model=llm.JEV_MODEL, state=described, questions=second)
-        out["answers"].update(more.answers)
-        out["found"] = gate.read(more.answers, described)
+    his, keeping = own(posting), switch != "off"
+    blocks = [b for b in gate.categories() if b["id"] in first]
+
+    def leans(answers, state, found) -> str | None:  # never his own, never a posting a block rejected
+        block = None if his or found is not None else gate.lean(answers, state)
+        return block["id"] if block is not None else None
+
+    if keeping and db.title_read_current(posting, blocks):
+        kept = posting["title_read"]
+        found = gate.read(kept["answers"], state, own=his)
+    else:
+        got = llm.decide(gate.PROMPT, conn=conn, job_id=job_id, model=llm.JEV_MODEL, state=state, questions=first)
+        found = gate.read(got.answers, state, own=his)
+        kept = {"answers": dict(got.answers), "model": got.model, "prompt_hash": got.prompt_hash}
+        if keeping:                                  # written before the second call, which may fail
+            kept |= {"hashes": {b["id"]: b["hash"] for b in blocks}, "unsure": leans(got.answers, state, found),
+                     "at": db.now(conn)}
+            db.update(conn, "posting", posting["id"], {"title_read": kept})
+    out = {"state": state, "answers": dict(kept["answers"]), "found": found, "model": kept["model"],
+           "prompt_hash": kept["prompt_hash"]}
+    if out["found"] is None and second:
+        described, out["description"] = gate.description_state(posting)
+        if described is not None:
+            more = llm.decide(gate.PROMPT, conn=conn, job_id=job_id, model=llm.JEV_MODEL, state=described, questions=second)
+            out["answers"].update(more.answers)
+            out |= {"model": more.model, "prompt_hash": more.prompt_hash}   # this run's call, when the title's was kept
+            if keeping:
+                state = {**state, **described}
+            out["found"] = gate.read(out["answers"] if keeping else more.answers, state if keeping else described, own=his)
+    if keeping:
+        out["unsure"] = leans(out["answers"], state, out["found"])
+        if out["unsure"] != kept["unsure"]:
+            db.update(conn, "posting", posting["id"], {"title_read": {**kept, "unsure": out["unsure"]}})
     return out
 
 
 def jev_kept(jev: dict) -> dict:
     """What a triage's result keeps of Jev's reading (§2.4, issues 528 and 551): the model, the prompt's hash, every
-    answer of both calls, and whether the description was read, cut, and its cleaned length."""
+    answer of both calls, and whether the description was read, cut, and its cleaned length; under policy.title_read
+    `report` or `decide` the block the title is unsure of too, and under `report` the skip Jev would have made, `would`,
+    None when none (issue 1696)."""
     return {"model": jev["model"], "prompt_hash": jev["prompt_hash"], "answers": jev["answers"],
-            **({"description": jev["description"]} if "description" in jev else {})}
+            **{k: jev[k] for k in ("description", "unsure", "would") if k in jev}}
+
+
+def jev_held(conn: sqlite3.Connection, posting_id: int, job_id: int, jev: dict) -> dict:
+    """jev_kept's record for this job's result, written first on the posting's title read as `run`, {job_id, jev}, under
+    policy.title_read `report` or `decide` (§1, §2.4; issue 1696): a Claude call that waits for a batch ends this run with
+    no result, and the run that takes the reply never asks Jev, so jev_back gives it the record from there."""
+    kept = jev_kept(jev)
+    if "unsure" in jev:                              # jev_read wrote the title read on this run, or found it standing
+        read = db.get(conn, "posting", posting_id)["title_read"]
+        ran = read.get("run") or {}                  # a retry keeps the place its job took (unsure_place, issue 1698)
+        placed = {"placed": True} if ran.get("job_id") == job_id and ran.get("placed") else {}
+        db.update(conn, "posting", posting_id, {"title_read": {**read, "run": {"job_id": job_id, "jev": kept, **placed}}})
+    return kept
+
+
+def jev_back(posting: dict, job_id: int) -> dict:
+    """{jev: the record} on a run that asked Jev nothing, when an earlier run of this same job left one (jev_held): the
+    run that takes a batch's reply. {} otherwise, another job's record included."""
+    run = (posting["title_read"] or {}).get("run") or {}
+    return {"jev": run["jev"]} if run and run["job_id"] == job_id else {}
+
+
+UNSURE_CAP = "unsure_cap"                            # `held` on the result of a job the night's cap ended (issue 1698)
+
+
+def unsure_place(conn: sqlite3.Connection, posting_id: int, jev: dict | None, job_id: int, *, take: bool = False) -> bool:
+    """May this triage go on to its paid reads (§2.4, Unsure titles; issue 1698)? Yes, unless the title is unsure and
+    policy.jev_unsure_per_night unsure postings already have the night's places (db.unsure_triaged). Asked before Haiku's
+    read, which costs nothing of the cap, and again before the Claude call with `take`, which counts and takes the place
+    under one write lock (`placed` on the title read's `run`), so triage slots running at once, or a night's jobs all
+    waiting for one batch, never pass the cap together. A job that has its place keeps it on every later run, and one
+    whose read a batch already answered or was sent goes on to use it. `jev` is what the job's result keeps of Jev: a
+    record that holds `would` was made on report, which decides nothing, so the cap holds under `decide` alone."""
+    if jev is None or jev.get("unsure") is None or "would" in jev:
+        return True
+    if not take and db.batch_held(conn, job_id):
+        return True
+    with db.transaction(conn):
+        read = db.get(conn, "posting", posting_id)["title_read"]
+        if read["run"].get("placed"):                # this job's own: jev_held wrote `run` for it, or jev_back found it
+            return True
+        if db.unsure_triaged(conn, db.triage_day(conn)) >= llm.unsure_per_night():
+            return False
+        if take:
+            db.update(conn, "posting", posting_id, {"title_read": {**read, "run": {**read["run"], "placed": True}}})
+    return True
+
+
+def unsure_held(conn: sqlite3.Connection, posting_id: int, payload: dict, job_id: int) -> dict:
+    """The end of a triage the night's unsure cap stopped (unsure_place): the posting stays `discovered`, with no
+    verdict, for a later night, and the company's pick runs as after a skip, since it may have waited for this job."""
+    return {"posting_id": posting_id, "held": UNSURE_CAP, **picked_next(conn, posting_id, payload, job_id, tailor=False)}
 
 
 def jev_skipped(conn: sqlite3.Connection, posting_id: int, payload: dict, job_id: int, jev: dict) -> dict:
@@ -1484,18 +1598,53 @@ def jev_skipped(conn: sqlite3.Connection, posting_id: int, payload: dict, job_id
     values, the model and the prompt's hash, with every answer."""
     found = jev["found"]
     decided = {"model": jev["model"], "prompt_hash": jev["prompt_hash"],
-               **{k: found[k] for k in ("block", "rule", "value", "unless_value")},
+               **{k: found[k] for k in ("block", "rule", "value", "unless_value", "with_value")},
                **({"description": jev["description"]} if "description" in jev else {})}
+    return {**_skip_written(conn, posting_id, payload, job_id, gate.reason(found, jev["state"]), {"jev": decided}),
+            "jev": {**jev_kept(jev), **decided}}
+
+
+def _skip_written(conn: sqlite3.Connection, posting_id: int, payload: dict, job_id: int, rationale: str,
+                  fields: dict) -> dict:
+    """A read's skip written as gate 1 writes one, `fields` its triage_fields, only while the posting is still
+    discovered, then the company's pick; one that moved during the call is left as it is, as a re-run leaves it. The
+    job's result, less what the read itself says."""
     with db.transaction(conn):
         state = db.get(conn, "posting", posting_id)["state"]
         if state == "discovered":
             db.update(conn, "posting", posting_id, {**gate_1_fields(conn, posting_id, {
-                "verdict": "skip", "rationale": gate.reason(found, jev["state"])}), "triage_fields": {"jev": decided}})
-    said = {**jev_kept(jev), **decided}
-    if state != "discovered":                        # moved during the call: nothing written, as a re-run writes nothing
-        return {"posting_id": posting_id, "skipped": state, "jev": said, **successors(conn, posting_id, payload, job_id)}
-    return {"posting_id": posting_id, "verdict": "skip", "jev": said,
-            **picked_next(conn, posting_id, payload, job_id, tailor=False)}
+                "verdict": "skip", "rationale": rationale}), "triage_fields": fields})
+    if state != "discovered":
+        return {"posting_id": posting_id, "skipped": state, **successors(conn, posting_id, payload, job_id)}
+    return {"posting_id": posting_id, "verdict": "skip", **picked_next(conn, posting_id, payload, job_id, tailor=False)}
+
+
+def described_read(conn: sqlite3.Connection, posting: dict, jev: dict | None, job_id: int) -> dict | None:
+    """Haiku's read of the description after Jev's of the title (posting_read.at_triage; §2.4, issue 1697), or None with
+    no call. `jev` is what the job's result keeps of Jev, asked on this run or on the run that sent a batch's request
+    (jev_back), so the run that takes a reply asks the same thing and its paid read is used. None without it (an
+    override, or Jev never asked), under policy.title_read `off`, whose record names no `unsure`, and where Jev would
+    have skipped the posting under `report`: under `decide` nothing would be read there. A record that holds `would` was
+    made on report, so its read only reports, whatever the setting says since: the skip moves from `skip` to `would`."""
+    if jev is None or "unsure" not in jev or jev.get("would") is not None:
+        return None
+    read = posting_read.at_triage(conn, posting, jev, job_id)
+    if read is not None and "would" in jev:
+        read = {**read, "skip": None, "would": read.get("would") or read["skip"]}
+    return read
+
+
+def read_skipped(conn: sqlite3.Connection, posting_id: int, payload: dict, job_id: int, jev: dict, read: dict) -> dict:
+    """A posting the description read rejects, skipped as Jev's skip is (_skip_written; §2.4, issue 1697): the rationale
+    posting_read.reason's, gate 1's words for the rule and the sentence it rests on, so the console, Override and
+    the counts read it as gate 1's. triage_fields.read names the call that decided it (model, prompt hash, part, block,
+    rule, answer, quotes, Haiku's reasoning), and triage_fields.jev the title's answer it completes. The result's `read`
+    is the whole checked reply with the skip."""
+    skip = read["skip"]
+    title = {"model": jev["model"], "prompt_hash": jev["prompt_hash"], "block": skip["block"], "value": skip["value"]}
+    return {**_skip_written(conn, posting_id, payload, job_id, posting_read.reason(skip),
+                            {"jev": title, "read": {"model": read["model"], "prompt_hash": read["prompt_hash"], **skip}}),
+            "read": {**{k: v for k, v in read.items() if k != "skip"}, **skip}}
 
 
 YC_UNREAD = "yc_page_unread"                         # an override's YC job page that couldn't be read (issue 180)

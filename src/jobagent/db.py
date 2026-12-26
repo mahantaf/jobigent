@@ -1467,7 +1467,8 @@ def restore_to(conn: sqlite3.Connection, p: dict) -> str | None:
     """Where Restore returns a rejected posting (issue 453, decision 14; §2.4, §5): the state its Skip found
     (`skipped_from`), a posting with no verdict included; `queued` only while its tailor is still to finish, else where
     Cancel puts a queued posting whose tailor no longer runs, `tailored` with an unsent page that has its PDF and
-    otherwise the state its verdict gives (UNEXPIRED), none when that is rejected. A hand skip from before the record (db.hand_skip, no
+    otherwise the state its verdict gives (UNEXPIRED), `rejected` included: the drop's mark clears and its verdict's skip
+    stands (issue 1747). A hand skip from before the record (db.hand_skip, no
     `skipped_from`) goes to `triaged`, as it always did. One of his own (his_own) whose verdict is skip or blocked, dropped
     with no page, stays `rejected` and is back in the queue with its reason (§2.5, issue 1678). None for any other
     posting: there is no skip to undo."""
@@ -1476,14 +1477,12 @@ def restore_to(conn: sqlite3.Connection, p: dict) -> str | None:
     was = p.get("skipped_from")
     if was is None:
         return "triaged" if hand_skip(p) else None
-    own = his_own(p) and UNEXPIRED.get(p["triage_verdict"]) == "rejected"
-    if was == "triaged" and own:
+    if was == "triaged" and his_own(p) and UNEXPIRED.get(p["triage_verdict"]) == "rejected":
         return "rejected"
     if was != "queued" or pending_tailor(conn, p["id"]):
         return was
     page = unsent_application(conn, p["id"])
-    back = "tailored" if page and page["resume_path"] else UNEXPIRED.get(p["triage_verdict"], "rejected")
-    return None if back == "rejected" and not own else back
+    return "tailored" if page and page["resume_path"] else UNEXPIRED.get(p["triage_verdict"], "rejected")
 
 
 # A record of sending, undone (issue 453, decision 13; §5): what the record changed, kept in application.sent_record so
@@ -1599,12 +1598,22 @@ def add_postings(conn: sqlite3.Connection, company_id: int, postings: list[dict]
     false, stores each new one with poll_gate waiting in the same insert (issue 171). A new one that is a copy of an
     earlier one (copy_lead; never one you add, source manual) is inserted with copy_of its group's lead in the same
     insert, and a copy new or seen brings its expired lead back (revive_lead), so the row stays while any of its
-    postings is on its board (issue 194). Returns {"new": [ids], "copies": [ids], "seen": count}: `new` the new
+    postings is on its board (issue 194). A board's URL no posting has exactly may be one he added in another letter case,
+    typed for a board no company held yet: that posting is the known one, and takes the board's spelling, which
+    expire_missing compares (issue 1747). Returns {"new": [ids], "copies": [ids], "seen": count}: `new` the new
     postings that are no copy, each a new row, and `copies` the new copies, each folded into a row."""
     new, copies, seen, stamp = [], [], 0, now(conn)
+    his = None                                       # his postings' ids by their URLs in lower case, read at the first new URL
     with transaction(conn):
         for p in postings:
             known = posting_by_url(conn, p["url"])
+            if known is None and source != "manual":
+                if his is None:                      # one read a call, never one a new posting: no index folds case
+                    his = {_nocase(r["url"]): r["id"] for r in conn.execute(
+                        "SELECT id, url FROM posting WHERE user_id = 1 AND source = ? ORDER BY id DESC", (roles.MANUAL,))}
+                if (typed := his.pop(_nocase(p["url"]), None)) is not None:
+                    update(conn, "posting", typed, {"url": p["url"]})
+                    known = get(conn, "posting", typed)
             if known is None:
                 remote = None if p["remote"] is None else int(p["remote"])
                 lead = None if source == "manual" else copy_lead(conn, company_id, p["title"], p["jd"], p["location"])
@@ -2675,6 +2684,12 @@ def not_full_sql(conn: sqlite3.Connection, pol: dict) -> str:
 # ------------------------------------------------------------- spend per company (§2.4, issue 1028)
 
 TRIAGE_COUNTS = ("queued", "running", "waiting")    # a triage still to run, which counts toward its company's night
+_TO_RUN = ", ".join(f"'{s}'" for s in TRIAGE_COUNTS)
+# A triage job `j` that takes one of its company's places (issue 1698): one that ended (done, failed, parked) only when it
+# made the Claude triage call, so a skip before the call, or a posting held at the unsure cap, gives the place back.
+_TOOK_PLACE = ("(j.state NOT IN ('done', 'failed', 'needs_input')"
+               " OR j.id IN (SELECT job_id FROM llm_call WHERE prompt = 'triage'))")
+_UNSURE = "json_extract(p.title_read, '$.unsure')"  # the block a posting's title is unsure of, NULL when sure (§2.4)
 
 
 def triage_day(conn: sqlite3.Connection, at: str | None = None) -> str:
@@ -2694,21 +2709,72 @@ def counts_per_company(p: dict) -> bool:
 
 def company_triages(conn: sqlite3.Connection, since: str) -> dict[int, int]:
     """Each company's postings a triage has taken in the night's day that began at `since` (issue 1028): one triage_posting
-    job naming it, created since then or still to run (TRIAGE_COUNTS), never one dismissed, a posting counted once and
-    only where counts_per_company. {company_id: postings}, one grouped pass over the triage jobs."""
+    job naming it, created since then or still to run (TRIAGE_COUNTS), never one dismissed, nor one that ended with no
+    Claude triage call (_TOOK_PLACE, issue 1698), a posting counted once and only where counts_per_company. {company_id:
+    postings}, one grouped pass over the triage jobs."""
     return {r[0]: r[1] for r in conn.execute(
         f"""SELECT p.company_id, count(DISTINCT p.id) FROM job j
               JOIN posting p ON p.id = CAST(json_extract(j.payload, '$.posting_id') AS INTEGER)
             WHERE j.kind = 'triage_posting' AND j.state != 'dismissed'
-              AND (j.state IN ({', '.join('?' * len(TRIAGE_COUNTS))}) OR j.created_at >= ?)
+              AND (j.state IN ({_TO_RUN}) OR (j.created_at >= ? AND {_TOOK_PLACE}))
               AND p.company_id IS NOT NULL AND p.source IS NOT '{roles.MANUAL}' AND p.kept_at IS NULL
-            GROUP BY p.company_id""", (*TRIAGE_COUNTS, since))}
+            GROUP BY p.company_id""", (since,))}
+
+
+def unsure_triaged(conn: sqlite3.Connection, since: str) -> int:
+    """How many postings whose title Jev's read left unsure have used the night's places for them (§2.4, Unsure titles;
+    issue 1698), in the night's day that began at `since`: a triage_posting job of theirs made a Claude `triage` call
+    since then, or holds a place it took and is still to finish (`title_read.run.placed`, triage.unsure_place), its call
+    not yet in llm_call: running in another slot, or waiting for a batch. A posting counts once; his own never do."""
+    return conn.execute(
+        f"""SELECT count(DISTINCT p.id) FROM job j
+              JOIN posting p ON p.id = CAST(json_extract(j.payload, '$.posting_id') AS INTEGER)
+            WHERE j.kind = 'triage_posting' AND p.source IS NOT '{roles.MANUAL}' AND p.kept_at IS NULL
+              AND (j.id IN (SELECT job_id FROM llm_call WHERE prompt = 'triage' AND created_at >= ?)
+                   OR (j.state IN ({_TO_RUN}) AND json_extract(p.title_read, '$.run.job_id') = j.id
+                       AND json_extract(p.title_read, '$.run.placed')))
+              AND {_UNSURE} IS NOT NULL""", (since,)).fetchone()[0]
+
+
+UNSURE_ALARM_DAYS = 5                                # the oldest unsure posting has waited more days than this: an alarm (§2.4, §5)
+
+
+def unsure_waiting(conn: sqlite3.Connection) -> dict:
+    """The unsure postings waiting for a triage (§2.4, Unsure titles; issue 1716): {count, oldest_at, oldest_days} over
+    the untriaged postings (UNTRIAGED_SQL: still discovered, not archived, no copy) whose title Jev's read left unsure,
+    `oldest_at` the earliest title read among them and `oldest_days` its age in whole days, both None with none. His own
+    never count, as they never do toward the cap (unsure_triaged)."""
+    count, oldest, days = conn.execute(
+        f"""SELECT count(*), MIN(json_extract(p.title_read, '$.at')),
+                   (strftime('%s', 'now') - strftime('%s', MIN(json_extract(p.title_read, '$.at')))) / 86400
+            FROM posting p WHERE {UNTRIAGED_SQL} AND {_UNSURE} IS NOT NULL
+              AND p.source IS NOT '{roles.MANUAL}' AND p.kept_at IS NULL""").fetchone()
+    return {"count": count, "oldest_at": oldest, "oldest_days": days}
+
+
+def unsure_shown(conn: sqlite3.Connection) -> dict:
+    """unsure_waiting with `said`, its words, None with none waiting: what Activity, which the morning report reads, and
+    the Stats view carry (§5, issue 1716)."""
+    waiting = unsure_waiting(conn)
+    return {**waiting, "said": plain.unsure_said(waiting)}
+
+
+def unsure_alarms(conn: sqlite3.Connection, pol: dict) -> list[dict]:
+    """`unsure_waiting` (issue 1716, §2.4, Unsure titles; §5): one alarm while the oldest unsure posting has waited more
+    than UNSURE_ALARM_DAYS days, its title the count and the age; none once none has."""
+    from jobagent import llm                          # llm imports this module: on use
+    waiting = unsure_waiting(conn)
+    if (waiting["oldest_days"] or 0) <= UNSURE_ALARM_DAYS:
+        return []
+    return [_alarm("unsure_waiting", "warn", plain.unsure_words(waiting),
+                   "Jev's read of their titles was unsure, and no triage has read them yet. While title_read is decide, "
+                   f"at most {llm.unsure_per_night(pol)} of them are triaged a night.", waiting)]
 
 
 def within_room(rows: list[dict], used: dict[int, int], cap: int, *, ordered: bool = True) -> list[dict]:
-    """Rows (id, source, role_group, company_id, kept_at) held to their companies' room (§2.4, Spend per company; issue
+    """Rows (id, source, role_group, company_id, kept_at, unsure) held to their companies' room (§2.4, Spend per company; issue
     1028): a company's that count (counts_per_company) at most `cap` less what it has `used` this night's day, its best
-    first in the triage order (roles.in_order, best: titles without Senior first, newest first), nothing asked of a
+    first in the triage order (roles.in_order, best: titles without Senior first, newest first, unsure ones last), nothing asked of a
     model; the others all kept. `used` is raised by what is taken, so a second call shares the room. With `ordered`
     false, a count's read, the company's rows are cut with no ordering pass."""
     out, groups = [], {}
@@ -2735,7 +2801,8 @@ def held_per_company(conn: sqlite3.Connection, ids: list[int]) -> list[int]:
         return ids
     from jobagent import llm                          # llm imports this module: on use
     rows = [dict(r) for r in conn.execute(
-        "SELECT id, source, role_group, company_id, kept_at FROM posting WHERE id IN (SELECT value FROM json_each(?))",
+        f"SELECT p.id, p.source, p.role_group, p.company_id, p.kept_at, {_UNSURE} AS unsure FROM posting p"
+        " WHERE p.id IN (SELECT value FROM json_each(?))",
         (json.dumps(ids),))]
     kept = {r["id"] for r in within_room(rows, company_triages(conn, triage_day(conn)), llm.triage_per_company())}
     return [i for i in ids if i in kept]
@@ -2775,7 +2842,7 @@ def company_nights(conn: sqlite3.Connection, since: str, until: str | None) -> l
         f"""SELECT p.company_id, count(DISTINCT p.id) FROM job j
               JOIN posting p ON p.id = CAST(json_extract(j.payload, '$.posting_id') AS INTEGER)
             WHERE j.kind = 'triage_posting' AND j.state != 'dismissed' AND j.created_at >= ? AND j.created_at < ?
-              AND {counted} GROUP BY p.company_id""", (since, until)).fetchall())
+              AND {_TOOK_PLACE} AND {counted} GROUP BY p.company_id""", (since, until)).fetchall())
     full = dict(conn.execute(
         f"""SELECT p.company_id, count(*) FROM posting p
             WHERE {counted} AND p.archived_at >= ? AND p.archived_at < ? AND p.triage_verdict IS NULL
@@ -3654,8 +3721,8 @@ def last_poll(conn: sqlite3.Connection) -> dict | None:
 def ready_to_triage(conn: sqlite3.Connection, **filters) -> list[dict]:
     """Triage all's postings (#32, §5): every posting the Postings filters show (`postings`' own filters, archived ones
     never) that is untriaged with no triage pending, newest id first, each {id, title, location, jd_text, company}, the fields
-    gate 1 reads, with source, role_group and role_kind, which the triage order and a Stats pile read (issue 193). The
-    count is the list's `triage_all`."""
+    gate 1 reads, with source and kept_at, which say whether it is his own (issue 1696), and role_group and role_kind,
+    which the triage order and a Stats pile read (issue 193). The count is the list's `triage_all`."""
     given = {k: filters.get(k) for k in ("state", "verdict", "company", "q", "decided_by", "location_read",
                                          "score_check", "evidence_read", "added_by")}
     given["just_under"] = filters.get("just_under", False)
@@ -3668,7 +3735,8 @@ def ready_to_triage(conn: sqlite3.Connection, **filters) -> list[dict]:
         _LIST_SET.format(lean=_LIST_LEAN, archived="") + f"SELECT f.id FROM f{_where(['f.ready = 1', *where])} ORDER BY f.id DESC",
         args)]
     return [dict(r) for r in conn.execute(
-        f"SELECT p.id, p.title, p.location, p.jd_text, p.source, p.role_group, p.role_kind, c.name AS company FROM posting p"
+        f"SELECT p.id, p.title, p.location, p.jd_text, p.source, p.kept_at, p.role_group, p.role_kind, c.name AS company"
+        f" FROM posting p"
         f" LEFT JOIN company c ON c.id = p.company_id WHERE p.id IN (SELECT value FROM json_each(?)) ORDER BY p.id DESC",
         (json.dumps(ids),))]
 
@@ -3762,7 +3830,7 @@ def read_once():
 
 # The untriaged postings matching `which` that no triage has tried since the night's start (_night_split's rows), read
 # as `columns`.
-_NIGHT_ROWS = "p.id, p.source, p.role_group, p.company_id, p.kept_at, p.poll_gate"
+_NIGHT_ROWS = f"p.id, p.source, p.role_group, p.company_id, p.kept_at, p.poll_gate, {_UNSURE} AS unsure"
 _NIGHT_UNTRIED = f"""SELECT {{columns}} FROM posting p
             WHERE {UNTRIAGED_SQL} AND NOT {UNFILLED_SQL} AND {{which}} AND {{full}} AND p.id NOT IN (
               SELECT CAST(json_extract(payload, '$.posting_id') AS INTEGER) FROM job
@@ -4846,6 +4914,7 @@ def alarms(conn: sqlite3.Connection, pol: dict) -> list[dict]:
                           f"{stop['why']}, so every read of a YC jobs page or job page stopped. Nothing works around it;"
                           " the next poll tries again.", stop))
     out += open_unknown_alarms(conn)                 # issue 1278, §2.3, Is it still open
+    out += unsure_alarms(conn, pol)                  # issue 1716, §2.4, Unsure titles
     review = [{"id": r["id"], "name": r["name"]}
               for r in conn.execute("SELECT id, name FROM company WHERE status = 'needs_review'"
                                     " ORDER BY name COLLATE NOCASE")]
@@ -5115,7 +5184,8 @@ def night_counts(conn: sqlite3.Connection, start: str, ends: str) -> dict:
     queued and not yet started, its run_after come or not (issue 154: the morning report reads them)."""
     rows = [decode("job", r) for r in conn.execute(
         "SELECT * FROM job WHERE overnight = 1 AND started_at >= ? AND started_at < ? ORDER BY id", (start, ends))]
-    done = [r for r in rows if r["state"] == "done" and isinstance(r["result"], dict) and "skipped" not in r["result"]]
+    done = [r for r in rows if r["state"] == "done" and isinstance(r["result"], dict)
+            and not {"skipped", "held"} & set(r["result"])]          # held at the unsure cap: not triaged (issue 1698)
     triaged = {v: 0 for v in VERDICTS}
     for r in done:
         if r["kind"] == "triage_posting" and type(pid := r["payload"].get("posting_id")) is int:

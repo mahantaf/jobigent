@@ -11,7 +11,7 @@ import copy
 import os
 import sqlite3
 
-from jobagent import db, deadline, fields, gate, jobs, llm, questions, writer
+from jobagent import db, deadline, fields, gate, jobs, llm, questions, worker, writer
 from jobagent.agents import apply, tailor
 
 RULE_8_CAPS = ("discover_iterations", "apply_actions", "tailor_passes", "max_tailor_escalations")   # CLAUDE.md rule 8
@@ -135,11 +135,14 @@ LINES = {
     "batch_cutoff": "Minutes before the night ends from which overnight calls go at the standard price (§2.1).",
     "jev_before_triage": ("Ask Jev about each posting gate 1 passed, before its triage, and skip what a category of "
                  "jev_gate.md rejects, with no Claude call (§2.4)."),
-    "title_read": ("Who decides on a title: off, Python's title rules, as today; report, the same, with Jev's and Haiku's "
-                   "answers kept beside them; decide, Jev and Haiku decide. Nothing reads it until its next builds land, "
-                   "so every value works as off until then (§7)."),
-    "jev_unsure_per_night": ("Postings the title read left unsure that may be triaged a night, 0 being none. Nothing "
-                             "reads it until title_read's next builds land (§7)."),
+    "title_read": ("Who decides on a title: off, Python's title rules, as today; report, the same, with Jev's answers, "
+                   "Haiku's read of the description and the skip each would have made kept on each triage; decide, Jev "
+                   "and Haiku decide, and Python's title rules no longer skip for platform, associate, machine "
+                   "learning, Member of Technical Staff, cloud or infrastructure. Under report and "
+                   "decide the triage lane's start already needs its lines: posting_read's models and max_tokens, its "
+                   "model's price and Jev's (§2.4, §7)."),
+    "jev_unsure_per_night": ("Postings the title read left unsure that may be triaged a night, 0 being none. The "
+                             "rest wait for a later night. It holds only while title_read is decide (§2.4, §7)."),
     "jev_gate": ("Each jev_gate.md block that reads the description, its mode, add or report, and its threshold; "
                  "absent, add at 0.90: a posting it reads as a yes is skipped with no Claude call (§2.4)."),
     "jev_fields": ("Ask Jev which profile line each field of a form read asks for, and keep its read beside the word "
@@ -304,9 +307,10 @@ def present(pol: dict, knob: str) -> bool:
 
 def checked(pol: dict) -> list[str]:
     """The start check's words for a policy: `llm.knob_errors`, and Jev's price while jev_before_triage is on
-    (`llm.jev_price_errors`, issue 528), so switching it on here without the price is refused as a start would be;
-    then the words of each knob checked where it runs (WHERE_RUN_ERRORS)."""
-    found = llm.knob_errors(pol) + llm.jev_price_errors(pol) + [e for check in WHERE_RUN_ERRORS for e in check(pol)]
+    (`llm.jev_price_errors`, issue 528), and the lines title_read report or decide needs (`worker.title_read_line_errors`,
+    issue 1748), so switching either on here without them is refused as the triage lane's start would be; then the words of each knob checked where it runs (WHERE_RUN_ERRORS)."""
+    found = (llm.knob_errors(pol) + llm.jev_price_errors(pol) + worker.title_read_line_errors(pol)
+             + [e for check in WHERE_RUN_ERRORS for e in check(pol)])
     return list(dict.fromkeys(found))                # letter_writer whole's refusal is both kinds' (issue 1167)
 
 

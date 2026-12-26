@@ -279,7 +279,7 @@ def problems(blocks: list[dict] | None = None) -> list[str]:
 
 
 def read(answers: dict, posting_state: dict, threshold: float = FLOOR, blocks: list[dict] | None = None,
-         added: dict | None = None, *, titles: bool = True) -> dict | None:
+         added: dict | None = None, *, own: bool = False) -> dict | None:
     """The first block, in the file's order, that rejects the posting from Jev's answers, or None (§2.4). A `skip: yes`
     block fires at or above `threshold`, never under FLOOR; a `skip: no` block at or under CLEAR_NO; with `unless`, only
     when that block's answer is at or under CLEAR_NO too; with `with`, only when that block's is at or above FLOOR as
@@ -287,13 +287,14 @@ def read(answers: dict, posting_state: dict, threshold: float = FLOOR, blocks: l
     `except_title`, never on a title holding one of its words, a whole word in any case, a final s allowed (issue 1658;
     no block of the registry holds one since issue 1690); never on an empty field, so no location is never outside the
     US. A block with a `read` line never fires here (`reads`). A block that reads the description fires only when
-    `added` (`adding()`'s, read from the policy when None) holds it, at its threshold there (issue 551). With `titles`
-    False, a posting he added himself, no block that reads the title rejects it (issue 1682). A missing
+    `added` (`adding()`'s, read from the policy when None) holds it, at its threshold there (issue 551). With `own`, a
+    posting he added or brought back himself, no block that reads the title or the description rejects it, nor one whose
+    `with` names such a block (`spares_own`; issues 1682 and 1696); the location's still does. A missing
     answer decides nothing, and is never a 0 or a 1. {block, rule, label, value, unless_value, with_value, rationale}:
     the rationale is gate 1's words for the rule with the label and Jev's values, `outside the US (Jev 0.97, 0.03)`."""
     blocks = categories() if blocks is None else blocks
     for b in blocks:
-        if not titles and field(b) == "title":
+        if own and spares_own(b, blocks):
             continue
         if _rejects(b, answers, posting_state, blocks, added, yes=max(threshold, FLOOR), no=CLEAR_NO, sure=FLOOR):
             meta = b["meta"]
@@ -340,10 +341,21 @@ def _excepted(meta: dict, posting_state: dict) -> bool:
     return bool(company) and company in {c.strip().casefold() for c in meta.get("except_company", "").split(",")}
 
 
+def _rests_on(block: dict, blocks: list[dict], fields: tuple[str, ...]) -> bool:
+    """Whether a block reads one of `fields`, or its `with` names a block that does."""
+    return field(block) in fields or any(b["id"] == block["meta"].get("with") and field(b) in fields for b in blocks)
+
+
 def title_rule(block: dict, blocks: list[dict]) -> bool:
     """Whether a block's skip rests on the title: it reads the title, or its `with` names a block that does (Fable,
     BUILD.md, build 7: a skip that needs senior_title is a title rule)."""
-    return field(block) == "title" or any(b["id"] == block["meta"].get("with") and field(b) == "title" for b in blocks)
+    return _rests_on(block, blocks, ("title",))
+
+
+def spares_own(block: dict, blocks: list[dict]) -> bool:
+    """Whether a block never rejects a posting he added or brought back himself: its skip rests on the title or on the
+    description (issue 1696; Robin, Dec 24: "never skipped by a title rule or a description read")."""
+    return _rests_on(block, blocks, ("title", DESCRIPTION))
 
 
 def _rejects(block: dict, answers: dict, posting_state: dict, blocks: list[dict], added: dict | None, *, yes: float,

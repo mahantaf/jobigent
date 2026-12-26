@@ -19,6 +19,7 @@ order its companies' postings hold, then by their oldest posting.
 Imports nothing from jobagent, so db can import it and the worker still loads no agent and no httpx.
 """
 
+import json
 import re
 from collections import Counter
 
@@ -106,6 +107,18 @@ def rank(source: str | None, role_group: str | None) -> int:
     return TRIAGE_ORDER.index(tier(source, role_group))
 
 
+def unsure(p: dict) -> bool:
+    """Did Jev's title read leave this posting unsure (`title_read.unsure`, §2.4, Unsure titles; issue 1698)? Read from
+    `title_read`, parsed or as the row stores it, or from a row's own `unsure` column where the query took that alone.
+    Never one of his own (source manual, or kept_at set), whatever a read from before he brought it back says."""
+    if p.get("source") == MANUAL or p.get("kept_at") is not None:
+        return False
+    if "unsure" in p:
+        return p["unsure"] is not None
+    read = p.get("title_read")
+    return ((json.loads(read) if isinstance(read, str) else read) or {}).get("unsure") is not None
+
+
 def in_order(postings: list[dict], *, newest: bool = False, best: bool = False) -> list[dict]:
     """Postings, each with source, role_group, company_id and id, in the order triage runs (§2.4, issues 230 and 239):
     yours first, oldest id first; then the rest grouped by company, a company's postings one after another by
@@ -114,20 +127,22 @@ def in_order(postings: list[dict], *, newest: bool = False, best: bool = False) 
     oldest posting. A posting with no company is a company of its own. With `newest`, as the night reads the poller's
     postings (issue 290, §2.1, Overnight), newest first wherever the order reads oldest first: by highest id, and the
     companies by their newest posting. With `best`, as the night's run and a company's room read them (issue 1028, §2.4,
-    Spend per company), a company's postings newest first after TRIAGE_ORDER, its best first; the rest as it reads."""
+    Spend per company), a company's postings newest first after TRIAGE_ORDER, its best first; the rest as it reads. The
+    postings whose title Jev's read left unsure (`unsure`, issue 1698) come last, after every sure one, in this same
+    order among themselves; a company's size counts all of its postings in the set, sure or not."""
     def company(p: dict) -> tuple:
         return ("company", p["company_id"]) if p.get("company_id") is not None else ("posting", p["id"])
 
     age = (lambda i: -i) if newest else (lambda i: i)
     size = Counter(company(p) for p in postings)
     yours = sorted((p for p in postings if p.get("source") == MANUAL), key=lambda p: age(p["id"]))
-    companies: dict = {}
+    companies: dict = {}                             # a company's unsure postings are a group of their own, run last
     for p in postings:
         if p.get("source") != MANUAL:
-            companies.setdefault(company(p), []).append(p)
+            companies.setdefault((unsure(p), company(p)), []).append(p)
     within = (lambda i: -i) if best else age
     groups = [sorted(g, key=lambda p: (rank(p.get("source"), p.get("role_group")), within(p["id"])))
               for g in companies.values()]
-    groups.sort(key=lambda g: (size[company(g[0])] > 1, rank(g[0].get("source"), g[0].get("role_group")),
+    groups.sort(key=lambda g: (unsure(g[0]), size[company(g[0])] > 1, rank(g[0].get("source"), g[0].get("role_group")),
                                min(age(p["id"]) for p in g)))
     return yours + [p for g in groups for p in g]
