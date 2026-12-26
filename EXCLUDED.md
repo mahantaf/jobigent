@@ -489,6 +489,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_backup_drive.py`: holds his own text
 - `tests/test_backup_one_copy_702.py`: fails on the example data (tests/test_backup_one_copy_702.py)
 - `tests/test_backup_portable_770.py`: fails on the example data (tests/test_backup_portable_770.py)
+- `tests/test_backup_room.py`: holds his own text
 - `tests/test_bank_pass.py`: holds his own text
 - `tests/test_bank_revision.py`: holds his own text
 - `tests/test_batches.py`: fails on the example data (tests/test_batches.py)
@@ -797,6 +798,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_runner_lab_packages.py`: fails on the example data (tests/test_runner_lab_packages.py)
 - `tests/test_runner_later_findings_202.py`: holds his own text
 - `tests/test_runner_limits_1048.py`: fails on the example data (tests/test_runner_limits_1048.py)
+- `tests/test_runner_live_retry.py`: holds his own text
 - `tests/test_runner_log.py`: holds his own text
 - `tests/test_runner_login.py`: holds his own text
 - `tests/test_runner_mac_759.py`: holds his own text
