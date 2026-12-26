@@ -918,6 +918,9 @@ MIGRATIONS = [
     (
         "ALTER TABLE posting ADD COLUMN title_read TEXT",
     ),
+    # 58: the text of overnight calls already answered (issue 1777, §1, §2.1): no schema; its data step empties the
+    # finished requests' params once a dated backup holding them is off the server, owed until then (DATA_STEPS)
+    (),
 ]
 
 
@@ -955,7 +958,7 @@ def fill_roles(conn: sqlite3.Connection) -> dict:
 # Migrations with a Python data step: read with no write lock held, then written in the migration's one short
 # transaction, which re-reads user_version first. MIGRATIONS[20] rescores older reviews (agents/review.py, §1, §2.6).
 # DATA_STEPS names each migration's step; STEPS holds what each name does.
-DATA_STEPS = {20: "rescore_reviews", 25: "no_scored_consider"}
+DATA_STEPS = {20: "rescore_reviews", 25: "no_scored_consider", 57: "empty_batch_text"}
 MIGRATION_WAIT = 600                                 # seconds a start waits for another's migration or write to end (§1, issue 1558)
 MIGRATION_TRY = 0.1                                  # seconds between its tries, as SQLite's own busy wait
 OLDER_REVIEW = ("""SELECT 1 FROM application WHERE json_extract(review, '$.reply') IS NOT NULL
@@ -1024,11 +1027,49 @@ def _no_scored_said(plan: dict, wrote: int) -> str:
     return f"{len(plan['postings'])} skips by score with no scored row found, {wrote} made a consider"
 
 
+def off_server_copy(conn: sqlite3.Connection) -> str | None:
+    """When the newest dated copy of this database off the server was taken, a UTC timestamp, by the line
+    scripts/backup-db.sh writes in ~/backups/daily-<checkout> once that copy's size is checked there; None with no such
+    line, as for a database outside a server's checkout (docs/server.md, Backup and restore; issue 1777)."""
+    path = Path(conn.execute("SELECT file FROM pragma_database_list WHERE name = 'main'").fetchone()[0] or "/").absolute()
+    checkout = path.parent.parent                    # ~/jobagent/data/pipeline.db: ~/backups is beside the checkout
+    try:
+        at = (checkout.parent / "backups" / f"daily-{checkout.name}").read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeDecodeError):
+        return None
+    return at if re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", at) else None
+
+
+def _batch_text_read(conn: sqlite3.Connection, *, pages=None, latex=None, checks=None) -> dict | None:
+    """Migration 58's read: None when no finished request holds its text. Newest first, so it stops at the first one that
+    does and never reads the text of the rest. Ready once a dated copy taken after that one was stored is off the server."""
+    newest = conn.execute("""SELECT id, stored_at FROM batch_request WHERE state IN ('used', 'dropped') AND params != '{}'
+                             ORDER BY id DESC LIMIT 1""").fetchone()
+    if newest is None:
+        return None
+    copied = off_server_copy(conn)
+    ready = copied is not None and copied > newest["stored_at"]
+    return {"ready": ready, "through": newest["id"],
+            "why": None if ready else "no dated copy of the database that holds this text is off the server yet"}
+
+
+def _batch_text_write(conn: sqlite3.Connection, plan: dict) -> int:
+    if not plan["ready"]:
+        return 0
+    return conn.execute("""UPDATE batch_request SET params = '{}'
+                           WHERE state IN ('used', 'dropped') AND id <= ? AND params != '{}'""", (plan["through"],)).rowcount
+
+
+def _batch_text_said(plan: dict, wrote: int) -> str:
+    return f"the text of {wrote} finished overnight requests emptied"
+
+
 # name -> (read, write, said): `read(conn, pages=, latex=, checks=)` with no lock held gives a plan, holding `ready`
 # and `why`, or None with nothing to do; `write(conn, plan)` in the step's transaction gives the places written;
 # `said(plan, wrote)` is what the start logs.
 STEPS = {"rescore_reviews": (_rescore_read, _rescore_write, _rescore_said),
-         "no_scored_consider": (_no_scored_read, _no_scored_write, _no_scored_said)}
+         "no_scored_consider": (_no_scored_read, _no_scored_write, _no_scored_said),
+         "empty_batch_text": (_batch_text_read, _batch_text_write, _batch_text_said)}
 
 SUBMIT_MODES = ("auto", "parked", "manual")             # §1
 OUTCOMES = ("pending", "screen", "onsite", "offer", "rejected")   # §1
@@ -1251,9 +1292,9 @@ def _data_step(conn: sqlite3.Connection, number: int, *, pages=None, latex=None,
                stop: Callable[[], bool] | None = None) -> None:
     """MIGRATIONS[number]'s data step (§1), STEPS[DATA_STEPS[number]]: its read with no lock held (migration 21's
     reading no input at all when no older review exists); then one short transaction that re-reads user_version, writes nothing if another process moved it past
-    `number`, else writes the step's result and moves it to number + 1. When the checks can't run it changes no row,
+    `number`, else writes the step's result and moves it to number + 1. When the plan isn't ready it changes no row,
     the schema still moves, and owed_step records the step as still owed; `owed` runs it again at a later start, its
-    transaction writing only while the record stands, and clearing it once the checks run."""
+    transaction writing only while the record stands, and clearing it once the plan is ready."""
     name = DATA_STEPS[number]
     read, write, said = STEPS[name]
     plan = read(conn, pages=pages, latex=latex, checks=checks)
@@ -1280,7 +1321,7 @@ def _data_step(conn: sqlite3.Connection, number: int, *, pages=None, latex=None,
             conn.execute(f"PRAGMA user_version = {number + 1}")
     if plan:
         print(f"migration {number + 1}{' (owed)' if owed else ''}: {said(plan, wrote)}"
-              + ("" if plan["ready"] else f"; the checks couldn't run, so it is still owed: {plan['why']}"), flush=True)
+              + ("" if plan["ready"] else f"; it is still owed: {plan['why']}"), flush=True)
 
 
 def require_current(conn: sqlite3.Connection) -> int:
@@ -5295,8 +5336,9 @@ def unreached(conn: sqlite3.Connection, before: str | None = None) -> dict:
 def end_requests(conn: sqlite3.Connection, job_id: int) -> None:
     """A job's batch requests once a run of it ends any way but waiting (§2.1, Overnight batches), inside the caller's
     transaction: a reply in hand, or one to go at the standard price, is used, never replayed by a later run, and a
-    request not yet sent is dropped, never sent. One already in a batch is settled when its batch ends."""
-    conn.execute("""UPDATE batch_request SET state = CASE WHEN state = 'pending' THEN 'dropped' ELSE 'used' END
+    request not yet sent is dropped, never sent; either way its text, `params`, is emptied, since nothing reads a finished
+    request's (issue 1777). One already in a batch is settled when its batch ends."""
+    conn.execute("""UPDATE batch_request SET state = CASE WHEN state = 'pending' THEN 'dropped' ELSE 'used' END, params = '{}'
                     WHERE job_id = ? AND state IN ('pending', 'done', 'standard')""", (job_id,))
 
 
@@ -5316,10 +5358,10 @@ def batch_asked(conn: sqlite3.Connection, job_id: int) -> bool:
 
 
 def drop_pending(conn: sqlite3.Connection, job_id: int) -> int:
-    """The job's batch requests stored and not yet sent, dropped, never sent, inside the caller's transaction (§2.1,
-    Overnight batches; issue 936): its next run asks again with what changed, so nothing is paid for a reply it would not
+    """The job's batch requests stored and not yet sent, dropped, never sent, their text emptied (issue 1777), inside the
+    caller's transaction (§2.1, Overnight batches; issue 936): its next run asks again with what changed, so nothing is paid for a reply it would not
     use. How many."""
-    return conn.execute("UPDATE batch_request SET state = 'dropped' WHERE job_id = ? AND state = 'pending'",
+    return conn.execute("UPDATE batch_request SET state = 'dropped', params = '{}' WHERE job_id = ? AND state = 'pending'",
                         (job_id,)).rowcount
 
 

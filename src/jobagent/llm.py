@@ -375,7 +375,7 @@ def bench_result(conn: sqlite3.Connection, pol: dict, key: str, batch_id: int, r
     failure (`BenchBatchFailed`), an errored one with its row and no tokens."""
     held = BENCH_BATCH
     req = held["pending"][key]
-    call_id, got = _result_row(conn, pol, {**req["row"], "job_id": None, "params": json.dumps(req["params"])}, batch_id,
+    call_id, got = _result_row(conn, pol, {**req["row"], "job_id": None, "block": None, "params": json.dumps(req["params"])}, batch_id,
                                result)
     keep_reply("batch", req["row"]["prompt"], req["row"]["model"], req.get("filled"),   # replies/ (issue 1300)
                got if got is not None else {"model": req["row"]["model"], "error": {"kind": f"batch_{result.type}"}},
@@ -2380,7 +2380,9 @@ def send_round(conn: sqlite3.Connection, night: str, *, api=None) -> list[int]:
 
 def _result_row(conn: sqlite3.Connection, pol: dict, req: sqlite3.Row, batch_id: int, result) -> tuple[int | None, dict | None]:
     """A batch result as its call's llm_call row: tokens and cost at BATCH_PRICE_FACTOR for a succeeded one, NULL
-    tokens for an errored one, no row for one expired or canceled, which never ran. (row id, reply)."""
+    tokens for an errored one, no row for one expired or canceled, which never ran. (row id, reply). A request can be
+    finished, its text emptied, before its batch ends, so the hour's cache is read from `block`, set for just the
+    requests that ask for it (issue 1777); a bench's has none, and its text is whole."""
     row = {"job_id": req["job_id"], "prompt": req["prompt"], "prompt_hash": req["prompt_hash"], "model": req["model"],
            "input_hash": req["input_hash"], "effort": req["effort"], "thinking": req["thinking"],
            "schema_hash": req["schema_hash"], "night_of": req["night_of"], "batch_id": batch_id}
@@ -2388,7 +2390,8 @@ def _result_row(conn: sqlite3.Connection, pol: dict, req: sqlite3.Row, batch_id:
         return log_call(conn, **row, tokens_in=None, tokens_out=None), None
     if result.type != "succeeded":
         return None, None
-    got = reply_of(result.message, req["model"], req["effort"], _ttl_of(json.loads(req["params"])), req["thinking"])
+    ttl = "1h" if req["block"] is not None else _ttl_of(json.loads(req["params"]))
+    got = reply_of(result.message, req["model"], req["effort"], ttl, req["thinking"])
     counts = {k: got[k] for k in ("tokens_in", "tokens_out", "cache_read_tokens", "cache_write_tokens", "cache_write_1h_tokens")}
     counts["thinking_tokens"] = got.get("thinking_tokens")   # NULL when the usage gives none, as a standard row (§3)
     try:
@@ -2402,7 +2405,7 @@ def _result_row(conn: sqlite3.Connection, pol: dict, req: sqlite3.Row, batch_id:
 
 def settle(conn: sqlite3.Connection, batch: sqlite3.Row, results, pol: dict) -> None:
     """An ended batch's results, in one transaction: each its call's row, a succeeded reply kept for its job to replay
-    (`done`, or `used` when its job no longer waits), an errored, expired or canceled one at the standard price on the
+    (`done`, or `used`, its text emptied, when its job no longer waits), an errored, expired or canceled one at the standard price on the
     job's next run, and every job waiting on the batch queued again (§2.1, Overnight batches)."""
     by_id = {f"r{r['id']}": r for r in conn.execute("SELECT * FROM batch_request WHERE batch_id = ?", (batch["id"],))}
     woken = []
@@ -2416,7 +2419,8 @@ def settle(conn: sqlite3.Connection, batch: sqlite3.Row, results, pol: dict) -> 
             if req["state"] == "sent":               # a canceled batch's requests went standard already: only their row stays
                 waiting = db.get(conn, "job", req["job_id"])["state"] == "waiting"
                 fields.update(state=("done" if waiting else "used") if got is not None else "standard", llm_call_id=call_id,
-                              **({"reply": got} if got is not None else {}))
+                              **({"reply": got} if got is not None else {}),
+                              **({"params": {}} if got is not None and not waiting else {}))   # finished (issue 1777)
                 woken.append(req["job_id"])
             db.update(conn, "batch_request", req["id"], fields)
         for req in by_id.values():                   # a request the batch never answered
