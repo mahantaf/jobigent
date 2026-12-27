@@ -6,10 +6,11 @@ The prompt, `jev_fields.md`, and the regression set, `tests/fixtures/field_regre
 given (Robin, Nov 23, 7:17 PM). So are the state's cuts (`STATE_CUTS`, Fable's section 2.1), the reader kinds each
 acting option may take (`KINDS_OF`, section 2.2) and the rule (`rule`, sections 2.3 and 2.4).
 
-This first step only reports (`policy.jev_fields`, absent `report`): every form read asks Jev and keeps its read beside
-today's group, and the word patterns in `agents/apply.py` still decide every answer. `rule` says what the second step
-(#601) would do with a field, fill it from a profile key, attach a file, draft it, or leave it his, and the line he
-would see. Nothing here reads a profile value, and Jev never sees one: the state is the form's own text."""
+`policy.jev_fields` is the switch (`mode`; absent `report`): under `report` and `decide` every form read asks Jev and
+keeps its read beside today's group, under `off` nothing is asked. The word patterns in `agents/apply.py` still decide
+every answer under all three; the builds after issue 1798 make `decide` decide. `rule` says what a read does with a
+field, fill it from a profile key, attach a file, sort it as a written question, or leave it his, and the line he
+sees. Nothing here reads a profile value, and Jev never sees one: the state is the form's own text."""
 
 import sqlite3
 
@@ -19,49 +20,56 @@ PROMPT = "jev_fields"
 COUNT = 0.90                                         # an option counts at or above it; under it the field is his
 CLEAR_NO = 0.10                                      # each guard at or under it, for a read that acts
 PER_CALL = 20                                        # questions a call at most; the whole form is every call's state
-MODES = ("report", "off")                            # policy.jev_fields; absent is report (#601 adds decide)
+MODES = ("off", "report", "decide")                  # policy.jev_fields; absent is report (issue 1798)
+ASKING = ("report", "decide")                        # the modes under which a form read asks Jev
 NOT_ASKED = ("consent", "hidden")                    # reader kinds that ask no question: consent is his, hidden unseen
 LEFT_OUT = ("hidden",)                               # reader kinds left out of the state (Fable 2.1)
 OPTION_KINDS = ("choice", "multi", "phone_country")  # reader kinds whose options are sent; every other sends []
+SENT_AS = {"suggest": "text"}                        # a reader kind the prompt doesn't name, and what Jev is told
 
 # Fable 2.1: (whole up to, head, tail) characters of the cleaned text; past whole, head + gate.CUT + tail, by position.
 STATE_CUTS = {"label": (600, 300, 250), "description": (1200, 500, 600), "option": (200, 120, 60)}
 OPTIONS_WHOLE, OPTIONS_HEAD, OPTIONS_TAIL = 40, 25, 10   # a longer list: its first 25, LIST_CUT, its last 10
 LIST_CUT = "[...]"
 
-# The 24 options that stand for a profile key, mapped in Python (the decision heading takes no dot).
+# The 25 options that stand for a profile key, mapped in Python (the decision heading takes no dot).
 KEYS = {"first_name": "identity.first_name", "last_name": "identity.last_name",
         "full_name": "identity.first_name+identity.last_name", "legal_name": "identity.legal_name",
         "email": "identity.email", "phone": "identity.phone", "phone_country": "identity.phone_country",
-        "location": "identity.location", "linkedin": "identity.linkedin", "github": "identity.github",
-        "website": "identity.website", "school": "education.school", "degree": "education.degree",
-        "discipline": "education.discipline", "education_start_year": "education.start_year",
+        "location": "identity.location", "city": "identity.location", "linkedin": "identity.linkedin",
+        "github": "identity.github", "website": "identity.website", "school": "education.school",
+        "degree": "education.degree", "discipline": "education.discipline", "education_start_year": "education.start_year",
         "education_end_month": "education.end_month", "education_end_year": "education.end_year",
         "gender": "demographics.gender", "hispanic_latino": "demographics.hispanic_latino", "race": "demographics.race",
         "veteran_status": "demographics.veteran_status", "disability_status": "demographics.disability_status",
         "work_authorization": "authorization.legally_authorized_to_work_us",
         "sponsorship": "authorization.requires_sponsorship_now_or_future"}
+CUT = {"city": "before its first comma"}             # an option that takes a part of its key's value, cut in Python
 KINDS = ("resume", "cover_letter", "written_question", "own_fact", "consent", "legal_question", "aimed_at_ai",
          "other_attachment", "none_of_these")
-ACTING = (*KEYS, "resume", "cover_letter", "written_question")   # a read that fills, attaches or drafts
+ACTING = (*KEYS, "resume", "cover_letter", "written_question")   # a read that fills, attaches or sorts as written
 GENERATIVE = ("cover_letter", "written_question")    # drafted by a model: kept from it when aimed at AI tools
 GUARDS = ("own_fact", "consent", "legal_question", "aimed_at_ai")   # each at CLEAR_NO or under for a read that acts
 
-# Fable 2.2: the reader kinds each acting option may take; any other kind, a checkbox among them, leaves it his.
-_TEXT, _PICK = ("text",), ("text", "choice")
-KINDS_OF = {**{k: _TEXT for k in ("first_name", "last_name", "full_name", "legal_name", "email", "phone", "linkedin",
-                                   "github", "website")},
-            "phone_country": ("choice", "phone_country"), "location": ("text", "location"),
-            **{k: _PICK for k in ("school", "degree", "discipline", "education_start_year", "education_end_month",
-                                  "education_end_year")},
+# Fable 2.2, and Dec 26: the reader kinds each acting option may take; any other kind, a checkbox among them, leaves it
+# his. `suggest` is a box whose suggestions load as he types.
+_TEXT, _LINK, _PICK = ("text",), ("text", "textarea"), ("text", "choice")
+KINDS_OF = {**{k: _TEXT for k in ("first_name", "last_name", "full_name", "legal_name", "email", "phone")},
+            **{k: _LINK for k in ("linkedin", "github", "website")},
+            "phone_country": ("choice", "phone_country", "suggest"),
+            **{k: ("text", "location", "suggest") for k in ("location", "city")},
+            **{k: (*_PICK, "suggest") for k in ("school", "degree", "discipline")},
+            **{k: _PICK for k in ("education_start_year", "education_end_month", "education_end_year")},
             "gender": ("choice", "multi"), "hispanic_latino": ("choice",), "race": ("choice", "multi"),
             "veteran_status": ("choice",), "disability_status": ("choice",), "work_authorization": ("choice",),
             "sponsorship": ("choice",), "resume": ("file",), "cover_letter": ("file", "textarea"),
             "written_question": ("text", "textarea")}
 
-# The line he would see, by what the read does (#601), each in a sentence.
-LINES = {"fill": "From your profile's {key}.", "resume": "The resume, attached.",
-         "cover_letter_file": "The cover letter, attached.", "draft": "Drafted for your review, from your own stories.",
+# The line he sees, by what the read does, each in a sentence. `draft` only sorts a field, as a written question or a
+# cover letter's box: it starts nothing, and a draft is written only when he asks in the console (Robin, Dec 26).
+LINES = {"fill": "From your profile's {key}.", "fill_city": "From your profile's {key}, the city.",
+         "resume": "The resume, attached.", "cover_letter_file": "The cover letter, attached.",
+         "draft": "A written question. Draft it in Form questions when you want it.",
          "own_fact": "A fact only you give.", "consent": "Yours at submit.",
          "legal_question": "A legal question you answer yourself.",
          "other_attachment": "A file only you can attach.", "none_of_these": "No profile line matches this question.",
@@ -80,7 +88,7 @@ def mode(pol: dict | None = None) -> str:
 
 
 def policy_errors(pol: dict) -> list[str]:
-    """policy.jev_fields's error in the start check's words (§7): report or off; the type is knob_errors'."""
+    """policy.jev_fields's error in the start check's words (§7): one of MODES; the type is knob_errors'."""
     value = pol.get("jev_fields")
     if isinstance(value, str) and value not in MODES:
         return [f"jev_fields ({value!r}, not one of {', '.join(MODES)})"]
@@ -118,14 +126,16 @@ def options_of(field: dict) -> list[str]:
 
 def state(fields: list[dict], company: str | None) -> tuple[dict, list[str | None]]:
     """The form as Jev reads it, `{company, fields}`, and each given field's key in it (None for one left out): every
-    field in page order but a hidden one, keyed f1, f2, ..., each {label, kind, options, description} (Fable 2.1)."""
+    field in page order but a hidden one, keyed f1, f2, ..., each {label, kind, options, description} (Fable 2.1); a box
+    that suggests as he types goes as text (SENT_AS)."""
     out, keys = {}, []
     for f in fields:
         if f.get("kind") in LEFT_OUT:
             keys.append(None)
             continue
         key = f"f{len(out) + 1}"
-        out[key] = {"label": cut(f.get("label"), "label")[0], "kind": f.get("kind") or "text",
+        kind = f.get("kind") or "text"
+        out[key] = {"label": cut(f.get("label"), "label")[0], "kind": SENT_AS.get(kind, kind),
                     "options": options_of(f), "description": cut(f.get("description"), "description")[0]}
         keys.append(key)
     return {"company": gate.clean(company), "fields": out}, keys
@@ -148,11 +158,11 @@ def _p(probs: dict, name: str) -> str:
 
 
 def rule(field: dict, answer: dict) -> dict:
-    """What Jev's answer for one field would do (Fable 2.3 and 2.4), {option, p, acts, why}: `option` Jev's choice, `p`
-    its probability (None when the reply gives none), `acts` fill, attach, draft or his, `why` the line he would see.
-    A read acts only when its option is one that fills, attaches or drafts, counts (p at COUNT or above), suits the
-    field's reader kind (KINDS_OF), and has own_fact, consent, legal_question and aimed_at_ai each at CLEAR_NO or under
-    (a missing one never clears); a written question, or a cover letter drafted in a box, is kept from every model when
+    """What Jev's answer for one field does (Fable 2.3 and 2.4), {option, p, acts, why}: `option` Jev's choice, `p`
+    its probability (None when the reply gives none), `acts` fill, attach, draft or his, `why` the line he sees.
+    `draft` sorts the field as written and starts no draft. A read acts only when its option is one that does, counts
+    (p at COUNT or above), suits the field's reader kind (KINDS_OF), and has own_fact, consent, legal_question and
+    aimed_at_ai each at CLEAR_NO or under (a missing one never clears); a written question, or a cover letter drafted in a box, is kept from every model when
     apply.AI_AIMED matches its label or description (on the uncut text) or aimed_at_ai is over CLEAR_NO. Anything else
     is his."""
     from jobagent.agents import apply                # apply imports a browser's worth: on use
@@ -176,7 +186,8 @@ def rule(field: dict, answer: dict) -> dict:
     if drafted and apply.ai_aimed(field):            # Python's exact check stays beside Jev, in both steps
         return his(LINES["aimed"])
     if option in KEYS:
-        return {"option": option, "p": p, "acts": "fill", "why": LINES["fill"].format(key=KEYS[option])}
+        line = LINES["fill_city" if option == "city" else "fill"]
+        return {"option": option, "p": p, "acts": "fill", "why": line.format(key=KEYS[option])}
     if not drafted:
         return {"option": option, "p": p, "acts": "attach",
                 "why": LINES["resume"] if option == "resume" else LINES["cover_letter_file"]}
@@ -194,14 +205,14 @@ class Unread(Exception):
 
 def read(conn: sqlite3.Connection, job_id: int | None, fields: list[dict], company: str | None, *,
          console: bool = False, pol: dict | None = None) -> dict | None:
-    """Jev's read of one form, on report (§2.7): one llm.decide call per PER_CALL questions, the whole form the state of
-    each, priced and logged as every Jev call is, the day's ceiling with the console's overdraft when `console`.
+    """Jev's read of one form, under report and decide (§2.7): one llm.decide call per PER_CALL questions, the whole form
+    the state of each, priced and logged as every Jev call is, the day's ceiling with the console's overdraft when `console`.
     {reads: one entry per given field, None for a hidden one, each {option, p, acts, why, prompt_hash}, llm_call_ids,
     prompt_hash}; None with the knob off, a form with nothing to ask, or any call failed or refused, so a failed read keeps
     nothing and the form goes on as today. A cancel and a call made where none may be (llm.InRequest, the fetch lane)
     are raised."""
     pol = llm.policy() if pol is None else pol
-    if mode(pol) != "report" or not fields:
+    if mode(pol) not in ASKING or not fields:
         return None
     form_state, keys = state(fields, company)
     asked = questions(form_state)
@@ -246,7 +257,8 @@ def attach(rows: list[dict], found: dict) -> list[dict]:
 # ------------------------------------------------ the measurement (cli jev-fields, Fable's section 4.2; issue 554)
 
 REGRESSION = db.ROOT / "tests" / "fixtures" / "field_regression.yaml"   # Fable's set, as given
-CASE_KEYS = ("id", "label", "kind", "expected", "why", "options", "description", "form", "company", "source")
+CASE_KEYS = ("id", "label", "kind", "expected", "why", "options", "description", "form", "company", "source",
+             "acts")                                 # acts: what the rule does, on a row whose point is the action
 ACTIONS = ("fill", "attach", "draft", "his")
 SHAPE_SLACK = 0.01                                   # confidence and p(choice) apart by more: counted
 
@@ -264,7 +276,8 @@ def load_regression(path=None) -> list[dict]:
 
 def regression_problems(cases: list[dict]) -> list[str]:
     """Every way the regression file breaks its shape, one line each; [] when sound: each case an id (unique), a
-    label, a kind and an expected option of the prompt, only CASE_KEYS, options a list of texts."""
+    label, a kind and an expected option of the prompt, only CASE_KEYS, options a list of texts, `acts`
+    one of ACTIONS where given."""
     known, out, seen = set(options()), [], set()
     if not cases:
         return [f"{REGRESSION.name} holds no fields"]
@@ -283,6 +296,8 @@ def regression_problems(cases: list[dict]) -> list[str]:
             out.append(f"{said}: expected {c.get('expected')!r} is no option of {PROMPT}.md")
         if not isinstance(c.get("options", []), list) or not all(isinstance(o, str) for o in c.get("options", [])):
             out.append(f"{said}: options are a list of texts")
+        if "acts" in c and c["acts"] not in ACTIONS:
+            out.append(f"{said}: acts {c['acts']!r} is not one of {', '.join(ACTIONS)}")
     return out
 
 

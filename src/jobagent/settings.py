@@ -145,8 +145,9 @@ LINES = {
                              "rest wait for a later night. It holds only while title_read is decide (§2.4, §7)."),
     "jev_gate": ("Each jev_gate.md block that reads the description, its mode, add or report, and its threshold; "
                  "absent, add at 0.90: a posting it reads as a yes is skipped with no Claude call (§2.4)."),
-    "jev_fields": ("Ask Jev which profile line each field of a form read asks for, and keep its read beside the word "
-                   "patterns' on report, which still decide every answer; off asks nothing (§2.7)."),
+    "jev_fields": ("Who decides what each field of a form asks for: off, the word patterns, and Jev isn't asked; report, "
+                   "the word patterns, with Jev's read kept beside each field; decide, Jev's read. The fill doesn't "
+                   "follow decide yet: until it does, decide does what report does (§2.7)."),
     "evidence_check": "Run the evidence check's model call after triage; off ends each check unread (§2.4).",
     "poll_triage": "Triage and check what a poll or a discovery stores; off runs gate 1 alone (§2.3).",
     "night_poller": ("Let the night triage the poller's newest postings, 20 at a time, once your own are done; each "
@@ -228,8 +229,8 @@ PROFILE_ONLY = ("jev_gate is set in the profile, a block at a time, to report or
                 "the description): never changed from the console.")
 ON_THE_SWITCH = ("The night's budget is the Nightly switch's: change it there. nightly_budget is read only while the switch "
                  "was never saved (§2.1).")
-FIELDS_PROFILE_ONLY = ("jev_fields is set in the profile, report or off (§2.7, Jev's read of a form): never changed "
-                       "from the console.")
+FIELDS_PROFILE_ONLY = ("jev_fields is set in the profile, off, report or decide (§2.7, Jev's read of a form): never "
+                       "changed from the console.")
 
 
 class Refused(ValueError):

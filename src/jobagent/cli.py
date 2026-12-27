@@ -59,7 +59,8 @@ row, writing every row's probabilities for Fable; `report` prints each block aga
 
 `jev-fields` (issue 554, §2.7) measures Jev's read of a form: `--regression` sends Fable's regression set, the estimate
 first and nothing without --yes, and prints Fable's section 4.2 numbers; `--stored` sets each stored form's read beside
-today's group, with no call.
+today's group, with no call; `--lists` (issue 1792) writes, with no call, the kept fields Jev's read would newly fill, newly
+draft or newly leave to him, and every legal one, by name.
 
 `posting-sections` (issue 708, §2.6, The form questions) asks Jev, one call a posting, which section each block of a
 stored posting's text is, and keeps the sections on the posting; `--regression` sends Fable's regression set and keeps
@@ -3680,21 +3681,25 @@ def _jev_text_report(file: str | Path | None, out: TextIO) -> int:
 JEV_FIELDS_CAP = 0.50                                # dollars: jev-fields --regression refuses an estimate above it
 
 
-def jev_fields_cmd(*, regression: bool = False, stored: bool = False, repeat: int = 1, limit: int | None = None,
-                   yes: bool = False, cap: float = JEV_FIELDS_CAP, labels: str | Path | None = None,
-                   path: str | Path | None = None, out: TextIO | None = None) -> int:
-    """cli jev-fields --regression | --stored (issue 554, §2.7, Jev's read of a form). `--regression` sends Fable's
+def jev_fields_cmd(*, regression: bool = False, stored: bool = False, lists: bool = False, repeat: int = 1,
+                   limit: int | None = None, yes: bool = False, cap: float = JEV_FIELDS_CAP,
+                   labels: str | Path | None = None, path: str | Path | None = None, out: TextIO | None = None) -> int:
+    """cli jev-fields --regression | --stored | --lists (issue 554, §2.7, Jev's read of a form). `--regression` sends Fable's
     regression set, each `form` group together in the file's order and every other field as a form of its own,
     `--repeat` times, as fields.read sends a form; the estimate first, nothing sent without --yes or above --cap. It
     prints each field's expected option beside Jev's and Fable's section 4.2 numbers, and writes everything to
     out/gate/fields-<stamp>.json. `--stored` reads every stored form and fill, newest first, Jev's read beside today's
     group, lists where they part, and, with --labels (a YAML of "<application id>/<field name>": option), the same
-    numbers where a label exists; it makes no call. Neither migrates."""
+    numbers where a label exists; it makes no call. `--lists` (issue 1792) writes the same kept fields' four lists by
+    name (field_measure.lists), one Markdown file a list, to out/gate/fields-<stamp>/, with no call and no value of his.
+    None migrates."""
     path = db.DEFAULT_PATH if path is None else path   # read when called, so a test's fence covers it (issue 358)
     out = out or sys.stdout
-    if regression == stored:
-        print("jev-fields: --regression or --stored, one of them", file=out)
+    if [regression, stored, lists].count(True) != 1:
+        print("jev-fields: --regression, --stored or --lists, one of them", file=out)
         return 1
+    if lists:
+        return _jev_fields_lists(path=path, out=out)
     if stored:
         return _jev_fields_stored(limit=limit, labels=labels, path=path, out=out)
     return _jev_fields_regression(repeat=repeat, yes=yes, cap=cap, path=path, out=out)
@@ -3854,7 +3859,7 @@ def _print_field_totals(t: dict, out: TextIO) -> None:
 def _jev_fields_stored(*, limit: int | None, labels: str | Path | None, path: str | Path, out: TextIO) -> int:
     """--stored: every stored form read and fill holding Jev's read, newest first, beside today's group; the
     disagreements; with --labels, the same numbers over the labelled fields. No call, nothing written."""
-    from jobagent import fields
+    from jobagent import field_measure, fields
     if limit is not None and limit <= 0:
         print("--limit must be above 0", file=out)
         return 1
@@ -3871,26 +3876,19 @@ def _jev_fields_stored(*, limit: int | None, labels: str | Path | None, path: st
             return 1
     if (conn := _current(path, out)) is None:
         return 1
-    rows = []
     try:
-        sql = "SELECT id, form, answers FROM application WHERE form IS NOT NULL OR answers IS NOT NULL ORDER BY id DESC"
-        for a in conn.execute(sql):
-            form, answers = json.loads(a["form"] or "{}"), json.loads(a["answers"] or "{}")
-            # each field's own kind beside it, so a labelled file or choice is scored as one (issue 625)
-            read = [("form", f["name"], f.get("label"), f.get("group"), f["jev"], f.get("kind"))
-                    for f in form.get("fields") or [] if f.get("jev")]
-            read += [("fill", t["name"], t.get("label"), t["jev"].get("group"), t["jev"], t.get("type"))
-                     for t in answers.get("fields") or [] if t.get("jev")]
-            if read:
-                rows.append((a["id"], read))
-            if limit and len(rows) >= limit:
-                break
+        found = field_measure.kept(conn)
     finally:
         conn.close()
+    by_app = {}
+    for r in found:
+        by_app.setdefault(r["application_id"], []).append(r)
+    rows = list(by_app.items())[:limit]
     parted, results = 0, []
     for app_id, read in rows:
         print(f"application {app_id}:", file=out)
-        for where, name, label, group, jev, kind in read:
+        for r in read:                               # each field's own kind, so a file or choice is scored as one (issue 625)
+            where, name, label, group, jev, kind = (r[k] for k in ("where", "name", "label", "group", "jev", "kind"))
             off = fields.disagrees(group, jev)
             parted += off
             print(f"  {'≠' if off else ' '} {where:<4} {name}: {label!r:.70} today {group}, Jev {jev.get('option')} "
@@ -3906,6 +3904,33 @@ def _jev_fields_stored(*, limit: int | None, labels: str | Path | None, path: st
     if results:
         print(f"over the {len(results)} you labelled:", file=out)
         _print_field_totals(fields.totals(results), out)
+    return 0
+
+
+def _jev_fields_lists(*, path: str | Path, out: TextIO) -> int:
+    """--lists (issue 1792): the four lists of field_measure.lists over every kept field, written to a folder of their own
+    under GATE_DIR. No call; with no kept read it says so and writes nothing."""
+    from jobagent import field_measure
+    if (conn := _current(path, out)) is None:
+        return 1
+    try:
+        rows = field_measure.kept(conn)
+    finally:
+        conn.close()
+    if not rows:
+        print("no kept form holds a read of Jev's (policy.jev_fields off, or no form read since): nothing written", file=out)
+        return 1
+    found = field_measure.lists(rows)
+    folder = Path(GATE_DIR) / f"fields-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}"
+    apps = len({r["application_id"] for r in rows})
+    print(f"{len(rows)} field{'' if len(rows) == 1 else 's'} read in {apps} application{'' if apps == 1 else 's'}, no call",
+          file=out)
+    for (_, title, _), lines, file in zip(field_measure.LISTS.values(), found.values(), field_measure.write(found, folder)):
+        print(f"  {title}: {len(lines)}, {file}", file=out)
+    moved = sum(1 for r in rows if "his" not in (field_measure.patterns_do(r), r["jev"].get("acts"))
+                and field_measure.patterns_do(r) != r["jev"].get("acts"))
+    if moved:                                        # neither leaves it to him, so none of the first three lists has it
+        print(f"  both answer, in different ways: {moved} (--stored marks them ≠)", file=out)
     return 0
 
 
@@ -5525,6 +5550,8 @@ def main(argv: list[str] | None = None) -> int:
     jf = commands.add_parser("jev-fields", help="Jev's read of a form measured: the regression set, or every stored form (§2.7)")
     jf.add_argument("--regression", action="store_true", help="send Fable's regression set (estimate first)")
     jf.add_argument("--stored", action="store_true", help="every stored form's read beside today's group, no call")
+    jf.add_argument("--lists", action="store_true",
+                    help="write what Jev's read would newly fill, draft or leave to you, and every legal field, no call")
     jf.add_argument("--repeat", type=int, default=1, help="--regression: send each form N times (default 1)")
     jf.add_argument("--limit", type=int, help="--stored: the newest N applications")
     jf.add_argument("--labels", help="--stored: a YAML of \"<application id>/<field name>\": option, your labels")
@@ -5891,8 +5918,8 @@ def dispatch(args: argparse.Namespace) -> int:
     if args.command == "jev-text":
         return jev_text_cmd(args.action, yes=args.yes, cap=args.cap, file=args.file, path=args.db)
     if args.command == "jev-fields":
-        return jev_fields_cmd(regression=args.regression, stored=args.stored, repeat=args.repeat, limit=args.limit,
-                              yes=args.yes, cap=args.cap, labels=args.labels, path=args.db)
+        return jev_fields_cmd(regression=args.regression, stored=args.stored, lists=args.lists, repeat=args.repeat,
+                              limit=args.limit, yes=args.yes, cap=args.cap, labels=args.labels, path=args.db)
     if args.command == "posting-sections":
         return posting_sections_cmd(regression=args.regression, posting_ids=args.posting_ids, limit=args.limit,
                                     again=args.again, yes=args.yes, cap=args.cap, path=args.db)

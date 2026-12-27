@@ -801,7 +801,7 @@ def knob_errors(pol: dict) -> list[str]:
     from jobagent import gate                        # gate imports llm: here, on use
     errors += gate.policy_errors(pol)                # policy.jev_gate, a description block's mode (issue 551)
     errors += gate.title_read_errors(pol)            # policy.title_read: off, report or decide (issue 1688)
-    from jobagent import fields                      # policy.jev_fields: report or off (issue 554)
+    from jobagent import fields                      # policy.jev_fields: off, report or decide (issues 554, 1798)
     errors += fields.policy_errors(pol)
     from jobagent import questions                   # policy.answers_optional and answers_extra (issue 709)
     errors += questions.policy_errors(pol)

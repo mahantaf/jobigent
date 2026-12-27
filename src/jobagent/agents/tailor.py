@@ -5621,7 +5621,7 @@ def draft_answers(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> di
     from jobagent.agents import apply
     application = db.get(conn, "application", payload["application_id"])
     posting = db.get(conn, "posting", application["posting_id"])
-    mode = payload.get("draft") if payload.get("draft") in DRAFT_MODES else "due"
+    mode = payload.get("draft") if payload.get("draft") in DRAFT_MODES else "read"   # no word never drafts (issue 1799)
     if (added := payload.get("added")) and (mode == "read" or (mode == "due" and application["form_drafts"]
                                                                and not own_drafts(conn, job_id, application))):
         mode, payload = "one", {**payload, "keys": added}   # his questions joined this job: they are drafted (issue 893)

@@ -587,7 +587,10 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_extract.py`: holds his own text
 - `tests/test_extract_lean.py`: holds his own text
 - `tests/test_failed_read_567.py`: fails on the example data (tests/test_failed_read_567.py)
+- `tests/test_field_measure.py`: holds his own text
 - `tests/test_field_options.py`: holds his own text
+- `tests/test_fields.py`: fails on the example data (tests/test_fields.py::test_the_prompt_is_the_proposed_one_byte_for_byte)
+- `tests/test_fields_switch.py`: fails on the example data (tests/test_fields_switch.py)
 - `tests/test_fill_choices_search.py`: holds his own text
 - `tests/test_fill_from_console.py`: holds his own text
 - `tests/test_fill_this_form.py`: holds his own text
