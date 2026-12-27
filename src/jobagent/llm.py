@@ -1390,7 +1390,7 @@ PAGE_READ_PROMPTS = ("page_read", "page_read_judge")   # what report mode keeps 
 DECISION_PROMPTS = ("jev_requirements", "jev_voice", "jev_select", "jev_gate", "jev_research", "jev_fields", "jev_degree", "jev_sections",
                     "jev_question", "jev_answerable", "jev_topic", "jev_interest", "jev_level", "jev_rules",
                     "jev_supported", "jev_draft", "jev_work", "jev_evidence", "jev_domain", "jev_plan_check",
-                    "jev_text", "jev_deadline")   # §3's decide: prompts,
+                    "jev_text", "jev_deadline", "jev_options")   # §3's decide: prompts,
 # sent by decide, never by call
 # Off a job's ceiling, counted only in dollars: the name reader, a check that never parks the job it checks (#272); the
 # description read, which must never park the triage it comes before (issue 1695); every decision call, whatever its
@@ -2127,7 +2127,7 @@ def is_timeout(error: Exception) -> bool:
     return kind is not None and isinstance(error, kind)
 
 
-FREE_TO_REPAY = ("jev_gate", "jev_fields")          # a call a free deferral may repay: a fraction of a cent (§2.1; issues 528, 554)
+FREE_TO_REPAY = ("jev_gate", "jev_fields", "jev_options")   # a call a free deferral may repay: a fraction of a cent (§2.1; issues 528, 554, 1791)
 
 
 def paid_in_run(conn: sqlite3.Connection, job_id: int) -> bool:

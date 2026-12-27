@@ -293,6 +293,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/fixtures/mindset/posting.txt`: holds his own text
 - `tests/fixtures/mindset/real/mindset-check1/mindset.json`: holds his own text
 - `tests/fixtures/mindset/real/mindset-check2/mindset.json`: holds his own text
+- `tests/fixtures/option_regression.yaml`: holds his own text
 - `tests/fixtures/outside_read_key.yaml`: holds his own text
 - `tests/fixtures/page_break/role-at-break.tex`: holds his own text
 - `tests/fixtures/page_break/section-at-break.tex`: holds his own text
@@ -586,6 +587,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_extract.py`: holds his own text
 - `tests/test_extract_lean.py`: holds his own text
 - `tests/test_failed_read_567.py`: fails on the example data (tests/test_failed_read_567.py)
+- `tests/test_field_options.py`: holds his own text
 - `tests/test_fill_choices_search.py`: holds his own text
 - `tests/test_fill_from_console.py`: holds his own text
 - `tests/test_fill_this_form.py`: holds his own text
@@ -1072,6 +1074,7 @@ saying "left out of the public code: the working candidate's own material".
 - `src/jobagent/prompts/jev_gate.md`: 7 passages
 - `src/jobagent/prompts/jev_interest.md`: 11 passages
 - `src/jobagent/prompts/jev_level.md`: 2 passages
+- `src/jobagent/prompts/jev_options.md`: 1 passage
 - `src/jobagent/prompts/jev_plan_check.md`: 9 passages
 - `src/jobagent/prompts/jev_question.md`: 12 passages
 - `src/jobagent/prompts/jev_requirements.md`: 2 passages

@@ -4055,6 +4055,7 @@ PROMPT_LABELS = {                                                      # every Â
     "read_style": "Letter's reading note (test)",
     "revise_letter": "Letter revised (test)",
     "jev_text": "Draft checked, Jev", "jev_deadline": "Deadline read, Jev",
+    "jev_options": "Form options read, Jev",
     "apply_field": "Form field match", "apply_agent": "Form browser step"}
 COST_WINDOWS = (7, 30)                                                 # GET /api/costs' days
 APPLICATION_STEPS = ("triage_posting", "check_evidence", "tailor_resume", "review_resume")   # an application's median
