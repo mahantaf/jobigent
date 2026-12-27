@@ -759,7 +759,8 @@ def tonight_read(conn, pol: dict, workers: list[tuple[str, dict]], sort: str = "
 ALARM_KEYS = {"empty_board": "company_id", "seed_error": "line", "failed_jobs": "job_id", "wrong_note": "note_id",
               "stale_poll": "last_finished_at", "yc_stopped": "at", "daily_ceiling": "run_after",
               "connection_errors": "run_after", "poller_paused": "last_finished_at",   # a pause after a poll is new (#634)
-              "backup_failed": "at"}   # each failed run of the backup's copy off the server is new (issue 942)
+              "backup_failed": "at",   # each failed run of the backup's copy off the server is new (issue 942)
+              "unsure_waiting": "oldest_at"}   # another posting the oldest is new (issue 1787)
 TIMESTAMP = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")   # §1's timestamps, which `before` compares with
 NOTIFICATION_PAGE = 20                               # GET /api/notifications' `limit` when none is sent (issue 1084)
 NOTIFICATION_LIMIT = 200                             # the most one read lists

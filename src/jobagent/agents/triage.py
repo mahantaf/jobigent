@@ -1378,7 +1378,7 @@ def triage_posting(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> d
         jev["would"], jev["found"] = jev["found"], None
     if jev is not None and jev["found"] is not None:   # Jev rejects it: a gate 1 skip, no Claude call (§2.4, issue 528)
         return {**jev_skipped(conn, posting_id, payload, job_id, jev), **said}
-    said |= {"jev": jev_held(conn, posting_id, job_id, jev)} if jev is not None else jev_back(posting, job_id)
+    said |= {"jev": jev_held(conn, posting_id, job_id, jev)} if jev is not None else jev_back(conn, posting, job_id)
     if not unsure_place(conn, posting_id, said.get("jev"), job_id):          # the night's unsure ones done: no Haiku (issue 1698)
         return {**unsure_held(conn, posting_id, payload, job_id), **said}
     if (read := described_read(conn, posting, said.get("jev"), job_id)) is not None:   # Haiku, before Claude (issue 1697)
@@ -1550,14 +1550,15 @@ def jev_held(conn: sqlite3.Connection, posting_id: int, job_id: int, jev: dict) 
     return kept
 
 
-def jev_back(posting: dict, job_id: int) -> dict:
-    """{jev: the record} on a run that asked Jev nothing, when an earlier run of this same job left one (jev_held): the
-    run that takes a batch's reply. {} otherwise, another job's record included."""
+def jev_back(conn: sqlite3.Connection, posting: dict, job_id: int) -> dict:
+    """{jev: the record} on the run that takes a batch's reply (db.batch_held), which asks Jev nothing, when an earlier
+    run of this same job left one (jev_held). {} otherwise, another job's record included, and a retry with no batch
+    request once policy.title_read is `off`: an old record never asks Haiku, skips or holds there (issue 1787)."""
     run = (posting["title_read"] or {}).get("run") or {}
-    return {"jev": run["jev"]} if run and run["job_id"] == job_id else {}
+    return {"jev": run["jev"]} if run and run["job_id"] == job_id and db.batch_held(conn, job_id) else {}
 
 
-UNSURE_CAP = "unsure_cap"                            # `held` on the result of a job the night's cap ended (issue 1698)
+UNSURE_CAP = db.UNSURE_CAP                           # `held` on the result of a job the night's cap ended (issue 1698)
 
 
 def unsure_place(conn: sqlite3.Connection, posting_id: int, jev: dict | None, job_id: int, *, take: bool = False) -> bool:
@@ -1585,7 +1586,14 @@ def unsure_place(conn: sqlite3.Connection, posting_id: int, jev: dict | None, jo
 
 def unsure_held(conn: sqlite3.Connection, posting_id: int, payload: dict, job_id: int) -> dict:
     """The end of a triage the night's unsure cap stopped (unsure_place): the posting stays `discovered`, with no
-    verdict, for a later night, and the company's pick runs as after a skip, since it may have waited for this job."""
+    verdict, for a later night, and the company's pick runs as after a skip, since it may have waited for this job. One
+    being triaged again (db.tonight_triage, cli retriage) still has its old verdict, which the night's run and Triage all
+    pass over (db.UNTRIAGED_SQL), so its old triage is cleared, as api.bring_back clears one (issue 1787)."""
+    with db.transaction(conn):
+        posting = db.get(conn, "posting", posting_id)
+        if posting["state"] == "discovered" and posting["triage_verdict"] is not None:
+            db.update(conn, "posting", posting_id, {**CLEARED, "triage_verdict": None, "triage_rationale": None,
+                                                    "triage_at": None})
     return {"posting_id": posting_id, "held": UNSURE_CAP, **picked_next(conn, posting_id, payload, job_id, tailor=False)}
 
 

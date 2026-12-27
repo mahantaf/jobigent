@@ -2622,6 +2622,8 @@ def pick_places(conn: sqlite3.Connection, company_id: int, pol: dict) -> dict:
 # ------------------------------------------------------------- a full company (§2.5, issue 983)
 
 COMPANY_FULL = "company full"                       # a triage or check's `skipped` when its company has no place left
+UNSURE_CAP = "unsure_cap"                           # a triage's `held` when the night's unsure places are gone (issue 1698)
+UNSURE_CAP_SAID = "not triaged: unsure title, the night's places are taken"   # its words in Activity (issue 1787)
 # A triaged apply or consider posting still waiting for its evidence check, as the queue reads it (evidence_read
 # pending, §2.5): it holds no place yet, since the check may make it a skip (issue 1127, from #1009's review).
 _CHECK_PENDING = f"""(p.triage_model IS NOT NULL AND p.evidence_at IS NULL
@@ -5205,6 +5207,8 @@ def recent_jobs(conn: sqlite3.Connection, n: int = RECENT_JOBS) -> list[dict]:
         item["verdict"] = result.get("verdict") if isinstance(result, dict) else None
         if isinstance(result, dict) and result.get("skipped") == COMPANY_FULL:   # its words in Activity (issue 983)
             item["verdict"] = COMPANY_FULL
+        elif isinstance(result, dict) and result.get("held") == UNSURE_CAP:   # else it reads as finished, with no word why
+            item["verdict"] = UNSURE_CAP_SAID
         out.append(item)
     return out
 

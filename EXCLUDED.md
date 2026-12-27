@@ -890,6 +890,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_test_times_883.py`: fails on the example data (tests/test_test_times_883.py)
 - `tests/test_timers_stay_on.py`: holds his own text
 - `tests/test_title_paid_runs.py`: fails on the example data (tests/test_title_paid_runs.py)
+- `tests/test_title_rules_before_decide.py`: fails on the example data (tests/test_title_rules_before_decide.py)
 - `tests/test_tonight_409.py`: holds his own text
 - `tests/test_tonight_932.py`: fails on the example data (tests/test_tonight_932.py)
 - `tests/test_tonight_add_1017.py`: holds his own text
