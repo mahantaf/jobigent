@@ -4,7 +4,7 @@
 // data: its key, its path, when it refreshes, from the plan's table, and `planned` with the issue that serves it while
 // its route is in planned.ts. Below the table, the one query client built from it with TanStack Query: each entry's
 // timer, while-visible, wait-for-last, on-open, on-focus and after-action rules, a route's query (the days of a window,
-// Postings' filters, sort and page) in its key, a late reply dropped, and one place that asks again after an action.
+// Postings' and Applications' filters, sort and page) in its key, a late reply dropped, and one place that asks again after an action.
 
 import { type Mutation, MutationCache, QueryClient, type QueryKey } from "@tanstack/react-query";
 import { get, type GetPath, type Reply } from "./client";
@@ -67,7 +67,7 @@ export const QUERIES = {
   profile: { key: ["you", "profile"], path: "/api/you/profile", ...ON_DEMAND },
   answers: { key: ["answers"], path: "/api/answers", ...ON_DEMAND },
   facts: { key: ["you", "facts"], path: "/api/you/facts", ...ON_DEMAND },
-  applications: { key: ["applications", "list"], path: "/api/applications", ...ON_DEMAND },
+  applications: { key: ["applications", "list"], path: "/api/applications/page", ...ON_DEMAND },   // a page (issue 1817)
   settings: { key: ["settings"], path: "/api/settings", ...ON_DEMAND },             // Settings (issue 483)
   application: { key: ["applications", "one"], path: "/api/applications/{application_id}", everyMs: 3_000,
                  while: "running-or-filling", whileVisible: false, waitForLast: true, onOpen: true, onFocus: "always",

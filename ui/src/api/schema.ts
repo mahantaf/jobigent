@@ -305,6 +305,10 @@ export interface paths {
     /** Resume */
     get: operations["resume_api_applications__application_id__resume_get"];
   };
+  "/api/applications/page": {
+    /** Applications Page Route */
+    get: operations["applications_page_route_api_applications_page_get"];
+  };
   "/api/applications/{application_id}/compare": {
     /**
      * Compare Route
@@ -755,6 +759,32 @@ export interface components {
      * @description GET /api/applications: every application, newest first, an unsent one whose posting is archived left out (§5).
      */
     Applications: components["schemas"]["ApplicationRow"][];
+    /**
+     * ApplicationsPage
+     * @description GET /api/applications/page (issue 1817): one page of the sent applications the words and the chip find, the
+     * counts, every filled one the words find, and the one `open` names, each row as GET /api/applications gives it.
+     */
+    ApplicationsPage: {
+      /** Sent */
+      sent: components["schemas"]["ApplicationRow"][];
+      /** Total */
+      total: number;
+      /** Page */
+      page: number;
+      /** Pages */
+      pages: number;
+      /**
+       * Size
+       * @enum {integer}
+       */
+      size: 25 | 50 | 100;
+      /** Sent Total */
+      sent_total: number;
+      counts: components["schemas"]["OutcomeCounts"];
+      /** Filled */
+      filled: components["schemas"]["ApplicationRow"][];
+      opened: components["schemas"]["ApplicationRow"] | null;
+    };
     /** ArchiveManyIn */
     ArchiveManyIn: {
       /** Ids */
@@ -2687,6 +2717,22 @@ export interface components {
       created_at: string;
     };
     /**
+     * OutcomeCounts
+     * @description How many sent applications the words find at each outcome (db.OUTCOMES).
+     */
+    OutcomeCounts: {
+      /** Pending */
+      pending: number;
+      /** Screen */
+      screen: number;
+      /** Onsite */
+      onsite: number;
+      /** Offer */
+      offer: number;
+      /** Rejected */
+      rejected: number;
+    };
+    /**
      * OutcomeIn
      * @description {outcome, date?}: one of §1's five, and the day it changed, today when absent (§5).
      */
@@ -2749,7 +2795,7 @@ export interface components {
        * Kind
        * @enum {string}
        */
-      kind: "text" | "textarea" | "choice" | "multi" | "checkbox" | "file" | "consent" | "location";
+      kind: "text" | "textarea" | "choice" | "multi" | "checkbox" | "file" | "consent" | "location" | "suggest";
       /**
        * Required
        * @default false
@@ -6628,6 +6674,34 @@ export interface operations {
       200: {
         content: {
           "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Applications Page Route */
+  applications_page_route_api_applications_page_get: {
+    parameters: {
+      query?: {
+        page?: number;
+        size?: number;
+        sort?: "sent" | "company" | "title" | "outcome";
+        dir?: "asc" | "desc";
+        outcome?: ("pending" | "screen" | "onsite" | "offer" | "rejected") | null;
+        q?: string;
+        open?: number | null;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["ApplicationsPage"];
         };
       };
       /** @description Validation Error */

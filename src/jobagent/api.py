@@ -2,7 +2,8 @@
 The HTTP API over the job table, the classic console it serves at /, and Proof, the new interface, at /next/.
 Implements docs/architecture.md §5 (the routes steps 6 and 6b build, step 9 part three's browser routes (§2.7), and the
 Host and Content-Type checks of step 7), §6 (Proof's files and GET /api/meta, issue 330; the contract's models on the
-routes Proof reads, from contract.py, issue 406), and the Priority paragraph of §2.1.
+routes Proof reads, from contract.py, issue 406), the Priority paragraph of §2.1, and §8's keeper, which it starts and
+stops (issue 1815).
 
 Every route opens its own connection and closes it before returning, inside
 the route: FastAPI may run a sync dependency's setup, the route and its
@@ -44,7 +45,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from starlette.routing import Match
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, model_validator
 
-from jobagent import ats, contract, db, gate, jobs, llm, roles, settings, worker
+from jobagent import ats, contract, db, gate, jobs, keeper, llm, roles, settings, worker
 from jobagent.ats import greenhouse_form as gh_form
 from jobagent.agents import discover, triage
 from jobagent.verify import plain
@@ -56,8 +57,9 @@ UI_TYPES = {".js": "text/javascript", ".css": "text/css", ".json": "application/
 NO_CACHE = {"Cache-Control": "no-cache"}            # index.html and everything outside assets/: asked again each load
 IMMUTABLE = {"Cache-Control": "public, max-age=31536000, immutable"}   # assets/: named by their content
 # The routes that may call a model in the API's own process, "METHOD /path" as declared (§6, Proof, The routes that
-# call a model; issue 405). One does: Fill this form's answers ask Jev for its read of the form, on report, and go on as
-# with no read when the call fails (issue 554). Each route that tailors, reviews, drafts or triages queues a job.
+# call a model; issue 405). One does: Fill this form's answers ask Jev for its read of the form and what its
+# self-identification and legal options mean (issue 1801), on report, and go on as with no read when the call fails
+# (issue 554). Each route that tailors, reviews, drafts or triages queues a job.
 # llm.call and llm.decide refuse inside a request whose route isn't here (llm.refuse_in_request).
 MODEL_ROUTES: frozenset[str] = frozenset({"POST /api/applications/{application_id}/answers"})
 UI_BUILD_MISSING = "The new interface isn't built here, so /next/ shows the classic console"
@@ -363,7 +365,7 @@ class PageFieldIn(Body):
     only to match its answer back (§2.7, Fill this form; §5)."""
     key: StrictStr = Field(min_length=1)
     label: StrictStr
-    kind: Literal["text", "textarea", "choice", "multi", "checkbox", "file", "consent", "location"]   # apply.PAGE_KINDS
+    kind: Literal["text", "textarea", "choice", "multi", "checkbox", "file", "consent", "location", "suggest"]   # apply.PAGE_KINDS
     required: StrictBool = False
     options: list[StrictStr] = []
     description: StrictStr | None = None
@@ -610,13 +612,17 @@ def tonight_needs(conn, pol: dict, fills: dict) -> list[dict]:
     return db.with_priority(out, pol)               # a listed company's card, colored as every row is (issue 375)
 
 
-def tonight_split(conn, pol: dict, asked: set[int], on: dict | None = None, q: str | None = None) -> tuple[dict, int]:
+def tonight_split(conn, pol: dict, asked: set[int], on: dict | None = None, q: str | None = None, *,
+                  order: bool = False) -> tuple[dict, int]:
     """The page's lanes as the queue's lean rows, undecorated, and the close calls' count (tonight_lanes): Tonight's one
     rule for which page sits in which lane, which Tonight's order reads too (issue 450). `on` is db.page_jobs when the
-    caller has read it. `q` narrows the close calls in SQL, before their cap and in their count (issue 1081)."""
-    look, looks = db.close_calls(conn, words=q)
+    caller has read it. `q` narrows the close calls in SQL, before their cap and in their count (issue 1081). `order`, for
+    Tonight's order alone: the same rule over rows holding what it reads (db.queue_order), and no close call, which has
+    no application and so no place in the order (issue 1827)."""
+    look, looks = ([], 0) if order else db.close_calls(conn, words=q)
     added = db.hand_added_untriaged(conn)
-    queue, extra = db.queue_and(conn, pol, [*added, *look], lean=True)   # the §2.5 queue, its rows lean (issue 409)
+    queue, extra = (db.queue_order(conn, pol, added) if order
+                    else db.queue_and(conn, pol, [*added, *look], lean=True))   # the §2.5 queue, its rows lean (issue 409)
     on = db.page_jobs(conn) if on is None else on
     newest = db.newest_applications(conn, [r["id"] for r in queue if r["resume_path"]])
     ready, almost, moving, to_tailor = [], [], [], []
@@ -984,7 +990,7 @@ def tonight_order(conn, pol: dict, on: dict) -> list[dict]:
     """The applications in Tonight's order (§5, GET /api/tonight): those that wait in Needs you, oldest first, then
     the pages ready to send, almost ready and in motion, each once, as {application_id, company, title}."""
     needs = tonight_needs(conn, pol, db.latest_fill_jobs(conn))
-    lanes, _ = tonight_split(conn, pol, {n["application_id"] for n in needs if n["stop"] == "went_through"}, on)
+    lanes, _ = tonight_split(conn, pol, {n["application_id"] for n in needs if n["stop"] == "went_through"}, on, order=True)
     out, seen = [], set()
     for item in [*needs, *(r for lane in ("ready", "almost", "moving") for r in lanes[lane])]:
         application = item["application_id"]
@@ -2250,14 +2256,14 @@ def triage_all_forecast(conn, filters: dict, *, kind: str | None = None, group: 
     stands skips them, as its job will), `model` the rest, and `estimate` the triage's (db.estimates). Each posting is
     counted once. `kind` and `group`, a Stats pile (issue 193), keep only the postings of that kind and triage group;
     `groups` counts them in the order triage runs (roles.TRIAGE_ORDER), yours first."""
-    overridden = db.overridden_ids(conn)
     ready = [p for p in db.ready_to_triage(conn, **filters)
              if (kind is None or p["role_kind"] == kind) and (group is None or p["role_group"] == group)]
+    overridden = db.overridden_ids(conn, [p["id"] for p in ready])
     switch = gate.title_read()                       # read once: the policy's file and settings, not once a posting
     stopped = sum(1 for p in ready if p["id"] not in overridden and gate_1_stops(p, switch))
     tiers = [roles.tier(p["source"], p["role_group"]) for p in ready]
     return {"postings": len(ready), "gate_1": stopped, "model": len(ready) - stopped,
-            "posting_ids": [p["id"] for p in ready], "estimate": db.estimates(conn)["triage_posting"],
+            "posting_ids": [p["id"] for p in ready], "estimate": db.estimates(conn, ("triage_posting",))["triage_posting"],
             "groups": [{"key": t, "label": roles.ORDER_LABELS[t], "postings": tiers.count(t)} for t in roles.TRIAGE_ORDER]}
 
 
@@ -2470,7 +2476,7 @@ def with_pages(conn, rows: list[dict]) -> list[dict]:
 
 def with_fill_jobs(conn, rows: list[dict], key: str = "id") -> list[dict]:
     """Each row with `fill_job_id`, its posting's newest fill job, or None: what "See the form" opens (§5, §6)."""
-    fills = db.latest_fill_jobs(conn)
+    fills = db.fill_jobs_of(conn, {r[key] for r in rows if r.get(key) is not None})
     return [{**r, "fill_job_id": fills.get(r.get(key))} for r in rows]
 
 
@@ -2508,6 +2514,46 @@ def with_form_pages(conn, rows: list[dict]) -> list[dict]:
                                   ids)] if ids else []
     pages = form_pages(conn, apps)
     return [{**r, "form_page": pages.get(r.get("application_id"))} for r in rows]
+
+
+def application_rows(conn, ids: list[int] | None = None) -> list[dict]:
+    """GET /api/applications' rows (§5), newest first: every application, or only those of `ids` (issue 1817), each row
+    the same either way."""
+    from jobagent.agents import apply as apply_agent, tailor as tailor_agent   # the Scorecard and the fill trace (§5)
+    rows = db.applications(conn, listed=True, only=ids)  # an archived posting's unsent page never lists (§5)
+    if not rows:
+        return []                                 # SQLite 3.45, the server's, refuses db.fill_jobs_of with no posting
+    corpus = tailor_agent.Corpus() if any(r["review"] for r in rows) else None
+    forms = db.pending_form_jobs(conn)
+    saved = apply_agent.saved_answers(conn)       # once for the list (issue 454)
+    pages = form_pages(conn, rows)
+    submits = apply_agent.submit_jobs(conn)       # once for the list, never a query a row (issue 880)
+    out = [{**r, "scorecard": tailor_agent.application_card(r, corpus) if corpus else None,
+            "fill": apply_agent.trace_view(r["answers"]), "submit": apply_agent.submit_view(conn, r, submits),
+            "form": form_said(tailor_agent.form_view(conn, r, forms), r, saved), "form_page": pages[r["id"]]}
+           for r in rows]
+    out = with_fill_jobs(conn, out, "posting_id")
+    return db.with_priority(out, llm.policy())    # a listed company's application (issue 375)
+
+
+def is_filled(row: dict) -> bool:
+    """A filled form not sent yet (§6): parked by the filler, or filled in his browser by the extension, its tab still
+    open or "Did it go through?" asked (issue 1011: he may have sent it)."""
+    return row["submitted_at"] is None and (row["submit_mode"] == "parked" or row["submit"]["browser"] == "filled"
+                                            or row["submit"]["ask"] is not None)
+
+
+def applications_page(conn, *, open_id: int | None = None, **asked) -> dict:
+    """GET /api/applications/page's reply (issue 1817, §5): db.applications_page's page, its ids read whole, each row as
+    GET /api/applications gives it; `filled`, every row of Filled but not submitted the words find; `opened`, the row of
+    `open_id`, None when the list doesn't hold it."""
+    found = db.applications_page(conn, **asked)
+    ids = {*found["sent"], *found["filled"], *([open_id] if open_id is not None else [])}
+    rows = application_rows(conn, sorted(ids))
+    by_id = {r["id"]: r for r in rows}
+    may = set(found["filled"])
+    return {**found, "sent": [by_id[i] for i in found["sent"] if i in by_id],
+            "filled": [r for r in rows if r["id"] in may and is_filled(r)], "opened": by_id.get(open_id)}
 
 
 def form_pages(conn, rows: list[dict]) -> dict[int, dict]:
@@ -3402,9 +3448,11 @@ def page_answers(conn, application_id: int, body: PageAnswersIn) -> dict:
     fill's trace. {token, url, resume, confirm, fields, counts}. 409 for an application sent, a missing PDF, a submit
     still to finish on the server, or an archived posting; a 409 changes nothing.
 
-    Before it, outside any transaction, Jev reads the form on report (fields.read, issue 554, §2.7): each trace row it
-    read keeps `jev`, with the field's `group` today, and the answers `jev_fields`, the calls' ids. The reply is the same with
-    the read or without it; a failed or refused call keeps nothing, and a refused request asks nothing."""
+    Before it, outside any transaction, Jev reads the form (fields.read, issue 554, §2.7): each trace row it read keeps
+    `jev`, with the word patterns' `group` for the field, and the answers `jev_fields`, the calls' ids; a refused request
+    asks nothing. Under policy.jev_fields report the reply is the same with the read or without it. Under decide the read
+    and the posting's location_fit answer each field (form_decide.answer, issue 1802), and with no read, a failed or
+    refused call, only the exact steps do."""
     import secrets
     from jobagent import fields as field_read
     from jobagent.agents import apply as apply_agent
@@ -3417,14 +3465,16 @@ def page_answers(conn, application_id: int, body: PageAnswersIn) -> dict:
         found = field_read.read(conn, None, raw, triage.company_name(conn, posting), console=True)
     with db.transaction(conn):
         row = db.get(conn, "application", application_id)
-        refuse_archived(db.get(conn, "posting", row["posting_id"]))
+        posting = db.get(conn, "posting", row["posting_id"])
+        refuse_archived(posting)
         if why := apply_agent.page_refusal(conn, row) or (apply_agent.submit_job(conn, application_id) and apply_agent.SUBMIT_PENDING):
             raise HTTPException(409, why)
-        entries, trace = apply_agent.page_answers(conn, row, raw)
-        if found is not None:                        # Jev's read beside today's group, on report (issue 554)
+        entries, trace = apply_agent.page_answers(conn, row, raw, found and found["reads"], posting)
+        if found is not None:                        # Jev's read beside the word patterns' group (issue 554)
             for t, f, read in zip(trace, raw, found["reads"]):
                 if read is not None:
-                    t["jev"] = {**read, "group": apply_agent.form_group(apply_agent.page_field(f))}
+                    kind = "text" if f["kind"] == "suggest" else f["kind"]   # the word patterns' text box (issue 1805)
+                    t["jev"] = {**read, "group": apply_agent.form_group(apply_agent.page_field({**f, "kind": kind}))}
         counts: dict[str, int] = {}
         for t in trace:
             counts[t["source"].split(":")[0]] = counts.get(t["source"].split(":")[0], 0) + 1
@@ -3888,11 +3938,38 @@ def log_change(line: str) -> None:
 SLOW_MS = 1000                                       # a request slower than this logs its line (§5, issue 1250)
 
 
-def slow_line(route: str, status: int, ms: int, when: str | None = None) -> str:
+PROC_IO = "/proc/self/io"                            # this process's own counts of bytes read; Linux only
+
+
+def io_read(path: str | None = None) -> tuple[int, int] | None:
+    """(bytes this process read from the disk, bytes it asked its files for) so far, from /proc/self/io (§5, The slow
+    log; issue 1819). None where there is no such file, as on the Mac, or it can't be read."""
+    try:
+        with open(path or PROC_IO, encoding="ascii") as f:
+            counts = dict(line.split(": ", 1) for line in f.read().splitlines())
+        return int(counts["read_bytes"]), int(counts["rchar"])
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def slow_why(before: tuple[int, int] | None, after: tuple[int, int] | None, resident: int | None) -> str:
+    """A slow line's last fields (§5, The slow log; issue 1819): the MB read from the disk and asked of the files between
+    two io_reads, and the keeper's last percent of the database in memory; each left out when it isn't known."""
+    fields = []
+    if before and after:
+        disk, asked = ((b - a) // keeper.MB for a, b in zip(before, after))
+        fields += [f"disk_mb={disk}", f"asked_mb={asked}"]
+    if resident is not None:
+        fields.append(f"resident={resident}")
+    return "".join(f" {field}" for field in fields)
+
+
+def slow_line(route: str, status: int, ms: int, when: str | None = None, why: str = "") -> str:
     """One slow request's line (§5, The slow log; issue 1250): UTC time, `slow`, the method and the route's template, so
-    every posting's drawer counts as one route, the status and the milliseconds. Never an id, a query or a body."""
+    every posting's drawer counts as one route, the status, the milliseconds and `why`, slow_why's fields. Never an id, a
+    query or a body."""
     when = when or dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    return f"{when} slow {route} status={status} ms={ms}"
+    return f"{when} slow {route} status={status} ms={ms}{why}"
 
 
 # FastAPI's own OpenTelemetry, off: the pipeline exports nothing, and opentelemetry-api 1.46.0 moved its logs module,
@@ -3931,12 +4008,16 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
             signal.raise_signal(signal.SIGTERM)
         finally:
             ended.set()
+        if keeper.wanted():
+            app.state.keeper.start()                   # the database file, held in memory from here on (§8, issue 1815)
         yield
+        app.state.keeper.stop()
         app.state.watch.close()
 
     app = FastAPI(title="jobagent", lifespan=lifespan, **NO_TELEMETRY)
     app.state.db_path = db_path
     app.state.watch = db.Watch()                      # the database's version, for the reads kept (§5; issue 1389)
+    app.state.keeper = keeper.Keeper(lambda: app.state.db_path, log_change, app)   # its `resident`: the last share in memory
 
     def connect():
         return closing(db.connect(app.state.db_path))
@@ -3947,7 +4028,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
     @app.middleware("http")
     async def guard(request: Request, call_next):
         status = 500                                 # an exception that escapes is the server's error
-        began = time.monotonic()
+        began, read = time.monotonic(), io_read()
         try:
             if refused := refusal(request.method, request.headers):
                 status = refused[0]
@@ -3962,8 +4043,10 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
             if request.method in CHANGING:           # one line per change, reads unlogged (§5, §8; issue 538)
                 log_change(change_line(request, matched(app, request.scope)[1], status))
             ms = int((time.monotonic() - began) * 1000)
-            if ms > SLOW_MS:                         # one line per slow request, read or change (§5; issue 1250)
-                log_change(slow_line(matched(app, request.scope)[0], status, ms))
+            # one line per slow request, read or change (§5; issue 1250), but the keeper's warm pass's (issue 1818)
+            if ms > SLOW_MS and keeper.WARM_HEADER not in request.headers:
+                why = slow_why(read, io_read(), app.state.keeper.resident)   # what it read, as it ends (issue 1819)
+                log_change(slow_line(matched(app, request.scope)[0], status, ms, why=why))
 
     @app.exception_handler(db.MissingRow)              # only a missing row: a KeyError stays a 500 (§5)
     async def not_found(request: Request, e: db.MissingRow):
@@ -4180,6 +4263,12 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
     def role_stats(source: Literal[db.STATS_SOURCES] = "all"):
         with connect() as conn:                   # the Stats view (issue 193, §5): counted now, nothing stored
             return {**db.role_stats(conn, source), "unsure_waiting": db.unsure_shown(conn)}   # whatever the source (issue 1716)
+
+    @app.get("/api/form-fields/yesterday", include_in_schema=False)   # the runner's morning report alone (issue 1793)
+    def form_fields_yesterday():
+        from jobagent import field_measure
+        with connect() as conn:                   # writes the day's file under out/gate; no call, nothing stored
+            return {"said": plain.fields_day_said(field_measure.day(conn, field_measure.yesterday()))}
 
     @app.post("/api/triage-all")
     def triage_all_route(body: TriageAllIn):
@@ -4630,6 +4719,17 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
             name = apply_agent.upload_name(conn, row) if row else None
         return pdf_reply(request, resume_file(row), filename=name)   # one address, every page (issue 381)
 
+    # The new console's Applications (issue 1817); before /api/applications/{application_id}, which would read "page" as an id
+    @app.get("/api/applications/page", responses=contract.responses("/api/applications/page"))
+    def applications_page_route(page: int = Query(1, ge=1), size: int = db.PAGE_SIZES[0],
+                                sort: Literal[tuple(db.SENT_SORTS)] = "sent", dir: Literal[db.DIRECTIONS] = "desc",
+                                outcome: Literal[db.OUTCOMES] | None = None, q: str = "", open: int | None = None):
+        if size not in db.PAGE_SIZES:
+            raise HTTPException(422, f"size must be one of {', '.join(map(str, db.PAGE_SIZES))}")
+        with connect() as conn:
+            return JSONResponse(applications_page(conn, page=page, size=size, sort=sort, direction=dir, outcome=outcome,
+                                                  q=q, open_id=open))
+
     @app.get("/api/applications/{application_id}", responses=contract.responses("/api/applications/{application_id}"))
     def application_route(application_id: int):
         """The workspace in one read (issue 450, §5)."""
@@ -4645,20 +4745,8 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
 
     @app.get("/api/applications", responses=contract.responses("/api/applications"))
     def applications():
-        from jobagent.agents import apply as apply_agent, tailor as tailor_agent   # the Scorecard and the fill trace (§5)
         with connect() as conn:
-            rows = db.applications(conn, listed=True)     # an archived posting's unsent page never lists (§5)
-            corpus = tailor_agent.Corpus() if any(r["review"] for r in rows) else None
-            forms = db.pending_form_jobs(conn)
-            saved = apply_agent.saved_answers(conn)       # once for the list (issue 454)
-            pages = form_pages(conn, rows)
-            submits = apply_agent.submit_jobs(conn)       # once for the list, never a query a row (issue 880)
-            out = [{**r, "scorecard": tailor_agent.application_card(r, corpus) if corpus else None,
-                    "fill": apply_agent.trace_view(r["answers"]), "submit": apply_agent.submit_view(conn, r, submits),
-                    "form": form_said(tailor_agent.form_view(conn, r, forms), r, saved), "form_page": pages[r["id"]]}
-                   for r in rows]
-            out = with_fill_jobs(conn, out, "posting_id")
-            db.with_priority(out, llm.policy())         # a listed company's application (issue 375)
+            out = application_rows(conn)
         return JSONResponse(out)                     # JSON's own types: no encoder pass, the same bytes (issue 880)
 
     @app.get("/api/search", responses=contract.responses("/api/search"))   # Search and jump reads it (issue 999)

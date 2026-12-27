@@ -1,0 +1,10 @@
+{
+  "/api/activity": {"small_mb": 17.0, "large_mb": 18.2},
+  "/api/tonight": {"small_mb": 33.1, "large_mb": 37.1},
+  "/api/gate-1": {"small_mb": 5.2, "large_mb": 6.3},
+  "/api/applications": {"small_mb": 5.7, "large_mb": 5.7, "why": "the whole list, every application in one reply: Applications in the classic console, and in Proof while it reads the same list (page_reads.PAGES); it stays until the classic console goes"},
+  "/api/nightly": {"small_mb": 15.3, "large_mb": 15.9},
+  "/api/estimates": {"small_mb": 1.5, "large_mb": 4.2},
+  "/api/stats": {"small_mb": 8.2, "large_mb": 9.7},
+  "/api/queue?hide_skip_blocked=true&sort=place&dir=asc&page=1&size=50": {"small_mb": 5.5, "large_mb": 5.5}
+}

@@ -1,0 +1,17 @@
+{
+  "sent": [],
+  "total": 0,
+  "page": 1,
+  "pages": 1,
+  "size": 25,
+  "sent_total": 0,
+  "counts": {
+    "pending": 0,
+    "screen": 0,
+    "onsite": 0,
+    "offer": 0,
+    "rejected": 0
+  },
+  "filled": [],
+  "opened": null
+}

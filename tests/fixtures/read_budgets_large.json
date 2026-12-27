@@ -1,0 +1,21 @@
+{
+  "Proof Tonight": {"mb": 1310, "ms": 1800},
+  "Proof Postings": {"mb": 1900, "ms": 3400},
+  "Proof Postings, Added by you": {"mb": 1890, "ms": 3000},
+  "Proof Postings, Stopped by rules": {"mb": 1320, "ms": 1900},
+  "Proof Applications": {"mb": 490, "ms": 800},
+  "Proof Insights, Funnel": {"mb": 170, "ms": 900},
+  "Proof Insights, By kind of role": {"mb": 160, "ms": 600},
+  "Proof Activity": {"mb": 540, "ms": 800},
+  "Proof Notifications": {"mb": 350, "ms": 450},
+  "Proof You": {"mb": 380, "ms": 650},
+  "Proof Settings": {"mb": 360, "ms": 600},
+  "Proof Search": {"mb": 920, "ms": 1100},
+  "Proof Ask and Add": {"mb": 280, "ms": 550},
+  "Proof workspace": {"mb": 1250, "ms": 2050},
+  "classic Pipeline": {"mb": 1160, "ms": 1600},
+  "classic Pipeline, its tick": {"mb": 760, "ms": 850},
+  "classic Postings": {"mb": 1270, "ms": 2450},
+  "classic Funnel": {"ms": 600},
+  "classic dialogs": {"mb": 260, "ms": 850}
+}

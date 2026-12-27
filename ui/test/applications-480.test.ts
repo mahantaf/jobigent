@@ -1,11 +1,10 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Applications; issue 480), in jsdom: the Applications
-// page's rules from its fixtures: the two lists, a row keeping its place while the page is open, each outcome's count,
-// the detail's lines, the Record dialog's preselection and why, when Unsent is offered, and "No change".
+// page's rules from its fixtures: the filled list, the detail's lines, the Record dialog's preselection and why, when Unsent is offered, and "No change".
 
 import { describe, expect, it } from "vitest";
 import {
-  type AppRow, canUnsend, counts, droppedLines, historyLines, isFilled, keepOrder, noChange, preselect, recordedNothing,
-  sentCall, sentCell, sentLine, sentOrder, traceOf, undatedLine, unsentWords,
+  type AppRow, canUnsend, droppedLines, historyLines, isFilled, noChange, preselect, recordedNothing,
+  sentCall, sentCell, sentLine, traceOf, undatedLine, unsentWords,
 } from "../src/pages/applications/model";
 import rows from "../sample/applications.json";
 import cost from "../sample/applications.{application_id}.cost.json";
@@ -15,22 +14,11 @@ const ROWS = rows as unknown as AppRow[];
 const by = (id: number) => ROWS.find((r) => r.id === id)!;
 const UTC = "UTC";
 
-describe("the lists", () => {
-  it("hold the parked forms, and the sent pages newest first", () => {
-    expect(ROWS.filter(isFilled).map((r) => r.id)).toEqual([7, 6]);
-    expect(sentOrder(ROWS)).toEqual([5, 4, 3, 2, 1]);
-    expect(counts(ROWS)).toEqual({ pending: 1, screen: 2, onsite: 1, offer: 0, rejected: 1 });
-  });
-
-  it("keep a drawn row's place, a new one first, a gone one left out", () => {
-    expect(keepOrder([], [5, 4, 3])).toEqual([5, 4, 3]);
-    expect(keepOrder([5, 4, 3], [4, 5, 3])).toEqual([5, 4, 3]);           // a corrected sent date moves nothing
-    expect(keepOrder([5, 4, 3], [7, 5, 4, 3])).toEqual([7, 5, 4, 3]);
-    expect(keepOrder([5, 4, 3], [4, 3])).toEqual([4, 3]);
-  });
-});
-
 describe("the detail", () => {
+  it("is of a filled form only while it is not sent", () => {
+    expect(ROWS.filter(isFilled).map((r) => r.id)).toEqual([7, 6]);
+  });
+
   it("says when it was sent, where it stands and how it went out", () => {
     expect(sentLine(by(5), UTC)).toBe("Sent on Nov 23, 2026");
     expect(sentLine(by(3), UTC)).toBe("Sent Nov 10, 11:12 PM");

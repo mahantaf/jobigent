@@ -2120,8 +2120,10 @@ def typed_for(t: dict, option: str) -> str:
 
 # Robin, Nov 17: "the job page (application) is opened by me but data is filled by extension and I submit the form." The
 # extension reads the form on the page and sends its fields; the console answers each one here, in the request, with no
-# job and no model call, by resolve's strict order (§2.7, Fill this form).
-PAGE_KINDS = ("text", "textarea", "choice", "multi", "checkbox", "file", "consent", "location")   # the form reader's
+# job and no model call, by resolve's strict order, or under policy.jev_fields decide by form_decide.answer from Jev's
+# read (§2.7, Fill this form).
+PAGE_KINDS = ("text", "textarea", "choice", "multi", "checkbox", "file", "consent", "location",
+              "suggest")                              # the form reader's, and a box whose suggestions load as he types
 NO_LINE = "No profile line matches this question."
 HIS = "yours to answer"                               # a field the page answers leave to him, with its line
 DRAFT = "draft"                                       # his passing draft from Form questions, marked for his review
@@ -2176,8 +2178,8 @@ def page_sources(conn, application: dict) -> tuple[dict, dict, dict]:
 
 def page_field(raw: dict) -> dict:
     """A field the page sent, as resolve reads a field off Greenhouse: group `form`, so the fixed table goes by its label;
-    a location is a text box. Its name is the page's handle under a prefix, so no handle is ever taken for a stored
-    name (the résumé's `resume` among them)."""
+    a location is a text box, and a box that suggests stays one (`suggest`, issue 1802). Its name is the page's
+    handle under a prefix, so no handle is ever taken for a stored name (the résumé's `resume` among them)."""
     return {"name": f"page:{raw['key']}", "dom": None, "label": " ".join((raw.get("label") or "").split()),
             "kind": "text" if raw["kind"] == "location" else raw["kind"], "required": bool(raw.get("required")),
             "options": list(raw.get("options") or []), "group": "form", "description": raw.get("description") or ""}
@@ -2188,13 +2190,33 @@ def is_resume(field: dict) -> bool:
     return field["kind"] == "file" and bool(RESUME.search(field["label"])) and not is_cover_letter(field)
 
 
-def page_answer(field: dict, prof: dict, conn, mine: dict, picks: dict, drafts: dict) -> dict:
-    """One page field's answer, in resolve's strict order with no model call (§2.7, Fill this form): {source} with
+def decided(field: dict, prof: dict, conn, mine: dict, drafts: dict, read: dict | None, posting: dict | None) -> dict:
+    """One page field's answer under policy.jev_fields decide: form_decide.answer from Jev's read of it, None when Jev
+    couldn't be reached, what its options mean, and the posting's `triage_fields` (§2.7, One function that answers a
+    field). His answers and drafts come by the question's label, as page_sources gives them."""
+    from jobagent import form_decide                 # it imports this module: on use
+    label, name = gh.normal(field["label"]), field["name"]
+    named = lambda by: {name: by[label]} if label in by else {}   # noqa: E731
+    meanings = ((read or {}).get("options") or {}).get("meanings")
+    return form_decide.answer(field, read, meanings, prof, posting, named(mine), conn, named(drafts))
+
+
+def page_answer(field: dict, prof: dict, conn, mine: dict, picks: dict, drafts: dict, read: dict | None = None,
+                posting: dict | None = None, *, mode: str | None = None) -> dict:
+    """One page field's answer. Under policy.jev_fields decide (`mode`, absent the policy's) it is `decided`'s, from Jev's
+    `read` of the field and the posting; under off and report neither is looked at, and a box that suggests is a text box.
+
+    Then it goes in resolve's strict order with no model call (§2.7, Fill this form): {source} with
     `value` (text, or a multi's list), `options` (a choice's exact option texts) or `file` "resume"; `review` true on a
     draft; `yours` true with `why` for what is his. A written question or a cover letter the bank and his answers leave
     open takes his draft when it passed its checks, required or not; with none, or one that failed, a required one is his
     with the written lines (WRITTEN_NONE, WRITTEN_FAILED) and an optional one is left empty, as resolve has it. A legal
     name comes only from identity.legal_name; without it the field is his, NO_LINE (rule 2, fix round 1)."""
+    from jobagent import fields as field_read
+    if (mode or field_read.mode()) == "decide":
+        return decided(field, prof, conn, mine, drafts, read, posting)
+    if field["kind"] == "suggest":
+        field = {**field, "kind": "text"}
     label = gh.normal(field["label"])
     name = field["name"]
     if is_resume(field):
@@ -2242,10 +2264,12 @@ def page_answer(field: dict, prof: dict, conn, mine: dict, picks: dict, drafts: 
 
 def page_row(field: dict, key: str, got: dict, application: dict) -> dict:
     """The record of one page field, a trace row as the server fill's (§2.7): its handle as `name`, no `dom`, so the
-    extension's own plan is never built from it (REFILL); a draft keeps `review`, his field its `why`."""
+    extension's own plan is never built from it (REFILL); a draft keeps `review`, his field its `why`. A box that suggests
+    records what is typed in it."""
     option = got.get("options")
     option = (option if field["kind"] == "multi" else option[0]) if option else None
-    answer = resume_name(application) if got["source"] == "résumé" else option if option is not None else got.get("value")
+    answer = resume_name(application) if got["source"] == "résumé" else option if option is not None \
+        else got["suggest"]["type"] if got.get("suggest") else got.get("value")
     return {"name": key, "dom": None, "label": field["label"], "type": field["kind"], "required": field["required"],
             "answer": answer, "source": got["source"], "option": option,
             **({"review": True} if got.get("review") else {}), **({"why": got["why"]} if got.get("why") else {})}
@@ -2330,21 +2354,27 @@ def page_match(conn, urls: list[str]) -> dict:
     return {"choices": [brief(a) for a in unsent if a["resume_path"] and pdf_path(a).is_file()]}
 
 
-def page_answers(conn, application: dict, fields: list[dict]) -> tuple[list[dict], list[dict]]:
+def page_answers(conn, application: dict, fields: list[dict], reads: list[dict | None] | None = None,
+                 posting: dict | None = None) -> tuple[list[dict], list[dict]]:
     """Every field the page sent, answered (page_answer), and the record of each as the server fill's trace: (the reply's
     entries, each with its `key`, and the rows). A text or written field whose label is a question he edited the draft
     of takes his edit, as his own answer, before anything else of his (issue 452). The résumé's row records the name it
-    goes out under, upload_name's, as the reply's `resume` gives it (issue 529)."""
+    goes out under, upload_name's, as the reply's `resume` gives it (issue 529). `reads` is Jev's read of each field, in
+    the fields' order, None when nothing was read, and `posting` the application's: page_answer uses both only under
+    policy.jev_fields decide (issue 1802), read once here for the whole form."""
+    from jobagent import fields as field_read
+    mode = field_read.mode()
     application = {**application, "upload_name": upload_name(conn, application)}
     prof = profile()
     mine, picks, drafts = page_sources(conn, application)
     his = edits_by_label(application)
     entries, rows = [], []
-    for raw in fields:
+    for raw, read in zip(fields, reads or [None] * len(fields), strict=True):
         field = page_field(raw)
         label = gh.normal(field["label"])
-        own = {**mine, label: his[label]} if field["kind"] in WROTE and label in his else mine   # his edit first (issue 452)
-        got = page_answer(field, prof, conn, own, picks, drafts)
+        typed = field["kind"] in (*WROTE, "suggest")
+        own = {**mine, label: his[label]} if typed and label in his else mine   # his edit first (issue 452)
+        got = page_answer(field, prof, conn, own, picks, drafts, read, posting, mode=mode)
         entries.append({"key": raw["key"], **got})
         rows.append(page_row(field, raw["key"], got, application))
     return entries, rows

@@ -1713,6 +1713,29 @@ class Applications(RootModel[list[ApplicationRow]]):
     """GET /api/applications: every application, newest first, an unsent one whose posting is archived left out (§5)."""
 
 
+class OutcomeCounts(Closed):
+    """How many sent applications the words find at each outcome (db.OUTCOMES)."""
+    pending: int
+    screen: int
+    onsite: int
+    offer: int
+    rejected: int
+
+
+class ApplicationsPage(Closed):
+    """GET /api/applications/page (issue 1817): one page of the sent applications the words and the chip find, the
+    counts, every filled one the words find, and the one `open` names, each row as GET /api/applications gives it."""
+    sent: list[ApplicationRow]
+    total: int
+    page: int
+    pages: int
+    size: Literal[db.PAGE_SIZES]
+    sent_total: int
+    counts: OutcomeCounts
+    filled: list[ApplicationRow]
+    opened: ApplicationRow | None
+
+
 # ------------------------------------------------------------- GET /api/search (issue 999)
 
 class SearchCompany(Closed):
@@ -2272,6 +2295,7 @@ ROUTES: dict[str, type[BaseModel]] = {
     "/api/notifications/read": NotificationsRead,
     "/api/postings/archive": ArchivedMany,
     "/api/applications": Applications,
+    "/api/applications/page": ApplicationsPage,
     "/api/postings/{posting_id}/notes": PostingNotes,
     "/api/postings/{posting_id}/notes/{note_id}": PostingNotes,
     "/api/applications/{application_id}": Workspace,

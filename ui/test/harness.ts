@@ -114,7 +114,8 @@ export class Page {
   root: Root | null = null;
   box: HTMLElement | null = null;
 
-  /** What `method path` answers from now on: `body` as JSON with `status`. `path` is a route or a concrete path. */
+  /** What `method path` answers from now on: `body` as JSON with `status`. `path` is a route or a concrete path. A `body`
+   * that is a function is asked for each request's, with its query (issue 1817). */
   answer(method: string, path: string, body: unknown, status = 200): void {
     this.answers.push([method.toUpperCase(), path, status, body]);
   }
@@ -126,9 +127,11 @@ export class Page {
     else this.answer(method, path, data);
   }
 
-  reply(method: string, path: string): [number, unknown] | null {
+  reply(method: string, path: string, query = ""): [number, unknown] | null {
     for (const [m, template, status, body] of [...this.answers].reverse()) {
-      if (m === method && (template === path || matches(template, path))) return [status, structuredClone(body)];
+      if (m === method && (template === path || matches(template, path))) {
+        return [status, structuredClone(typeof body === "function" ? body(new URLSearchParams(query)) : body)];
+      }
     }
     if (method !== "GET") return null;
     for (const [template, variants] of Object.entries(FIXTURES)) {
@@ -227,7 +230,7 @@ export async function open(address: string, setup: (p: Page) => void = () => {},
     p.inFlight += 1;
     try {
       await Promise.resolve();
-      const answered = p.reply(method, path.split("?")[0]!);
+      const answered = p.reply(method, path.split("?")[0]!, path.split("?")[1]);
       if (answered === null) {
         p.unexpected.push(`${method} ${path}`);
         return new Response("{}", { status: 599 });

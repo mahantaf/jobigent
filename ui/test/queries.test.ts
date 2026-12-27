@@ -6,8 +6,8 @@ import { QUERIES } from "../src/api/queries";
 describe("the queries", () => {
   it("are one per route the frame, Tonight, Activity, Insights, the workspace, Applications, Postings, You and Settings read, each under /api/", () => {
     expect(Object.values(QUERIES).map((q) => q.path).sort()).toEqual([
-      "/api/activity", "/api/alarms", "/api/answers", "/api/applications", "/api/applications/{application_id}",
-      "/api/applications/{application_id}/cost",
+      "/api/activity", "/api/alarms", "/api/answers", "/api/applications/page",
+      "/api/applications/{application_id}", "/api/applications/{application_id}/cost",
       "/api/applications/{application_id}/fixes", "/api/applications/{application_id}/live", "/api/costs",
       "/api/estimates", "/api/funnel", "/api/gate-1", "/api/jobs/{job_id}", "/api/meta", "/api/nightly",
       "/api/notifications", "/api/postings",

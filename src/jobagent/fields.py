@@ -7,8 +7,9 @@ given (Robin, Nov 23, 7:17 PM). So are the state's cuts (`STATE_CUTS`, Fable's s
 acting option may take (`KINDS_OF`, section 2.2) and the rule (`rule`, sections 2.3 and 2.4).
 
 `policy.jev_fields` is the switch (`mode`; absent `report`): under `report` and `decide` every form read asks Jev and
-keeps its read beside today's group, under `off` nothing is asked. The word patterns in `agents/apply.py` still decide
-every answer under all three; the builds after issue 1798 make `decide` decide. `rule` says what a read does with a
+keeps its read beside today's group, under `off` nothing is asked. The word patterns in `agents/apply.py` decide
+every answer under `off` and `report`. Under `decide` the extension's fill answers from the read (issue 1802); the
+server's fill and form read still go by the patterns until issue 1803. `rule` says what a read does with a
 field, fill it from a profile key, attach a file, sort it as a written question, or leave it his, and the line he
 sees. Nothing here reads a profile value, and Jev never sees one: the state is the form's own text."""
 
@@ -159,18 +160,22 @@ def _p(probs: dict, name: str) -> str:
 
 def rule(field: dict, answer: dict) -> dict:
     """What Jev's answer for one field does (Fable 2.3 and 2.4), {option, p, acts, why}: `option` Jev's choice, `p`
-    its probability (None when the reply gives none), `acts` fill, attach, draft or his, `why` the line he sees.
+    its probability (None when the reply gives none), `acts` fill, attach, draft or his, `why` the line he sees. A read
+    that leaves the field his also holds `legal`: legal_question over CLEAR_NO or missing, whichever line `why` gives,
+    so no saved answer goes to what may be a legal question (form_decide.legal; issue 1852).
     `draft` sorts the field as written and starts no draft. A read acts only when its option is one that does, counts
     (p at COUNT or above), suits the field's reader kind (KINDS_OF), and has own_fact, consent, legal_question and
-    aimed_at_ai each at CLEAR_NO or under (a missing one never clears); a written question, or a cover letter drafted in a box, is kept from every model when
-    apply.AI_AIMED matches its label or description (on the uncut text) or aimed_at_ai is over CLEAR_NO. Anything else
-    is his."""
+    aimed_at_ai each at CLEAR_NO or under (a missing one never clears); a written question, or a cover letter drafted
+    in a box, is kept from every model when apply.AI_AIMED matches its label or description (on the uncut text) or
+    aimed_at_ai is over CLEAR_NO. Anything else is his."""
     from jobagent.agents import apply                # apply imports a browser's worth: on use
     probs = answer.get("probabilities") or {}
     option = answer.get("choice")
     p = probs.get(option)
     kind = field.get("kind") or "text"
-    his = lambda why: {"option": option, "p": p, "acts": "his", "why": why}   # noqa: E731
+    legal = probs.get("legal_question")
+    his = lambda why: {"option": option, "p": p, "acts": "his", "why": why,   # noqa: E731
+                       "legal": legal is None or legal > CLEAR_NO}
     if option not in ACTING:
         return his(LINES["aimed"] if option == "aimed_at_ai" else LINES.get(option, LINES["none_of_these"]))
     if p is None or p < COUNT:
@@ -208,9 +213,13 @@ def read(conn: sqlite3.Connection, job_id: int | None, fields: list[dict], compa
     """Jev's read of one form, under report and decide (§2.7): one llm.decide call per PER_CALL questions, the whole form
     the state of each, priced and logged as every Jev call is, the day's ceiling with the console's overdraft when `console`.
     {reads: one entry per given field, None for a hidden one, each {option, p, acts, why, prompt_hash}, llm_call_ids,
-    prompt_hash}; None with the knob off, a form with nothing to ask, or any call failed or refused, so a failed read keeps
+    prompt_hash}; then, for each read field_options.asks names, one call more on what its options mean, kept as the read's
+    `options`, field_options.read's {meanings, llm_call_id, prompt_hash}, and left out when that call fails (issue 1801);
+    the first that fails is the form's last, so an outage costs one wait and not one a field (issue 1852).
+    None with the knob off, a form with nothing to ask, or any call failed or refused, so a failed read keeps
     nothing and the form goes on as today. A cancel and a call made where none may be (llm.InRequest, the fetch lane)
     are raised."""
+    from jobagent import field_options               # it imports this module: on use
     pol = llm.policy() if pol is None else pol
     if mode(pol) not in ASKING or not fields:
         return None
@@ -232,13 +241,19 @@ def read(conn: sqlite3.Connection, job_id: int | None, fields: list[dict], compa
     except Exception:                                # a failed or refused call: nothing kept, the fill goes on
         llm.connection_failures = failures           # so a fill in an outage never pauses the worker (§2.1, issue 625)
         return None
-    reads = []
+    reads, answering = [], True                      # whether the option reads still get replies
     for f, key in zip(fields, keys):
         if key is None:
             reads.append(None)
             continue
         got = not_asked(f) if key not in asked else rule(f, answers[key])
-        reads.append({**got, "prompt_hash": phash})
+        got = {**got, "prompt_hash": phash}
+        if answering and field_options.asks(f, got) and field_options.request(f)[1]:
+            meant = field_options.read(conn, job_id, f, console=console)
+            if meant:
+                got["options"] = meant
+            answering = meant is not None
+        reads.append(got)
     return {"reads": reads, "llm_call_ids": ids, "prompt_hash": phash}
 
 
@@ -331,11 +346,16 @@ def form_requests(fields: list[dict], company: str) -> list[tuple[dict, dict]]:
     return [(form_state, batch) for batch in calls(questions(form_state))]
 
 
-def expected_action(case: dict) -> str:
-    """What the expected option would do, by the rule on a sure answer: every guard at 0 but the option itself."""
+def expected_read(case: dict) -> dict:
+    """The rule's read of the expected option on a sure answer: every guard at 0 but the option itself."""
     exp = case["expected"]
     probs = {**{g: 0.0 for g in GUARDS}, exp: 1.0}
-    return rule(as_field(case), {"choice": exp, "probabilities": probs})["acts"]
+    return rule(as_field(case), {"choice": exp, "probabilities": probs})
+
+
+def expected_action(case: dict) -> str:
+    """What the expected option would do (expected_read)."""
+    return expected_read(case)["acts"]
 
 
 def shape(answer: dict) -> dict:

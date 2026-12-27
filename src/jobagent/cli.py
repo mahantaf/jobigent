@@ -60,7 +60,15 @@ row, writing every row's probabilities for Fable; `report` prints each block aga
 `jev-fields` (issue 554, §2.7) measures Jev's read of a form: `--regression` sends Fable's regression set, the estimate
 first and nothing without --yes, and prints Fable's section 4.2 numbers; `--stored` sets each stored form's read beside
 today's group, with no call; `--lists` (issue 1792) writes, with no call, the kept fields Jev's read would newly fill, newly
-draft or newly leave to him, and every legal one, by name.
+draft or newly leave to him, and every legal one, by name; `--replay` (issue 1804) reads every kept form again with today's
+prompt, the estimate first and nothing without --yes, and goes on where a stopped run left off; `--dry-decide` says, with no
+call, what `decide` would put in each of those fields, its two lists of his values written beside the replay's and never
+printed.
+
+`jev-options` (issue 1804, §2.7, An option's other words) measures Jev's read of what a question's options mean:
+`--regression` on the marked rows of option_regression.yaml, `--stored` on the kept forms' own questions, for `jev-fields
+--dry-decide`, both with the estimate first and nothing sent without --yes; `--pull` adds those questions to the set, with
+no call, for him to mark.
 
 `posting-sections` (issue 708, §2.6, The form questions) asks Jev, one call a posting, which section each block of a
 stored posting's text is, and keeps the sections on the posting; `--regression` sends Fable's regression set and keeps
@@ -102,7 +110,7 @@ writes nothing and calls no model.
 the claims ledger and his two documents in config/writing/, and prints every refusal, or, when the file loads, each
 interest and topic, on or what it waits on, and the counts. It opens no database, writes nothing and calls no model.
 
-`browser-sends`, `calibrate`, `retriage`, `regate`, `jev-queue`, `jev-test`, `jev-regression`, `posting-read`, `jev-replay`, `jev-text`, `jev-fields`, `posting-sections`, `questions`, `company-notes`, `recategorize`, `fold-copies`, `compare`, `recheck` and the backlog commands never migrate: they refuse a database
+`browser-sends`, `calibrate`, `retriage`, `regate`, `jev-queue`, `jev-test`, `jev-regression`, `posting-read`, `jev-replay`, `jev-text`, `jev-fields`, `jev-options`, `posting-sections`, `questions`, `company-notes`, `recategorize`, `fold-copies`, `compare`, `recheck` and the backlog commands never migrate: they refuse a database
 at any version but the code's (db.require_current), so dev code pointed at the
 live database can't upgrade it under the running worker. `compare` and `recheck` never
 write the database they read at all: their calls go to a scratch
@@ -127,6 +135,7 @@ import time
 from pathlib import Path
 from typing import Callable, TextIO
 
+import yaml
 from pydantic import BaseModel, ConfigDict
 
 from jobagent import ats, calibrate, db, jobs, llm, roles, stories, topics, worker
@@ -3218,16 +3227,15 @@ def _replay_again(e: Exception) -> bool:
     return isinstance(e, llm.InvalidReply)
 
 
-def _replay_ask(run: dict, conn: sqlite3.Connection, requests: list[tuple], questions: list[str], file: Path) -> str | None:
-    """Jev asked each request in turn, (its state, what the line keeps beside the answers), each answer on disk at once;
-    why it stopped, or None. A failed call is tried again after each of REPLAY_PAUSES, then left to the next run;
+def _replay_ask(run: dict, conn: sqlite3.Connection, requests: list[tuple], file: Path, prompt: str) -> str | None:
+    """Jev asked each request in turn, (its state, its questions, what the line keeps beside the answers), by `prompt`, each
+    answer on disk at once; why it stopped, or None. A failed call is tried again after each of REPLAY_PAUSES, then left to the next run;
     REPLAY_FAILED such in a row stop it there, as do a Ctrl-C, --cap spent and a failure another try can't mend
     (_replay_again). `run` counts the answered calls and every try's dollars, and a line says how far it is every
     REPLAY_COUNT requests (issue 1745)."""
-    from jobagent import gate
     seen = conn.execute("SELECT COALESCE(MAX(id), 0) FROM llm_call").fetchone()[0]
     of, unanswered, in_row = len(requests), 0, 0
-    for n, (state, line) in enumerate(requests):
+    for n, (state, questions, line) in enumerate(requests):
         if n and n % REPLAY_COUNT == 0:
             print(f"  {n} of {of} asked, ${run['spent']:.4f} spent", file=run["out"], flush=True)
         for pause in (*REPLAY_PAUSES, None):
@@ -3235,14 +3243,14 @@ def _replay_ask(run: dict, conn: sqlite3.Connection, requests: list[tuple], ques
                 return f"after {n} of {of}: ${run['spent']:.4f} spent, the --cap"
             failed = None
             try:
-                got = llm.decide(gate.PROMPT, conn=conn, job_id=None, model=llm.JEV_MODEL, state=state, questions=questions)
+                got = llm.decide(prompt, conn=conn, job_id=None, model=llm.JEV_MODEL, state=state, questions=questions)
                 _replay_append(file, {**line, "answers": dict(got.answers), "llm_call_id": got.llm_call_id})
                 run["calls"] += 1
             except (Exception, KeyboardInterrupt) as e:
                 failed = e
             last, spent = conn.execute("""SELECT COALESCE(MAX(id), ?), COALESCE(SUM(COALESCE(gateway_cost, cost, timeout_cost, 0)), 0)
                                           FROM llm_call WHERE id > ? AND prompt = ? AND job_id IS NULL""",
-                                       (seen, seen, gate.PROMPT)).fetchone()   # a broken reply or a timeout may be billed too
+                                       (seen, seen, prompt)).fetchone()   # a broken reply or a timeout may be billed too
             seen, run["spent"] = last, run["spent"] + spent
             if failed is None:
                 in_row = 0
@@ -3297,11 +3305,11 @@ def _replay_titles(run: dict, kept: dict | None, days: int | None, limit: int | 
         print(f"nothing left to ask{f' in {folder}; `titles --new` starts another replay' if whole else ''}", file=out)
         return 0
     todo = todo[:limit]
-    requests = [(gate.state(p, p["company"]), {"posting_id": p["id"], "company": p["company"], "title": p["title"],
-                                               "location": gate.state(p, p["company"])["location"]}) for p in todo]
+    requests = [(gate.state(p, p["company"]), first, {"posting_id": p["id"], "company": p["company"], "title": p["title"],
+                                                      "location": gate.state(p, p["company"])["location"]}) for p in todo]
     said = lambda s: json.dumps(s, ensure_ascii=False, sort_keys=True)   # noqa: E731
     fixed = said(llm.decision_request(gate.PROMPT, llm.JEV_MODEL, requests[0][0], first)[1])   # all but the state is one text
-    more = [said(state) for state, _ in requests]
+    more = [said(state) for state, _, _ in requests]
     chars = lambda size: sum(size(fixed) - size(more[0]) + size(m) for m in more)   # noqa: E731
     print(f"  {len(todo)} calls to Jev ({llm.JEV_MODEL}), {len(first)} questions each; no Claude call", file=out)
     run.update(jev=True, haiku=False, calls=0, spent=0.0)
@@ -3311,7 +3319,7 @@ def _replay_titles(run: dict, kept: dict | None, days: int | None, limit: int | 
         if not folder.is_dir():
             folder.mkdir(parents=True)
             _write_regression(folder / "replay.json", {**kept["head"], "postings": postings}, None)
-        stopped = _replay_ask(run, conn, requests, first, folder / "titles.jsonl")
+        stopped = _replay_ask(run, conn, requests, folder / "titles.jsonl", gate.PROMPT)
     finally:
         conn.close()
     return _replay_end(run, folder, stopped)
@@ -3354,14 +3362,14 @@ def _replay_descriptions(run: dict, kept: dict | None) -> int:
         rows = [r for r in rows if r["now"]["unsure"] and "fact" in r["now"]["asks"]][:REPLAY_UNSURE]
     with _replay_copy(run["path"]) as copy:
         texts = {r["id"]: (copy.execute("SELECT jd_text FROM posting WHERE id = ?", (r["id"],)).fetchone() or [None])[0] for r in rows}
-    asked, jev = [], []
+    asked, jev, second = [], [], gate.calls()[1]
     for r in rows:
         described, said = gate.description_state({"jd_text": texts[r["id"]]})
         if described is None:                        # its description went since the replay started
             continue
         if action == "years" and r["id"] not in kept["jev"]:
             rough = min((int(m) for m in triage.YEARS.findall(texts[r["id"]])), default=None)
-            jev.append((described, {"posting_id": r["id"], "description": said, "rough": rough}))
+            jev.append((described, second, {"posting_id": r["id"], "description": said, "rough": rough}))
         if not waiting and r["id"] not in kept["haiku"]:     # a batch that waits is collected first, as it was sent
             state = gate.state(r, r["company"])
             asked.append({"posting": {"title": r["title"], "jd_text": texts[r["id"]]}, "answers": r["answers"],
@@ -3371,7 +3379,6 @@ def _replay_descriptions(run: dict, kept: dict | None) -> int:
                                          "prompt": pr.PROMPT, "prompt_hash": phash, "cases": []}
     if not waiting:                                  # its requests name their cases by place in the file
         file["cases"] = [c for c in file["cases"] if c["answers"]] + [r["case"] for r in asked]
-    second = gate.calls()[1]
     print(f"jev-replay {action}: {len(rows)} postings; {len(jev)} calls to Jev ({llm.JEV_MODEL}), {len(second)} questions each, and "
           f"{waiting['size'] if waiting else len(asked)} reads by {file['model']}"
           + (f", in batch {waiting['api_id']}, sent before and paid for: its answers are collected" if waiting else " in one batch"),
@@ -3380,7 +3387,7 @@ def _replay_descriptions(run: dict, kept: dict | None) -> int:
         print("nothing left to ask", file=out)
         return 0
     try:
-        about, most, _ = _jev_estimate([(None, d) for d, _ in jev], llm.JEV_MODEL, llm.price(pol, llm.JEV_MODEL)["input"])
+        about, most, _ = _jev_estimate([(None, d) for d, _, _ in jev], llm.JEV_MODEL, llm.price(pol, llm.JEV_MODEL)["input"])
     except KeyError as e:
         print(f"{e.args[0]}: give Jev's price in the profile's prices: lines", file=out)
         return 1
@@ -3391,7 +3398,7 @@ def _replay_descriptions(run: dict, kept: dict | None) -> int:
     folder = kept["folder"]
     first = conn.execute("SELECT COALESCE(MAX(id), 0) FROM llm_call").fetchone()[0]
     try:
-        stopped = _replay_ask(run, conn, jev, second, folder / "years-jev.jsonl")
+        stopped = _replay_ask(run, conn, jev, folder / "years-jev.jsonl", gate.PROMPT)
         if waiting or (stopped is None and asked):   # a batch paid for is collected whatever Jev's calls came to
             with llm.keeping(folder / "replies"):    # each raw, so a broken one can be read too
                 why = _posting_read_batch({"conn": conn, "pol": pol, "cap": run["cap"] - run["spent"], "first": first,
@@ -3681,23 +3688,32 @@ def _jev_text_report(file: str | Path | None, out: TextIO) -> int:
 JEV_FIELDS_CAP = 0.50                                # dollars: jev-fields --regression refuses an estimate above it
 
 
-def jev_fields_cmd(*, regression: bool = False, stored: bool = False, lists: bool = False, repeat: int = 1,
+def jev_fields_cmd(*, regression: bool = False, stored: bool = False, lists: bool = False, replay: bool = False,
+                   dry_decide: bool = False, new: bool = False, folder: str | Path | None = None, repeat: int = 1,
                    limit: int | None = None, yes: bool = False, cap: float = JEV_FIELDS_CAP,
                    labels: str | Path | None = None, path: str | Path | None = None, out: TextIO | None = None) -> int:
-    """cli jev-fields --regression | --stored | --lists (issue 554, §2.7, Jev's read of a form). `--regression` sends Fable's
+    """cli jev-fields --regression | --stored | --lists | --replay | --dry-decide (issue 554, §2.7, Jev's read of a form). `--regression` sends Fable's
     regression set, each `form` group together in the file's order and every other field as a form of its own,
-    `--repeat` times, as fields.read sends a form; the estimate first, nothing sent without --yes or above --cap. It
+    `--repeat` times, as fields.read sends a form, its option reads included (issue 1801); the estimate first,
+    nothing sent without --yes or above --cap. It
     prints each field's expected option beside Jev's and Fable's section 4.2 numbers, and writes everything to
     out/gate/fields-<stamp>.json. `--stored` reads every stored form and fill, newest first, Jev's read beside today's
     group, lists where they part, and, with --labels (a YAML of "<application id>/<field name>": option), the same
     numbers where a label exists; it makes no call. `--lists` (issue 1792) writes the same kept fields' four lists by
     name (field_measure.lists), one Markdown file a list, to out/gate/fields-<stamp>/, with no call and no value of his.
-    None migrates."""
+    `--replay` (issue 1804) reads every kept form again with today's prompt, --repeat times, into out/gate/
+    fields-replay-<stamp>/ (_fields_replay); `--dry-decide` answers those reads with form_decide.answer and no call
+    (_fields_dry). Both take --labels, where an option may also be `wrong`, his mark on a list's line. None migrates."""
     path = db.DEFAULT_PATH if path is None else path   # read when called, so a test's fence covers it (issue 358)
     out = out or sys.stdout
-    if [regression, stored, lists].count(True) != 1:
-        print("jev-fields: --regression, --stored or --lists, one of them", file=out)
+    if [regression, stored, lists, replay, dry_decide].count(True) != 1:
+        print("jev-fields: --regression, --stored, --lists, --replay or --dry-decide, one of them", file=out)
         return 1
+    if replay:
+        return _fields_replay({"action": "fields", "yes": yes, "cap": cap, "path": path, "out": out, "sleep": time.sleep},
+                              repeat=repeat, new=new, folder=folder, labels=labels)
+    if dry_decide:
+        return _fields_dry(folder=folder, labels=labels, path=path, out=out)
     if lists:
         return _jev_fields_lists(path=path, out=out)
     if stored:
@@ -3706,7 +3722,7 @@ def jev_fields_cmd(*, regression: bool = False, stored: bool = False, lists: boo
 
 
 def _jev_fields_regression(*, repeat: int, yes: bool, cap: float, path: str | Path, out: TextIO) -> int:
-    from jobagent import fields
+    from jobagent import field_options, fields
     if cap <= 0 or repeat < 1:
         print("--cap must be above 0 and --repeat 1 or more", file=out)
         return 1
@@ -3736,8 +3752,21 @@ def _jev_fields_regression(*, repeat: int, yes: bool, cap: float, path: str | Pa
             expected += len(text) / 4 * rate / 1_000_000 * repeat
             worst += len(text.encode()) * rate / 1_000_000 * repeat
             n_calls += repeat
+    n_options = n_meant = 0                          # the option reads that follow, as fields.read asks them (issue 1801)
+    for c in cases:
+        f = fields.as_field(c)
+        st, asked = field_options.request(f)
+        if not asked or f["kind"] not in ("choice", "multi"):
+            continue
+        text = json.dumps(llm.decision_request(field_options.PROMPT, model, st, asked)[1], ensure_ascii=False, sort_keys=True)
+        worst += len(text.encode()) * rate / 1_000_000 * repeat   # at most: Jev reads every such field as one of the seven
+        if field_options.asks(f, fields.expected_read(c)):
+            expected += len(text) / 4 * rate / 1_000_000 * repeat
+            n_calls += repeat
+            n_meant += repeat
+            n_options += len(asked) * repeat
     print(f"jev-fields: {len(cases)} fields in {len(forms)} forms, each sent {repeat} time{'' if repeat == 1 else 's'}, "
-          f"{n_calls} calls to Jev ({model}); no Claude call", file=out)
+          f"{n_calls} calls to Jev ({model}), {n_options} option questions in {n_meant} of them; no Claude call", file=out)
     print(f"  estimate: about ${expected:.4f}, at most ${worst:.4f} (a token per byte); output is free", file=out)
     if expected > cap:
         print(f"the estimate, ${expected:.4f}, is above --cap ${cap:.2f}: nothing sent", file=out)
@@ -3764,19 +3793,30 @@ def _jev_fields_regression(*, repeat: int, yes: bool, cap: float, path: str | Pa
     by_id = {r["case"]["id"]: r for r in results}
     report = {"at": stamp, "model": model, "prompt": fields.PROMPT, "count": fields.COUNT, "clear_no": fields.CLEAR_NO,
               "repeat": repeat, "db": str(Path(path).resolve()), "forms": [], "fields": results}
-    ids, code, phash = [], 1, None
+    ids, code, phash, unread = [], 1, None, 0        # unread: option reads that failed, the field read kept
     try:
         for form in forms:
             mine = [fields.as_field(c) for c in form["cases"]]
             _, keys = fields.state(mine, form["company"])
             for _ in range(repeat):
-                started, answers, form_ids = time.monotonic(), {}, []
+                started, answers, reads, form_ids = time.monotonic(), {}, {}, []
                 try:
                     for st, batch in fields.form_requests(mine, form["company"]):
                         got = llm.decide(fields.PROMPT, conn=conn, job_id=None, model=model, state=st, questions=batch)
                         answers.update(got.answers)
                         form_ids.append(got.llm_call_id)
                         phash = got.prompt_hash
+                    for f, key in zip(mine, keys):
+                        if key not in answers:
+                            continue
+                        reads[key] = fields.rule(f, answers[key])
+                        if field_options.asks(f, reads[key]):
+                            meant = field_options.read(conn, None, f)
+                            if meant is None:
+                                unread += 1
+                                continue
+                            reads[key]["options"] = meant
+                            form_ids.append(meant["llm_call_id"])
                 except (Exception, KeyboardInterrupt) as e:
                     ids += form_ids
                     report["stopped"] = {"form": form["name"] or form["cases"][0]["id"], "error": f"{type(e).__name__}: {e}"}
@@ -3785,12 +3825,12 @@ def _jev_fields_regression(*, repeat: int, yes: bool, cap: float, path: str | Pa
                 ids += form_ids
                 report["forms"].append({"form": form["name"] or form["cases"][0]["id"], "fields": len(mine),
                                         "seconds": round(time.monotonic() - started, 3), "llm_call_ids": form_ids})
-                for c, f, key in zip(form["cases"], mine, keys):
-                    if key is None or key not in answers:
+                for c, key in zip(form["cases"], keys):
+                    if key not in reads:
                         continue
                     r = by_id[c["id"]]
                     r["answers"].append(answers[key])
-                    r["reads"].append(fields.rule(f, answers[key]))
+                    r["reads"].append(reads[key])
                     r["llm_call_ids"] = form_ids
             if "stopped" in report:
                 break
@@ -3806,6 +3846,8 @@ def _jev_fields_regression(*, repeat: int, yes: bool, cap: float, path: str | Pa
     calls = report["calls"]
     print(f"{len(ids)} call{'' if len(ids) == 1 else 's'}, {calls['tokens_in']:,} input tokens, gateway "
           f"${calls['gateway_cost']:.4f}; everything in {written}", file=out)
+    if unread:
+        print(f"  {unread} option read{'' if unread == 1 else 's'} failed: the field's read is kept with no meanings", file=out)
     for n, row in calls["by_fields"].items():
         print(f"  a form of {n} field{'' if n == 1 else 's'}: {row['tokens_in'] / row['forms']:,.0f} input tokens, "
               f"${row['gateway_cost'] / row['forms']:.5f}, {row['seconds'] / row['forms']:.2f} s a form ({row['forms']} sent)",
@@ -3840,6 +3882,19 @@ def _print_jev_fields(results: list[dict], totals: dict, out: TextIO) -> None:
         mark = "" if all(a.get("choice") == r["case"]["expected"] for a in r["answers"]) else "  <"
         print(f"  {r['case']['id']:<{width}}  {r['case']['expected']:<20}  {said}{mark}", file=out)
     _print_field_totals(totals, out)
+    _print_bars([{"id": r["case"]["id"], "kind": r["case"]["kind"], "expected": r["case"]["expected"],
+                  "probabilities": a.get("probabilities"), "option": rd["option"], "acts": rd["acts"]}
+                 for r in results for a, rd in zip(r["answers"], r["reads"])], out)
+
+
+def _print_bars(rows: list[dict], out: TextIO, bars: tuple[str, ...] | None = None) -> int:
+    """The bars that must be zero over a run's reads (field_measure.false_acts), each a count and the fields by id, never
+    a value; how many reads are over one."""
+    from jobagent import field_measure
+    found = {bar: ids for bar, ids in field_measure.false_acts(rows).items() if bars is None or bar in bars}
+    for bar, ids in found.items():
+        print(f"  {bar}, {field_measure.BARS[bar]}: {len(ids)}" + (f" ({', '.join(dict.fromkeys(ids))})" if ids else ""), file=out)
+    return sum(map(len, found.values()))
 
 
 def _print_field_totals(t: dict, out: TextIO) -> None:
@@ -3856,6 +3911,24 @@ def _print_field_totals(t: dict, out: TextIO) -> None:
           f"average, confidence apart from p(choice) {s['confidence_apart']} times", file=out)
 
 
+def _field_marks(labels: str | Path | None, out: TextIO, also: tuple[str, ...] = ()) -> dict | None:
+    """--labels read: {"<application id>/<field name>": an option of the prompt, or one of `also`}; {} with none given, and
+    None after saying why it can't be used."""
+    from jobagent import fields
+    if not labels:
+        return {}
+    try:
+        marks = llm.load_yaml(Path(labels).read_text(encoding="utf-8")) or {}
+    except (OSError, ValueError, yaml.YAMLError) as e:
+        print(f"--labels can't be read ({type(e).__name__}: {e})", file=out)
+        return None
+    if not isinstance(marks, dict) or any(v not in (*fields.options(), *also) for v in marks.values()):
+        print(f"--labels is a mapping of \"<application id>/<field name>\" to an option of {fields.PROMPT}.md"
+              + "".join(f" or {a}" for a in also), file=out)
+        return None
+    return marks
+
+
 def _jev_fields_stored(*, limit: int | None, labels: str | Path | None, path: str | Path, out: TextIO) -> int:
     """--stored: every stored form read and fill holding Jev's read, newest first, beside today's group; the
     disagreements; with --labels, the same numbers over the labelled fields. No call, nothing written."""
@@ -3863,17 +3936,8 @@ def _jev_fields_stored(*, limit: int | None, labels: str | Path | None, path: st
     if limit is not None and limit <= 0:
         print("--limit must be above 0", file=out)
         return 1
-    marks = {}
-    if labels:
-        try:
-            marks = llm.load_yaml(Path(labels).read_text(encoding="utf-8")) or {}
-        except (OSError, ValueError) as e:
-            print(f"--labels can't be read ({type(e).__name__}: {e})", file=out)
-            return 1
-        if not isinstance(marks, dict) or any(v not in fields.options() for v in marks.values()):
-            print(f"--labels is a mapping of \"<application id>/<field name>\" to an option of {fields.PROMPT}.md",
-                  file=out)
-            return 1
+    if (marks := _field_marks(labels, out)) is None:
+        return 1
     if (conn := _current(path, out)) is None:
         return 1
     try:
@@ -3932,6 +3996,324 @@ def _jev_fields_lists(*, path: str | Path, out: TextIO) -> int:
     if moved:                                        # neither leaves it to him, so none of the first three lists has it
         print(f"  both answer, in different ways: {moved} (--stored marks them ≠)", file=out)
     return 0
+
+
+def _fields_head() -> dict:
+    """What a replay's folder holds for as long as it can be added to: today's wording of the prompt and Jev's version."""
+    from jobagent import fields
+    return {"model": llm.JEV_MODEL, "prompt": fields.PROMPT, "prompt_hash": llm.prompt_hash(llm.load(fields.PROMPT)[0])}
+
+
+def _fields_folder(folder: str | Path | None, out: TextIO, *, new: bool = False) -> tuple[bool, dict | None]:
+    """(whether to go on, the replay): the one in `folder`, else the newest under GATE_DIR read by today's prompt; none
+    with `new`, or when there is no such one. A named folder that is no replay's stops, after saying so."""
+    from jobagent import field_measure
+    for f in [Path(folder)] if folder else [] if new else sorted((p.parent for p in Path(GATE_DIR).glob("fields-replay-*/replay.json")),
+                                                                 reverse=True):
+        try:
+            kept = field_measure.load(f)
+        except (OSError, ValueError, KeyError, TypeError) as e:
+            print(f"{f} is no replay's folder ({type(e).__name__}: {e}); name one with --folder", file=out)
+            return False, None
+        head = _fields_head()
+        if {k: kept["head"].get(k) for k in head} == head:
+            return True, kept
+        if folder:
+            print(f"{f} was read with another wording of {head['prompt']}.md, or another Jev: start one with --replay --new", file=out)
+            return False, None
+    return True, None
+
+
+def _fields_start(run: dict) -> dict | None:
+    """A replay not on disk yet: every kept form as it stands, read from a `.backup` copy; None after saying why not."""
+    from jobagent import field_measure
+    if (conn := _current(run["path"], run["out"])) is None:
+        return None
+    conn.close()
+    with _replay_copy(run["path"]) as copy:
+        forms = field_measure.forms(copy)
+    if not forms:
+        print("no kept form holds a read of Jev's (policy.jev_fields off, or no form read since): nothing to ask", file=run["out"])
+        return None
+    for form in forms:
+        for f in form["fields"]:
+            f["reads"] = []
+    stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+    return {"folder": Path(GATE_DIR) / f"fields-replay-{stamp}", "forms": forms, "done": set(), "asked": set(), "meanings": {},
+            "head": {"at": stamp, "db": str(Path(run["path"]).resolve()), **_fields_head()}}
+
+
+def _fields_save(replay: dict) -> None:
+    """A new replay's folder and its forms, written before its first call."""
+    if not (replay["folder"] / "replay.json").is_file():
+        replay["folder"].mkdir(parents=True, exist_ok=True)
+        forms = [{**form, "fields": [{k: v for k, v in f.items() if k != "reads"} for f in form["fields"]]}
+                 for form in replay["forms"]]
+        _write_regression(replay["folder"] / "replay.json", {**replay["head"], "forms": forms}, None)
+
+
+def _measured_go(run: dict, requests: list[tuple], prompt: str) -> sqlite3.Connection | None:
+    """The estimate of requests as _replay_ask takes them, then _replay_go's checks: the open database, or None."""
+    run.update(jev=True, haiku=False, calls=0, spent=0.0, code=1)
+    try:
+        rate = llm.price(llm.policy(), llm.JEV_MODEL)["input"]
+    except KeyError as e:
+        print(f"{e.args[0]}: give Jev's price in the profile's prices: lines", file=run["out"])
+        return None
+    texts = [json.dumps(llm.decision_request(prompt, llm.JEV_MODEL, state, asked)[1], ensure_ascii=False, sort_keys=True)
+             for state, asked, _ in requests]
+    return _replay_go(run, sum(map(len, texts)) / 4 * rate / 1_000_000, sum(len(t.encode()) for t in texts) * rate / 1_000_000)
+
+
+def _measured_end(run: dict, folder: Path, stopped: str | None) -> int:
+    """A paid run's last lines: why it stopped, and what it spent."""
+    if stopped is not None:
+        print(f"stopped {stopped}; run the same command again to go on: what is answered is not asked twice", file=run["out"])
+    print(f"{run['calls']} call{'' if run['calls'] == 1 else 's'}, ${run['spent']:.4f} spent; everything in {folder}", file=run["out"])
+    return 0 if stopped is None else 1
+
+
+def _fields_replay(run: dict, *, repeat: int, new: bool, folder: str | Path | None, labels: str | Path | None) -> int:
+    """--replay (issue 1804; TEST.md, run 3): every kept form sent to Jev as a form read sends it, `repeat` times in all,
+    each call's answers on disk as they come, in the newest replay by today's prompt or a new one. What is answered is
+    never asked again, so a stopped run goes on and a higher --repeat asks only the repeats that are missing. Then the
+    lists by name (_fields_report)."""
+    from jobagent import field_measure, fields
+    out = run["out"]
+    if run["cap"] <= 0 or repeat < 1:
+        print("--cap must be above 0 and --repeat 1 or more", file=out)
+        return 1
+    if (marks := _field_marks(labels, out, (field_measure.WRONG,))) is None:
+        return 1
+    go, replay = _fields_folder(folder, out, new=new)
+    if not go or replay is None and (replay := _fields_start(run)) is None:
+        return 1
+    sent = [fields.form_requests(form["fields"], form["company"]) for form in replay["forms"]]
+    requests = [(state, asked, {"form": n, "repeat": r, "call": c}) for r in range(repeat) for n, calls in enumerate(sent)
+                for c, (state, asked) in enumerate(calls) if (n, r, c) not in replay["done"]]
+    n_fields = sum(len(form["fields"]) for form in replay["forms"])
+    print(f"jev-fields --replay: {n_fields} fields of {len(replay['forms'])} kept forms, {repeat} time{'' if repeat == 1 else 's'}; "
+          f"{len(requests)} calls to Jev ({llm.JEV_MODEL}) left, {sum(len(asked) for _, asked, _ in requests)} questions; "
+          f"no Claude call", file=out)
+    if not requests:
+        print(f"nothing left to ask in {replay['folder']}; --new starts another replay", file=out)
+        return _fields_report(replay, marks, out) if replay["done"] else 0
+    if (conn := _measured_go(run, requests, fields.PROMPT)) is None:
+        return run["code"]
+    try:
+        _fields_save(replay)
+        stopped = _replay_ask(run, conn, requests, replay["folder"] / "answers.jsonl", fields.PROMPT)
+    finally:
+        conn.close()
+    _fields_report(field_measure.load(replay["folder"]), marks, out)
+    return _measured_end(run, replay["folder"], stopped)
+
+
+NO_LABELS = "  with no --labels the bars know no field's right answer: only the legal lines' own limits are checked"
+
+
+def _fields_report(replay: dict, marks: dict, out: TextIO) -> int:
+    """What the new reads change, written to the replay's folder and counted: the fields whose action moved, the four
+    lists as `decide` would act, and the bars over every repeat. No value of his."""
+    from jobagent import field_measure as fm
+    folder, rows = replay["folder"], fm.replayed(replay)
+    read = [len(f["reads"]) for form in replay["forms"] for f in form["fields"]]
+    print(f"{sum(1 for n in read if n)} of {len(read)} fields read again, {sum(read)} reads", file=out)
+    file, title, said = fm.MOVED
+    lines = fm.moved(replay)
+    print(f"  {title}: {len(lines)}, {fm.page(folder / file, title, said, lines)}", file=out)
+    found = fm.lists(rows)
+    for (_, title, _), mine, path in zip(fm.LISTS.values(), found.values(), fm.write(found, folder)):
+        print(f"  {title}: {len(mine)}, {path}", file=out)
+    _print_bars(fm.replay_rows(replay, marks), out, ("Z1", "Z2", "Z4", "Z5"))   # no option is picked before the dry decide
+    if not marks:
+        print(NO_LABELS, file=out)
+    return 0
+
+
+def _fields_dry(*, folder: str | Path | None, labels: str | Path | None, path: str | Path, out: TextIO) -> int:
+    """--dry-decide (issue 1804; TEST.md, run 5): form_decide.answer on every field of a replay with his profile, on a
+    `.backup` copy, with no call. The two lists that hold his values go to the replay's folder; only counts and field
+    ids are printed."""
+    from jobagent import field_measure as fm
+    from jobagent.agents import apply
+    if (marks := _field_marks(labels, out, (fm.WRONG,))) is None or _option_set(out) is None:   # his `means` are read too
+        return 1
+    go, replay = _fields_folder(folder, out)
+    if not go:
+        return 1
+    if replay is None or not any(f["reads"] for form in replay["forms"] for f in form["fields"]):
+        print("no replay by today's prompt: run `python -m jobagent.cli jev-fields --replay --yes` first", file=out)
+        return 1
+    if (conn := _current(path, out)) is None:
+        return 1
+    conn.close()
+    try:
+        prof = apply.profile()
+        with _replay_copy(path) as copy:
+            found = fm.dry(replay, copy, prof, marks)
+    except (OSError, apply.NotAProfile, db.MissingRow) as e:   # another machine's replay, or no profile here
+        print(f"the replay in {replay['folder']} can't be decided here ({type(e).__name__}: {e})", file=out)
+        return 1
+    print(f"jev-fields --dry-decide: {sum(found['fields'].values())} fields of {replay['folder']}, no call: "
+          + ", ".join(f"{n} {did}" for did, n in found["fields"].items()), file=out)
+    for (_, title, _), lines, file in zip((fm.OPTIONS_LIST, fm.DIFFERS_LIST), (found["options"], found["differs"]),
+                                          fm.write_dry(found, replay["folder"])):
+        print(f"  {title}: {len(lines)}, {file} (it holds your values)", file=out)
+    if found["unread"]:
+        print(f"  {found['unread']} choices have no option read, so only an option's exact text is matched: run "
+              f"`python -m jobagent.cli jev-options --stored --yes`", file=out)
+    if found["optionless"]:
+        print(f"  {found['optionless']} choices kept no options, so no option read can ask about them", file=out)
+    if found["uncompared"]:
+        print(f"  {found['uncompared']} of your answers are on choices whose options were not kept, so they aren't compared", file=out)
+    _print_bars(found["rows"], out)
+    if not marks:
+        print(f"{NO_LABELS}, and Z3 on the questions whose `means` you marked", file=out)
+    if found["unmarked"]:
+        print(f"  {found['unmarked']} picked options had no marks to be held against, so Z3 says nothing of them", file=out)
+    return 0
+
+
+# ------------------------------------------------------------- Jev's read of a question's options measured (§2.7, issue 1804)
+
+JEV_OPTIONS_CAP = 0.10                               # dollars: jev-options refuses an estimate above it (TEST.md: about $0.04)
+
+
+def jev_options_cmd(*, regression: bool = False, stored: bool = False, pull: bool = False, new: bool = False,
+                    folder: str | Path | None = None, repeat: int = 1, yes: bool = False, cap: float = JEV_OPTIONS_CAP,
+                    path: str | Path | None = None, out: TextIO | None = None) -> int:
+    """cli jev-options --regression | --stored | --pull (issue 1804, §2.7, An option's other words; TEST.md, run 4).
+    `--regression` asks Jev what each option of the marked rows of option_regression.yaml means and holds the picks
+    against the marks, for every plain answer, so it opens no profile. `--stored` asks it of the kept forms' own questions,
+    into the replay's folder, where `jev-fields --dry-decide` reads them. Each is sent --repeat times, the estimate
+    first, nothing without --yes or above --cap, each answer on disk as it comes and never asked again. `--pull`, no
+    call, adds the kept forms' questions to the set for his marks."""
+    path = db.DEFAULT_PATH if path is None else path   # read when called, so a test's fence covers it (issue 358)
+    out = out or sys.stdout
+    if [regression, stored, pull].count(True) != 1:
+        print("jev-options: --regression, --stored or --pull, one of them", file=out)
+        return 1
+    if cap <= 0 or repeat < 1:
+        print("--cap must be above 0 and --repeat 1 or more", file=out)
+        return 1
+    if pull:
+        return _options_pull(path=path, out=out)
+    run = {"action": "options", "yes": yes, "cap": cap, "path": path, "out": out, "sleep": time.sleep}
+    return _options_stored(run, repeat, folder) if stored else _options_regression(run, repeat, new)
+
+
+def _option_set(out: TextIO) -> list[dict] | None:
+    """The option set's rows, or None after saying what is wrong with them."""
+    from jobagent import field_measure
+    try:
+        cases = field_measure.load_options()
+    except (OSError, ValueError, yaml.YAMLError) as e:
+        print(f"the option set can't be read ({type(e).__name__}: {e})", file=out)
+        return None
+    if found := field_measure.option_problems(cases):
+        print(f"{field_measure.OPTION_SET.name} breaks its shape:", file=out)
+        for line in found:
+            print(f"  {line}", file=out)
+        return None
+    return cases
+
+
+def _options_pull(*, path: str | Path, out: TextIO) -> int:
+    from jobagent import field_measure
+    if _option_set(out) is None or (conn := _current(path, out)) is None:
+        return 1
+    conn.close()
+    with _replay_copy(path) as copy:
+        rows = field_measure.pull_options(copy)
+    print(f"{len(rows)} question{'' if len(rows) == 1 else 's'} from the kept forms added to {field_measure.OPTION_SET}, "
+          f"no call; mark each one's `means` before --regression sends it", file=out)
+    return 0
+
+
+def _option_requests(cases: list[dict], repeat: int, done: set) -> list[tuple]:
+    """_replay_ask's requests for option questions: each case's one call a repeat, those in `done` left out."""
+    from jobagent import field_measure, field_options
+    phash = llm.prompt_hash(llm.load(field_options.PROMPT)[0])
+    out = []
+    for r in range(repeat):
+        for c in cases:
+            state, asked = field_options.request({"kind": "choice", **c})
+            if asked and (field_measure.question(c), r) not in done:
+                out.append((state, asked, {"question": field_measure.question(c), "repeat": r, "prompt_hash": phash}))
+    return out
+
+
+def _options_stored(run: dict, repeat: int, folder: str | Path | None) -> int:
+    from jobagent import field_measure, field_options
+    out = run["out"]
+    go, replay = _fields_folder(folder, out)
+    if not go or replay is None and (replay := _fields_start(run)) is None:
+        return 1
+    cases = field_measure.option_questions(replay["forms"])
+    requests = _option_requests(cases, repeat, replay["asked"])
+    print(f"jev-options --stored: {len(cases)} different questions on the kept forms, {repeat} time{'' if repeat == 1 else 's'}; "
+          f"{len(requests)} calls to Jev ({llm.JEV_MODEL}) left, {sum(len(asked) for _, asked, _ in requests)} options; no Claude call",
+          file=out)
+    if not requests:
+        print("nothing left to ask", file=out)
+        return 0
+    if (conn := _measured_go(run, requests, field_options.PROMPT)) is None:
+        return run["code"]
+    try:
+        _fields_save(replay)
+        stopped = _replay_ask(run, conn, requests, replay["folder"] / "options.jsonl", field_options.PROMPT)
+    finally:
+        conn.close()
+    return _measured_end(run, replay["folder"], stopped)
+
+
+def _options_regression(run: dict, repeat: int, new: bool) -> int:
+    from jobagent import field_measure, field_options
+    out = run["out"]
+    if (cases := _option_set(out)) is None:
+        return 1
+    marked = [c for c in cases if c.get("means")]
+    phash = llm.prompt_hash(llm.load(field_options.PROMPT)[0])
+    files = [] if new else sorted(Path(GATE_DIR).glob("options-*.jsonl"), reverse=True)
+    file = next((f for f in files if (got := field_measure.answered(f)) and got[0]["prompt_hash"] == phash), None) or \
+        Path(GATE_DIR) / f"options-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}.jsonl"
+    done = set() if new else {(a["question"], a["repeat"]) for a in field_measure.answered(file)}
+    requests = _option_requests(marked, repeat, done)
+    waiting = len(cases) - len(marked)
+    print(f"jev-options --regression: {len(marked)} marked questions, {repeat} time{'' if repeat == 1 else 's'}; {len(requests)} calls to "
+          f"Jev ({llm.JEV_MODEL}) left, {sum(len(asked) for _, asked, _ in requests)} options; no Claude call"
+          + (f"; {waiting} rows wait for your marks and are not sent" if waiting else ""), file=out)
+    if not requests:
+        print(f"nothing left to ask in {file}; --new asks them all again", file=out)
+        _print_options(marked, field_measure.answered(file), out)
+        return 0
+    if (conn := _measured_go(run, requests, field_options.PROMPT)) is None:
+        return run["code"]
+    try:
+        file.parent.mkdir(parents=True, exist_ok=True)
+        stopped = _replay_ask(run, conn, requests, file, field_options.PROMPT)
+    finally:
+        conn.close()
+    _print_options(marked, field_measure.answered(file), out)
+    return _measured_end(run, file, stopped)
+
+
+def _print_options(cases: list[dict], answers: list[dict], out: TextIO) -> None:
+    """Each question's picks against its marks on every repeat, and the bar on a wrong pick; for every plain answer a
+    profile can hold, so nothing here says which is his."""
+    from jobagent import field_measure
+    rows, wanted, found = [], 0, 0
+    for c in cases:
+        got = [field_measure.option_picks(c, field_measure.means(c["options"], a["answers"]))
+               for a in answers if a["question"] == field_measure.question(c)]
+        missed = list(dict.fromkeys(w for g in got for w in g["wanted"] if w not in g["found"]))
+        rows += [r for g in got for r in g["rows"]]
+        wanted, found = wanted + sum(len(g["wanted"]) for g in got), found + sum(len(g["found"]) for g in got)
+        said = "not asked" if not got else f"left to him: {', '.join(missed)}  <" if missed else "right"
+        print(f"  {c['id']}: {said}{f' ({len(got)} reads)' if len(got) > 1 else ''}", file=out)
+    print(f"plain answers one option gives, picked: {found} of {wanted}", file=out)
+    _print_bars(rows, out, ("Z1", "Z3"))
 
 
 # ------------------------------------------------------------- the posting's sections read (§2.6, issue 708)
@@ -5552,12 +5934,28 @@ def main(argv: list[str] | None = None) -> int:
     jf.add_argument("--stored", action="store_true", help="every stored form's read beside today's group, no call")
     jf.add_argument("--lists", action="store_true",
                     help="write what Jev's read would newly fill, draft or leave to you, and every legal field, no call")
-    jf.add_argument("--repeat", type=int, default=1, help="--regression: send each form N times (default 1)")
+    jf.add_argument("--replay", action="store_true", help="read every kept form again with today's prompt (estimate first)")
+    jf.add_argument("--dry-decide", action="store_true",
+                    help="what decide would put in each field of a replay, with your profile, no call")
+    jf.add_argument("--new", action="store_true", help="--replay: start another instead of going on with the newest")
+    jf.add_argument("--folder", help="--replay, --dry-decide: a fields-replay folder under out/gate (default: the newest)")
+    jf.add_argument("--repeat", type=int, default=1, help="--regression, --replay: send each form N times (default 1)")
     jf.add_argument("--limit", type=int, help="--stored: the newest N applications")
-    jf.add_argument("--labels", help="--stored: a YAML of \"<application id>/<field name>\": option, your labels")
-    jf.add_argument("--yes", action="store_true", help="--regression: spend the estimate")
-    jf.add_argument("--cap", type=float, default=JEV_FIELDS_CAP, help="--regression: dollars, refused above it (default 0.50)")
+    jf.add_argument("--labels", help="--stored, --replay, --dry-decide: a YAML of \"<application id>/<field name>\": option, "
+                    "your labels; `wrong` marks a line of a list")
+    jf.add_argument("--yes", action="store_true", help="--regression, --replay: spend the estimate")
+    jf.add_argument("--cap", type=float, default=JEV_FIELDS_CAP, help="--regression, --replay: dollars, refused above it (default 0.50)")
     jf.add_argument("--db", default=str(db.DEFAULT_PATH), help="the database, never migrated")
+    jo = commands.add_parser("jev-options", help="Jev's read of what a question's options mean, measured (§2.7)")
+    jo.add_argument("--regression", action="store_true", help="the marked rows of option_regression.yaml (estimate first)")
+    jo.add_argument("--stored", action="store_true", help="the kept forms' own questions, for jev-fields --dry-decide (estimate first)")
+    jo.add_argument("--pull", action="store_true", help="add the kept forms' questions to the set for your marks, no call")
+    jo.add_argument("--new", action="store_true", help="--regression: ask them all again instead of going on with the newest run")
+    jo.add_argument("--folder", help="--stored: a fields-replay folder under out/gate (default: the newest)")
+    jo.add_argument("--repeat", type=int, default=1, help="send each question N times (default 1)")
+    jo.add_argument("--yes", action="store_true", help="spend the estimate")
+    jo.add_argument("--cap", type=float, default=JEV_OPTIONS_CAP, help="dollars, refused above it (default 0.10)")
+    jo.add_argument("--db", default=str(db.DEFAULT_PATH), help="the database, never migrated")
     ps_ = commands.add_parser("posting-sections", help="Jev reads each posting's sections, kept on the posting (§2.6)")
     ps_.add_argument("--regression", action="store_true", help="send Fable's regression set instead, keeping nothing")
     ps_.add_argument("--posting", type=int, action="append", dest="posting_ids", help="read this posting (repeat for more)")
@@ -5918,8 +6316,12 @@ def dispatch(args: argparse.Namespace) -> int:
     if args.command == "jev-text":
         return jev_text_cmd(args.action, yes=args.yes, cap=args.cap, file=args.file, path=args.db)
     if args.command == "jev-fields":
-        return jev_fields_cmd(regression=args.regression, stored=args.stored, lists=args.lists, repeat=args.repeat,
+        return jev_fields_cmd(regression=args.regression, stored=args.stored, lists=args.lists, replay=args.replay,
+                              dry_decide=args.dry_decide, new=args.new, folder=args.folder, repeat=args.repeat,
                               limit=args.limit, yes=args.yes, cap=args.cap, labels=args.labels, path=args.db)
+    if args.command == "jev-options":
+        return jev_options_cmd(regression=args.regression, stored=args.stored, pull=args.pull, new=args.new,
+                               folder=args.folder, repeat=args.repeat, yes=args.yes, cap=args.cap, path=args.db)
     if args.command == "posting-sections":
         return posting_sections_cmd(regression=args.regression, posting_ids=args.posting_ids, limit=args.limit,
                                     again=args.again, yes=args.yes, cap=args.cap, path=args.db)

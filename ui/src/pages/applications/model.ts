@@ -1,14 +1,16 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Applications; docs/console/applications.md). The
-// Applications page's rules as plain functions, no React (the plan's R4, §4.5, §17.3 and §17.6): the two lists and
-// their order, the outcome filter, each row's cells, the detail's lines (Sent, Where it stands, How it went out, the
-// notes), the Record dialog's preselection and why, when "It wasn't sent after all" is offered, and the words of each
-// toast and refusal made before anything is sent. Every other word is the API's `*_said`, or this file's.
+// Applications page's rules as plain functions, no React (the plan's R4, §4.5, §17.3 and §17.6): the page asked of the
+// API, which finds, sorts, counts and pages (issue 1817), the places its rows keep, each row's cells, the detail's
+// lines (Sent, Where it stands, How it went out, the notes), the Record dialog's preselection and why, when "It wasn't
+// sent after all" is offered, and the words of each toast and refusal made before anything is sent. Every other word is
+// the API's `*_said`, or this file's.
 
 import type { components } from "../../api/schema";
 import { localDate, localTime } from "../../kit/time";
 
 type Schemas = components["schemas"];
 export type AppRow = Schemas["ApplicationRow"];
+export type AppPage = Schemas["ApplicationsPage"];
 export type Note = Schemas["ApplicationNote"];
 export type Outcome = AppRow["outcome"];
 export type SentCall = "as_is" | "review_fix" | "own_change";
@@ -121,30 +123,25 @@ export function isFilled(row: AppRow): boolean {
     && (row.submit_mode === "parked" || row.submit.browser === "filled" || row.submit.ask !== null);
 }
 
-export function isSent(row: AppRow): boolean {
-  return row.submitted_at !== null;
-}
-
-/** The sent rows' order: newest sent first. */
-export function sentOrder(rows: readonly AppRow[]): number[] {
-  return rows.filter(isSent).sort((a, b) => (b.submitted_at ?? "").localeCompare(a.submitted_at ?? "") || b.id - a.id)
-    .map((r) => r.id);
-}
-
-/** The order a list keeps while the page is open: a row already drawn keeps its place, so an open row never jumps
- * after a corrected sent date; a row new to the list comes first, in its sorted place among the new ones; a row gone
- * from it leaves. It takes its sorted place the next time the page opens (§6). */
-export function keepOrder(before: readonly number[], sorted: readonly number[]): number[] {
-  const now = new Set(sorted);
-  const kept = before.filter((id) => now.has(id));
-  const had = new Set(kept);
-  return [...sorted.filter((id) => !had.has(id)), ...kept];
-}
-
-/** Each outcome's count among the sent rows. */
-export function counts(rows: readonly AppRow[]): Record<Outcome, number> {
-  const out = Object.fromEntries(OUTCOMES.map(([k]) => [k, 0])) as Record<Outcome, number>;
-  for (const r of rows) if (isSent(r)) out[r.outcome] += 1;
+/** The places a page's rows keep while the same page, order, words and chip are on screen: a row already drawn keeps
+ * its own, so an open row never jumps after a corrected sent date; one new to the page comes after the row it follows in
+ * the API's order; one gone from it leaves, but a row an action here moved to another page (`stays`) keeps its place,
+ * and the row that came in for it waits, so the page holds as many rows as the API sent, a last page too. It takes its
+ * sorted place the next time the page opens (§6). */
+export function keepPlaces(drawn: readonly number[], now: readonly number[], stays: (id: number) => boolean,
+                           page: number): number[] {
+  const here = new Set(now);
+  const out = drawn.filter((id) => here.has(id) || stays(id));
+  const had = new Set(out);
+  now.forEach((id, i) => { if (!had.has(id)) out.splice(i === 0 ? 0 : out.indexOf(now[i - 1]!) + 1, 0, id); });
+  while (out.length > now.length) {
+    // the first row of page 1 is one just sent, never one from the page before
+    const came = out.filter((id) => !had.has(id) && (page > 1 || id !== now[0]));
+    // past page 1 the rows come from the page before, at its top, so the farthest is the first of them (issue 1854)
+    const extra = (page > 1 ? came[0] : came.at(-1)) ?? out.filter((id) => here.has(id)).at(-1);
+    if (extra === undefined) break;
+    out.splice(out.indexOf(extra), 1);
+  }
   return out;
 }
 
@@ -264,9 +261,18 @@ export function recordedWords(company: string | null): string {
   return company ? `Recorded as sent: ${company}.` : "Recorded as sent.";
 }
 
-/** Replaces one row of the list by its id, from a route's reply, so the row and its detail redraw in place. */
-export function replaced(rows: readonly AppRow[] | undefined, row: AppRow): AppRow[] | undefined {
-  return rows?.map((r) => (r.id === row.id ? row : r));
+/** Every row a page of the list holds, each once or more: the sent page, the filled ones and the one opened. */
+export function rowsOf(page: AppPage): AppRow[] {
+  return [...page.sent, ...page.filled, ...(page.opened ? [page.opened] : [])];
+}
+
+/** A page with one row replaced by its id, from a route's reply, so the row and its detail redraw in place; the same
+ * page when it doesn't hold the row. */
+export function redrawn(page: AppPage, row: AppRow): AppPage {
+  if (!rowsOf(page).some((r) => r.id === row.id)) return page;
+  const put = (r: AppRow) => (r.id === row.id ? row : r);
+  return { ...page, sent: page.sent.map(put), filled: page.filled.map(put).filter(isFilled),
+           opened: page.opened && put(page.opened) };
 }
 
 // --------------------------------------------------------------- find, sort and pages (issue 999)
@@ -307,36 +313,22 @@ export function ariaSort(order: Order, key: SortKey): "ascending" | "descending"
   return order.key !== key ? "none" : order.dir === "asc" ? "ascending" : "descending";
 }
 
-/** Whether a row holds every word typed in its company or its role, case folded; no words find every row. */
-export function matches(row: Pick<AppRow, "company" | "title">, words: string): boolean {
-  const hay = `${row.company ?? ""} ${row.title ?? ""}`.toLowerCase();
-  return words.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
+/** How long the find box waits after the last keystroke before it asks. */
+export const FIND_WAIT_MS = 250;
+
+/** What the Sent list shows: the words asked, the outcome pressed, the order, the page and its size. */
+export interface View {
+  readonly q: string;
+  readonly outcome: Outcome | null;
+  readonly order: Order;
+  readonly page: number;
+  readonly size: Size;
 }
 
-const RANK = new Map(OUTCOMES.map(([k], i) => [k, i]));
-
-/** The ids of the sent rows in an order. A missing company or role is last either way; ties, newest sent first. */
-export function sentSorted(rows: readonly AppRow[], order: Order): number[] {
-  const sign = order.dir === "asc" ? 1 : -1;
-  const text = (r: AppRow) => (order.key === "company" ? r.company : r.title)?.trim() || null;
-  const newest = (a: AppRow, b: AppRow) => (b.submitted_at ?? "").localeCompare(a.submitted_at ?? "") || b.id - a.id;
-  return rows.filter(isSent).sort((a, b) => {
-    if (order.key === "sent") return sign * (a.submitted_at ?? "").localeCompare(b.submitted_at ?? "") || sign * (a.id - b.id);
-    if (order.key === "outcome") return sign * ((RANK.get(a.outcome) ?? 0) - (RANK.get(b.outcome) ?? 0)) || newest(a, b);
-    const x = text(a);
-    const y = text(b);
-    if (x === null || y === null) return x === y ? newest(a, b) : x === null ? 1 : -1;
-    return sign * x.localeCompare(y, "en", { sensitivity: "base" }) || newest(a, b);
-  }).map((r) => r.id);
-}
-
-/** One page of a list: its rows, the page held (a page past the last is the last), how many pages, and its line. */
-export function pageOf<T>(rows: readonly T[], page: number, size: number):
-  { readonly rows: T[]; readonly page: number; readonly pages: number; readonly range: string } {
-  const pages = Math.max(1, Math.ceil(rows.length / size));
-  const at = Math.min(Math.max(1, page), pages);
-  const shown = rows.slice((at - 1) * size, at * size);
-  return { rows: shown, page: at, pages, range: rangeWords((at - 1) * size + 1, shown.length, rows.length) };
+/** GET /api/applications/page's query for a view, with the application whose detail is asked for. */
+export function pageQuery(view: View, open: number | null): Record<string, string | number | undefined> {
+  return { page: view.page, size: view.size, sort: view.order.key, dir: view.order.dir, outcome: view.outcome ?? undefined,
+           q: view.q || undefined, open: open ?? undefined };
 }
 
 /** "Rows 1 to 25 of 50", or "No rows". */

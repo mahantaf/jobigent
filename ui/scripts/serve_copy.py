@@ -11,8 +11,9 @@ checking only that the names are absent and never reading a value. It copies ~/j
 database --from names) with the sqlite3 command's .backup into a new temporary folder, never opening the source
 itself; binds 127.0.0.1 alone, on a port the system gives unless --port asks for one, and refuses 8000 (the live API)
 and 8001 (the dev API); and serves create_app on the copy with this checkout's built interface, printing the address.
-It starts no worker: a click that queues a job writes a row into the copy that nothing claims. On exit, a signal
-included, it deletes the temporary folder and the copy in it.
+It starts no worker: a click that queues a job writes a row into the copy that nothing claims. It turns the API's keeper
+off, so the copy isn't held in the machine's memory (issue 1853). On exit, a signal included, it deletes the temporary
+folder and the copy in it.
 """
 
 import argparse
@@ -103,6 +104,7 @@ def main(argv=None, environ=None, serve=uvicorn_serve, run=subprocess.run) -> in
         sock = bound(args.port)
         from jobagent import api                 # after the checks: nothing of the pipeline loads before them
         app = api.create_app(copy, ui_dist=args.dist)
+        app.state.keeper.on = False              # a throwaway copy isn't held in memory (§8, The keeper; issue 1853)
         host, port = sock.getsockname()[:2]
         print(f"Serving a copy of {args.source} at http://{host}:{port}/next/ (the copy: {copy}). No worker runs, so "
               f"nothing queued is claimed. Ctrl-C stops it and deletes the copy.", flush=True)

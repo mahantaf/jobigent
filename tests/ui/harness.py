@@ -28,7 +28,7 @@ import functools
 import json
 import re
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlsplit
 
 import pytest
 
@@ -117,8 +117,9 @@ class Harness:
 
     def answer(self, method: str, path: str, body=None, *, status: int = 200, fixture: str | None = None) -> None:
         """What `method path` answers from now on: `body` as JSON with `status`, or the named variant of the route's
-        fixture. `path` is a route (with {name} parts) or one concrete path."""
-        self.answers[(method.upper(), path)] = ((status, json.dumps(body).encode()) if fixture is None
+        fixture. `path` is a route (with {name} parts) or one concrete path. A `body` that is a function is asked for
+        each request's, with its query as a dict (issue 1817)."""
+        self.answers[(method.upper(), path)] = ((status, body if callable(body) else json.dumps(body).encode()) if fixture is None
                                                 else self._fixture(self.fixtures[path][fixture]))
 
     def _fixture(self, path: Path) -> tuple[int, bytes]:
@@ -149,6 +150,8 @@ class Harness:
                 self.unexpected.append(f"{method} {url.path}")
                 return route.fulfill(status=599, content_type="application/json", body="{}")
             status, body = answered
+            if callable(body):
+                body = json.dumps(body(dict(parse_qsl(url.query)))).encode()
             return route.fulfill(status=status, content_type="application/json", body=body)
         if url.path == "/next/" or url.path.startswith("/next/"):
             relative = url.path[len("/next/"):] or "index.html"

@@ -743,6 +743,18 @@ def unsure_said(waiting: dict) -> str | None:
     return f"{unsure_words(waiting)}." if waiting["count"] else None
 
 
+def fields_day_said(day: dict | None) -> str | None:
+    """Yesterday's form fields in one sentence, with the day's file, for the morning report (field_measure.day; §2.7, the
+    measurement; issue 1793): where Jev and the word patterns differed, or under `decide` what Jev left to him. None with
+    none."""
+    if not day:
+        return None
+    n, m = count(day["fields"], "field"), count(day["forms"], "form")
+    said = (f"Jev left {n} to you on {m} yesterday" if day["mode"] == "decide" else
+            f"Jev and the word patterns differed on {n} of {m} yesterday")
+    return f"{said}: {day['file']}"
+
+
 def night_said(night: dict, now: str) -> str:
     """The latest night in one line (§5, GET /api/tonight's headline): with no budget, that none runs; while its window
     is open, what it has done so far; after it, what it did and what it spent, or why it ran nothing. `now` and the
