@@ -1,0 +1,7 @@
+/* Implements docs/architecture.md §6 (Proof, the new interface: Postings, Tonight and Applications;
+   docs/console/postings.md, "Elsewhere"). The line that says where else a search finds something (issue 1922). */
+
+.elsewhere { margin: 0; color: var(--ink-2); font-size: var(--t-sm); overflow-wrap: anywhere; }
+.elsewhere a, .elsewhere button { padding: 0; border: 0; background: none; color: var(--accent-strong);
+                                  font: 600 var(--t-sm) var(--sans); text-decoration: underline;
+                                  text-underline-offset: 3px; cursor: pointer; }

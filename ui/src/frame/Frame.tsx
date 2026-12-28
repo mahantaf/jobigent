@@ -13,7 +13,8 @@
 // ink, in the rail and the top bar, opening Add (ui/src/add/) through its address; Search, in the rail with its key and
 // in the top bar, and Ctrl K or Cmd K, opening Search and jump (ui/src/search/); and the frame's own Toaster, drawn on a
 // page that holds none, so their toasts show on every page. Issue 477: the bell, in the rail under Search and in the
-// top bar, with the count of new ones, and its menu, opened by a click or N (ui/src/notifications/).
+// top bar, with the count of new ones, and its menu, opened by a click or N (ui/src/notifications/). Issue 1923: how long
+// he waits for each page and search, timed (Waits).
 
 import { useQuery } from "@tanstack/react-query";
 import { type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -35,6 +36,7 @@ import { type Destination, DESTINATIONS, MORE, TABS, currentOf } from "./nav";
 import { PageView, focusHeading } from "./PageView";
 import { SpendCard, SpendPill, SpendRing } from "./Spend";
 import { type Theme, switchTheme, useTheme } from "./theme";
+import { Waits } from "./Waits";
 import { type Worker, workingDot, workingWords } from "./words";
 import "./frame.css";
 
@@ -326,6 +328,7 @@ export function Frame({ starting = false }: { starting?: boolean } = {}) {
       <div className="column">
         <header className="top">
           <Busy starting={starting} />
+          {starting ? null : <Waits />}
           <div className="topbar">
             <Go to={DESTINATIONS[0]!} current={current} className="brand" label={NAME} mark={false}>
               <Logo />

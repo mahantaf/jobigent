@@ -30,22 +30,25 @@ import inspect
 import json
 import os
 import re
+import secrets
 import signal
 import sys
 import threading
 import time
+import traceback
 from contextlib import asynccontextmanager, closing
 from pathlib import Path
 from typing import Any, Literal
-from urllib.parse import parse_qs, urlsplit, urlunsplit
+from urllib.parse import parse_qs, quote, urlsplit, urlunsplit
 
 from fastapi import Body as FastBody
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from starlette.routing import Match
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, model_validator
 
-from jobagent import ats, contract, db, gate, jobs, keeper, llm, roles, settings, worker
+from jobagent import ats, contract, db, gate, jobs, keeper, llm, roles, search_index, settings, worker
 from jobagent.ats import greenhouse_form as gh_form
 from jobagent.agents import discover, triage
 from jobagent.verify import plain
@@ -55,6 +58,8 @@ UI_DIST = db.ROOT / "ui" / "dist"                   # Proof's build, served at /
 UI_TYPES = {".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml",
             ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json"}   # any other: 404
 NO_CACHE = {"Cache-Control": "no-cache"}            # index.html and everything outside assets/: asked again each load
+# What is sent as it is: pictures and fonts, compressed already, and a PDF, which its viewer reads in ranges (§5).
+AS_IS = (*DEFAULT_EXCLUDED_CONTENT_TYPES, "application/pdf", "application/octet-stream")
 IMMUTABLE = {"Cache-Control": "public, max-age=31536000, immutable"}   # assets/: named by their content
 # The routes that may call a model in the API's own process, "METHOD /path" as declared (§6, Proof, The routes that
 # call a model; issue 405). One does: Fill this form's answers ask Jev for its read of the form and what its
@@ -119,6 +124,24 @@ def http_url(text: str) -> bool:
 
 class Body(BaseModel):
     model_config = ConfigDict(extra="forbid")        # an unknown key is a 422, never ignored (§5)
+
+
+WAITED = "/api/waited"                               # Proof's slow waits, a line each (§5, The waits log; issue 1923)
+WAITED_PAGES = ("tonight", "postings", "posting", "applications", "workspace", "insights", "activity", "notifications",
+                "you", "settings", "search")         # `posting`, its drawer; `search`, Search and jump
+WAITED_MOST = 600_000                                # milliseconds: Proof sends none longer
+
+
+class WaitedIn(Body):
+    """One wait of his over a second, as Proof timed it (issue 1923): names from two lists and numbers alone, so it can
+    hold no word he typed, no address and no id."""
+    page: Literal[WAITED_PAGES]
+    kind: Literal["open", "search"]
+    ms: int = Field(gt=1000, le=WAITED_MOST, strict=True)
+    server_ms: int = Field(ge=0, le=WAITED_MOST, strict=True)
+    download_ms: int = Field(ge=0, le=WAITED_MOST, strict=True)
+    rest_ms: int = Field(ge=0, le=WAITED_MOST, strict=True)
+    bytes: int = Field(ge=0, le=10**10, strict=True)
 
 
 class QuoteIn(Body):
@@ -2435,7 +2458,8 @@ def with_row_items(conn, rows: list[dict]) -> list[dict]:
     carries `link_read` too, how its read stands (db.link_reads, issue 1705), and doesn't await a triage; no other row has
     the key."""
     ids = [r.get("id") for r in rows if r.get("id") is not None]   # only the rows returned, never every posting's text (issue 309)
-    texts = {r[0] for r in conn.execute("SELECT id FROM posting WHERE id IN (SELECT value FROM json_each(?))"
+    # posting_text holds the ids of the postings with text, so none is opened to ask (issue 1825)
+    texts = {r[0] for r in conn.execute("SELECT id FROM posting INDEXED BY posting_text WHERE id IN (SELECT value FROM json_each(?))"
                                         " AND TRIM(COALESCE(jd_text, '')) <> ''", (json.dumps(ids),))} if ids else set()
     heads = db.posting_note_heads(conn, ids)
     unread = [r["id"] for r in rows if r.get("source") == roles.MANUAL and r.get("id") not in (None, *texts)]
@@ -2533,7 +2557,7 @@ def application_rows(conn, ids: list[int] | None = None) -> list[dict]:
             "form": form_said(tailor_agent.form_view(conn, r, forms), r, saved), "form_page": pages[r["id"]]}
            for r in rows]
     out = with_fill_jobs(conn, out, "posting_id")
-    return db.with_priority(out, llm.policy())    # a listed company's application (issue 375)
+    return db.with_priority(out, llm.policy(conn=conn))   # a listed company's application (issue 375)
 
 
 def is_filled(row: dict) -> bool:
@@ -2975,6 +2999,115 @@ def ledger_now() -> tuple[dict, dict]:
     from jobagent.verify import ledger as ledger_check
     claims = llm.load_yaml((tailor_agent.CONFIG / "claims.yaml").read_text(encoding="utf-8")) or {}
     return claims, ledger_check.load_bank(str(tailor_agent.CONFIG / "latex" / "bullets.tex"))
+
+
+# GET /api/search's groups of what no table holds (issue 1911, §5): his files in config/, read as the You page and the
+# writers read them and held on the API's shelf (search_index.Shelf), never in the database; and what needs him now.
+
+def listed(value) -> str:
+    return ", ".join(map(str, value)) if isinstance(value, list) else str(value)
+
+
+def profile_entries() -> list[search_index.Entry]:
+    """The You page's Profile, field by field: its fixed list of keys and the words it shows for each, so nothing else
+    of config/profile.yaml, a password or a token, is ever read into the search."""
+    from jobagent.agents import apply as apply_agent
+    prof = apply_agent.profile()
+    return [search_index.Entry("profile", key, db.profile_label(key), NOT_SET if (value := profile_value(prof, key)) is None
+                               else listed(value), search_index.you_at(f"profile:{key}")) for key in profile_keys()]
+
+
+def ledger_entries() -> list[search_index.Entry]:
+    """The ledger's projects and facts, as the You page shows them, and the bank's bullets, each opening the project it
+    is on; a bullet no project names opens the page."""
+    claims, bank = ledger_now()
+    out, backs = [], {}
+    for p in claims.get("projects") or []:
+        name, at = str(p.get("name") or p["id"]), search_index.you_at(f"project:{p['id']}")
+        said = [p.get("employer"), p.get("period"), p.get("role"), listed(p.get("tech") or []), listed(p.get("never_say") or [])]
+        out.append(search_index.Entry("project", p["id"], name, ". ".join(str(t) for t in said if t), at))
+        out += [search_index.Entry("fact", f["id"], name, " ".join(str(t) for t in (f.get("text"), f.get("value")) if t is not None),
+                                   search_index.you_at(f"fact:{f['id']}")) for f in p.get("facts") or []]
+        backs |= {b: (name, at) for b in p.get("exemplars") or []}
+    return out + [search_index.Entry("bullet", b, backs.get(b, ("Resume bullet", ""))[0], text, backs.get(b, ("", "/you"))[1])
+                  for b, (_, text) in bank.items()]
+
+
+def told_at(entry: dict) -> str:
+    """Where a story or a topic opens: neither console shows his texts, so the You page at the project it tells."""
+    projects = entry.get("projects") or []
+    return search_index.you_at(f"project:{projects[0]}") if projects else "/you"
+
+
+def story_entries() -> list[search_index.Entry]:
+    from jobagent import stories
+    data = llm.load_yaml(Path(stories.STORIES).read_text(encoding="utf-8")) or {}
+    return [search_index.Entry("story", e["id"], str(e.get("name") or e.get("question") or "A closing paragraph"), str(e["text"]), told_at(e))
+            for name in stories.LISTS for e in data.get(name) or []]
+
+
+def topic_entries() -> list[search_index.Entry]:
+    """His topics file: each interest, topic and closing that is on, and his own texts under their ids. What he turned
+    off or withdrew, and the notes the writer alone reads, are left out."""
+    from jobagent import topics
+    data = llm.load_yaml(Path(topics.TOPICS).read_text(encoding="utf-8")) or {}
+    out = [search_index.Entry("topic", f"{kind}:{e['id']}", str(e.get("name") or title),
+                              " ".join(map(str, e["beats"].values())) if "beats" in e else str(e["text"]), told_at(e))
+           for kind, name, title in (("interest", "interests", "An interest"), ("topic", "topics", "A topic"),
+                                     ("end", "closings", "A closing"))
+           for e in data.get(name) or [] if topics.on(e)]
+    return out + [search_index.Entry("topic", key, OWN_TEXTS.get(e["kind"], "Your own text"), e["text"], told_at(e))
+                  for key, e in topics.own_texts(data).items()]
+
+
+OWN_TEXTS = {"opening": "An opening", "closing": "A closing", "form": "A form answer", "hard": "A hard problem", "jobigent": "Jobigent"}
+
+
+def config_sources() -> dict:
+    """source -> (the files it is read from, what reads them): looked up when asked, since tests move the files."""
+    from jobagent import stories, topics
+    from jobagent.agents import tailor as tailor_agent
+    return {"the profile": ((llm.PROFILE_PATH,), profile_entries),
+            "the ledger": ((tailor_agent.CONFIG / "claims.yaml", tailor_agent.CONFIG / "latex" / "bullets.tex"), ledger_entries),
+            "the stories": ((stories.STORIES,), story_entries), "the topics": ((topics.TOPICS,), topic_entries)}
+
+
+def file_stamp(path) -> tuple:
+    try:
+        stat = os.stat(path)
+        return str(path), stat.st_mtime_ns, stat.st_size
+    except OSError:
+        return str(path), None, None
+
+
+def fill_shelf(conn, shelf: search_index.Shelf) -> bool:
+    """His files where one changed, and the resume pages that landed since. True while a thread still reads pages."""
+    for source, (files, read) in config_sources().items():
+        shelf.keep(source, tuple(map(file_stamp, files)), read)
+    root = RESUME_ROOT or db.ROOT / "out"
+    return shelf.pages(conn, lambda stored: db.file_under(stored, root))
+
+
+def search_everything(conn, q: str, shelf: search_index.Shelf, notices: list[dict]) -> dict:
+    """GET /api/search (§5): db.search's reply, and after its groups those of what no table holds (issue 1911): the
+    resume pages, his stories and topics, the You page's facts and the bullets, the notifications in `notices`, the standing
+    alarms among them, by the words they show, and the failed and waiting jobs."""
+    out, asked, state = db.search(conn, q), search_index.words(q), search_index.state_of(q)
+    if fill_shelf(conn, shelf) and out["indexing"] is None:
+        out["indexing"] = search_index.INDEXING
+    held = shelf.groups(("resume", "story", "fact"), asked)
+    for row in held[0]["rows"]:                      # a page is named by its posting as it is now
+        named = conn.execute("""SELECT c.name, p.title, a.submitted_at FROM application a JOIN posting p ON p.id = a.posting_id
+            LEFT JOIN company c ON c.id = p.company_id WHERE a.id = ?""", (row["id"],)).fetchone()
+        row["company"], row["title"], row["at"] = named or (None, None, None)
+    now, wanted = search_index.Shelf(), search_index.words(state.kept) if state else asked
+    if asked:
+        now.put("notifications", [search_index.Entry("notification", n["id"], n["title_said"], n["body_said"],
+                                                     f"/notifications?at={quote(n['id'], safe=':')}", at=n["at"]) for n in notices])
+        now.put("jobs", search_index.job_entries(conn, state, wanted))
+    out["groups"] += held + now.groups(("notification",), asked) + now.groups(("job",), wanted)
+    now.conn.close()
+    return out
 
 
 def text_or_none(value) -> str | None:
@@ -3972,11 +4105,47 @@ def slow_line(route: str, status: int, ms: int, when: str | None = None, why: st
     return f"{when} slow {route} status={status} ms={ms}{why}"
 
 
+def waited_line(w: WaitedIn, when: str | None = None) -> str:
+    """One wait's line (§5, The waits log; issue 1923): UTC time, `waited`, the page, how it began, its milliseconds,
+    their three shares and the bytes that came over."""
+    when = when or dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return (f"{when} waited {w.page} {w.kind} ms={w.ms} server={w.server_ms} download={w.download_ms} rest={w.rest_ms} "
+            f"bytes={w.bytes}")
+
+
+BROKE = "Something broke while loading this. Try again; it is noted."   # a 500's words, as ui/src/api/client.ts says them
+PACKAGE = Path(__file__).resolve().parent            # src/jobagent, whose frames an error's line names
+
+
+def error_frame(e: BaseException) -> str:
+    """Where an error came from in this package (§5, The error log; issue 1913): its last frame under src/jobagent as
+    `<module>.<function>:<line>`, `agents.triage.run:210`, or "-" with none. Never a value a frame holds."""
+    at = "-"
+    for frame, line in traceback.walk_tb(e.__traceback__):
+        path = Path(frame.f_code.co_filename)
+        if path.is_relative_to(PACKAGE):
+            at = f"{'.'.join(path.relative_to(PACKAGE).with_suffix('').parts)}.{frame.f_code.co_name}:{line}"
+    return at
+
+
+def error_line(route: str, e: BaseException, error_id: str, when: str | None = None) -> str:
+    """One unhandled error's line (§5, The error log; issue 1913): UTC time, `error`, the method and the route's
+    template, the error's type, its last frame in this package and the id its reply carries. Never the error's own
+    words, an id, a query or a body: any of them can hold what he typed."""
+    when = when or dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    kind = type(e)
+    name = kind.__qualname__ if kind.__module__ == "builtins" else f"{kind.__module__}.{kind.__qualname__}"
+    return f"{when} error {route} type={name} at={error_frame(e)} id={error_id}"
+
+
 # FastAPI's own OpenTelemetry, off: the pipeline exports nothing, and opentelemetry-api 1.46.0 moved its logs module,
 # so FastAPI 0.162 to 0.165 read its default provider as configured and fail every request in get_logger (issue 914).
 # A FastAPI from before the telemetry option takes nothing.
 NO_TELEMETRY = ({"telemetry": {"tracing": False, "metrics": False, "logs": False}}
                 if "telemetry" in inspect.signature(FastAPI.__init__).parameters else {})
+
+
+SHELF_LOCK = threading.Lock()
 
 
 def server_stopping() -> bool:
@@ -3986,10 +4155,12 @@ def server_stopping() -> bool:
     return getattr(server, "should_exit", False) is True
 
 
-def migrate_at_start(path, stop) -> None:
-    """The API's migrate, its connection opened, used and closed in the calling thread (§1, issue 1614)."""
+def migrate_at_start(path, stop) -> bool:
+    """The API's migrate, its connection opened, used and closed in the calling thread (§1, issue 1614). True while the
+    search index's first fill is owed (issue 1916)."""
     with closing(db.connect(path)) as conn:
         db.migrate(conn, stop=stop)
+        return search_index.filling(conn)
 
 
 def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DIST,
@@ -3999,9 +4170,9 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
     db_path = db.DEFAULT_PATH if db_path is None else db_path   # read when called: a test's fence covers it (issue 358)
     @asynccontextmanager
     async def lifespan(app):
-        ended = threading.Event()                      # set when this start is over, so a canceled one leaves no thread waiting
+        owed, ended = False, threading.Event()         # `ended` is set when this start is over, so a canceled one leaves no thread waiting
         try:                                           # the API runs migrate on start, off the event loop (§1, issue 1614)
-            await asyncio.to_thread(migrate_at_start, app.state.db_path, lambda: ended.is_set() or server_stopping())
+            owed = await asyncio.to_thread(migrate_at_start, app.state.db_path, lambda: ended.is_set() or server_stopping())
         except db.Stopped as e:
             print(e, flush=True)                       # nothing is served yet: end by the signal, as uvicorn's own stop does
             signal.signal(signal.SIGTERM, signal.SIG_DFL)
@@ -4010,7 +4181,17 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
             ended.set()
         if keeper.wanted():
             app.state.keeper.start()                   # the database file, held in memory from here on (§8, issue 1815)
+        stopping = threading.Event()                   # the search index's first fill, while it is owed (§1, issue 1916)
+        fill = threading.Thread(target=search_index.fill_in_background, args=(app.state.db_path, stopping.is_set, stopping.wait),
+                                name="search-fill", daemon=True)
+        if owed:
+            fill.start()
         yield
+        stopping.set()
+        if owed:
+            await asyncio.to_thread(fill.join)         # its step ends first: a tenth of a second
+        if app.state.shelf is not None:
+            await asyncio.to_thread(app.state.shelf.close)   # the page it is reading ends first
         app.state.keeper.stop()
         app.state.watch.close()
 
@@ -4019,11 +4200,25 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
     app.state.watch = db.Watch()                      # the database's version, for the reads kept (§5; issue 1389)
     app.state.keeper = keeper.Keeper(lambda: app.state.db_path, log_change, app)   # its `resident`: the last share in memory
 
+    app.state.shelf, app.state.shelved = None, None   # what the search finds in memory (§5; issue 1911), and of which database
+
     def connect():
         return closing(db.connect(app.state.db_path))
 
+    def shelf_now() -> search_index.Shelf:
+        """The API's one shelf; a database moved to another place, as a test moves it, begins a new one."""
+        with SHELF_LOCK:
+            if app.state.shelf is None or app.state.shelved != app.state.db_path:
+                app.state.shelf, app.state.shelved = search_index.Shelf(), app.state.db_path
+            return app.state.shelf
+
     def backup_folder() -> Path:
         return backups if backups is not None else backups_beside(app.state.db_path)
+
+    # Every reply from 1 kB is sent compressed to a browser that takes it (§5, Compressed replies): a page's read of about
+    # 1 MB crosses his connection in a twentieth of the bytes. Inside the guard, which
+    # hands a reply on in pieces with its size unknown.
+    app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=5, exclude_content_types=AS_IS)
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
@@ -4040,7 +4235,8 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
             status = response.status_code
             return response
         finally:
-            if request.method in CHANGING:           # one line per change, reads unlogged (§5, §8; issue 538)
+            # one line per change, reads unlogged (§5, §8; issue 538); a wait logged changes nothing and has its own (#1923)
+            if request.method in CHANGING and not (request.url.path == WAITED and status == 200):
                 log_change(change_line(request, matched(app, request.scope)[1], status))
             ms = int((time.monotonic() - began) * 1000)
             # one line per slow request, read or change (§5; issue 1250), but the keeper's warm pass's (issue 1818)
@@ -4051,6 +4247,13 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
     @app.exception_handler(db.MissingRow)              # only a missing row: a KeyError stays a 500 (§5)
     async def not_found(request: Request, e: db.MissingRow):
         return JSONResponse({"detail": GONE_ROW}, status_code=404)   # never MissingRow's own text, which names the row
+
+    @app.exception_handler(Exception)                  # one line and one reply for each unhandled error (§5; issue 1913)
+    async def broke(request: Request, e: Exception):
+        """The server still raises it once this has answered, so its traceback reaches the journal as before."""
+        error_id = secrets.token_hex(4)
+        log_change(error_line(matched(app, request.scope)[0], e, error_id))
+        return JSONResponse({"detail": BROKE, "error_id": error_id}, status_code=500)
 
     @app.get("/")
     def console_page():
@@ -4236,6 +4439,11 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
         with connect() as conn:
             return db.daily(conn, days, llm.policy()["daily_cost_ceiling"])
 
+    @app.post(WAITED)
+    def waited_route(body: WaitedIn):             # logged, and nothing stored (issue 1923)
+        log_change(waited_line(body))
+        return {"logged": True}
+
     @app.get("/api/notifications", responses=contract.responses("/api/notifications"))
     def notifications_get(kind: Literal[plain.NOTIFICATION_KINDS] | None = None, before: str | None = None,
                           limit: int = NOTIFICATION_PAGE):
@@ -4304,7 +4512,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
         if (group is None) != (after is None):
             raise HTTPException(422, "group and after go together")
         with connect() as conn:
-            pol = llm.policy()
+            pol = llm.policy(conn=conn)
             if group is not None:
                 page = db.gate_1_page(conn, group, after)
                 db.with_priority(page["rows"], pol)   # a listed company's row (issue 375)
@@ -4752,7 +4960,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
     @app.get("/api/search", responses=contract.responses("/api/search"))   # Search and jump reads it (issue 999)
     def search(q: str = Query(..., max_length=200)):
         with connect() as conn:
-            return JSONResponse(db.search(conn, q))
+            return JSONResponse(search_everything(conn, q, shelf_now(), notifications(conn, llm.policy(), ui_dist, backup_folder())))
 
     @app.get("/api/answers", responses=contract.responses("/api/answers"))
     def answers_route():

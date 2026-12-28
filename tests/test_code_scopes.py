@@ -7,8 +7,8 @@ values, who reads them, and which scopes name a file in a string. Pure parsing, 
 import importlib.util
 import re
 from pathlib import Path
+from tests.cases import over
 
-import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("code_scopes_1051", ROOT / "tools" / "code_scopes.py")
@@ -52,7 +52,7 @@ def make():
 '''
 
 
-@pytest.mark.parametrize("new, says", [
+@over("new, says", [
     (OLD.replace("LIMIT = 3", "LIMIT = 4"), (set(), {"LIMIT", "DOUBLE"})),          # a constant and what it reaches
     (OLD.replace('"""The store."""', '"""The store, again."""'), (set(), {"__doc__"})),
     (OLD.replace("sides = 4", "sides = 5"), (set(), {"Shape"})),                    # a class body: a name
@@ -73,8 +73,6 @@ def test_compare_names_says_what_changed_in_names_or_none_for_code_run_on_import
 def test_a_moved_name_past_code_is_code():
     new = OLD.replace("LIMIT = 3\n", "").replace('"""The store."""\n', '"""The store."""\nLIMIT = 3\n')
     assert code_scopes.compare_names(OLD, new) is None                          # now before the import
-
-
 def test_reading_finds_the_scopes_the_values_and_the_code_that_read_a_name():
     tree = code_scopes.parse(OLD)
     assert code_scopes.reading(tree, {"DOUBLE"}, {"DOUBLE"}) == ({"keep"}, set(), False)
@@ -106,11 +104,9 @@ def test_own_reads_as_before_with_no_copy_of_a_function():
     assert "'deco'" not in code_scopes.own(f) and "'g'" in code_scopes.own(f)
     assert f.decorator_list and f.decorator_list[0].id == "deco"                  # left as it was
     assert "'f'" not in code_scopes.own(tree) and "'deco'" in code_scopes.own(tree)
-
-
 # ---------------------------------------------------------------- issue 1218: a new def under decorators that only wrap it
 
-@pytest.mark.parametrize("added, says", [
+@over("added, says", [
     ("@dataclass\nclass Outside:\n    key: str = ''\n", (set(), {"Outside"})),
     ("@contextlib.contextmanager\ndef files():\n    yield 1\n", (set(), set())),         # a new function adds nothing
     ("@functools.lru_cache(maxsize=None)\ndef rows():\n    return 1\n", (set(), set())),
@@ -154,7 +150,7 @@ month.kind = "table"
 '''
 
 
-@pytest.mark.parametrize("old, new, says", [
+@over("old, new, says", [
     ('MONTHS["sept"] = 9', 'MONTHS["sept"] = 10', {"MONTHS", "LONGEST"}),       # an item, and what reads the name
     ("enumerate(calendar.month_abbr)", "enumerate(calendar.month_name)", {"MONTHS", "LONGEST"}),   # a method call
     ('MONTHS["sept"] = 9', 'del MONTHS["jan"]', {"MONTHS", "LONGEST"}),

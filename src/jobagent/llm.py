@@ -229,12 +229,12 @@ def file_policy(path: str | Path | None = None) -> dict:
     return pol
 
 
-def policy(path: str | Path | None = None) -> dict:
+def policy(path: str | Path | None = None, *, conn: sqlite3.Connection | None = None) -> dict:
     """`policy` from config/profile.yaml, read on every call, so an edit applies
     at once, with the console's settings laid over it (issue 178), then any overlay.
-    A missing file or block raises (§7)."""
+    A missing file or block raises (§7). `conn`, a request's own connection, reads the settings (console_layer)."""
     pol = file_policy(path)
-    laid(pol, console_layer())                       # the Settings page's values, from the database (§6, §7)
+    laid(pol, console_layer() if conn is None else console_layer(conn))    # the Settings page's values, from the database (§6, §7)
     for layer in OVERLAY or ():                      # outermost first: a check run's own lines, then the benchmark's
         laid(pol, layer)
     return pol
@@ -253,19 +253,24 @@ def as_layer(values: dict) -> dict:
     return layer
 
 
-def console_layer() -> dict:
+def console_layer(conn: sqlite3.Connection | None = None) -> dict:
     """The console's settings (issue 178, §7) from SETTINGS_DB's `setting` table, read on every call so a change
     applies at the next job or request; {} with no database named (settings_at), none set, or a database not yet
     migrated to it. Opened read-only (db.read_only), so the read never creates or writes the file (issue 293), and
     always mode=ro, never immutable, so it takes SQLite's read lock and sees a whole state while the worker or the API
-    writes (issue 358)."""
+    writes (issue 358). A `conn` already open on that same file is asked instead: a second connection reads the whole
+    schema again, every trigger of the search index in it (issue 1916)."""
     path = SETTINGS_DB.get()
     if path is None or not Path(path).is_file():
         return {}
+    asked = "SELECT knob, value FROM setting WHERE user_id = 1"
     try:
-        with contextlib.closing(db.read_only(path, live=True)) as conn:
-            conn.execute(f"PRAGMA busy_timeout = {int(BUSY_SECONDS * 1000)}")
-            rows = conn.execute("SELECT knob, value FROM setting WHERE user_id = 1").fetchall()
+        if conn is not None and os.path.samefile(conn.execute("PRAGMA database_list").fetchone()[2] or os.devnull, path):
+            rows = conn.execute(asked).fetchall()
+        else:
+            with contextlib.closing(db.read_only(path, live=True)) as own:
+                own.execute(f"PRAGMA busy_timeout = {int(BUSY_SECONDS * 1000)}")
+                rows = own.execute(asked).fetchall()
     except sqlite3.OperationalError as e:
         if "no such table" in str(e):                # before migration 34: nothing set yet
             return {}

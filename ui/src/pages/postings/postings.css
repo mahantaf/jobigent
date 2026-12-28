@@ -28,6 +28,7 @@
                 border-radius: var(--r-panel); background: var(--raised); min-width: 0; }
 .ps-more-body .chips { min-width: 0; }
 .ps-chips-wide { display: grid; gap: var(--sp-10); min-width: 0; }
+.ps-places { min-height: 30px; }                       /* a chip's height, held before the counts are here (issue 1930) */
 .ps-filters { display: none; }
 .ps-filters-body { display: grid; gap: var(--sp-10); padding-top: var(--sp-6); }
 .ps-sortby { display: none; align-items: center; gap: var(--sp-8); font-size: var(--t-sm); color: var(--ink-2); }

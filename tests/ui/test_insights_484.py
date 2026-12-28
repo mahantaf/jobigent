@@ -22,7 +22,7 @@ READY = "#view [data-page]"
 FUNNEL = json.loads((SAMPLE / "funnel.json").read_text(encoding="utf-8"))
 KINDS = json.loads((SAMPLE / "stats.kinds.json").read_text(encoding="utf-8"))
 FORECAST = json.loads((SAMPLE / "triage-all.json").read_text(encoding="utf-8"))
-UNREACHABLE = "The API isn't answering. On the server, check that uvicorn is running."
+BROKE = "Something broke while loading this. Try again; it is noted."
 NUMBER = re.compile(r"\$?\d[\d,]*(?:\.\d+)?")
 
 
@@ -291,7 +291,7 @@ def test_the_empty_funnel_says_so_and_a_failed_read_never_shows_a_fixture(harnes
     h2 = harness()
     h2.answer("GET", "/api/stats/kinds", None, status=500)
     down = h2.open("#/insights/kinds", wait="[data-page-error]")
-    assert down.inner_text("[data-page-error]").startswith(UNREACHABLE)
+    assert down.inner_text("[data-page-error]").startswith(BROKE)
     assert down.locator("[data-page]").count() == 0
     h2.answer("GET", "/api/stats/kinds", fixture="")
     down.get_by_role("button", name="Try again").click()

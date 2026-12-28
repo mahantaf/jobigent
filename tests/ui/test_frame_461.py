@@ -15,7 +15,7 @@ from tests.ui.harness import browsers, harness  # noqa: F401 (fixtures)
 
 pytestmark = pytest.mark.slow
 
-UNREACHABLE = "The API isn't answering. On the server, check that uvicorn is running."
+BROKE = "Something broke while loading this. Try again; it is noted."
 TALL = "#view { min-height: 3200px; }"                    # a page tall enough to scroll, for the scroll checks
 CONFIGS = [(1440, "light", False), (390, "dark", False), (1024, "light", True)]
 
@@ -180,7 +180,7 @@ def test_a_read_that_fails_says_so_in_the_meters_place_and_the_worker_line_says_
     h.answer("GET", "/api/activity", fixture="error")
     page = h.open("#/tonight")
     page.wait_for_function("document.querySelector('[data-spend=card]')?.textContent !== ''")
-    assert page.inner_text("[data-spend=card]") == UNREACHABLE
+    assert page.inner_text("[data-spend=card]") == BROKE
     assert page.locator(".figure").count() == 0
     h.answer("GET", "/api/activity", fixture="stopped")
     page.evaluate("window.dispatchEvent(new Event('visibilitychange'))")         # the next ask: the tab shown again

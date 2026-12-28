@@ -20,7 +20,7 @@ COLORS = {"light": "rgb(109, 40, 217)", "dark": "rgb(196, 181, 253)"}   # --prio
 
 def opened(harness, *, width: int, theme: str):
     h = harness(width=width, theme=theme)
-    h.page.add_init_script("localStorage.setItem('proof.postings.tab', 'poller')")
+    h.page.add_init_script("localStorage.setItem('proof.postings.list', 'poller')")
     page = h.open("#/postings", wait=ROWS)
     page.mouse.move(0, 0)
     return h, page

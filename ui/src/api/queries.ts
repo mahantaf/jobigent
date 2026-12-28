@@ -57,7 +57,7 @@ export const QUERIES = {
   tonight: { key: ["tonight"], path: "/api/tonight", everyMs: 5_000, while: "tonight", whileVisible: true,
              waitForLast: true, onOpen: true, onFocus: "always", staleMs: null, afterAction: true },
   // Postings' read of tonight's run, under a key of its own so Tonight's first visit is never already cached (issue 798).
-  nightlyState: { key: ["tonight", "nightly-state"], path: "/api/tonight", everyMs: 5_000, while: "tonight",
+  nightlyState: { key: ["tonight", "nightly-state"], path: "/api/nightly", everyMs: 5_000, while: "tonight",
                   whileVisible: true, waitForLast: true, onOpen: true, onFocus: "always", staleMs: null, afterAction: true },
   nightly: { key: ["nightly"], path: "/api/nightly", everyMs: 5_000, while: "activity", whileVisible: true,
              waitForLast: true, onOpen: true, onFocus: "always", staleMs: null, afterAction: true },

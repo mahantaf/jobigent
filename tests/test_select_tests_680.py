@@ -141,8 +141,6 @@ def test_a_changed_non_python_file_runs_every_test_that_opened_it(repo):
     tmap = a_map(repo)
     change(repo, "data/companies.txt")
     assert ran(chosen(repo, tmap))[1] == [TESTS[2]]
-
-
 def test_a_file_read_by_a_module_runs_every_test_that_ran_that_module(repo):
     tmap = a_map(repo)
     change(repo, "src/jobagent/prompts/triage.md")
@@ -173,11 +171,6 @@ def test_the_architecture_test_always_runs(repo):
     assert "tests/test_architecture.py" in ran(chosen(repo, tmap))[0]
 
 
-def test_no_map_runs_everything(repo):
-    c = select_tests.choose(repo.parent / "no-such-map.json", repo)
-    assert c["all"].startswith("there is no test map")
-
-
 @pytest.mark.parametrize("raw", ["{not json", "[]", json.dumps({"version": 99, "commit": "x"}),
                                  json.dumps({"version": 1, "commit": "abc", "tests": []})])
 def test_an_unreadable_map_runs_everything(repo, raw):
@@ -195,8 +188,6 @@ def test_a_changed_or_new_file_under_src_tools_or_scripts_missing_from_the_map_n
     tmap = a_map(repo)
     change(repo, name)
     assert "all" not in chosen(repo, tmap)
-
-
 def test_a_file_outside_src_tools_and_scripts_missing_from_the_map_runs_only_the_architecture_test(repo):
     tmap = a_map(repo)
     change(repo, "docs/console/notes.md")

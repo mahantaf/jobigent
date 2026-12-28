@@ -14,7 +14,8 @@
 // same review's items 19, 20 and 17: every sortable header marked as one, a faint arrow on those not in use; Select all
 // in the Tick column's header (and above the cards on a phone), the rows of this page only; and every cell's text
 // wrapping inside its own column. A link whose page isn't read yet has its state in Why, with Retry and Paste the
-// description once its read failed, in place of Triage and Tailor (LinkRead.tsx, issue 1706).
+// description once its read failed, in place of Triage and Tailor (LinkRead.tsx, issue 1706). State says
+// where the posting is in plain words, linked to its page, or to its application once sent (issue 1930).
 
 import { type ReactNode, useRef } from "react";
 import { Link, useLocation } from "react-router";
@@ -30,7 +31,7 @@ import { NightCancelButton, RestoreButton, RowMenu, TailorAnywayButton, TailorBu
 import {
   COLUMNS, type Filters, FROM_ROW, type Order, type PostingRow, type PostingSort, RULE_TAGS, VERDICT_WORDS, ariaSort,
   checkWord, clicked, fullDate,
-  knockoutWords, linksOf, nightTailor, notRead, offersAnyway, settled, shortDate, stateWords, tailorsAnyway, whyOf,
+  knockoutWords, linksOf, nightTailor, notRead, offersAnyway, settled, shortDate, stateLink, stateWords, tailorsAnyway, whyOf,
 } from "./model";
 
 /** A click anywhere on a row follows its role's link (issue 859). */
@@ -56,6 +57,8 @@ export interface TableProps {
   /** Select all: every row on the page that takes a tick, ticked, or none (issue 1081). */
   readonly onTickAll: (on: boolean) => void;
   readonly night: (row: PostingRow) => boolean;
+  /** Whether a posting he added says so: on All, where both kinds are. */
+  readonly mine: boolean;
   /** "first" while no rows are here yet, "again" while another page, sort, filter or tab loads. */
   readonly loading: "first" | "again" | false;
   readonly empty: string;
@@ -118,9 +121,9 @@ function Actions({ row, filters, name }: { row: PostingRow; filters: Filters; na
   );
 }
 
-function PostingLine({ row, filters, ticked, onTick, night, opened }: {
+function PostingLine({ row, filters, ticked, onTick, night, mine, opened }: {
   row: PostingRow; filters: Filters; ticked: boolean; onTick: (id: number, on: boolean) => void;
-  night: (row: PostingRow) => boolean; opened: boolean;
+  night: (row: PostingRow) => boolean; mine: boolean; opened: boolean;
 }) {
   const why = whyOf(row, night(row));
   const { search } = useLocation();                    // the address's Has a note stays as the drawer opens
@@ -131,6 +134,8 @@ function PostingLine({ row, filters, ticked, onTick, night, opened }: {
   const classes = ["ps-row", ticked ? "ticked" : "", rule && row.triage_verdict === "skip" ? "dim" : "",
                    opened ? "opened" : ""].filter(Boolean).join(" ");
   const links = linksOf(row);
+  const where = stateWords(row, filters.view === "dropped");
+  const goes = stateLink(row, filters.view === "dropped");
   const word = checkWord(row);
   const knocked = knockoutWords(row);
   const review = pageReviewWords(row.review_score, row.review_verdict);
@@ -154,6 +159,7 @@ function PostingLine({ row, filters, ticked, onTick, night, opened }: {
       <td className="ps-co">
         <span className="ps-co-name">{row.company ?? "No company"}</span>
         {row.by_hand_priority !== undefined ? <span className="tag prio" title={PRIORITY_HOVER}>{`Priority ${row.by_hand_priority}`}</span> : null}
+        {mine && row.added_by === "you" ? <Tag title="You added this posting">you</Tag> : null}
         {rule ? <Tag title="The rule that skipped it, with no model call">{rule}</Tag> : null}
         {knocked.length ? <Tag title={knocked.join(" · ")}>knockout</Tag> : null}
         <span className="ps-card-fit">{fit}</span>
@@ -175,7 +181,10 @@ function PostingLine({ row, filters, ticked, onTick, night, opened }: {
       <td className="ps-verdict">
         {row.triage_verdict ? <Pill tone={TONE[row.triage_verdict] ?? "plain"}>{VERDICT_WORDS[row.triage_verdict]}</Pill> : null}
       </td>
-      <td className="ps-state">{stateWords(row, filters.view === "dropped")}</td>
+      <td className="ps-state">
+        {goes ? <Link to={goes} state={{ from: `/postings${search}` }} aria-label={`${where}: ${name}`} data-state-link="">{where}</Link>
+          : where}
+      </td>
       <td className="ps-date" title={fullDate(row.first_seen)}>{shortDate(row.first_seen)}</td>
       <td className="ps-date ps-fold" title={[fullDate(row.last_activity_at), row.last_activity_said].filter(Boolean).join(": ")}>
         {shortDate(row.last_activity_at)}
@@ -208,7 +217,7 @@ function SelectAll({ rows, ticked, onTickAll, id }: { rows: readonly PostingRow[
   );
 }
 
-export function PostingsTable({ rows, filters, order, onOrder, ticked, onTick, onTickAll, night, loading, empty, opened,
+export function PostingsTable({ rows, filters, order, onOrder, ticked, onTick, onTickAll, night, mine, loading, empty, opened,
                                 skeletonRows = 6 }: TableProps) {
   const skeleton = loading === "first" && rows.length === 0;
   const wasSkeleton = useRef(false);
@@ -250,7 +259,7 @@ export function PostingsTable({ rows, filters, order, onOrder, ticked, onTick, o
           <tbody className={landing.current ? "landing" : undefined}>
             {skeleton ? <Skeleton count={skeletonRows} /> : rows.map((row) => (
               <PostingLine key={row.id} row={row} filters={filters} ticked={ticked.has(row.id)} onTick={onTick}
-                           night={night} opened={opened === row.id} />
+                           night={night} mine={mine} opened={opened === row.id} />
             ))}
           </tbody>
         </table>

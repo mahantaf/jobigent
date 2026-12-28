@@ -60,10 +60,11 @@ export function chosenFor(kept: Kept, query: string): readonly string[] {
   return kept.chosen.find(([was]) => was === words)?.[1] ?? [];
 }
 
-/** What is kept once `item` is chosen for `query`. Its note is left out: a step or a value goes old. */
+/** What is kept once `item` is chosen for `query`. Its note and its second line are left out: a step or a value goes
+ * old, and no text of his is kept in the browser. */
 export function withChoice(kept: Kept, query: string, item: Item): Kept {
   const key = keyOf(item);
-  const { note: _, ...rest } = item;
+  const { note: _, said: _said, byState: _byState, ...rest } = item;
   const recent = [rest, ...kept.recent.filter((was) => keyOf(was) !== key)].slice(0, RECENT_MOST);
   const words = plainWords(query);
   if (!words) return { ...kept, recent };

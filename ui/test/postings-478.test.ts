@@ -11,7 +11,7 @@ import {
 } from "../src/pages/postings/model";
 
 const COUNTS: PostingCounts = {
-  verdict: { apply: 3, untriaged: 2 }, decided_by: { model: 3, none: 2 }, location_read: {}, evidence_read: {},
+  verdict: { apply: 3, untriaged: 2 }, state: { discovered: 2, triaged: 3 }, decided_by: { model: 3, none: 2 }, location_read: {}, evidence_read: {},
   added_by: { poller: 5 }, score_check: {}, just_under: 0,
   company: Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`Co ${String(i).padStart(2, "0")}`, 20 - i])),
 };
@@ -31,7 +31,7 @@ describe("the query", () => {
     expect(filtersQuery("poller", { ...NO_FILTERS, view: "dropped" }))
       .toEqual({ added_by: "poller", dropped: true });
     expect(stateWords({ state: "rejected", triage_verdict: "skip" }, true)).toBe("dropped by you");
-    expect(stateWords({ state: "rejected", triage_verdict: "skip" })).toBe("rejected");
+    expect(stateWords({ state: "rejected", triage_verdict: "skip" })).toBe("skipped");
     expect(listQuery("poller", { ...NO_FILTERS, view: "archived" }, { sort: "fit", dir: "desc" }, 1, 100, 7))
       .toMatchObject({ archived: true, open: 7, sort: "fit" });
   });

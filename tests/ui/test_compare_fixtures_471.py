@@ -14,6 +14,7 @@ import pytest
 
 from jobagent import api, contract
 from jobagent.verify import plain
+from tests.cases import over
 from tests.ui.conftest import UI
 from tests.ui.harness import SAMPLE
 
@@ -30,7 +31,7 @@ def read(variant: str) -> dict:
     return json.loads((SAMPLE / f"applications.{{application_id}}@{variant}.json").read_text(encoding="utf-8"))
 
 
-@pytest.mark.parametrize("variant", REPLIES)
+@over("variant", REPLIES)
 def test_each_reply_s_changes_are_what_python_finds_between_its_pages(variant):
     data = reply(variant)
     contract.Compare.model_validate(data)

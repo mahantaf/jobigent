@@ -9,12 +9,12 @@ describe("the queries", () => {
       "/api/activity", "/api/alarms", "/api/answers", "/api/applications/page",
       "/api/applications/{application_id}", "/api/applications/{application_id}/cost",
       "/api/applications/{application_id}/fixes", "/api/applications/{application_id}/live", "/api/costs",
-      "/api/estimates", "/api/funnel", "/api/gate-1", "/api/jobs/{job_id}", "/api/meta", "/api/nightly",
+      "/api/estimates", "/api/funnel", "/api/gate-1", "/api/jobs/{job_id}", "/api/meta", "/api/nightly", "/api/nightly",
       "/api/notifications", "/api/postings",
       "/api/postings/{posting_id}", "/api/postings/{posting_id}/cost", "/api/search", "/api/settings",
-      "/api/stats/daily", "/api/stats/kinds", "/api/tonight", "/api/tonight", "/api/you/facts", "/api/you/profile"]);
+      "/api/stats/daily", "/api/stats/kinds", "/api/tonight", "/api/you/facts", "/api/you/profile"]);
     // the bell's, its menu's and the Notifications page's one read, issue 477; the workspace's two, issue 468; Insights'
-    // two, 484; Applications', 480; Postings', 478, and its own read of /api/tonight under a key of its own, 798; You's
+    // two, 484; Applications', 480; Postings', 478, and its own read of /api/nightly under a key of its own, 798; You's
     // three, 485; the drawer's two and Stopped by rules', 479; Settings', 483; Search's, 999
     for (const q of Object.values(QUERIES)) expect(q.path.startsWith("/api/")).toBe(true);
     expect(new Set(Object.values(QUERIES).map((q) => q.key.join("/"))).size).toBe(Object.keys(QUERIES).length);

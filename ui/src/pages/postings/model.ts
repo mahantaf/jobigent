@@ -6,7 +6,8 @@
 // chips' and More filters' values in words, a zero not drawn but the pressed one, company largest first and the first
 // 10 until expanded; the columns, their first-click order and Sort by; and each row's words and what it may offer: no
 // tick, Archive or menu item on an applied posting or one with a sent application; the check's word after a fit, and a
-// knockout's words and whether Tailor anyway is offered (issue 931), on a rejected skip too (issue 1441).
+// knockout's words and whether Tailor anyway is offered (issue 931), on a rejected skip too (issue 1441); and
+// where a posting is, in plain words, with its chips and its link (issue 1930).
 
 import type { components, paths } from "../../api/schema";
 import { localTime } from "../../kit/time";
@@ -29,7 +30,9 @@ export type Gate1Group = keyof Schemas["Gate1Totals"];
 
 // --------------------------------------------------------------- the tabs
 
+/** All first (Robin, Dec 27: "Postings page list should have all the postings no matter they are in queue or wherever"). */
 export const TABS = [
+  { key: "all", label: "All" },
   { key: "poller", label: "Found for you" },
   { key: "you", label: "Added by you" },
   { key: "rules", label: "Stopped by rules" },
@@ -37,7 +40,7 @@ export const TABS = [
 export type Tab = (typeof TABS)[number]["key"];
 
 /** Where the tab last used is kept, in this browser. */
-export const TAB_KEY = "proof.postings.tab";
+export const TAB_KEY = "proof.postings.list";
 
 export function isTab(value: unknown): value is Tab {
   return TABS.some((t) => t.key === value);
@@ -46,9 +49,9 @@ export function isTab(value: unknown): value is Tab {
 export function rememberedTab(): Tab {
   try {
     const kept = window.localStorage.getItem(TAB_KEY);
-    return isTab(kept) ? kept : "poller";
+    return isTab(kept) ? kept : "all";
   } catch {
-    return "poller";
+    return "all";
   }
 }
 
@@ -56,7 +59,7 @@ export function rememberTab(tab: Tab): void {
   try {
     window.localStorage.setItem(TAB_KEY, tab);
   } catch {
-    /* a browser that keeps nothing opens on Found for you */
+    /* a browser that keeps nothing opens on All */
   }
 }
 
@@ -81,7 +84,7 @@ export const FROM_ROW = { from: "row" } as const;
 /** The three views beside the search: the archived set, the rules' skips, and what he dropped. One at a time. */
 export type View = "live" | "archived" | "skipped" | "dropped";
 
-export type FacetGroup = "decided_by" | "location_read" | "evidence_read" | "score_check" | "company";
+export type FacetGroup = "state" | "decided_by" | "location_read" | "evidence_read" | "score_check" | "company";
 
 export interface Filters {
   readonly q: string;
@@ -128,7 +131,7 @@ export function matchable(f: Filters): Filters {
  * the search box holds words, so a search finds a rejected posting too (issue 1441), and Dropped by you, which asks for
  * what a Skip of his rejected, whatever its verdict (`dropped`, issue 1686). */
 export function filtersQuery(tab: Exclude<Tab, "rules">, f: Filters): PostingsQuery {
-  const query: PostingsQuery = { added_by: tab };
+  const query: PostingsQuery = tab === "all" ? {} : { added_by: tab };
   const q = f.q.trim();
   if (q) query.q = q;
   if (f.verdict) query.verdict = f.verdict;
@@ -162,6 +165,13 @@ export const VERDICTS = [
   ["apply", "Apply"], ["consider", "Consider"], ["skip", "Skip"], ["blocked", "Blocked"], ["untriaged", "Not read yet"],
 ] as const;
 
+/** Where it is (issue 1930): §1's states in its order, each as its chip says it and as a row's State does. */
+export const PLACES: readonly (readonly [PostingRow["state"], string, string])[] = [
+  ["discovered", "Not read", "not read"], ["triaged", "Read", "read"], ["queued", "In the queue", "in the queue"],
+  ["tailored", "Page ready", "page ready"], ["applied", "Sent", "sent"],
+  ["rejected", "Skipped or dropped", "skipped"], ["expired", "Closed", "closed"],
+];
+
 export const FACETS: readonly { readonly group: FacetGroup; readonly label: string;
                                 readonly values: readonly (readonly [string, string])[] }[] = [
   { group: "decided_by", label: "Decided by",
@@ -193,7 +203,7 @@ export interface Choice {
  * Z, the first 10 until expanded and the pressed one always. */
 export function choices(group: FacetGroup, counts: PostingCounts | undefined, pressed: string | undefined,
                         expanded = false): { shown: Choice[]; more: number } {
-  const counted = (counts?.[group] ?? {}) as Record<string, number>;
+  const counted = ((counts as Record<string, unknown> | undefined)?.[group] ?? {}) as Record<string, number>;
   if (group === "company") {
     const all = Object.entries(counted).map(([value, count]) => ({ value, label: value, count, pressed: value === pressed }))
       .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
@@ -206,6 +216,17 @@ export function choices(group: FacetGroup, counts: PostingCounts | undefined, pr
                                                                pressed: value === pressed }))
     .filter((c) => c.count > 0 || c.pressed);
   return { shown, more: 0 };
+}
+
+/** The chips of Where it is (issue 1930), each with its count: a zero isn't drawn, but the pressed one. */
+export function placeChips(counts: PostingCounts | undefined, pressed: string | undefined): Choice[] {
+  return PLACES.map(([value, label]) => ({ value, label, count: counts?.state[value] ?? 0, pressed: value === pressed }))
+    .filter((c) => c.count > 0 || c.pressed);
+}
+
+/** How many of More filters' own values are on: every facet but the state, which has its own row of chips. */
+export function moreOn(f: Filters): number {
+  return Object.keys(f.facets).filter((group) => group !== "state").length;
 }
 
 /** Skipped by rules' count, the rows a click on it shows, from counts read in `view`. None from the Archived view, whose
@@ -276,8 +297,8 @@ export const SORT_BY: readonly { readonly value: string; readonly label: string;
   { value: "title-desc", label: "Role, Z to A", order: { sort: "title", dir: "desc" } },
   { value: "verdict-asc", label: "Verdict, apply first", order: { sort: "verdict", dir: "asc" } },
   { value: "verdict-desc", label: "Verdict, not read first", order: { sort: "verdict", dir: "desc" } },
-  { value: "state-asc", label: "State, discovered first", order: { sort: "state", dir: "asc" } },
-  { value: "state-desc", label: "State, expired first", order: { sort: "state", dir: "desc" } },
+  { value: "state-asc", label: "State, not read first", order: { sort: "state", dir: "asc" } },
+  { value: "state-desc", label: "State, closed first", order: { sort: "state", dir: "desc" } },
 ];
 
 export function sortValue(order: Order): string {
@@ -406,14 +427,23 @@ export const RULE_TAGS: Readonly<Record<string, string>> = {
   off_field: "outside your field",
 };
 
-/** A state in words; a posting he dropped reads "dropped by you", every row of Dropped by you (`dropped`) included,
+/** Where a posting is, in plain words (issue 1930, `PLACES`); a posting he dropped reads "dropped by you", every row of Dropped by you (`dropped`) included,
  * and one whose tailor waits for the night run says so
  * in its place (issue 945). A night review or revise leaves the state as it is: its page is there already. */
 export function stateWords(row: Pick<PostingRow, "state" | "triage_verdict"> & { pending_job?: PostingRow["pending_job"] },
                            dropped = false): string {
   if (row.pending_job?.kind === "tailor_resume" && row.pending_job.night && row.pending_job.night_said) return row.pending_job.night_said;   // never "queued" (#945)
   if (row.state === "rejected" && (dropped || (row.triage_verdict !== "skip" && row.triage_verdict !== "blocked"))) return "dropped by you";
-  return row.state;
+  return PLACES.find(([state]) => state === row.state)?.[2] ?? row.state;
+}
+
+/** Where a row's State links (issue 1930): a sent posting's application, else the posting's page, on its Review tab;
+ * null with no page, and on "Waiting for the night run" and "dropped by you", which stay words alone. */
+export function stateLink(row: Pick<PostingRow, "state" | "triage_verdict" | "pending_job" | "page_application_id" | "sent">,
+                          dropped = false): string | null {
+  const id = row.page_application_id;
+  if (id === null || !PLACES.some(([state, , words]) => state === row.state && words === stateWords(row, dropped))) return null;
+  return row.sent ? `/applications?open=${id}` : `/page/${id}/review`;
 }
 
 /** A tailor queued for the night run, which no worker has claimed (issue 945): it offers Tailor now and Cancel. */

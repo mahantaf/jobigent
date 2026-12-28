@@ -15,5 +15,28 @@
     {"id": 1412, "company": "Marlow and Finch", "title": "Research Engineer, Language Models", "location": null,
      "verdict": "consider", "state": "triaged", "archived": false, "matched": "text"}
   ],
-  "more": {"companies": false, "applications": false, "postings": false}
+  "more": {"companies": false, "applications": false, "postings": false},
+  "indexing": null,
+  "groups": [
+    {"kind": "company", "rows": [
+      {"kind": "company", "id": 31, "company": "Quillon", "title": null, "at": null, "open": "/applications?q=Quillon",
+       "matched": "name", "field": "company", "snippet": [{"text": "Quillon", "hit": true}]}], "more": false},
+    {"kind": "application", "rows": [
+      {"kind": "application", "id": 2, "company": "Quillon", "title": "Software Engineer", "at": "2026-10-28T19:00:00Z",
+       "open": "/applications?open=2", "matched": "name", "field": "company", "snippet": [{"text": "Quillon", "hit": true}]}],
+     "more": false},
+    {"kind": "posting", "rows": [
+      {"kind": "posting", "id": 1412, "company": "Marlow and Finch", "title": "Research Engineer, Language Models",
+       "at": "2026-10-27T09:00:00Z", "open": "/postings/1412", "matched": "text", "field": "description",
+       "snippet": [{"text": "…founded by engineers from ", "hit": false}, {"text": "Quillon", "hit": true},
+                   {"text": " who build language models…", "hit": false}]}], "more": false},
+    {"kind": "answer", "rows": [], "more": false},
+    {"kind": "note", "rows": [], "more": false},
+    {"kind": "page", "rows": [], "more": false},
+    {"kind": "resume", "rows": [], "more": false},
+    {"kind": "story", "rows": [], "more": false},
+    {"kind": "fact", "rows": [], "more": false},
+    {"kind": "notification", "rows": [], "more": false},
+    {"kind": "job", "rows": [], "more": false}
+  ]
 }

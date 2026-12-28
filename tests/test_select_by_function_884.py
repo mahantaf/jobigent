@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 
 from tests import coverage_map
+from tests.cases import over
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -85,8 +86,7 @@ def test_each_line_goes_to_the_innermost_body_holding_it_and_a_def_line_to_its_p
     assert table[line["@register"]] == "<module>"
     assert table[line["return LIMIT"]] == "hooked"
 
-
-@pytest.mark.parametrize("new, says", [
+@over("new, says", [
     (OLD, set()),
     (edit(OLD, "self.data = {key: value}", "self.data = {key: [value]}"), {"Store.put"}),        # a changed method
     (edit(OLD, "def gone(x):\n    return x * 2\n\n\n", ""), {"gone"}),                          # a removed function
@@ -251,8 +251,6 @@ def test_a_changed_method_runs_the_tests_that_ran_it(repo):
 def test_a_removed_function_runs_the_tests_that_ran_it(repo):
     store(repo, edit(OLD, "def gone(x):\n    return x * 2\n\n\n", ""))
     assert chosen(repo)["tests"] == [TESTS[3]]
-
-
 def test_a_new_function_runs_nothing_by_itself(repo):
     store(repo, OLD + "\n\ndef fresh():\n    return 1\n")
     c = chosen(repo)

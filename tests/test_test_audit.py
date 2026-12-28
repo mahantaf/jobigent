@@ -104,8 +104,6 @@ def test_a_wording_only_test_is_listed_and_a_behavior_assertion_is_not(tmp_path)
     assert found["test_the_doc_says_how_it_prices"]["reason"].endswith("compare words of docs/shop.md")
     assert found["test_the_prompt_says_how_it_prices"]["reason"].endswith(
         "compare words of src/jobagent/prompts/shop_price.md")
-
-
 def test_the_design_and_a_path_with_its_folder_earlier_are_texts_read(tmp_path):
     root = tree(tmp_path)
     (root / "tests" / "test_words.py").write_text('''

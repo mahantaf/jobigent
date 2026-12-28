@@ -93,6 +93,10 @@ export interface paths {
     /** Daily Stats */
     get: operations["daily_stats_api_stats_daily_get"];
   };
+  "/api/waited": {
+    /** Waited Route */
+    post: operations["waited_route_api_waited_post"];
+  };
   "/api/notifications": {
     /** Notifications Get */
     get: operations["notifications_get_api_notifications_get"];
@@ -2988,6 +2992,10 @@ export interface components {
       verdict: {
         [key: string]: number;
       };
+      /** State */
+      state: {
+        [key: string]: number;
+      };
       /** Decided By */
       decided_by: {
         [key: string]: number;
@@ -4141,7 +4149,8 @@ export interface components {
     };
     /**
      * Search
-     * @description GET /api/search?q=: the words asked, each group's rows, and whether it had more (db.search).
+     * @description GET /api/search?q=: the words asked, each group's rows, and whether it had more (db.search); `groups`, the same
+     * of everything the database holds and of what the API holds in memory; and `indexing`, the sentence while the index is still being filled.
      */
     Search: {
       /** Q */
@@ -4153,6 +4162,10 @@ export interface components {
       /** Postings */
       postings: components["schemas"]["SearchPosting"][];
       more: components["schemas"]["SearchMore"];
+      /** Indexing */
+      indexing: string | null;
+      /** Groups */
+      groups: components["schemas"]["SearchGroup"][];
     };
     /**
      * SearchApplication
@@ -4200,6 +4213,21 @@ export interface components {
       applications: number;
     };
     /**
+     * SearchGroup
+     * @description The rows of one kind, the best first, and whether it had more.
+     */
+    SearchGroup: {
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "company" | "application" | "posting" | "answer" | "note" | "page" | "resume" | "story" | "fact" | "notification" | "job";
+      /** Rows */
+      rows: components["schemas"]["SearchRow"][];
+      /** More */
+      more: boolean;
+    };
+    /**
      * SearchMore
      * @description Whether each group had more rows than it shows.
      */
@@ -4210,6 +4238,16 @@ export interface components {
       applications: boolean;
       /** Postings */
       postings: boolean;
+    };
+    /**
+     * SearchPiece
+     * @description A piece of a snippet: `hit` marks a word that was found.
+     */
+    SearchPiece: {
+      /** Text */
+      text: string;
+      /** Hit */
+      hit: boolean;
     };
     /**
      * SearchPosting
@@ -4238,6 +4276,42 @@ export interface components {
        * @enum {string}
        */
       matched: "name" | "text";
+    };
+    /**
+     * SearchRow
+     * @description A record that holds every word (issue 1916): its kind and id, the company and the title it is known by (a saved
+     * answer's question, a wrong fact's item), its day, `open`, the new console's address that shows it, how it was found,
+     * `typo` with a letter or two wrong, `state` by a word that names its state, the field of it that holds the words, and
+     * that field's piece round them. What no table holds (issue 1911) has its own key as its id where it has no number.
+     */
+    SearchRow: {
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "posting" | "company" | "application" | "answer" | "application_note" | "posting_note" | "wrong_note" | "company_page" | "resume" | "story" | "topic" | "profile" | "project" | "fact" | "bullet" | "notification" | "job";
+      /** Id */
+      id: number | string;
+      /** Company */
+      company: string | null;
+      /** Title */
+      title: string | null;
+      /** At */
+      at: string | null;
+      /** Open */
+      open: string;
+      /**
+       * Matched
+       * @enum {string}
+       */
+      matched: "name" | "text" | "typo" | "state";
+      /**
+       * Field
+       * @enum {string}
+       */
+      field: "company" | "domain" | "about" | "title" | "location" | "description" | "reason" | "requirement" | "cover_letter" | "draft" | "sent" | "question" | "answer" | "wording" | "note" | "page" | "state" | "resume" | "story" | "topic" | "profile" | "project" | "fact" | "bullet" | "notification" | "job";
+      /** Snippet */
+      snippet: components["schemas"]["SearchPiece"][];
     };
     /**
      * SectionBlock
@@ -4747,6 +4821,33 @@ export interface components {
       width: number;
       /** Height */
       height: number;
+    };
+    /**
+     * WaitedIn
+     * @description One wait of his over a second, as Proof timed it (issue 1923): names from two lists and numbers alone, so it can
+     * hold no word he typed, no address and no id.
+     */
+    WaitedIn: {
+      /**
+       * Page
+       * @enum {string}
+       */
+      page: "tonight" | "postings" | "posting" | "applications" | "workspace" | "insights" | "activity" | "notifications" | "you" | "settings" | "search";
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "open" | "search";
+      /** Ms */
+      ms: number;
+      /** Server Ms */
+      server_ms: number;
+      /** Download Ms */
+      download_ms: number;
+      /** Rest Ms */
+      rest_ms: number;
+      /** Bytes */
+      bytes: number;
     };
     /**
      * Waiting
@@ -5473,6 +5574,28 @@ export interface operations {
       200: {
         content: {
           "application/json": components["schemas"]["Daily"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Waited Route */
+  waited_route_api_waited_post: {
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["WaitedIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": unknown;
         };
       };
       /** @description Validation Error */

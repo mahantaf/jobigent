@@ -26,7 +26,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
 
-from jobagent import roles
+from jobagent import roles, search_index
 from jobagent.verify import plain, scorecard
 
 ROOT = Path(__file__).resolve().parents[2]            # the repository root; launchd starts in / (§1)
@@ -1125,6 +1125,29 @@ MIGRATIONS = [
         "CREATE INDEX IF NOT EXISTS company_streak ON company (empty_streak, status, ats_slug, archived_at)",
         "CREATE INDEX IF NOT EXISTS company_review ON company (name COLLATE NOCASE) WHERE status = 'needs_review'",
     ),
+    # 66 (issue 1825, §1): what GET /api/tonight reads, each index named by its statement; no row changed.
+    # posting_lane holds no long text, a model's rationale among it: SQLite reads the whole of an entry past a quarter
+    # of a page each time a seek compares it.
+    (
+        """CREATE INDEX IF NOT EXISTS posting_close ON posting (json_type(triage_fields, '$.requirements'), triage_score,
+           first_seen, company_id, title) WHERE archived_at IS NULL AND copy_of IS NULL AND state = 'triaged'
+           AND triage_verdict = 'consider' AND source IS NOT 'manual' AND kept_at IS NULL""",
+        """CREATE INDEX IF NOT EXISTS posting_lane ON posting (id, user_id, company_id, url, title, location, remote,
+           source, jd_fetched_at, first_seen, last_seen, triage_verdict, triage_score, variant, triage_flags,
+           CAST(CASE WHEN triage_model IS NULL THEN triage_rationale END AS TEXT), triage_model,
+           triage_prompt_hash, triage_at, state, triage_block_hash, evidence_model, evidence_prompt_hash, evidence_at,
+           requirement_list_model, requirement_list_prompt_hash, state_changed_at,
+           archived_at, requirement_list_source, knockout, apply_url, apply_url_source, poll_gate, role_group, role_kind,
+           copy_of, kept_at, skipped_from, open_checked_at, open_result, closed_at, open_unknowns, published, deadline,
+           deadline_source, json_type(triage_fields, '$.requirements'),
+           CAST(json_extract(triage_fields, '$.location_fit') AS TEXT)) WHERE archived_at IS NULL AND copy_of IS NULL
+           AND (state IN ('triaged', 'queued', 'tailored') OR source = 'manual' OR kept_at IS NOT NULL)""",
+        """CREATE INDEX IF NOT EXISTS posting_text ON posting (id) WHERE TRIM(COALESCE(jd_text, '')) <> ''""",
+        "CREATE INDEX IF NOT EXISTS job_ended ON job (claimed_by, kind, finished_at)",
+    ),
+    # 67: the search index (issue 1916, §1, The search index): two FTS5 tables, the triggers that keep them, and the first
+    # fill owed, which the API runs in small steps once it has started
+    search_index.migration(),
 ]
 
 
@@ -1446,7 +1469,7 @@ def migrate(conn: sqlite3.Connection, *, pages: str | Path | None = None, latex:
             break
         _data_step(conn, version, pages=pages, latex=latex, checks=checks, stop=stop)
     if conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'owed_step'").fetchone():
-        for (name,) in conn.execute("SELECT name FROM owed_step").fetchall():
+        for (name,) in conn.execute("SELECT name FROM owed_step WHERE name != ?", (search_index.FILL,)).fetchall():   # the API's
             number = next((n for n, step in DATA_STEPS.items() if step == name), None)
             if number is None or name not in STEPS:   # no migration knows it: kept and logged, and the services still start
                 print(f"owed step {name!r}: no migration knows it, so it stays owed and this start goes on", flush=True)
@@ -1471,6 +1494,7 @@ def _migrate_sql(conn: sqlite3.Connection, stop: Callable[[], bool] | None = Non
     if (version := _known_version(conn)) == len(MIGRATIONS):
         return version                                 # nothing to do, found with no write lock (issue 1558)
     conn.execute("PRAGMA foreign_keys = OFF")          # a no-op inside a transaction (§1)
+    conn.execute("PRAGMA legacy_alter_table = ON")     # a rebuilt table takes its name back while triggers name it (issue 1916)
     try:
         if not _begin_migration(conn, len(MIGRATIONS), stop):   # its own, never joined: foreign keys must be off
             return _known_version(conn)                # another start migrated it while this one waited
@@ -1488,6 +1512,7 @@ def _migrate_sql(conn: sqlite3.Connection, stop: Callable[[], bool] | None = Non
                 if broken:
                     raise sqlite3.IntegrityError(f"foreign_key_check after migration: {[tuple(r) for r in broken]}")
     finally:
+        conn.execute("PRAGMA legacy_alter_table = OFF")
         conn.execute("PRAGMA foreign_keys = ON")
     return version
 
@@ -3320,13 +3345,14 @@ POSTING_LISTED = ("id", "user_id", "company_id", "url", "title", "location", "re
                   "deadline", "deadline_source")                                                  # issue 1377
 
 
-def _posting_sql(columns: str, one: bool = False, among: str | None = None) -> str:
+def _posting_sql(columns: str, one: bool = False, among: str | None = None, index: str = "") -> str:
     """A posting row as the console reads it: `columns` of p, its company, and the helpers joined once for the set; for
     `one` posting, its check given up asked of the job table for it alone (_GIVEN_UP), never every check grouped (#618);
-    `among`, the helpers built of those postings' jobs and applications alone (issue 1389), for a read of those rows."""
+    `among`, the helpers built of those postings' jobs and applications alone (issue 1389), for a read of those rows;
+    `index`, the INDEXED BY the postings are read through."""
     return (f"SELECT {columns}, c.name AS company, c.wave AS wave, ({_GIVEN_UP if one else _GIVEN_UP_JOINED}) AS check_given_up,"
             f" ({_TRIAGE_PENDING}) AS triage_pending, lj.job_at, lj.job_kind, lj.job_state, la.applied_at"
-            f" FROM posting p LEFT JOIN company c ON c.id = p.company_id"
+            f" FROM posting p{index} LEFT JOIN company c ON c.id = p.company_id"
             f" LEFT JOIN ({_last_job(among)}) lj ON lj.posting_id = p.id LEFT JOIN ({_last_applied(among)}) la ON la.posting_id = p.id"
             f" LEFT JOIN ({_pending_triage(among)}) pt ON pt.posting_id = p.id"
             + ("" if one else f" LEFT JOIN ({_checks(among)}) ck ON ck.posting_id = p.id AND ck.triage_at IS p.triage_at"))
@@ -3372,6 +3398,30 @@ def shown_listed(conn: sqlite3.Connection, ids) -> dict[int, sqlite3.Row]:
     among = _among(ids)
     sql = _with_pending(_posting_sql(", ".join(f"p.{c}" for c in POSTING_LISTED), among=among), among)
     return {r["id"]: r for r in conn.execute(sql + f" WHERE p.id IN {among}")}
+
+
+# posting_lane's rows (§1, issue 1825), said as its WHERE says it: every posting a lane of Tonight can show, one in the
+# queue's states or his own. It holds each column a lean row reads, so no such row pages through its posting's text.
+_QUEUED = ", ".join(f"'{s}'" for s in QUEUE_STATES)   # on its own line: Python 3.11 refuses the quotes nested
+_LANE = (f"{LIVE} AND (p.state IN ({_QUEUED}) OR p.source = '{roles.MANUAL}'"
+         " OR p.kept_at IS NOT NULL)")
+
+
+def shown_lean(conn: sqlite3.Connection, ids) -> dict[int, sqlite3.Row]:
+    """shown_listed for lean rows, by id: each row without LEAN_UNREAD, read from posting_lane (issue 1825). A posting it
+    no longer holds, archived since the caller read its id, comes from shown_listed."""
+    ids = list(ids)
+    if not ids:
+        return {}
+    among = _among(ids)
+    # a model's rationale and JSON, which the line why is worked out from, are the row's own, opened for its triage alone
+    own = {c: f"CASE WHEN p.triage_model IS NOT NULL THEN p.{c} END AS {c}" for c in ("triage_fields", "triage_scoring")}
+    own["triage_rationale"] = ("CASE WHEN p.triage_model IS NOT NULL THEN p.triage_rationale"
+                               " ELSE CAST(CASE WHEN p.triage_model IS NULL THEN p.triage_rationale END AS TEXT) END AS triage_rationale")
+    columns = ", ".join(own.get(c, f"p.{c}") for c in POSTING_LISTED if c not in LEAN_UNREAD)
+    sql = _with_pending(_posting_sql(columns, among=among, index=" INDEXED BY posting_lane"), among)
+    found = {r["id"]: r for r in conn.execute(sql + f" WHERE p.id IN {among} AND {_LANE}")}
+    return {**found, **shown_listed(conn, [i for i in ids if i not in found])}
 
 
 def _ago(conn: sqlite3.Connection, hours: int) -> str:
@@ -3725,6 +3775,7 @@ NOTHING_TO_CHECK = "nothing_to_check"                # the Check group's value f
 # The summary's groups (§5, §6): each one's value for a posting, over f, a row of _LEAN.
 GROUPS = {
     "verdict": "IFNULL(f.triage_verdict, 'untriaged')",
+    "state": "f.state",                              # where each posting is: Proof's chips, Where it is (issue 1930)
     "decided_by": f"IFNULL(f.decided_by, '{NONE}')",
     "location_read": f"IFNULL(f.location_read, '{NONE}')",
     # f.evidence_read worked out once a row, nothing_to_check only for an unchecked one (issue 1389): its four values
@@ -3778,9 +3829,7 @@ def _filter_terms(given: dict) -> list[tuple[str, str, list]]:
     for name, value in given.items():
         if value in (None, "", False):
             continue
-        if name == "state":
-            terms.append((name, "f.state = ?", [value]))
-        elif name == "company":
+        if name == "company":
             terms.append((name, "f.company = ? COLLATE NOCASE", [value]))
         elif name == "q":
             terms.append((name, "instr(lower(IFNULL(f.company, '') || ' ' || IFNULL(f.title, '')), lower(?)) > 0", [value]))
@@ -4093,10 +4142,11 @@ def night_ready_count(conn: sqlite3.Connection, night: str) -> int:
     return (_night_count(conn, night) if counts is None else counts)[0]
 
 
-# (kind, claimer, latest start, latest move) of each kind and claimer with a job, the kinds given as a JSON list; the
-# claimers end with the NULL of a job no worker claimed.
-_MOVED = """WITH RECURSIVE claimer (name) AS (SELECT min(claimed_by) FROM job UNION
-                SELECT (SELECT min(j.claimed_by) FROM job j WHERE j.claimed_by > claimer.name) FROM claimer WHERE name IS NOT NULL)
+# Every claimer with a job, each found from the one before it, ending with the NULL of a job no worker claimed.
+_CLAIMERS = """WITH RECURSIVE claimer (name) AS (SELECT min(claimed_by) FROM job UNION
+                SELECT (SELECT min(j.claimed_by) FROM job j WHERE j.claimed_by > claimer.name) FROM claimer WHERE name IS NOT NULL)"""
+# (kind, claimer, latest start, latest move) of each kind and claimer with a job, the kinds given as a JSON list.
+_MOVED = _CLAIMERS + """
             SELECT kind, name, started, moved FROM (
               SELECT k.value AS kind, claimer.name AS name,
                      (SELECT max(j.started_at) FROM job j INDEXED BY job_moved
@@ -4591,8 +4641,8 @@ def results_picked(conn: sqlite3.Connection, rows, reader: str) -> dict[int, dic
 def notification_jobs(conn: sqlite3.Connection, since: str) -> list[dict]:
     """The job rows notifications are made from (issue 456, §5), since `since`: each parked job, by when its run started,
     and each form fill done (issue 1084: nothing else a job does needs him). Each row's own columns with `payload`,
-    NOTIFICATION_PAYLOAD's keys, and `result`, RESULT_KEYS' (results_picked); its posting's `posting_id`, `title`,
-    `company` and `verdict` (the posting its payload names, else the one its result names, as a link fetch's); and its
+    NOTIFICATION_PAYLOAD's keys, and `result`, RESULT_KEYS' (results_picked); its posting's `posting_id`, `title`
+    and `company` (the posting its payload names, else the one its result names, as a link fetch's); and its
     application's `application_id` (its payload's, else its result's) and `submitted_at`. The rows are found through
     `job_claim` and `job_filled`, one for each kind of row, so no other finished job is read (issue 1823)."""
     rows = [dict(r) for r in conn.execute(
@@ -4620,15 +4670,15 @@ def notification_jobs(conn: sqlite3.Connection, since: str) -> list[dict]:
     postings = {p for j in rows if (p := j["posting_id"]) is not None}
     among, given = _ids_sql(postings)
     found = {r[0]: r for r in conn.execute(
-        f"""SELECT p.id, p.title, c.name, p.triage_verdict FROM posting p LEFT JOIN company c ON c.id = p.company_id
-            WHERE p.id IN {among}""", (given,))} if postings else {}
+        f"""SELECT p.id, p.title, c.name FROM posting p INDEXED BY posting_search LEFT JOIN company c ON c.id = p.company_id
+            WHERE p.id IN {among}""", (given,))} if postings else {}   # names alone, so no posting's row is read (issue 1911)
     applications = {a for j in rows if (a := j["application_id"]) is not None}
     among, given = _ids_sql(applications)
     sent = dict(conn.execute(f"SELECT id, submitted_at FROM application WHERE id IN {among}",
                              (given,)).fetchall()) if applications else {}
     for j in rows:
         p = found.get(j["posting_id"])
-        j["posting_id"], j["title"], j["company"], j["verdict"] = p if p is not None else (None, None, None, None)
+        j["posting_id"], j["title"], j["company"] = p if p is not None else (None, None, None)
         j["submitted_at"] = sent.get(j["application_id"])
         if j["application_id"] not in sent:
             j["application_id"] = None
@@ -4811,7 +4861,8 @@ _PLACEABLE = f"""({LIVE} AND p.state IN ({', '.join(f"'{s}'" for s in QUEUE_STAT
 # What placing the queue reads of each posting (issue 1389): the columns its order, its places, its filters and its sorts
 # need, a triaged posting's check given up, and its rows' JSON only where _waits_for_check reads it; never the helpers a
 # shown row joins, which queue_rows reads for the rows a reply holds alone. The placeable ones come from posting_places,
-# which holds them alone, and the postings `among` beside them by id, so no posting's text is paged through (issue 1827).
+# which holds them alone, and the postings `among` beside them from posting_lane, so no posting's text is paged through
+# (issues 1827 and 1825).
 def _place_columns(where: str) -> str:
     return f"""SELECT p.id, p.company_id, p.variant, p.state, p.title, p.location, p.first_seen, p.triage_verdict,
                       p.triage_score, p.triage_model, p.evidence_at,
@@ -4823,9 +4874,16 @@ def _place_columns(where: str) -> str:
 
 
 def _queue_places_sql(among: str | None = None) -> str:
-    beside = f" UNION ALL {_place_columns(f'WHERE p.id IN {among} AND {_PLACEABLE} IS NOT TRUE')}" if among else ""
-    return f"""SELECT p.*, c.name AS company, c.wave AS wave
-               FROM ({_place_columns(f"INDEXED BY posting_places WHERE {_PLACEABLE}")}{beside}) p
+    """The queue's placeable postings and, with `among` (_ids_sql), the ones beside them: those posting_lane holds from
+    it, and any it doesn't, an archived one, from its own row (issue 1825)."""
+    beside = "p.id IN (SELECT id FROM beside)"
+    held = f"SELECT p.id FROM posting p INDEXED BY posting_lane WHERE {beside} AND {_LANE}"
+    arms = [_place_columns(f"INDEXED BY posting_places WHERE {_PLACEABLE}")]
+    if among:
+        arms += [_place_columns(f"INDEXED BY posting_lane WHERE {beside} AND {_LANE} AND {_PLACEABLE} IS NOT TRUE"),
+                 _place_columns(f"WHERE p.id IN (SELECT id FROM beside EXCEPT {held})")]
+    return f"""{f"WITH beside (id) AS {among} " if among else ""}SELECT p.*, c.name AS company, c.wave AS wave
+               FROM ({" UNION ALL ".join(arms)}) p
                LEFT JOIN company c ON c.id = p.company_id
                ORDER BY c.wave IS NULL, c.wave, {verdict_rank('p.triage_verdict')}, p.fit IS NULL, p.fit DESC,
                         p.first_seen DESC, p.id DESC"""
@@ -4909,8 +4967,8 @@ def _waits_for_check(r: sqlite3.Row) -> bool:
 def queue_rows(conn: sqlite3.Connection, placed: list[dict], lean: bool = False) -> list[dict]:
     """Placed rows (queue_places) shaped as the queue shows them, in their order: the posting as _listed gives it,
     `lean` as there, then by_hand_priority where it has one and place_refused, the keys in the order they have always
-    had; the posting and its helpers read for these rows alone (shown_listed, issue 1389)."""
-    found = shown_listed(conn, [p["id"] for p in placed])
+    had; the posting and its helpers read for these rows alone (shown_listed, issue 1389; shown_lean)."""
+    found = (shown_lean if lean else shown_listed)(conn, [p["id"] for p in placed])
     out = []
     for p in placed:
         item = _listed(found[p["id"]], lean)
@@ -5059,7 +5117,7 @@ def page_jobs(conn: sqlite3.Connection) -> dict[int, list[dict]]:
     return out
 
 
-_CLOSE_CALL = (f"FROM posting p WHERE {LIVE} AND p.state = 'triaged' AND p.triage_verdict = 'consider'"
+_CLOSE_CALL = (f"FROM posting p INDEXED BY posting_close WHERE {LIVE} AND p.state = 'triaged' AND p.triage_verdict = 'consider'"
                f" AND p.source IS NOT '{roles.MANUAL}' AND p.kept_at IS NULL"   # his own are the queue's (issue 1678)
                " AND NOT EXISTS (SELECT 1 FROM application a WHERE a.posting_id = p.id)")
 
@@ -5070,7 +5128,8 @@ def close_calls(conn: sqlite3.Connection, limit: int = TO_LOOK, words: str | Non
     or brought back, which the queue lists too (issue 1678), with no application, by fit, no fit last, then newest; at most `limit`, and how many there are in all. `words`, GET
     /api/tonight's `q` (issue 1081): only the close calls whose company or title holds them, before the limit and in
     the count, as GET /api/queue's `q` reads them: lowered in Python, since SQLite's lower() leaves a capital outside
-    ASCII as it is and "öl" would miss "Öl" here alone (issue 1491)."""
+    ASCII as it is and "öl" would miss "Öl" here alone (issue 1491). posting_close holds these postings alone,
+    with what this reads of each (issue 1825)."""
     q = (words or "").strip().lower()
     order = f"ORDER BY ({fit_sql('p')}) IS NULL, ({fit_sql('p')}) DESC, p.first_seen DESC, p.id DESC"
     if q:
@@ -5078,18 +5137,17 @@ def close_calls(conn: sqlite3.Connection, limit: int = TO_LOOK, words: str | Non
                                                  AS company {_CLOSE_CALL} {order}""")
                if q in f"{r['company'] or ''} {r['title'] or ''}".lower()]
         return ids[:limit], len(ids)
-    # posting_state named: SQLite 3.45, the server's, would take posting_lean, 3.2 MB more on the guard's seed (issue 1822)
-    pinned = _CLOSE_CALL.replace("FROM posting p", "FROM posting p INDEXED BY posting_state", 1)
-    ids = [r[0] for r in conn.execute(f"SELECT p.id {pinned} {order} LIMIT ?", (limit,))]
+    ids = [r[0] for r in conn.execute(f"SELECT p.id {_CLOSE_CALL} {order} LIMIT ?", (limit,))]
     return ids, conn.execute(f"SELECT count(*) {_CLOSE_CALL}").fetchone()[0]
 
 
 def hand_added_untriaged(conn: sqlite3.Connection) -> list[int]:
     """The postings he added himself that wait for their first triage, oldest first (§5, GET /api/tonight's `moving`):
-    untriaged (UNTRIAGED_SQL), source manual, whatever their triage's state (issue 409). posting_lean holds every column
-    it reads, so it opens no posting's row (issue 1491)."""
-    return [r[0] for r in conn.execute(f"SELECT p.id FROM posting p INDEXED BY posting_lean WHERE {UNTRIAGED_SQL} AND p.source = 'manual'"
-                                       " ORDER BY p.first_seen, p.id")]
+    untriaged (UNTRIAGED_SQL), source manual, whatever their triage's state (issue 409). posting_own finds his alone and
+    posting_lane holds the rest it reads, so it opens no posting's row (issues 1491 and 1825)."""
+    his = f"SELECT p.id FROM posting p INDEXED BY posting_own WHERE {_OWN} AND {UNTRIAGED_SQL}"
+    return [r[0] for r in conn.execute(f"SELECT p.id FROM posting p INDEXED BY posting_lane WHERE p.id IN ({his}) AND {_LANE}"
+                                       f" AND {UNTRIAGED_SQL} AND p.source = '{roles.MANUAL}' ORDER BY p.first_seen, p.id")]
 
 
 def job_costs(conn: sqlite3.Connection, ids) -> dict[int, float]:
@@ -5121,14 +5179,19 @@ def newest_applications(conn: sqlite3.Connection, posting_ids) -> dict[int, dict
         return {}
     among, given = _ids_sql(posting_ids)
     return {r["posting_id"]: {"id": r["id"], "submitted_at": r["submitted_at"]} for r in conn.execute(
-        f"""SELECT posting_id, id, submitted_at FROM application
-            WHERE id IN (SELECT MAX(id) FROM application WHERE posting_id IN {among} GROUP BY posting_id)""", (given,))}
+        f"""SELECT posting_id, MAX(id) AS id, submitted_at FROM application INDEXED BY application_search
+            WHERE posting_id IN {among} GROUP BY posting_id""", (given,))}   # the other columns are MAX(id)'s own row's
 
 
 def last_finished(conn: sqlite3.Connection) -> list[dict]:
-    """Each kind's and claimer's latest finish, {kind, claimed_by, at}, one grouped pass: when each worker went idle."""
-    return [dict(r) for r in conn.execute("SELECT kind, claimed_by, MAX(finished_at) AS at FROM job"
-                                          " WHERE finished_at IS NOT NULL GROUP BY kind, claimed_by")]
+    """Each kind's and claimer's latest finish, {kind, claimed_by, at}, when each worker went idle: the claimers first,
+    then each one's last entry a kind in job_ended, never every job (issue 1825)."""
+    from jobagent import jobs                        # jobs imports this module: on use
+    return [dict(r) for r in conn.execute(
+        f"""{_CLAIMERS} SELECT kind, claimed_by, at FROM (
+              SELECT k.value AS kind, claimer.name AS claimed_by, (SELECT max(j.finished_at) FROM job j INDEXED BY job_ended
+                     WHERE j.claimed_by IS claimer.name AND j.kind = k.value) AS at
+              FROM claimer CROSS JOIN json_each(?) k) WHERE at IS NOT NULL""", (json.dumps(jobs.KINDS),))]
 
 
 # The queue table's filters, sort and page (issue 521, §5, §6): applied to the placed rows after queue() places them,
@@ -5936,7 +5999,6 @@ def applications_page(conn: sqlite3.Connection, *, page: int = 1, size: int = PA
 
 # ── One search across the console (issue 999, §5, §6): companies, applications and postings ──
 SEARCH_LIMITS = {"companies": 5, "applications": 8, "postings": 10}   # each group's rows at most
-SEARCH_MAX_WORDS = 8                                 # the words of a query read; any past these are left out
 
 
 def _like(word: str) -> str:
@@ -5945,23 +6007,27 @@ def _like(word: str) -> str:
 
 
 def search(conn: sqlite3.Connection, q: str) -> dict:
-    """GET /api/search (issue 999, §5): every word of `q`, case folded as LIKE folds ASCII, found in a company's name, an
-    application's company, title, posting description or notes (his on the application and on its posting), or a
-    posting's company, title or description. Every posting is searched, archived, skipped and blocked ones too; an
-    application as the Applications list holds them (an unsent page of an archived posting left out). Each row says
-    where its words were found: `matched` "name" when the company and title hold every word, else "text". Rows found
-    by name come first; then companies with the most applications and postings, applications sent most recently, and
-    postings newest first. A posting shown as an application is not shown again under postings. Each group holds at
-    most SEARCH_LIMITS of its rows, and `more` says whether it had more. The description is read only for the
-    postings their names didn't fill the group with, newest first, so a word found often stops early. The names are
-    walked newest first in `posting_search`, every posting's company and title and nothing else, and the applications
-    in `application_search`, never past a page's stored review (issue 1823)."""
-    words = [w for w in q.split() if w][:SEARCH_MAX_WORDS]
+    """GET /api/search (issues 999 and 1916, §5): `groups`, everything the database holds that has the words, from the
+    search index (search_index.groups); `indexing`, the sentence while the index's first fill has more to do; and the
+    fields it has had since issue 999, the companies, applications and postings. In those every word of `q`, case folded
+    as LIKE folds ASCII, is found in a company's name, an application's company, title, posting's texts, own texts or
+    notes (his on the application and on its posting), or a posting's company, title or texts. A name holds a word
+    anywhere in it, a text as the index finds it (search_index.words). Every posting is searched, archived, skipped and
+    blocked ones too; an application as the Applications list holds them (an unsent page of an archived posting left
+    out). Each row says where its words were found: `matched` "name" when the company and title hold every word, else
+    "text". Rows found by name come first; then companies with the most applications and postings, applications sent
+    most recently, and postings newest first. A posting shown as an application is not shown again under postings. Each
+    group holds at most SEARCH_LIMITS of its rows, and `more` says whether it had more. The postings' names
+    are read from the index's trigrams, or, for a word under three characters, walked in `posting_search`, every
+    posting's company and title and nothing else; the applications in `application_search`, never past a page's stored
+    review (issue 1823); the texts are asked only for the rows the names left room for, and no description is read."""
+    held = search_index.words(q)
     out = {"q": q, "companies": [], "applications": [], "postings": [],
-           "more": {"companies": False, "applications": False, "postings": False}}
-    if not words:
+           "more": {"companies": False, "applications": False, "postings": False},
+           "indexing": search_index.INDEXING if search_index.filling(conn) else None, "groups": search_index.groups(conn, q)}
+    if not held:
         return out
-    pats = [_like(w) for w in words]
+    pats, asked = [_like(w.typed) for w in held], [w.text for w in held]
     hay = "(IFNULL(c.name, '') || ' ' || IFNULL(p.title, ''))"
     named = " AND ".join(f"{hay} LIKE ? ESCAPE '\\'" for _ in pats)
     n = SEARCH_LIMITS["companies"]
@@ -5975,36 +6041,60 @@ def search(conn: sqlite3.Connection, q: str) -> dict:
             ORDER BY applications DESC, postings DESC, c.name COLLATE NOCASE, c.id LIMIT ?""", [*pats, n + 1]).fetchall()
     out["companies"] = [dict(r) for r in found[:n]]
     out["more"]["companies"] = len(found) > n
-    text = ("({hay} LIKE ? ESCAPE '\\' OR p.jd_text LIKE ? ESCAPE '\\'"
-            " OR EXISTS (SELECT 1 FROM application_note x WHERE x.application_id = a.id AND x.deleted_at IS NULL"
-            " AND x.text LIKE ? ESCAPE '\\')"
-            " OR EXISTS (SELECT 1 FROM posting_note x WHERE x.posting_id = p.id AND x.deleted_at IS NULL"
-            " AND x.text LIKE ? ESCAPE '\\'))").replace("{hay}", hay)
+
+    def applications(where: str, args: list, matched: str, room: int) -> list[dict]:
+        return [{**dict(r), "matched": matched} for r in conn.execute(
+            f"""SELECT a.id, a.posting_id, c.name AS company, p.title, a.submitted_at, a.submit_mode, a.outcome, a.review_score
+                FROM application a INDEXED BY application_search JOIN posting p ON p.id = a.posting_id
+                LEFT JOIN company c ON c.id = p.company_id
+                WHERE NOT (a.submitted_at IS NULL AND {ARCHIVED}) AND {where}
+                ORDER BY a.submitted_at IS NULL, a.submitted_at DESC, a.id DESC LIMIT ?""", [*args, room])]
     n = SEARCH_LIMITS["applications"]
-    found = conn.execute(
-        f"""SELECT a.id, a.posting_id, c.name AS company, p.title, a.submitted_at, a.submit_mode, a.outcome,
-                   a.review_score, CASE WHEN {named} THEN 'name' ELSE 'text' END AS matched
-            FROM application a INDEXED BY application_search JOIN posting p ON p.id = a.posting_id
-            LEFT JOIN company c ON c.id = p.company_id
-            WHERE NOT (a.submitted_at IS NULL AND {ARCHIVED}) AND {" AND ".join(text for _ in pats)}
-            ORDER BY matched = 'name' DESC, a.submitted_at IS NULL, a.submitted_at DESC, a.id DESC LIMIT ?""",
-        [*pats, *[p for p in pats for _ in range(4)], n + 1]).fetchall()
-    out["applications"] = [dict(r) for r in found[:n]]
-    out["more"]["applications"] = len(found) > n
+    rows = applications(named, pats, "name", n + 1)
+    if len(rows) <= n:                               # the texts, only for the rows the names left room for
+        every = " AND ".join(w for w in asked if w)
+        texts, args, whole = [], [], []
+        by_text = "SELECT rowid - ? FROM search_text WHERE search_text MATCH ? AND rowid BETWEEN ? AND ?"
+        for kind, ids in (("posting", "p.id"), ("application", "a.id")) if every else ():
+            first, last = search_index.among(kind)
+            whole.append(f"{ids} IN ({by_text})")
+            args += [first, every, first, last]
+        for pat, word in zip(pats, asked):
+            either = [f"{hay} LIKE ? ESCAPE '\\'"]
+            args.append(pat)
+            for kind, ids in (("application_note", "a.id IN (SELECT application_id FROM application_note WHERE id IN ({}))"),
+                              ("posting_note", "p.id IN (SELECT posting_id FROM posting_note WHERE id IN ({}))")) if word else ():
+                first, last = search_index.among(kind)
+                either.append(ids.format(by_text))
+                args += [first, word, first, last]
+            texts.append(f"({' OR '.join(either)})")
+        found = " OR ".join([*whole, f"({' AND '.join(texts)})"])
+        rows += applications(f"NOT ({named}) AND ({found})", [*pats, *args], "text", n + 1 - len(rows))
+    out["applications"] = rows[:n]
+    out["more"]["applications"] = len(rows) > n
     shown = json.dumps([a["posting_id"] for a in out["applications"]])
     n = SEARCH_LIMITS["postings"]
     columns = ("p.id, c.name AS company, p.title, p.location, p.triage_verdict AS verdict, p.state,"
                " p.archived_at IS NOT NULL AS archived")
-    base = "FROM posting p{by} LEFT JOIN company c ON c.id = p.company_id WHERE p.id NOT IN (SELECT value FROM json_each(?))"
+    first, last = search_index.among("posting")
+    if all(w.name for w in held):                    # a word of three characters or more is in the names' trigrams
+        ids = [r[0] for r in conn.execute(
+            """SELECT rowid - ? FROM search_name WHERE search_name MATCH ? AND rowid BETWEEN ? AND ?
+               AND rowid - ? NOT IN (SELECT value FROM json_each(?)) ORDER BY rowid DESC LIMIT ?""",
+            (first, " AND ".join(w.name for w in held), first, last, first, shown, n + 1))]
+    else:
+        ids = [r[0] for r in conn.execute(
+            "SELECT p.id FROM posting p INDEXED BY posting_search LEFT JOIN company c ON c.id = p.company_id"
+            f" WHERE p.id NOT IN (SELECT value FROM json_each(?)) AND {named} ORDER BY p.id DESC LIMIT ?", [shown, *pats, n + 1])]
     rows = [{**dict(r), "matched": "name"} for r in conn.execute(
-        f"SELECT {columns} FROM posting p LEFT JOIN company c ON c.id = p.company_id WHERE p.id IN ("
-        f"SELECT p.id {base.format(by=' INDEXED BY posting_search')} AND {named} ORDER BY p.id DESC LIMIT ?)"
-        " ORDER BY p.id DESC", [shown, *pats, n + 1])]
-    if len(rows) <= n:                               # the description, only for the rows the names left room for
-        either = " AND ".join(f"({hay} LIKE ? ESCAPE '\\' OR p.jd_text LIKE ? ESCAPE '\\')" for _ in pats)
+        f"""SELECT {columns} FROM posting p LEFT JOIN company c ON c.id = p.company_id
+            WHERE p.id IN (SELECT value FROM json_each(?)) ORDER BY p.id DESC""", (json.dumps(ids),))]
+    if len(rows) <= n and any(asked):
         rows += [{**dict(r), "matched": "text"} for r in conn.execute(
-            f"SELECT {columns} {base.format(by='')} AND NOT ({named}) AND {either} ORDER BY p.id DESC LIMIT ?",
-            [shown, *pats, *[p for p in pats for _ in range(2)], n + 1 - len(rows)])]
+            f"""SELECT {columns} FROM search_text s CROSS JOIN posting p ON p.id = s.rowid - ? LEFT JOIN company c ON c.id = p.company_id
+                WHERE s.search_text MATCH ? AND s.rowid BETWEEN ? AND ? AND p.id NOT IN (SELECT value FROM json_each(?))
+                AND p.id NOT IN (SELECT value FROM json_each(?)) ORDER BY s.rowid DESC LIMIT ?""",
+            [first, " AND ".join(w for w in asked if w), first, last, shown, json.dumps(ids), n + 1 - len(rows)])]
     for r in rows:
         r["archived"] = bool(r["archived"])
     out["postings"] = rows[:n]

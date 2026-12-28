@@ -29,8 +29,9 @@ PAGE_ONLY = ("country", "hispanic_ethnicity", "school--0", "degree--0", "discipl
 
 KINDS = {"input_text": "text", "textarea": "textarea", "multi_value_single_select": "choice",
          "multi_value_multi_select": "multi", "input_file": "file", "input_hidden": "hidden"}
-PAGE_KINDS = {"country": "phone_country", "hispanic_ethnicity": "choice", "school--0": "choice", "degree--0": "choice",
-              "discipline--0": "choice", "start-year--0": "text", "end-month--0": "choice", "end-year--0": "text"}
+PAGE_KINDS = {"country": "phone_country", "hispanic_ethnicity": "choice", "school--0": "suggest", "degree--0": "suggest",
+              "discipline--0": "suggest", "start-year--0": "text", "end-month--0": "choice", "end-year--0": "text"}
+EDUCATION = ("school--0", "degree--0", "discipline--0")  # the block's lists, which the site loads: the data gives no options
 PAGE_LABELS = {"country": "Phone country", "hispanic_ethnicity": "Are you Hispanic/Latino?", "school--0": "School",
                "degree--0": "Degree", "discipline--0": "Discipline", "start-year--0": "Start date year",
                "end-month--0": "End date month", "end-year--0": "End date year"}
@@ -57,7 +58,8 @@ def fetch(slug: str, job_id: str, client=None) -> dict:
 
 def fields(job: dict) -> list[dict]:
     """Every field the API names, canonical: {name, dom, label, kind, required, options, group}. `dom` is the element
-    id (the name, or its alias), `kind` text, textarea, choice, multi, file, hidden, location or consent."""
+    id (the name, or its alias), `kind` text, textarea, choice, multi, file, hidden, consent, or suggest, a box whose
+    suggestions load as he types: the location (issue 1806)."""
     out = []
 
     def add(group, name, label, kind, required, options):
@@ -67,7 +69,7 @@ def fields(job: dict) -> list[dict]:
     for group in ("questions", "location_questions"):
         for q in job.get(group) or []:
             for f in q.get("fields") or []:
-                kind = "location" if f["name"] == "location" else KINDS.get(f.get("type"), "text")
+                kind = "suggest" if f["name"] == "location" else KINDS.get(f.get("type"), "text")
                 add(group, f["name"], q.get("label"), kind, q.get("required"), [v.get("label") for v in f.get("values") or []])
     for c in job.get("compliance") or []:
         for q in c.get("questions") or []:
@@ -127,7 +129,8 @@ def plain_html(text: str) -> str:
 
 
 def page_field(dom: str) -> dict:
-    """A field the page shows and the API never lists (PAGE_ONLY), canonical, its required-ness the page's."""
+    """A field the page shows and the API never lists (PAGE_ONLY), canonical, its required-ness the page's; the
+    education block's lists are kind suggest (issue 1806)."""
     return {"name": dom, "dom": dom, "label": PAGE_LABELS[dom], "kind": PAGE_KINDS[dom], "required": False, "options": [],
             "group": "page"}
 

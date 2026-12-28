@@ -91,22 +91,31 @@ def matches(template: str, path: str) -> bool:
     return re.fullmatch(pattern, path) is not None
 
 
+# A loaded machine draws any page in over a second, and Proof then posts its wait (issue 1923): answered in the page, so
+# a test that counts what the page sends never sees it, unless it asks for them with `waits`.
+NO_WAITS = """(() => { const real = window.fetch; window.fetch = (url, init) => url === '/api/waited'
+    ? Promise.resolve(new Response('{"logged": true}', {headers: {'Content-Type': 'application/json'}})) : real(url, init); })()"""
+
+
 class Harness:
     """One page of the session's build in one browser context, its /api/ answered from fixtures."""
 
     def __init__(self, browser, dist: Path, *, width: int = 1440, theme: str = "light", folder: Path = SAMPLE,
-                 clock: bool = False):
+                 clock: bool = False, waits: bool = False):
         if width not in WIDTHS or theme not in THEMES:
             raise ValueError(f"width is one of {WIDTHS} and theme one of {THEMES}")
         self.dist, self.folder = Path(dist), folder
         self.fixtures = _sample() if folder == SAMPLE else fixtures(folder)
         self.answers: dict[tuple[str, str], tuple[int, bytes]] = {}
         self.requests: list[tuple[str, str]] = []           # every request: (method, path with its query)
+        self.waited: list[dict] = []                        # each slow wait Proof sent, apart from the requests
         self.unexpected: list[str] = []
         self.context = browser.new_context(viewport={"width": width, "height": HEIGHT[width]}, color_scheme=theme)
         self.page = self.context.new_page()
         if clock:
             self.page.clock.install()
+        if not waits:
+            self.page.add_init_script(NO_WAITS)
         self.page.route("**/*", self._handle)
         # A tab the app opens (a posting's job page, a form) is answered with a blank page, never from the board
         # (issue 1227): the page's own route above answers the app first.
@@ -140,6 +149,9 @@ class Harness:
         request = route.request
         url = urlsplit(request.url)
         method = request.method.upper()
+        if (method, url.path) == ("POST", "/api/waited"):    # with `waits` alone (issue 1923)
+            self.waited.append(json.loads(request.post_data))
+            return route.fulfill(status=200, content_type="application/json", body='{"logged": true}')
         self.requests.append((method, url.path + (f"?{url.query}" if url.query else "")))
         if f"{url.scheme}://{url.netloc}" != ORIGIN:
             self.unexpected.append(f"{method} {request.url} (off the origin)")
@@ -302,12 +314,13 @@ def browsers():
 
 @pytest.fixture
 def harness(browsers, ui_dist):
-    """`harness(engine="chromium", width=1440, theme="light", clock=False)`: a Harness on the session's build, closed
-    after the test, which then fails on any request it didn't expect."""
+    """`harness(engine="chromium", width=1440, theme="light", clock=False, waits=False)`: a Harness on the session's build,
+    closed after the test, which then fails on any request it didn't expect."""
     made: list[Harness] = []
 
-    def make(engine: str = "chromium", *, width: int = 1440, theme: str = "light", clock: bool = False) -> Harness:
-        h = Harness(browsers(engine), ui_dist, width=width, theme=theme, clock=clock)
+    def make(engine: str = "chromium", *, width: int = 1440, theme: str = "light", clock: bool = False,
+             waits: bool = False) -> Harness:
+        h = Harness(browsers(engine), ui_dist, width=width, theme=theme, clock=clock, waits=waits)
         made.append(h)
         return h
 

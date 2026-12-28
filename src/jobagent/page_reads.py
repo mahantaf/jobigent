@@ -7,10 +7,30 @@ static/console.html's render functions and tick and ui/src's pages send them wit
 once as the API starts (keeper.warm), and tests/test_page_reads.py fails on a GET route, a query of Proof's or a read of
 the classic console that is in neither. A route with an id is listed by its template: `Read.url` fills the id with
 SAMPLE_ID, and the keeper leaves it out.
+
+Run as a program it asks every one of them of an API that runs, the routes of WITH_WORDS twice more each, and prints what
+answered 500 or nothing as one line of JSON: the runner's check after each live update and before each release
+(docs/server.md, Releases; issue 1914). Only reads, and only the standard library, so the runner can run a copy of this
+file by itself, beside a checkout put back on an older commit:
+
+    python3 page_reads.py --at http://127.0.0.1:8000         the API there
+    .venv/bin/python -m jobagent.page_reads --copy DB        this checkout's create_app over a .backup copy of DB
 """
 
+import argparse
+import http.client
+import json
 import re
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
 from typing import NamedTuple
+from urllib.parse import parse_qsl, urlencode
 
 SAMPLE_ID = 1
 _ID = re.compile(r"\{\w+\}")
@@ -27,7 +47,17 @@ class Read(NamedTuple):
     @property
     def url(self) -> str:
         """The path and query a page asks, an id in it SAMPLE_ID."""
-        return _ID.sub(str(SAMPLE_ID), self.route) + (f"?{self.query}" if self.query else "")
+        return self.url_with({})
+
+    def url_with(self, ids: dict[str, int]) -> str:
+        """The same with the ids given by their names in the template, any other SAMPLE_ID."""
+        path = _ID.sub(lambda m: str(ids.get(m[0][1:-1]) or SAMPLE_ID), self.route)
+        return path + (f"?{self.query}" if self.query else "")
+
+    def searching(self, words: str) -> "Read":
+        """The same read with `words` as its search."""
+        kept = [(k, v) for k, v in parse_qsl(self.query) if k != "q"]
+        return self._replace(query=urlencode([*kept, ("q", words)]))
 
 
 ACTIVITY, NIGHTLY, TONIGHT = Read("/api/activity"), Read("/api/nightly"), Read("/api/tonight")
@@ -45,10 +75,12 @@ FRAME = (ACTIVITY, Read("/api/notifications", "limit=20"), Read("/api/meta"))
 
 PAGES: dict[str, tuple[Read, ...]] = {
     "Proof Tonight": (*FRAME, TONIGHT, DAILY),
-    "Proof Postings": (*FRAME, Read("/api/postings", f"added_by=poller&{_LISTED}&sort=fit&dir=desc&page=1&size=100"), TONIGHT),
+    "Proof Postings": (*FRAME, Read("/api/postings", f"{_LISTED}&sort=fit&dir=desc&page=1&size=100"), NIGHTLY),   # All
+    "Proof Postings, Found for you": (*FRAME, Read("/api/postings", f"added_by=poller&{_LISTED}&sort=fit&dir=desc&page=1&size=100"),
+                                      NIGHTLY),
     "Proof Postings, Added by you": (*FRAME, Read("/api/postings", f"added_by=you&{_LISTED}&sort=fit&dir=desc&page=1&size=50"),
-                                     TONIGHT),
-    "Proof Postings, Stopped by rules": (*FRAME, Read("/api/gate-1"), TONIGHT),
+                                     NIGHTLY),
+    "Proof Postings, Stopped by rules": (*FRAME, Read("/api/gate-1"), NIGHTLY),
     "Proof Applications": (*FRAME, Read("/api/applications/page", "page=1&size=25&sort=sent&dir=desc")),   # issue 1817
     "Proof Insights, Funnel": (*FRAME, FUNNEL),
     "Proof Insights, By kind of role": (*FRAME, KINDS),
@@ -105,3 +137,146 @@ NOT_ON_OPEN: dict[str, str] = {
 def at_start() -> list[Read]:
     """What the keeper asks as the API starts: each read of PAGES once, in the list's order, none with an id."""
     return [read for read in dict.fromkeys(r for reads in PAGES.values() for r in reads) if not read.has_id]
+
+
+# Every route tried on an API that runs (issue 1914)
+
+WITH_WORDS = ("/api/search", "/api/postings", "/api/tonight", "/api/applications/page", "/api/queue", "/api/triage-all")
+NO_MATCH = "zqxjv wkqzy"                             # words no posting, company or note holds
+ANSWER = 10                                          # seconds a read may take before it counts as no answer
+LIMIT = 110                                          # seconds for all of them: under two minutes, with the last one's own
+START = 300                                          # seconds an API may take to answer at all: a start runs its migrations
+COPY_LIMIT = 600                                     # seconds the copy and its server's start may take
+WARM = "x-jobagent-warm"                             # keeper.WARM_HEADER: nobody waits for these, so no slow line (§5)
+SERVE_COPY = Path(__file__).resolve().parents[2] / "ui" / "scripts" / "serve_copy.py"
+_ERROR = re.compile(r"^(?:\w+\.)*\w*(?:Error|Exception)\b.*", re.M)   # a traceback's last line
+
+
+def fetch(url: str) -> tuple[int, bytes]:
+    """One GET: (status, body). Raises OSError or HTTPException when nothing answers."""
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={WARM: "1"}), timeout=ANSWER) as r:
+            return r.status, r.read()
+    except urllib.error.HTTPError as e:              # an answer too, whatever its status
+        return e.code, e.read()
+
+
+def first(value, key: str):
+    """The first value under `key` that isn't empty, anywhere in a reply; None for none."""
+    if isinstance(value, dict):
+        if value.get(key):
+            return value[key]
+        value = list(value.values())
+    if isinstance(value, list):
+        return next((found for v in value if (found := first(v, key))), None)
+    return None
+
+
+def try_all(base: str, get=fetch, clock=time.monotonic) -> dict:
+    """Every read of PAGES asked once of the API at `base`, one after another, those with an id last, about a posting, an
+    application and a job the first ones listed; then each route of WITH_WORDS twice, with words that match nothing and
+    with the name of a company listed. {"tried", "of", "failed": [{"url", "error"}]}: a status of 500 or above, or no
+    answer in ANSWER seconds, is a failure; `tried` is under `of` when LIMIT ran out first."""
+    began, failed, replies, tried = clock(), [], {}, 0
+
+    def ask(url: str) -> object:
+        """The reply's JSON, or None: it failed, or holds none, or no time was left."""
+        nonlocal tried
+        asked = clock()
+        if asked - began > LIMIT:
+            return None
+        tried += 1
+        try:
+            status, body = get(base + url)
+            error = f"{status} {body[:200].decode(errors='replace')}".strip() if status >= 500 else None
+        except (OSError, http.client.HTTPException) as e:
+            status, body, error = 0, b"", f"no answer: {e or type(e).__name__}"
+        if clock() - asked >= ANSWER:
+            error = f"no answer in {ANSWER} s"
+        if error:
+            failed.append({"url": url, "error": error})
+        try:
+            return json.loads(body) if status == 200 else None
+        except ValueError:
+            return None
+    reads = list(dict.fromkeys(read for page in PAGES.values() for read in page))
+    plain = [read for read in reads if not read.has_id]
+    for read in plain:
+        reply = ask(read.url)
+        if reply is not None:
+            replies.setdefault(read.route, reply)
+    postings = first(replies.get("/api/postings"), "rows")
+    applications = replies.get("/api/applications/page") or {}
+    ids = {"posting_id": first(postings, "id"), "job_id": first(list(replies.values()), "job_id"),
+           "application_id": first([applications.get("sent"), applications.get("filled")], "id")}
+    with_ids = [read for read in reads if read.has_id]
+    for read in with_ids:
+        ask(read.url_with(ids))
+    company = first(postings, "company")             # none in an empty database: then the words that match nothing alone
+    searches = [next((read for read in plain if read.route == route), Read(route)).searching(words)
+                for route in WITH_WORDS for words in (NO_MATCH, company) if words]
+    for read in searches:
+        ask(read.url)
+    return {"tried": tried, "of": len(plain) + len(with_ids) + len(searches), "failed": failed}
+
+
+def try_at(base: str, get=fetch, clock=time.monotonic, sleep=time.sleep) -> dict:
+    """try_all once the API at `base` answers; one that never does in START seconds is the one failure."""
+    until = clock() + START
+    while True:
+        try:
+            get(base + "/api/meta")
+            return try_all(base, get, clock)
+        except (OSError, http.client.HTTPException):
+            if clock() >= until:
+                return {"tried": 1, "of": 1,
+                        "failed": [{"url": "/api/meta", "error": f"the API didn't answer in {START} s"}]}
+            sleep(2)
+
+
+def errors_in(text: str, most: int = 3) -> list[str]:
+    """The last lines of the tracebacks in a server's output, each once, the newest `most`."""
+    return list(dict.fromkeys(line[:300] for line in _ERROR.findall(text)))[-most:]
+
+
+def try_copy(source: Path) -> dict:
+    """try_at on this checkout's create_app over a .backup copy of `source`, served by ui/scripts/serve_copy.py, which
+    refuses to run with an API key in its environment and deletes the copy as it stops; with "errors", the last lines of
+    the tracebacks it printed."""
+    with tempfile.TemporaryFile("w+", errors="replace") as said:
+        server = subprocess.Popen([sys.executable, str(SERVE_COPY), "--from", str(source)],
+                                  stdout=subprocess.PIPE, stderr=said, text=True)
+        late = threading.Timer(COPY_LIMIT, server.terminate)
+        late.start()
+        try:
+            address = re.search(r"http://127\.0\.0\.1:\d+", server.stdout.readline())
+            late.cancel()
+            got = try_at(address[0]) if address else None
+        finally:
+            late.cancel()
+            server.terminate()                       # it deletes its copy
+            try:
+                server.wait(60)
+            except subprocess.TimeoutExpired:
+                server.kill()
+                server.wait()
+            server.stdout.close()
+        said.seek(0)
+        text = said.read()
+    if got is None:
+        raise SystemExit(f"the copy wasn't served: {text.strip()[-600:] or 'it said nothing'}")
+    return {**got, "errors": errors_in(text)}
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Ask every read of the consoles' pages, and say which failed.")
+    where = parser.add_mutually_exclusive_group(required=True)
+    where.add_argument("--at", help="the address of an API that runs")
+    where.add_argument("--copy", type=Path, help="a database: this checkout's API over a .backup copy of it")
+    args = parser.parse_args(argv)
+    print(json.dumps(try_at(args.at.rstrip("/")) if args.at else try_copy(args.copy)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

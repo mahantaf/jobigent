@@ -22,6 +22,12 @@
            cursor: pointer; font-size: var(--t-sm); font-weight: 550; min-width: 0; }
 .pal-opt[aria-selected="true"] { background: var(--accent-soft); color: var(--ink); }
 .pal-note { margin-left: auto; flex: none; color: var(--ink-2); font-size: var(--t-xs); font-weight: 500; }
+/* a kind of record's icon, and a row's second line, the piece of its text that was found (issue 1911) */
+.pal-kind { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round;
+            stroke-linejoin: round; margin-right: 6px; vertical-align: -1px; }
+.pal-opt.two { flex-wrap: wrap; row-gap: 0; }
+.pal-opt.two > .clip:first-child { flex: 1 1 0; }
+.pal-said { flex: 0 0 100%; color: var(--ink-2); font-size: var(--t-xs); font-weight: 500; }
 /* the whole search's line, while it is out or after it failed (issue 999); empty, it takes no room */
 .pal-status { flex: none; margin: 0; padding: 6px 16px 0; color: var(--ink-2); font-size: var(--t-xs); }
 .pal-status:empty { display: none; }

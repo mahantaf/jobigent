@@ -3,5 +3,19 @@
   "companies": [],
   "applications": [],
   "postings": [],
-  "more": {"companies": false, "applications": false, "postings": false}
+  "more": {"companies": false, "applications": false, "postings": false},
+  "indexing": null,
+  "groups": [
+    {"kind": "company", "rows": [], "more": false},
+    {"kind": "application", "rows": [], "more": false},
+    {"kind": "posting", "rows": [], "more": false},
+    {"kind": "answer", "rows": [], "more": false},
+    {"kind": "note", "rows": [], "more": false},
+    {"kind": "page", "rows": [], "more": false},
+    {"kind": "resume", "rows": [], "more": false},
+    {"kind": "story", "rows": [], "more": false},
+    {"kind": "fact", "rows": [], "more": false},
+    {"kind": "notification", "rows": [], "more": false},
+    {"kind": "job", "rows": [], "more": false}
+  ]
 }

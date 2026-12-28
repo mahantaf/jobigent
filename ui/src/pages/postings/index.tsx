@@ -1,7 +1,7 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Postings; docs/console/postings.md). The Postings page,
-// at #/postings and #/postings/:id: the plan's R2 (§4.2, §4.15, §7.1 moment 16, §12.5, §17.1 and §17.5). Three tabs,
-// Found for you first, Added by you, Stopped by rules (the plan's R3 fills the last), the tab last used remembered, and
-// a posting opened from elsewhere opened on the tab its `added_by` names, on the page that holds it. One read a view,
+// at #/postings and #/postings/:id: the plan's R2 (§4.2, §4.15, §7.1 moment 16, §12.5, §17.1 and §17.5). Four tabs,
+// All first, Found for you, Added by you, Stopped by rules (the plan's R3 fills the last), the tab last used remembered, and
+// a posting opened from elsewhere opened on All when it is selected, else on the tab its `added_by` names, on the page that holds it. One read a view,
 // GET /api/postings, the server filtering, sorting, paging and counting: on open, on focus when older than 30 s, after
 // an action, never on a timer (queries.ts); a reply to an older ask is dropped. Its heading draws at once; while the
 // first read is out the table's box holds grey rows; while another tab, filter, sort, search or page loads, the old rows
@@ -12,7 +12,10 @@
 // the tab as it is, and one opened from elsewhere opens on its tab as above. Closing it goes back to #/postings and
 // focus to the row that opened it. Stopped by rules is Rules.tsx's (issue 479). Has a note (issue 700) is kept in the
 // address, `#/postings?note=1`, one for both list tabs, and opening or closing a drawer keeps it. Search's "Search
-// postings for ..." opens #/postings?q=<words>: the words go in the box and the read at once (issue 476).
+// postings for ..." opens #/postings?q=<words>: the words go in the box and the read at once (issue 476). A search that
+// matches nothing says where else its words are found (Elsewhere.tsx, issue 1922), whose links name a tab and a view in
+// the address, `?q=&tab=&view=archived`: that tab opens on those words alone. A search on All that finds something says
+// over the table how many archived postings match too (ArchivedToo, issue 1930).
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -24,6 +27,8 @@ import { Button } from "../../kit/Button";
 import { Segmented } from "../../kit/Segmented";
 import { Toaster, toast } from "../../kit/Toast";
 import { ArchiveSelected, TriageAll, TriageSelected } from "./Actions";
+import { ArchivedToo, Elsewhere } from "./Elsewhere";
+import { type Arrival, type ListTab, arrivalOf, arrives } from "./places";
 import { PostingDrawer } from "./PostingDrawer";
 import { RulesTab } from "./Rules";
 import {
@@ -35,7 +40,7 @@ import { PostingsTable, takesTick } from "./Table";
 import { Toolbar } from "./Toolbar";
 import "./postings.css";
 
-type ListTab = Exclude<Tab, "rules">;
+const ALL_LINE = "Every posting, whether it's new, in the queue, tailored or sent. A search finds the skipped ones too; the archived ones are under Archived.";
 
 /** What each list tab keeps while another is shown: its filters, its order, its page and its size. */
 interface TabState {
@@ -50,20 +55,21 @@ function fresh(tab: ListTab, q = ""): TabState {
   return { filters: q ? { ...NO_FILTERS, q } : NO_FILTERS, typed: q, order: DEFAULT_ORDER, page: 1, size: startSize(tab) };
 }
 
-/** The words of Search's "Search postings for ..." (issue 476), `#/postings?q=<words>`, or "" when it names none. */
-export function searchedWords(q: string | null): string {
-  return (q ?? "").trim();
+/** A list tab as an address opens it: its words, and the Archived view on the tab it names (issue 1922). */
+function arrived(tab: ListTab, at: Arrival): TabState {
+  const now = fresh(tab, at.q);
+  return at.archived && (at.tab === null || at.tab === tab) ? { ...now, filters: { ...now.filters, view: "archived" } } : now;
 }
 
 /** The search's wait: the words are asked for 220 ms after the last keystroke (§6). */
 export const SEARCH_WAIT_MS = 220;
 
-/** Whether tonight's run reads a posting: GET /api/tonight under its own key, `nightlyState`, never Tonight's, so
+/** Whether tonight's run reads a posting: GET /api/nightly, the switch alone and never Tonight's whole page, under its own key, `nightlyState`, never Tonight's, so
  * Tonight's first visit still shows its grey blocks (issue 798). */
 function useNightly(): { on: boolean; nightPoller: boolean } | null {
   const tonight = useQuery({ ...queryOptions("nightlyState"), refetchInterval: false, refetchOnWindowFocus: false,
                              refetchOnMount: false, staleTime: 60_000 });
-  const n = tonight.data?.tonight;
+  const n = tonight.data;
   return useMemo(() => (n ? { on: n.on, nightPoller: n.tonight.night_poller } : null), [n]);
 }
 
@@ -106,15 +112,20 @@ export function Component() {
     }, { replace: true, preventScrollReset: true });
   }, [setSearch]);
   const openId = params.id !== undefined && /^\d+$/.test(params.id) ? Number(params.id) : null;
-  const searched = searchedWords(search.get("q"));
-  // Search's words open a list tab (Found for you when Stopped by rules was the last) with them in the box, asked at once.
+  // Search's words (issue 476), and an Elsewhere link's tab and view with them (issue 1922).
+  const arrival = arrivalOf(search);
+  const searched = arrival.q;
+  const arrivalKey = JSON.stringify(arrival);
+  // Search's words open a list tab (All when Stopped by rules was the last) with them in the box, asked at once.
   const [tab, setTabState] = useState<Tab>(() => {
     const last = rememberedTab();
-    return searched && last === "rules" ? "poller" : last;
+    if (searched && arrival.tab !== null) return arrival.tab;
+    return searched && last === "rules" ? "all" : last;
   });
   const [states, setStates] = useState<Record<ListTab, TabState>>(
-    () => ({ poller: fresh("poller", searched), you: fresh("you", searched) }));
-  const seeded = useRef(searched);
+    () => ({ all: arrived("all", arrival), poller: arrived("poller", arrival), you: arrived("you", arrival) }));
+  const seeded = useRef(arrivalKey);
+  const followed = useRef(location.key);                           // the last Elsewhere link followed, by its place
   const [ticked, setTicked] = useState<ReadonlySet<number>>(new Set());
   const [foldOpen, setFoldOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -128,15 +139,31 @@ export function Component() {
     rememberTab(next);
     setTicked(new Set());
   }, []);
+  // One search over both list tabs: the words in the box go with him to the other tab (§6).
+  const carryWords = useCallback((from: ListTab, to: ListTab) => {
+    setStates((was) => {
+      const { typed, filters: { q } } = was[from];
+      if (was[to].typed === typed && was[to].filters.q === q) return was;
+      return { ...was, [to]: { ...was[to], typed, filters: matchable({ ...was[to].filters, q }), page: 1 } };
+    });
+  }, []);
   // New words from Search while Postings is open: each list tab starts again from them.
   useEffect(() => {
-    if (!searched || searched === seeded.current) return;
-    seeded.current = searched;
-    setStates((was) => ({ poller: { ...fresh("poller", searched), size: was.poller.size },
-                          you: { ...fresh("you", searched), size: was.you.size } }));
-    setTabState((was) => (was === "rules" ? "poller" : was));
-  }, [searched]);
-  const onOpenedTab = useCallback((t: ListTab) => {
+    const again = arrives(location.state) && location.key !== followed.current;
+    if (!searched || (arrivalKey === seeded.current && !again)) return;
+    seeded.current = arrivalKey;
+    if (again) followed.current = location.key;
+    const at = JSON.parse(arrivalKey) as Arrival;
+    setStates((was) => ({ all: { ...arrived("all", at), size: was.all.size },
+                          poller: { ...arrived("poller", at), size: was.poller.size },
+                          you: { ...arrived("you", at), size: was.you.size } }));
+    setTabState((was) => at.tab ?? (was === "rules" ? "all" : was));
+    setTicked(new Set());
+  }, [searched, arrivalKey, location.key, location.state]);
+  const shownTab = useRef(tab);                                    // read at the reply: a tab change never cancels the ask
+  shownTab.current = tab;
+  const onOpenedTab = useCallback((named: ListTab) => {
+    const t = shownTab.current === "all" ? "all" : named;           // All holds it already
     setTab(t);
     setStates((was) => ({ ...was, [t]: { ...fresh(t), size: was[t].size } }));
     setOpening(openId);
@@ -240,12 +267,34 @@ export function Component() {
     if (page && !read.isPlaceholderData) readWith.current = filters;
   }, [page, read.isPlaceholderData, filters]);
   const countedWith = read.isPlaceholderData ? readWith.current : filters;
-  // The other tab's count is counted under this tab's filters, so it shows only while there are none (issue 1459).
-  const filtered = filtersOn(filters) > 0 || filtersOn(countedWith) > 0;
+  // Another tab's count is counted under this tab's filters, so it shows only while there are none (issue 1459), or none
+  // but the search, whose words go to that tab with him, and none of that tab's own.
+  const besidesWords = (f: Filters) => filtersOn({ ...f, q: "" }) > 0;
+  const uncounted = (t: ListTab) => besidesWords(filters) || besidesWords(countedWith) || filters.q.trim() !== countedWith.q.trim()
+    || (filters.q.trim() !== "" && besidesWords(states[t].filters));
+  const other: ListTab | null = listTab === "you" ? "poller" : listTab === "poller" ? "you" : null;
+  // A search that finds nothing here and something under the other tab opens that tab: on the first reply to its words
+  // alone, so a row he archives never moves him, and he can still go back to the empty one.
+  const words = filters.q.trim();
+  const settled = page !== undefined && !read.isPlaceholderData && !read.isFetching;
+  const elsewhere = settled && words !== "" && page.total === 0 && other !== null && !uncounted(other)
+    && (counts?.added_by[other] ?? 0) > 0 ? other : null;
+  const jumped = useRef("");
+  const lastList = useRef<ListTab>(listTab ?? "all");          // the list tab last shown, through Stopped by rules too
+  if (listTab !== null) lastList.current = listTab;
+  useEffect(() => {
+    if (words === "") jumped.current = "";
+    if (!settled || jumped.current === words) return;
+    jumped.current = words;                                      // these words have had their first reply
+    if (elsewhere === null || listTab === null) return;
+    carryWords(listTab, elsewhere);
+    setTabState(elsewhere);
+    setTicked(new Set());
+  }, [settled, elsewhere, listTab, words, carryWords]);
   const tabCount = (t: Tab): number | null => {
     if (t === "rules" || !counts || !state || state.filters.view !== "live") return null;
-    if (t !== listTab && filtered) return null;
-    return counts.added_by[t] ?? 0;
+    if (t !== listTab && uncounted(t)) return null;
+    return t === "all" ? (counts.added_by.poller ?? 0) + (counts.added_by.you ?? 0) : counts.added_by[t] ?? 0;
   };
   const loading = read.isPlaceholderData ? "again" : page === undefined && read.error === null ? "first" : false;
   const pages = page ? pagesOf(page) : 1;
@@ -272,6 +321,8 @@ export function Component() {
                      <TriageAll n={page?.triage_all ?? 0} filters={filtersQuery(listTab, state.filters)} />
                    </>
                  )} />
+        {listTab === "all" && filters.view === "live" && words !== "" && page !== undefined && page.total > 0
+          ? <ArchivedToo q={words} /> : null}
         {read.error && page !== undefined ? (
           <p className="ps-said" role="alert" data-refresh-error="">
             {`${read.error.message} The rows below are from the last read.`}{" "}
@@ -291,8 +342,10 @@ export function Component() {
                            return next;
                          })}
                          onTickAll={(on) => setTicked(on ? new Set(rows.filter(takesTick).map((r) => r.id)) : new Set())}
-                         night={night} loading={loading} empty={emptyWords(state.filters)} opened={marked} />
+                         mine={listTab === "all"} night={night} loading={loading} empty={emptyWords(state.filters)} opened={marked} />
         )}
+        {page?.total === 0 && state.filters.q.trim() && !read.isPlaceholderData && !read.error
+          ? <Elsewhere q={state.filters.q} /> : null}
         {still ? (
           <p className="ps-said" role="status" data-still="">
             {STILL_LOADING} <Button kind="outlined" size="sm" onClick={retry}>Retry</Button>
@@ -322,12 +375,13 @@ export function Component() {
   return (
     <div className="ps-page">
       <h1>Postings</h1>
-      <p className="ps-lede" data-last-poll="">{poll ?? (tab === "you" ? "The postings you added, from a link or pasted." : " ")}</p>
+      <p className="ps-lede" data-last-poll="">{poll ?? (tab === "you" ? "The postings you added, from a link or pasted." : tab === "all" ? ALL_LINE : " ")}</p>
       <div className="ps-tabs">
         <Segmented label="Which postings" value={tab}
                    items={TABS.map((t) => ({ key: t.key, label: t.label, count: tabCount(t.key) }))}
                    onChange={(key) => {
                      if (!isTab(key)) return;
+                     if (key !== "rules" && key !== lastList.current) carryWords(lastList.current, key);
                      setTab(key);
                      if (openId !== null) navigate({ pathname: "/postings", search: location.search });
                      setOpening(null);

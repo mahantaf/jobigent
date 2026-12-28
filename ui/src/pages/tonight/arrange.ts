@@ -47,6 +47,14 @@ export function tonightQuery(order: TonightOrder, words: string): { sort?: Tonig
   return { ...(order !== "place" ? { sort: order } : {}), ...(q ? { q } : {}) };
 }
 
+/** How many of Needs you's cards hold the words in their company or title, as the lanes' rows are matched: Needs you is
+ * never filtered, so words that match no row say these are there (issue 1922). */
+export function needsHolding(needs: readonly { readonly company: string | null; readonly title: string | null }[],
+                             words: string): number {
+  const q = words.trim().toLowerCase();
+  return q ? needs.filter((n) => `${n.company ?? ""} ${n.title ?? ""}`.toLowerCase().includes(q)).length : 0;
+}
+
 /** What the lanes say when the words match no row. */
 export function noMatchWords(words: string): string {
   return `No row matches "${words.trim()}".`;

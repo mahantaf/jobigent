@@ -12,6 +12,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from tests.cases import over
 
 ROOT = Path(__file__).resolve().parents[1]
 GITC = ("-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false")
@@ -141,7 +142,7 @@ def test_a_shadowing_def_runs_every_test_that_ran_the_module(repo, added):
     assert chosen(repo, new) == sorted(TESTS[1:7])
 
 
-@pytest.mark.parametrize("before, added", [
+@over("before, added", [
     ("LIMIT = 3\n", "def LIMIT():\n    return 4\n"),                         # a module name
     ("import os.path as p\n", "def p():\n    return 4\n"),                  # an import's alias
     ("from os import *\n", "def getcwd():\n    return 4\n"),                # a star import

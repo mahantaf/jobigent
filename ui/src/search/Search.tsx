@@ -10,7 +10,7 @@
 // if he hasn't moved the choice. A read that fails says the client's sentence there.
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { type KeyboardEvent, type MouseEvent, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, type MouseEvent, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate, useNavigationType } from "react-router";
 import { queryOptions } from "../api/queries";
@@ -20,7 +20,8 @@ import { Icon } from "../frame/icons";
 import { switchTheme } from "../frame/theme";
 import { useLayer } from "../kit/useLayer";
 import { rememberTab } from "../pages/postings/model";
-import { AT_PARAM, arriveAt } from "./arrive";
+import { arriveAt, placeIn } from "./arrive";
+import { KindIcon } from "./KindIcon";
 import { type Kept, NOTHING_KEPT, chosenFor, readKept, withChoice, writeKept } from "./kept";
 import { type Held, type Item, type Row, type Section, TOP, answers, find } from "./results";
 import "../kit/overlays.css";
@@ -34,7 +35,8 @@ export const NO_SETTINGS = "The settings can't be searched now.";
 
 type MakeSettings = (typeof import("./settings"))["fromSettings"];
 
-/** Settings opened at one setting, from here or in a new tab; not by Back, which returns to where he left the page. */
+/** Settings opened at one setting, You at one item or Notifications at one of them, from here or in a new tab; not by
+ * Back, which returns to where he left the page. */
 function useArrival(): void {
   const { pathname, search, key } = useLocation();
   const back = useNavigationType() === "POP";
@@ -42,8 +44,8 @@ function useArrival(): void {
   const left = useRef(false);
   useEffect(() => {
     if (key !== first.current) left.current = true;
-    const knob = pathname === "/settings" ? new URLSearchParams(search).get(AT_PARAM) : null;
-    return knob === null || (back && left.current) ? undefined : arriveAt(knob);
+    const place = placeIn(pathname, search);
+    return place === null || (back && left.current) ? undefined : arriveAt(place);
   }, [pathname, search, key, back]);
 }
 
@@ -79,7 +81,8 @@ export function SearchHost({ open, onClose, onKeys, onBell }: { readonly open: b
   const openAdd = useOpenAdd();
   useArrival();
 
-  useEffect(() => {
+  // Before it is drawn: cleared after, words typed as it opened would go with the last ones.
+  useLayoutEffect(() => {
     if (!open) return;
     type("");
     setAsked("");
@@ -109,7 +112,7 @@ export function SearchHost({ open, onClose, onKeys, onBell }: { readonly open: b
   const status = !typed ? null
     : everything.isError && !answered ? everything.error.message
       : !answered ? SEARCHING
-        : (settings.isError && settings.data === undefined) || make === "failed" ? NO_SETTINGS : null;
+        : (settings.isError && settings.data === undefined) || make === "failed" ? NO_SETTINGS : everything.data?.indexing ?? null;
 
   const run = (item: Item | undefined, newTab: boolean) => {
     if (item === undefined) return;
@@ -190,16 +193,17 @@ export function SearchHost({ open, onClose, onKeys, onBell }: { readonly open: b
             <div key={section.name} role="group" aria-labelledby={`${id}-g${s}`}>
               <div className="pal-grp" id={`${id}-g${s}`} data-all={section.all?.label}
                    onClick={section.all ? (event) => run(section.all, event.metaKey || event.ctrlKey) : undefined}>
-                {section.name}
+                <KindIcon group={section.name} />{section.name}
               </div>
               {section.rows.map((row) => {
                 index += 1;
                 return (
                   <div key={row.key} id={`${id}-o${index}`} role="option" aria-selected={index === chosen}
-                       className="pal-opt" onMouseMove={(event) => over(event, row)}
+                       className={row.item.said ? "pal-opt two" : "pal-opt"} onMouseMove={(event) => over(event, row)}
                        onClick={(event) => run(row.item, event.metaKey || event.ctrlKey)} data-option={row.item.label}>
                     <span className="clip">{row.item.label}</span>
                     {row.item.note ? <span className="pal-note">{row.item.note}</span> : null}
+                    {row.item.said ? <span className="pal-said clip">{row.item.said}</span> : null}
                   </div>
                 );
               })}

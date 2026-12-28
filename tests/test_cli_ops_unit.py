@@ -27,8 +27,6 @@ def test_the_unit_runs_devs_script_in_dev(tmp_path):
     assert f"ExecStart=/usr/bin/python3 {dev}/scripts/ops_runner.py" in unit
     assert f"WorkingDirectory={dev}\n" in unit
     assert str(live / "scripts") not in unit
-
-
 def test_no_unit_when_dev_lacks_the_script(tmp_path):
     live, _ = checkouts(tmp_path, dev_script=False)
     assert cli.ops_unit(live) == {}                  # live's own copy doesn't count

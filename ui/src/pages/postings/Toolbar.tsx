@@ -5,12 +5,13 @@
 // 10 until expanded, a pressed value always shown with its count even at 0; Clear; and Sort by, which stands for the
 // headers on a phone and for Updated's from 761 to 1279 px. On a phone the chips and More filters fold into
 // "Filters (2 on)", which stays open once opened, whatever a refresh does. Beside the views, Has a note (issue 700).
+// Over the verdict chips, Where it is (issue 1930): a chip a state, in plain words, with its count (`counts.state`).
 
 import { type ReactNode, useId, useState } from "react";
 import { Chip } from "../../kit/Chip";
 import {
   ARCHIVE_HOVER, FACETS, type FacetGroup, type Filters, HAS_NOTE, HAS_NOTE_HOVER, NO_FILTERS, type Order, type PostingCounts, SORT_BY, type Tab,
-  type View, choices, filtersOn,
+  type View, choices, filtersOn, moreOn, placeChips,
   sortValue, verdictChips,
 } from "./model";
 
@@ -39,6 +40,9 @@ const VIEWS: readonly { readonly view: View; readonly label: string; readonly ho
   { view: "skipped", label: "Skipped by rules", hover: "The postings a free rule skipped with no model call" },
   { view: "dropped", label: "Dropped by you", hover: "What you skipped or dropped, each with Restore" },
 ];
+
+/** The row of chips that says where each posting is (issue 1930). */
+const WHERE = "Where it is";
 
 function MoreFilters({ filters, onFilters, counts }: Pick<ToolbarProps, "filters" | "onFilters" | "counts">) {
   const [allCompanies, setAllCompanies] = useState(false);
@@ -76,8 +80,20 @@ function MoreFilters({ filters, onFilters, counts }: Pick<ToolbarProps, "filters
 function Chips(props: ToolbarProps) {
   const { filters, onFilters, counts, moreOpen, onMore } = props;
   const on = filtersOn(filters) - (filters.q.trim() ? 1 : 0) - (filters.view === "live" ? 0 : 1) - (filters.note ? 1 : 0);
+  const more = moreOn(filters);
+  const places = placeChips(counts, filters.facets.state);
+  const place = (value: string, pressed: boolean) => {
+    const { state: _, ...facets } = filters.facets;
+    onFilters({ ...filters, facets: pressed ? { ...facets, state: value } : facets });
+  };
   return (
     <>
+      <div className="chips ps-places" role="group" aria-label={WHERE} data-places="">
+        <span className="chip-label" aria-hidden="true">{WHERE}</span>
+        {places.map((c) => (
+          <Chip key={c.value} pressed={c.pressed} count={c.count} onPress={(p) => place(c.value, p)}>{c.label}</Chip>
+        ))}
+      </div>
       <div className="chips" role="group" aria-label="Verdict" data-verdicts="">
         <span className="chip-label" aria-hidden="true">Verdict</span>
         {verdictChips(counts, filters.verdict).map((c) => (
@@ -87,7 +103,7 @@ function Chips(props: ToolbarProps) {
           </Chip>
         ))}
         <button type="button" className="chip" aria-expanded={moreOpen} onClick={() => onMore(!moreOpen)} data-more-button="">
-          {`More filters${Object.keys(filters.facets).length ? ` (${Object.keys(filters.facets).length} on)` : ""}`}
+          {`More filters${more ? ` (${more} on)` : ""}`}
         </button>
         {on || filters.q || filters.view !== "live" || filters.note ? (
           <button type="button" className="linkbtn" onClick={() => {

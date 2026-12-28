@@ -18,7 +18,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, RootModel
 
-from jobagent import db, jobs
+from jobagent import db, jobs, search_index
 from jobagent.verify import plain
 
 Open = dict[str, Any]                                 # a deep free-form part (§6): its keys aren't typed here
@@ -1164,6 +1164,7 @@ class PostingCounts(Closed):
     every filter but the verdict, Decided by and the two that hide skips, what Skipped by rules lists (issue 931); and the
     postings with a live note over every other filter (issue 835)."""
     verdict: dict[str, int]
+    state: dict[str, int]                             # where each posting is (§1's states; issue 1930)
     decided_by: dict[str, int]
     location_read: dict[str, int]
     evidence_read: dict[str, int]
@@ -1779,13 +1780,47 @@ class SearchMore(Closed):
     postings: bool
 
 
+class SearchPiece(Closed):
+    """A piece of a snippet: `hit` marks a word that was found."""
+    text: str
+    hit: bool
+
+
+class SearchRow(Closed):
+    """A record that holds every word (issue 1916): its kind and id, the company and the title it is known by (a saved
+    answer's question, a wrong fact's item), its day, `open`, the new console's address that shows it, how it was found,
+    `typo` with a letter or two wrong, `state` by a word that names its state, the field of it that holds the words, and
+    that field's piece round them. What no table holds (issue 1911) has its own key as its id where it has no number."""
+    kind: Literal[(*search_index.KINDS, *(kind for kinds in search_index.HELD.values() for kind in kinds))]
+    id: int | str
+    company: str | None
+    title: str | None
+    at: str | None
+    open: str
+    matched: Literal["name", "text", "typo", "state"]
+    field: Literal["company", "domain", "about", "title", "location", "description", "reason", "requirement", "cover_letter",
+                   "draft", "sent", "question", "answer", "wording", "note", "page", "state",
+                   *(kind for kinds in search_index.HELD.values() for kind in kinds)]
+    snippet: list[SearchPiece]
+
+
+class SearchGroup(Closed):
+    """The rows of one kind, the best first, and whether it had more."""
+    kind: Literal[(*search_index.GROUPS, *search_index.HELD)]
+    rows: list[SearchRow]
+    more: bool
+
+
 class Search(Closed):
-    """GET /api/search?q=: the words asked, each group's rows, and whether it had more (db.search)."""
+    """GET /api/search?q=: the words asked, each group's rows, and whether it had more (db.search); `groups`, the same
+    of everything the database holds and of what the API holds in memory; and `indexing`, the sentence while the index is still being filled."""
     q: str
     companies: list[SearchCompany]
     applications: list[SearchApplication]
     postings: list[SearchPosting]
     more: SearchMore
+    indexing: str | None
+    groups: list[SearchGroup]
 
 
 # ------------------------------------------------------------- a posting's notes (issue 699)

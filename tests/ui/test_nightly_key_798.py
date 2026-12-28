@@ -1,8 +1,8 @@
 """
-Issue 798: Postings and Tonight read GET /api/tonight under different keys (docs/architecture.md §6, The queries;
+Issue 798: Postings reads GET /api/nightly and Tonight GET /api/tonight, under different keys (docs/architecture.md §6, The queries;
 docs/console/postings.md, What it reads). Postings' useNightly asks queries.ts's `nightlyState`, key
 ["tonight", "nightly-state"], and Tonight asks `tonight`, key ["tonight"], so Postings never fills Tonight's cache and
-Tonight's first visit shows its grey blocks (tests/ui/test_progress.py). Both entries have the same path and
+Tonight's first visit shows its grey blocks (tests/ui/test_progress.py). Both entries have the same
 refresh. Reads the sources: no build and no node.
 """
 
@@ -34,10 +34,10 @@ def asked(folder: Path) -> set[str]:
     return {m for f in folder.rglob("*.ts*") for m in re.findall(r'queryOptions\("(\w+)"', f.read_text(encoding="utf-8"))}
 
 
-def test_the_two_entries_read_one_path_under_different_keys_with_one_refresh():
+def test_the_two_entries_have_different_keys_and_one_refresh_and_postings_reads_the_switch_alone():
     table = entries()
     tonight, state = table["tonight"], table["nightlyState"]
-    assert field(tonight, "path") == field(state, "path") == '"/api/tonight"'
+    assert (field(tonight, "path"), field(state, "path")) == ('"/api/tonight"', '"/api/nightly"')
     assert re.search(r'key: \["tonight"\]', tonight), tonight
     assert re.search(r'key: \["tonight", "nightly-state"\]', state), state
     for name in ("everyMs", "while", "whileVisible", "waitForLast", "onOpen", "onFocus", "staleMs", "afterAction"):

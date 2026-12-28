@@ -2,7 +2,8 @@
 // ui/src/ that calls it, asking only for paths under /api/ on its own origin, every reply typed from schema.ts, or from
 // planned.ts for a route or field not served yet. Every POST, PUT, PATCH and DELETE sends Content-Type
 // application/json, with a body or with {}. A refusal becomes one sentence; a planned route that answers 404 says it isn't connected yet; a
-// request nothing answered at all says the server can't be reached and asks whether Tailscale is on (issue 486); and
+// request nothing answered at all says the server can't be reached and asks whether Tailscale is on (issue 486); a 500
+// says something broke and is noted, since the API answered it and logged it (issue 1913); and
 // anything else that fails says the API isn't answering; nothing falls back to sample data. In sample mode, `?sample`
 // in the built app's address or `npm run dev`, it sends nothing: every read answers from its fixture under ui/sample/,
 // loaded as a lazy chunk only then, and every write says nothing was sent (§6, Sample data). A page's PDF is the one
@@ -12,8 +13,11 @@
 import { plannedBy, type Planned } from "./planned";
 import type { paths } from "./schema";
 
-/** What every failure that isn't a refusal says (§6). */
-export const UNREACHABLE = "The API isn't answering. On the server, check that uvicorn is running.";
+/** What a failure says when the reply is none of the API's, as a proxy's 502 while the API is down (§6). */
+export const UNREACHABLE = "The API isn't answering.";
+/** What a 500 says: the API answered, and its log has the error (§5, The error log; issue 1913). The API's own words,
+ * said here too for a 500 that carries none. */
+export const BROKE = "Something broke while loading this. Try again; it is noted.";
 /** What a request says when nothing answered it at all, status 0: from the phone, Tailscale is off (§6, The installable
  * app; the plan's §10.1). */
 export const NO_SERVER = "Can't reach the server. Is Tailscale on?";
@@ -89,10 +93,12 @@ function firstError(errors: unknown[]): string | null {
 }
 
 /** The one sentence for a reply that isn't a success: a string `detail` as it is; a dict's `message`, the rest of the
- * dict kept as `data` (confirm, postings, way_out); a 422's list by its first entry; anything else, UNREACHABLE. */
+ * dict kept as `data` (confirm, postings, way_out); a 422's list by its first entry; a 500 with none of these, BROKE;
+ * anything else, UNREACHABLE. A 500's `error_id`, the id its line in the API's log has, is kept as `data`. */
 export function refusal(status: number, body: unknown): ApiError {
   const detail = isObject(body) ? body.detail : undefined;
-  if (typeof detail === "string" && detail) return new ApiError(detail, status);
+  const noted = isObject(body) && typeof body.error_id === "string" ? { error_id: body.error_id } : {};
+  if (typeof detail === "string" && detail) return new ApiError(detail, status, noted);
   if (isObject(detail) && typeof detail.message === "string") {
     const { message, ...rest } = detail;
     return new ApiError(message as string, status, rest);
@@ -101,7 +107,7 @@ export function refusal(status: number, body: unknown): ApiError {
     const said = firstError(detail);
     if (said !== null) return new ApiError(said, status);
   }
-  return new ApiError(UNREACHABLE, status);
+  return new ApiError(status === 500 ? BROKE : UNREACHABLE, status, noted);
 }
 
 /** The address a request asks for: its path's values filled in, each encoded, and its query; always under /api/. */

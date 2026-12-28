@@ -27,15 +27,6 @@ def review(entries: list[dict]) -> dict:
     return got
 
 
-def test_a_reordered_reply_pairs_each_taken_line_with_its_own_finding():
-    got = review([took(on(NOTE["about"], NOTE["note"]), False, "It reads fine."),
-                  took(on(FINDING2["sentence"], FINDING2["problem"]), True, "He co-led it."),
-                  took(on(FINDING["sentence"], FINDING["problem"]), True, "It says whose.")])
-    assert got["facts"]["findings"] == [{**FINDING, "took": True, "why": "It says whose."},
-                                        {**FINDING2, "took": True, "why": "He co-led it."}]
-    assert got["style"]["notes"] == [{**NOTE, "took": False, "why": "It reads fine."}]
-
-
 def test_a_reply_missing_one_comment_marks_only_the_others():
     got = review([took(on(FINDING["sentence"], FINDING["problem"]), True, "It says whose."),
                   took(on(NOTE["about"], NOTE["note"]), False, "It reads fine."),

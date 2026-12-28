@@ -46,7 +46,7 @@ The city or place where the applicant lives now, as a text or location box: "Loc
 ## city
 The city where the applicant lives now, asked alone, as a text box or a box that suggests places as he types: "City", "Current city", "City of residence". A box for the city and state together, or for a location in general, is location; a state, a country or a zip code alone is own_fact; a city in an employment or education block is none_of_these.
 ## linkedin
-A link to the applicant's LinkedIn profile: "LinkedIn Profile", "LinkedIn URL". One box that offers LinkedIn among the links it accepts is linkedin too: "Provide a link to your LinkedIn profile or personal website", "URL (LinkedIn, Github, Portfolio)".
+[left out of the public code: the working candidate's own material]
 ## github
 [left out of the public code: the working candidate's own material]
 ## website

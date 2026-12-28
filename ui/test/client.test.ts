@@ -110,7 +110,7 @@ describe("an API that doesn't answer", () => {
     expect([e.message, e.status]).toEqual([NO_SERVER, 0]);
   });
 
-  it.each([[500, "Internal Server Error"], [502, "<html>Bad Gateway</html>"], [404, { other: 1 }], [200, "not json"]])(
+  it.each([[502, "<html>Bad Gateway</html>"], [404, { other: 1 }], [200, "not json"]])(
     "says so for a %s that is no refusal", async (status, body) => {
       answering(status, body);
       const e = await failure(get("/api/activity"));

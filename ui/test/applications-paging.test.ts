@@ -153,5 +153,6 @@ describe("a page at a time", () => {
     await act(async () => { await page.router!.navigate("/applications?q=zzqx"); });
     await page.until(() => document.querySelector("[data-section=sent] .tbl-empty") !== null);
     expect(page.text("[data-section=sent] .tbl-empty")).toBe('No sent application matches "zzqx".');
+    expect(document.querySelector("[data-elsewhere] a")!.getAttribute("href")).toContain("/postings?q=zzqx");
   });
 });

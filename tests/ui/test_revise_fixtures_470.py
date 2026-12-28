@@ -15,6 +15,7 @@ import pytest
 from jobagent import contract
 from jobagent.agents import tailor
 from jobagent.verify import plain, scorecard
+from tests.cases import over
 from tests.ui.conftest import UI
 from tests.ui.harness import SAMPLE
 
@@ -63,7 +64,7 @@ def test_the_fixes_route_s_fixtures_are_its_model(name):
     assert (fixes_route(name)["asking_fixes"] is None) == (name == "asked")
 
 
-@pytest.mark.parametrize("name,fixes", list(every_fixes()))
+@over("name,fixes", list(every_fixes()))
 def test_each_reason_effect_and_projection_is_in_the_api_s_words(name, fixes):
     if fixes["refused"] is not None:
         assert fixes["refused_said"] == plain.revise_refused_said(fixes["refused"]), name

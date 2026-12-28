@@ -2,9 +2,9 @@
 // #/tonight, and #/ opens it: the plan's E1, Tonight reading (§4.1, §2, §8, §12.5, §17.2). One read, GET /api/tonight,
 // every 5 s while the page is open, the tab visible and the window focused, never while the last one waits, once on
 // focus and after an action (queries.ts). Its heading draws at once; while the first read is out each section shows
-// grey rows of its final height; a read that fails before any landed says the client's sentence ("The API isn't
-// answering. On the server, check that uvicorn is running." when the API fails, "Can't reach the server. Is Tailscale
-// on?" with Retry when nothing answers at all, issue 486) with Try again, never a fixture; a
+// grey rows of its final height; a read that fails before any landed says the client's sentence ("Something broke while
+// loading this. Try again; it is noted." when the API fails, "Can't reach the server. Is Tailscale on?" with Retry when
+// nothing answers at all, issue 486) with Try again, never a fixture; a
 // later read that fails keeps the rows and says so above them; a section that can't be drawn says so in its place with
 // Try again. Rows are keyed, so a refresh keeps scroll, focus, an open fold and what he typed. Issue 467 adds the rows'
 // actions: Skip hides a row at once and its toast offers Restore; a row a read moves changes section (moment 5, moves.ts);
@@ -15,7 +15,9 @@
 // ready, closed with its count until he opens it, and stays as he left it while the page is open. Issue 1081 sorts and
 // filters the lanes' rows (arrange.ts): the queue's order, the fit or the review best first, kept in this browser, and
 // words in the company or title, both asked of GET /api/tonight, which arranges each lane on the server; the rows on
-// screen stay while the next read is out.
+// screen stay while the next read is out. Words or an order whose read fails leave the page, the box and the words, and
+// say so where the rows would be, until a read of them lands (issue 1913). Words that match no row say where else they are found, Needs you's cards
+// first (postings/Elsewhere.tsx, issue 1922).
 
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -33,9 +35,10 @@ import { dateWords } from "../../kit/time";
 import { Needs, type Shown } from "./Cards";
 import { useTonightKeys } from "./keys";
 import {
-  FILTER_HINT, FILTER_LABEL, FILTER_WAIT_MS, ORDERS, SORT_LABEL, type TonightOrder, isOrder, noMatchWords, rememberOrder,
+  FILTER_HINT, FILTER_LABEL, FILTER_WAIT_MS, ORDERS, SORT_LABEL, type TonightOrder, isOrder, needsHolding, noMatchWords, rememberOrder,
   rememberedOrder, tonightQuery,
 } from "./arrange";
+import { Elsewhere } from "../postings/Elsewhere";
 import { EmptyQueue, LaneSection } from "./Lanes";
 import { useFocusMemory, useMoves } from "./moves";
 import { type Rows, RowsContext, said } from "./RowActions";
@@ -266,14 +269,18 @@ interface Arranging {
   readonly onOrder: (o: TonightOrder) => void;
   readonly words: string;
   readonly onWords: (w: string) => void;
+  /** The words the lanes on screen were read with, or "" while a read with others is out. */
+  readonly answered: string;
 }
 
 /** Where the side column stands beside the list and scrolls on its own (issue 998). */
 const BESIDE = "(min-width: 1280px)";
 
-function Page({ read: raw, retry, now, version, week, arranging }: {
+function Page({ read: raw, retry, now, version, week, arranging, failed }: {
   readonly read: TonightRead; readonly retry: () => void; readonly now: Date; readonly version: number;
-  readonly week: WeekRead; readonly arranging: Arranging }) {
+  readonly week: WeekRead; readonly arranging: Arranging;
+  /** Why the rows he asked for couldn't be read: said in their place (issue 1913). */
+  readonly failed: string | null }) {
   const jobs = useRunning();
   const [all, setAll] = useState(false);
   const [needsOpen, setNeedsOpen] = useState(false);       // closed until he opens it (issue 1085)
@@ -300,7 +307,16 @@ function Page({ read: raw, retry, now, version, week, arranging }: {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const filled = useMemo(() => found, [filledKey]);       // the same place keeps the same value: the lanes skip a redraw
   const filtering = arranging.words.trim() !== "";
-  const empty = isEmpty(read) && !filtering;              // words that match nothing leave the lanes, not an empty queue
+  const showNeeds = useCallback(() => {                   // every card, so the one the words name is drawn
+    setNeedsOpen(true);
+    setAll(true);
+    window.setTimeout(() => {
+      const heading = document.querySelector<HTMLElement>("#view [data-section=needs] h2");
+      heading?.focus({ preventScroll: true });
+      heading?.scrollIntoView({ block: "start" });
+    }, 0);
+  }, []);
+  const empty = isEmpty(read) && !filtering && failed === null;   // words that match nothing leave the lanes, not an empty queue
   const lanesHold = LANE_ROWS(read).length > 0;
   const words = headline(read);
   return (
@@ -325,11 +341,19 @@ function Page({ read: raw, retry, now, version, week, arranging }: {
           </div>
         </Part>
         {!empty ? <Arrange {...arranging} /> : null}
-        {filtering && !lanesHold ? <p className="tn-nomatch" role="status" data-no-match="">{noMatchWords(arranging.words)}</p> : null}
-        {empty && read.needs.length === 0 ? <EmptyQueue /> : (
+        {failed !== null ? (
+          <p className="tn-said" role="alert" data-results-error="">
+            {failed} <Button kind="outlined" size="sm" onClick={retry}>Try again</Button>
+          </p>
+        ) : filtering && !lanesHold ? <p className="tn-nomatch" role="status" data-no-match="">{noMatchWords(arranging.words)}</p> : null}
+        {failed === null && arranging.answered && !lanesHold ? (
+          <Elsewhere q={arranging.answered}
+                     needs={{ count: needsHolding(clearing.visible, arranging.answered), show: showNeeds }} />
+        ) : null}
+        {failed !== null ? null : empty && read.needs.length === 0 ? <EmptyQueue /> : (
           <Part name="Ready to send" retry={retry} version={version}><LaneSection lane="ready" rows={moves.drawn.ready} filled={filled} jobs={jobs} /></Part>
         )}
-        <Part name="Almost ready" retry={retry} version={version}><LaneSection lane="almost" rows={moves.drawn.almost} filled={filled} jobs={jobs} /></Part>
+        {failed === null ? <Part name="Almost ready" retry={retry} version={version}><LaneSection lane="almost" rows={moves.drawn.almost} filled={filled} jobs={jobs} /></Part> : null}
         <Part name="Tonight takes nothing" retry={retry} version={version}><NightNothing nightly={read.tonight} /></Part>
         {clearing.shown.length || read.needs.length ? (
           <Part name="Needs you" retry={retry} version={version}>
@@ -337,11 +361,13 @@ function Page({ read: raw, retry, now, version, week, arranging }: {
                    open={needsOpen} onOpen={setNeedsOpen} onCleared={clearing.onCleared} onGone={clearing.onGone} />
           </Part>
         ) : null}
+        {failed === null ? <>
         <Part name="In motion" retry={retry} version={version}><LaneSection lane="moving" rows={moves.drawn.moving} filled={filled} jobs={jobs} /></Part>
         <Part name="Next to tailor" retry={retry} version={version}><LaneSection lane="to_tailor" rows={moves.drawn.to_tailor} filled={filled} jobs={jobs} /></Part>
         <Part name="Worth a look" retry={retry} version={version}>
           <LaneSection lane="to_look" rows={moves.drawn.to_look} count={Math.max(read.to_look_count - (raw.to_look.length - read.to_look.length), read.to_look.length)} filled={filled} jobs={jobs} />
         </Part>
+        </> : null}
       </div>
       <aside ref={side} className="tn-side" aria-label="Tonight's run and the workers">
         <Part name="Tonight's run" retry={retry} version={version}><NightlyRun nightly={read.tonight} /></Part>
@@ -403,17 +429,32 @@ export function Component() {
     setOrderState(o);
     rememberOrder(o);
   }, []);
-  const arranging = useMemo<Arranging>(() => ({ order, onOrder: setOrder, words, onWords: setWords }), [order, setOrder, words]);
   const query = useQuery({ ...queryOptions("tonight", { active: focused, query: tonightQuery(order, asked) }),
                            placeholderData: keepPreviousData });   // the rows stay while another order or words load
+  const answered = query.isPlaceholderData || asked.trim() !== words.trim() ? "" : asked.trim();
+  const arranging = useMemo<Arranging>(() => ({ order, onOrder: setOrder, words, onWords: setWords, answered }),
+                                       [order, setOrder, words, answered]);
   // This week's read goes out with Tonight's and is handed to its panel, so the top bar runs once for both (issue 670).
   const week = useQuery(queryOptions("daily", { query: WEEK_QUERY }));
-  const read: TonightRead | undefined = query.data;
+  // The last read that landed, and the ask that failed since: another order's or words' failed read draws the page from
+  // the one before, its rows left out, and stays said while it is asked again, not only between two tries (issue 1913).
+  const ask = JSON.stringify(tonightQuery(order, asked));
+  const landed = useRef<{ readonly read: TonightRead; readonly at: number } | null>(null);
+  const broke = useRef<{ readonly ask: string; readonly said: string } | null>(null);
+  if (query.data !== undefined && !query.isPlaceholderData) {
+    landed.current = { read: query.data, at: query.dataUpdatedAt };
+    broke.current = null;
+  } else if (query.data === undefined && query.error !== null) {
+    broke.current = { ask, said: query.error.message };
+  }
+  const read: TonightRead | undefined = query.data ?? landed.current?.read;
+  const failed = read !== undefined && broke.current?.ask === ask ? broke.current.said : null;
+  const readAt = query.dataUpdatedAt || (landed.current?.at ?? 0);
   const waiting = read === undefined && (query.isFetching || query.error === null);
   const [still, setStill] = useState(false);
   const [tries, setTries] = useState(0);
   const [now, setNow] = useState(() => new Date());
-  useEffect(() => setNow(new Date()), [query.dataUpdatedAt]);
+  useEffect(() => setNow(new Date()), [readAt]);
   useEffect(() => {
     setStill(false);
     if (!waiting) return undefined;
@@ -428,13 +469,14 @@ export function Component() {
   if (read !== undefined) {
     body = (
       <>
-        {query.error ? (
+        {query.error && failed === null ? (
           <p className="tn-said" role="alert" data-refresh-error="">
             {`${query.error.message} The rows below are from the last read.`}{" "}
             <Button kind="outlined" size="sm" onClick={retry}>Try again</Button>
           </p>
         ) : null}
-        <div className="page-in" data-page=""><Page read={read} retry={retry} now={now} version={query.dataUpdatedAt} week={week} arranging={arranging} /></div>
+        <div className="page-in" data-page=""><Page read={read} retry={retry} now={now} version={readAt} week={week} arranging={arranging}
+                                                          failed={failed} /></div>
       </>
     );
   } else if (!waiting && query.error) {

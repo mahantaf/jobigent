@@ -1,7 +1,8 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Search and jump; docs/console/add.md). Search's
 // results, with no React (the plan's §4.12). What the page knows: the pages and their tabs, the things to do, the
 // places for money, every setting (settings.ts names them), and Tonight's rows; and what the server found, GET
-// /api/search's companies, applications and postings (issue 999). One function, `match`, says how well a name answers
+// /api/search's companies, applications and postings (issue 999) and its groups, everything else he keeps, each row with
+// the piece of text it was found in (issue 1911). One function, `match`, says how well a name answers
 // the words typed, for the page's items and the server's rows alike (issue 1896): exactly, by its start, by a word's
 // start, by its initials, inside it, by another word it is known by, or with a letter or two wrong. `find` puts the best
 // over all kinds first, then the rest in groups, at most five a group, and last "Search postings for ...".
@@ -13,7 +14,9 @@ import { TABS as POSTINGS_TABS, type Tab as PostingsTab } from "../pages/posting
 type Tonight = components["schemas"]["Tonight"];
 export type Found = components["schemas"]["Search"];
 
-export type Group = "Go to" | "Do" | "Settings and money" | "Companies" | "Pages and applications" | "Postings" | "Search";
+export type Group = "Go to" | "Do" | "Settings and money" | "Companies" | "Pages and applications" | "Postings"
+  | "Resume pages" | "Saved answers" | "Notes" | "Stories and topics" | "Profile, facts and bullets" | "Notifications"
+  | "Failed and waiting jobs" | "Company pages" | "Search";
 
 /** What an item does when chosen: open an address, one of Postings' tabs with it, open Add on a tab, or one of the
  * frame's own. */
@@ -30,6 +33,12 @@ export interface Item {
   /** A short note on its right: a page's step, a posting's verdict. */
   readonly note?: string;
   readonly run: Run;
+  /** The server's row it is, where its address doesn't say: a note and its application open the same place. */
+  readonly id?: string;
+  /** Its second line: the piece of its text that holds the words, or the state that was asked. */
+  readonly said?: string;
+  /** Found by a word that names its state: "rejected", "sent last week". */
+  readonly byState?: boolean;
 }
 
 const PAGE_WORDS: Readonly<Record<string, string>> = {
@@ -118,15 +127,29 @@ function counted(n: number, one: string, many: string): string {
   return `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 }
 
-/** The whole search's rows as items (issue 999): a company opens its applications when it has some, else its postings,
- * searched by its name; a sent or filled application opens its detail on Applications, any other its workspace's
+/** Where a company's row leads and what it says. Applications lists what was sent or filled, so a company whose pages were
+ * never sent opens its one page, or its postings when it has more: never an empty list (Robin, Dec 27). The reply puts
+ * sent applications first. */
+function companyRow(c: Found["companies"][number], found: Found): Pick<Item, "note" | "run"> {
+  const name = encodeURIComponent(c.name);
+  if (c.applications === 0) return { note: counted(c.postings, "posting", "postings"), run: { go: `/postings?q=${name}` } };
+  const its = found.applications.filter((a) => a.company === c.name);
+  if (its.length === 0 || its.some((a) => a.submitted_at !== null || a.submit_mode === "parked")) {
+    return { note: counted(c.applications, "application", "applications"), run: { go: `/applications?q=${name}` } };
+  }
+  return { note: `${counted(c.applications, "page", "pages")}, not sent`,
+           run: { go: c.applications === 1 ? `/page/${its[0]!.id}/review` : `/postings?q=${name}` } };
+}
+
+const IN_ITS_TEXT = " · in its text";
+
+/** The whole search's rows as items (issue 999): a company opens its applications when one was sent or filled, else its
+ * page or its postings (companyRow); a sent or filled application opens its detail on Applications, any other its workspace's
  * Review tab; a posting opens its drawer on Postings. A row found only in its text says so in its note. */
 export function fromSearch(found: Found): { companies: Item[]; pages: Item[]; postings: Item[] } {
-  const byText = (matched: string) => (matched === "text" ? " · in its text" : "");
+  const byText = (matched: string) => (matched === "text" ? IN_ITS_TEXT : "");
   const companies = found.companies.map((c): Item => ({
-    group: "Companies", label: c.name,
-    note: c.applications > 0 ? counted(c.applications, "application", "applications") : counted(c.postings, "posting", "postings"),
-    run: { go: c.applications > 0 ? `/applications?q=${encodeURIComponent(c.name)}` : `/postings?q=${encodeURIComponent(c.name)}` },
+    group: "Companies", label: c.name, ...companyRow(c, found),
   }));
   const pages = found.applications.map((a): Item => {
     const sent = a.submitted_at !== null;
@@ -142,6 +165,58 @@ export function fromSearch(found: Found): { companies: Item[]; pages: Item[]; po
     run: { go: `/postings/${p.id}` },
   }));
   return { companies, pages, postings };
+}
+
+type FoundGroup = Found["groups"][number];
+type FoundRow = FoundGroup["rows"][number];
+
+/** The heading each of the reply's groups goes under. */
+export const HEADINGS: Readonly<Record<FoundGroup["kind"], Group>> = {
+  company: "Companies", application: "Pages and applications", posting: "Postings", answer: "Saved answers", note: "Notes",
+  page: "Company pages", resume: "Resume pages", story: "Stories and topics", fact: "Profile, facts and bullets",
+  notification: "Notifications", job: "Failed and waiting jobs",
+};
+
+/** What a row's text is, on its right, where the heading leaves it open. */
+const FIELD_NOTES: Partial<Record<FoundRow["field"], string>> = {
+  cover_letter: "cover letter", draft: "form answer", sent: "sent answer", profile: "profile", project: "project",
+  fact: "fact", bullet: "bullet", story: "story", topic: "topic",
+};
+
+function foundItem(kind: FoundGroup["kind"], row: FoundRow): Item {
+  const said = row.snippet.map((piece) => piece.text).join("").trim();
+  const label = [row.company, row.title].filter(Boolean).join(": ") || said || HEADINGS[kind];
+  const note = FIELD_NOTES[row.field];
+  return { group: HEADINGS[kind], label, run: { go: row.open }, ...(note === undefined ? {} : { note }),
+           ...(row.kind === "application" || row.kind === "posting" || row.kind === "company" ? {} : { id: `${row.kind} ${row.id}` }),
+           ...(said && said !== label ? { said } : {}),
+           ...(row.matched === "state" ? { byState: true } : {}) };
+}
+
+/** The reply's groups as items (issue 1911). A company, an application or a posting found by its name alone needs no
+ * second line; one found by its text or its state shows it. */
+export function fromGroups(found: Found): Item[] {
+  return found.groups.flatMap(({ kind, rows }) => rows.map((row) => {
+    const { said, ...item } = foundItem(kind, row);
+    const named = item.id === undefined && (row.matched === "name" || row.matched === "typo");
+    return said === undefined || named ? item : { ...item, said };
+  }));
+}
+
+/** The whole search's rows, each once: those with their outcome, verdict or count take the second line and the place of
+ * the same row of the groups, and the groups' others follow; what a word names the state of comes first. */
+function everyRow(found: Found): Item[] {
+  const { companies, pages, postings } = fromSearch(found);
+  const more = new Map(fromGroups(found).map((item) => [keyOf(item), item]));
+  const known = [...companies, ...pages, ...postings].map((item): Item => {
+    const same = more.get(keyOf(item));
+    more.delete(keyOf(item));
+    if (same?.said === undefined) return item;
+    const note = item.note?.replace(IN_ITS_TEXT, "");               // its second line shows the text
+    return { ...item, ...(note === undefined ? {} : { note }), run: same.run, said: same.said, ...(same.byState ? { byState: true } : {}) };
+  });
+  const all = [...known, ...more.values()];
+  return [...all.filter((item) => item.byState), ...all.filter((item) => !item.byState)];
 }
 
 /** Whether a reply of GET /api/search answers the words on screen: an older reply, of other words, never shows. */
@@ -241,6 +316,7 @@ export function match(item: Item, query: string): number | null {
 /** What makes two items the same: the application or the posting they open, else their name and what they do. An
  * application opens in its workspace from Tonight and may open on Applications from the server. */
 export function keyOf(item: Item): string {
+  if (item.id !== undefined) return item.id;
   const go = "go" in item.run ? item.run.go : "";
   const application = /^\/page\/(\d+)\/|^\/applications\?open=(\d+)$/.exec(go);
   if (application) return `application ${application[1] ?? application[2]}`;
@@ -265,7 +341,9 @@ export const OPENED = "Opened from here";
 export const MOST = 5;
 
 /** The groups' order. The page's own come first, so the server's rows, landing late, push none of those down. */
-const GROUPS: readonly Group[] = ["Go to", "Do", "Settings and money", "Pages and applications", "Postings", "Companies"];
+const GROUPS: readonly Group[] = ["Go to", "Do", "Settings and money", "Pages and applications", "Postings", "Companies",
+  "Resume pages", "Saved answers", "Notes", "Stories and topics", "Profile, facts and bullets", "Notifications",
+  "Failed and waiting jobs", "Company pages"];
 
 export interface Sources {
   /** Every setting, once GET /api/settings has answered. */
@@ -314,14 +392,13 @@ export function find(query: string, sources: Sources): Section[] {
   type Ranked = Row & { readonly rank: number };
   const best = (a: Ranked, b: Ranked) => a.rank - b.rank || (picked(a.key) < picked(b.key) ? -1 : picked(a.key) > picked(b.key) ? 1 : 0);
   const ranked = (items: readonly Item[], unmatched: number | null): Ranked[] => items.flatMap((item) => {
-    const rank = match(item, q) ?? unmatched;
+    const rank = match(item, q) ?? (item.byState ? KNOWN_AS : unmatched);
     return rank === null ? [] : [{ key: keyOf(item), item, rank }];
   }).sort(best);
   const here = ranked(own, null);
   const known = new Set(here.map((row) => row.key));
-  const whole = answers(sources.everything, q) ? fromSearch(sources.everything) : null;
-  const there = whole === null ? []
-    : ranked([...whole.companies, ...whole.pages, ...whole.postings], IN_TEXT).filter((row) => !known.has(row.key));
+  const there = !answers(sources.everything, q) ? []
+    : ranked(everyRow(sources.everything), IN_TEXT).filter((row) => !known.has(row.key));
   const all = [...here, ...there];
   const top = all.find((row) => row.key === sources.held?.top) ?? [...all].sort(best)[0];
   const sections: Section[] = top === undefined ? [] : [{ name: TOP, rows: [top] }];

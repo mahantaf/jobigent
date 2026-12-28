@@ -588,19 +588,43 @@ def city_state(value) -> tuple[str, str, str] | None:
     return (parts[0], abbr, US_STATES[abbr]) if abbr else None
 
 
-def location_options(field: dict, value, suggestions: list[str]) -> list[str]:
-    """The one suggestion whose first part is the profile's city and whose text holds its state, by abbreviation or full
-    name (§2.7); park on none or several, naming the field only."""
-    where = city_state(value)
-    if where is None:
-        raise Park("needs_you", field, "identity.location names no city and US state, written \"City, ST\".")
-    city, abbr, name = where
-    hits = [s for s in suggestions if gh.normal(s.split(",")[0]) == gh.normal(city)
-            and (re.search(rf"\b{abbr}\b", s) or name.lower() in s.lower())]
-    if len(hits) != 1:
-        raise Park("no_option" if not hits else "several_options", field,
-                   f"The location matches {'no' if not hits else 'more than one'} suggestion.", suggestions)
-    return hits
+# A box whose suggestions load as he types (issue 1806), its lines as the extension's panel words them (fill.js).
+NO_SUGGESTION = "No suggestion appeared."
+NOT_KEPT = "The box didn't keep the suggestion picked."
+
+
+def suggest_rules(field: dict, value, own: bool = False) -> dict:
+    """What to type in one of Greenhouse's boxes that suggest, and the rules a suggestion must pass: form_decide.suggest's
+    {type, accept} for the value of the field's own profile line. His own answer (`own`) may be a suggestion's whole text,
+    in any words: one that names no US state is typed up to its first comma. Park when the profile's line names no city
+    and state."""
+    from jobagent import form_decide                 # it imports this module: on use
+    key = STANDARD[field["dom"]]
+    section, leaf = key.split(".")
+    what = form_decide.suggest(form_decide.OPTION_OF[key], {section: {leaf: value}})
+    if what is None and own:
+        text = shown(value)
+        what = {"type": text.split(",")[0].strip(), "accept": [{"whole": gh.normal(text)}]}
+    if what is None:
+        raise Park("needs_you", field, form_decide.NO_PLACE)
+    return what
+
+
+def suggestion_for(field: dict, value, rules: list[dict], seen: list[str], own: bool = False) -> str:
+    """The one suggestion that is his, by form_decide.one's exact tests; park on none or several, naming the profile's
+    line, never a value. His own answer takes the one suggestion it words exactly, even where a second names the same
+    place, so what he picks from a park's options settles it."""
+    from jobagent import form_decide                 # it imports this module: on use
+    hit = (form_decide.one([{"whole": gh.normal(shown(value))}], seen) if own else None) or form_decide.one(rules, seen)
+    if hit is not None:
+        return hit
+    key = STANDARD[field["dom"]]
+    what = "answer" if own else f"profile's {key}"
+    several = sum(any(form_decide.accepts(r, s) for r in rules) for s in seen)
+    if several:
+        place = "location" if key == "identity.location" and not own else what
+        raise Park("several_options", field, f"{several} suggestions matched your {place}.", seen)
+    raise Park("no_option", field, f"No suggestion matched your {what} exactly." if seen else NO_SUGGESTION, seen)
 
 
 # identity.phone_country is an ISO 3166 code; the picker lists countries by name, often with their dialing code.
@@ -700,16 +724,51 @@ class Form:
         self.el(dom).fill(value)
 
     def menu(self, dom: str, typed: str) -> list[str]:
-        """The options the combobox's menu shows once its label is typed (they render only when it opens)."""
+        """The options the combobox's menu shows once its label is typed (they render only when it opens): read once it
+        holds one and hasn't changed for MENU_STILL_MS, at most MENU_MS (issue 1806)."""
+        import time
         box = self.el(dom)
         box.click()                                   # opens the menu; only ever a combobox, never Submit
         box.fill(typed)
-        listbox = self.page.locator(f"[id=\"react-select-{dom}-listbox\"] [role=option]")
+        options = self.page.locator(f"[id=\"react-select-{dom}-listbox\"] [role=option]")
+        since = time.monotonic()
+        end, last = since + MENU_MS / 1000, []
+        while True:
+            seen = options.evaluate_all("els => els.filter(e => e.getClientRects().length).map(e => e.innerText.trim())"
+                                        ".filter(Boolean)")
+            now = time.monotonic()
+            if seen != last:
+                last, since = seen, now
+            if now >= end or (seen and now - since >= MENU_STILL_MS / 1000):
+                return seen
+            self.page.wait_for_timeout(MENU_POLL_MS)
+
+    def shown(self, dom: str) -> str:
+        """What a combobox shows now: the select's single value, else its input's text."""
+        return " ".join(str(self.page.evaluate("""(id) => { const e = document.getElementById(id); if (!e) return '';
+            const shell = e.closest('.select-shell') || e.closest('.select__container') || e.parentElement;
+            const one = shell.querySelector('.select__single-value'); return one ? one.innerText : e.value || ''; }""",
+                                               dom)).split())
+
+    def suggest(self, field: dict, value, own: bool = False) -> str:
+        """Fill a box whose suggestions load as he types (§2.7, issue 1806): type, take the one suggestion that is his
+        among the first SUGGESTIONS shown, click it, read the box back. Anything else leaves the box empty and parks."""
+        import time
+        what = suggest_rules(field, value, own)
         try:
-            listbox.first.wait_for(state="visible", timeout=5_000)
-        except Exception:
-            return []
-        return [t.strip() for t in listbox.all_inner_texts()]
+            option = suggestion_for(field, value, what["accept"], self.menu(field["dom"], what["type"])[:SUGGESTIONS], own)
+            self.pick(field, option)
+            end = time.monotonic() + MENU_MS / 1000
+            while self.shown(field["dom"]) != " ".join(option.split()) and time.monotonic() < end:
+                self.page.wait_for_timeout(MENU_POLL_MS)
+            self.el(field["dom"]).blur()              # a box that drops its pick as he leaves it is caught here
+            self.page.wait_for_timeout(MENU_POLL_MS)
+            if self.shown(field["dom"]) != " ".join(option.split()):
+                raise Park("readback", field, NOT_KEPT)
+        except Park:
+            self.el(field["dom"]).fill("")
+            raise
+        return option
 
     def pick(self, field: dict, option: str):
         """Click the menu's option whose text is exactly `option`; park, naming the field, when the menu lacks it."""
@@ -720,19 +779,18 @@ class Form:
                 return
         raise Park("no_option", field, "The menu doesn't offer the option this answer takes.")
 
-    def choose(self, field: dict, value, category: str | None = None) -> list[str]:
-        """Open the menu, type the option's label, pick the exact option (§2.7); the option(s) picked. A location types
-        the profile's city and takes the one suggestion naming its state; the phone's country the picker's entry for
-        its ISO code; a demographic answer may be plain, matched to the form's wording."""
+    def choose(self, field: dict, value, category: str | None = None, own: bool = False) -> list[str]:
+        """Open the menu, type the option's label, pick the exact option (§2.7); the option(s) picked. A box that suggests
+        takes the one suggestion that is his (`suggest`; `own`, he gave the answer himself); the phone's country the
+        picker's entry for its ISO code; a demographic answer may be plain, matched to the form's wording."""
         picked_ = []
         values = value if isinstance(value, list) else [value]
         for v in values:
             self.spend()
-            if field["kind"] == "location":
-                where = city_state(v)
-                seen = self.menu(field["dom"], where[0]) if where else []
-                (option,) = location_options(field, v, seen)
-            elif field["kind"] == "phone_country":
+            if field["kind"] == "suggest":
+                picked_.append(self.suggest(field, v, own))
+                continue
+            if field["kind"] == "phone_country":
                 name = COUNTRIES.get(str(v).strip().upper())
                 seen = self.menu(field["dom"], name) if name else []
                 (option,) = country_options(field, v, seen)
@@ -756,6 +814,8 @@ class Form:
         """What the page shows for a field now: a text box's value, a combobox's chosen option(s)."""
         if field["kind"] in ("text", "textarea", "location_text"):
             return self.el(field["dom"]).input_value()
+        if field["kind"] == "suggest":
+            return [self.shown(field["dom"])]
         return self.page.evaluate("""(id) => { const e = document.getElementById(id); if (!e) return null;
             const shell = e.closest('.select-shell') || e.closest('.select__container') || e.parentElement;
             return [...shell.querySelectorAll('.select__single-value, .select__multi-value__label')].map(x => x.innerText.trim()); }""",
@@ -807,6 +867,9 @@ class Form:
         return str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else str(path)
 
 
+MENU_MS, MENU_STILL_MS = 3_000, 300                  # a menu's wait at most, and how long its options must keep still
+MENU_POLL_MS = 50
+SUGGESTIONS = 20                                      # how many suggestions are read
 PLAYWRIGHT = None                                     # tests may point this at a factory; None imports Playwright's
 ROUTES = None                                         # tests: a function given each new page, to route its requests
 
@@ -1244,6 +1307,8 @@ def fill_form(payload: dict, *, conn: sqlite3.Connection, job_id: int, live: "Li
             page_fields = [gh.page_field(d) for d in gh.PAGE_ONLY if form.present(d)]
             for f in page_fields:
                 f["required"] = form.required(f["dom"])
+                if f["dom"] in gh.EDUCATION and not by_jev(stored, submit):
+                    f["kind"] = "choice"             # off and report read its list opened with nothing typed, as before (issue 1806)
                 gather(asks, plan, f, lambda f=f: settle(f) or {"answer": None, "source": EMPTY})
             fields = [f for f in api_fields if f["name"] not in gh.SHOWN_AFTER] + page_fields
             total = len(fields) + sum(f["name"] in gh.SHOWN_AFTER for f in api_fields)   # every row the trace will hold
@@ -1338,6 +1403,8 @@ def decided_entry(field: dict, read: dict | None, prof: dict, conn, mine: dict, 
     if got["source"] != HIS:
         if got.get("options"):
             entry["answer"] = got["options"] if field["kind"] == "multi" else got["options"][0]
+        elif got.get("suggest"):                     # the profile's line: Form.suggest makes the same rules from it
+            entry["answer"] = value_of(prof, got["source"].removeprefix("profile:"))
         else:
             entry["answer"] = got.get("value")
         return entry
@@ -1759,13 +1826,13 @@ def run_fill(form: Form, fields: list[dict], plan: dict, application: dict, cap:
         if got["source"] == "résumé":
             form.upload(f["dom"], pdf_path(application), resume_name(application))
             got = {**got, "answer": resume_name(application), "source": "résumé"}
-        elif f["kind"] in ("choice", "multi", "phone_country", "location"):
+        elif f["kind"] in ("choice", "multi", "phone_country", "suggest"):
             category = got["source"].removeprefix("profile:demographics.") if got["source"].startswith("profile:demographics.") else None
             if got.get("decided"):                   # exact text alone: PLAIN's word table isn't read under decide
                 category = None
             if f["options"]:
                 option_for(f, got["answer"], f["options"], category)   # parks before the page when no option can take it
-            option = form.choose(f, got["answer"], category)
+            option = form.choose(f, got["answer"], category, own=got["source"] == "you")
             option = option if f["kind"] == "multi" else option[0]
         else:
             form.fill_text(f["dom"], shown(got["answer"]))
@@ -2179,9 +2246,11 @@ def browser_plan(application: dict) -> dict:
 
 def typed_for(t: dict, option: str) -> str:
     """What the fill typed to find an option (Form.choose): a location's city, the phone country's name, else the option."""
-    if t["type"] == "location":
+    if t["type"] in ("location", "suggest"):          # a trace from before issue 1806 calls the location `location`
+        if t["dom"] != "candidate-location":
+            return option
         where = city_state(t["answer"])
-        return where[0] if where else option
+        return where[0] if where else option.split(",")[0].strip() if t["source"] == "you" else option
     if t["type"] == "phone_country":
         return COUNTRIES.get(str(t["answer"]).strip().upper(), option)
     return option

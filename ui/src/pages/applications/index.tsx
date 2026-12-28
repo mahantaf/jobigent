@@ -9,11 +9,12 @@
 // refresh keeps scroll, focus, an open fold, an open menu and typed text. Issue 999: a find box over both lists
 // (company or role), the Sent list sorted by its headers (Sort by on a phone) and shown a page at a time;
 // `#/applications?q=<words>` fills the box and `?open=<id>` opens that application's detail, as Search and jump opens
-// it. Issue 1817: what was last read stays on screen until the next page arrives or fails.
+// it. Issue 1922: words that match neither list say where else they are found (postings/Elsewhere.tsx). Issue 1817: what was last read stays on screen until the next page arrives or fails. Issue 1913: words or a chip
+// whose read fails leave the page, the box and what he typed, and say so where the rows would be.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router";
 import { send } from "../../api/client";
 import { QUERIES, afterAction, queryOptions } from "../../api/queries";
 import { PageLoad } from "../../frame/PageLoad";
@@ -31,6 +32,7 @@ import {
   FIND_HINT, FIND_LABEL, FIND_WAIT_MS, OUTCOMES, SIZES, SORT_CHOICES, ariaSort, clicked, keepPlaces, lede, noneFound,
   noteCell, outcomeTone, outcomeWord, pageQuery, rangeWords, redrawn, rowsOf, sentCell, sinceWords, unsentWords, versionWord,
 } from "./model";
+import { Elsewhere } from "../postings/Elsewhere";
 import "../tonight/tonight.css";
 import "./applications.css";
 
@@ -54,38 +56,64 @@ interface Shown {
   readonly sent: readonly AppRow[];
 }
 
-function Lists({ shown, view, setView, open, ask, words, setWords }: {
-  readonly shown: Shown; readonly view: View; readonly setView: (change: Partial<View>) => void;
+interface Asking {
+  readonly view: View;
+  readonly setView: (change: Partial<View>) => void;
+  readonly words: string;
+  readonly setWords: (words: string) => void;
+}
+
+/** The find box, Clear and Sort by, over the lists. */
+function Tools({ view, setView, words, setWords }: Asking) {
+  const { order, outcome } = view;
+  const choice = SORT_CHOICES.findIndex(([o]) => o.key === order.key && o.dir === order.dir);
+  return (
+    <div className="ap-tools" data-tools="">
+      <label className="ap-find">
+        <span className="vh">{FIND_LABEL}</span>
+        <input type="search" className="input" value={words} placeholder={FIND_HINT} autoComplete="off" spellCheck={false}
+               aria-label={FIND_LABEL} onChange={(e) => setWords(e.target.value)} data-find="" />
+      </label>
+      {words.trim() !== "" || outcome !== null ? (
+        <Button kind="quiet" size="sm" onClick={() => { setWords(""); setView({ q: "", outcome: null }); }} data-clear="">Clear</Button>
+      ) : null}
+      <label className="ap-sortby" data-sortby="">
+        <span>Sort by</span>
+        <select className="input" value={choice} onChange={(e) => setView({ order: SORT_CHOICES[Number(e.target.value)]![0] })}>
+          {SORT_CHOICES.map(([, said], i) => <option key={said} value={i}>{said}</option>)}
+        </select>
+      </label>
+    </div>
+  );
+}
+
+/** Words or a chip whose read failed, in the rows' place (issue 1913): the sentence, and Try again. */
+function Failed({ said, retry }: { readonly said: string; readonly retry: () => void }) {
+  return (
+    <p className="ap-said" role="alert" data-results-error="">
+      {said} <Button kind="outlined" size="sm" onClick={retry}>Try again</Button>
+    </p>
+  );
+}
+
+function Lists({ shown, view, setView, open, ask, words, setWords, failed }: Asking & {
+  readonly shown: Shown;
   readonly open: (id: number) => void; readonly ask: (id: number, what: "outcome" | "record") => void;
-  readonly words: string; readonly setWords: (words: string) => void;
+  /** Failed, in place of the rows. */
+  readonly failed: ReactNode;
 }) {
   const { page, sent } = shown;
   const { filled, counts } = page;
   const { order, outcome: filter } = view;
   const found = OUTCOMES.reduce((n, [k]) => n + counts[k], 0);
-  const searching = words.trim() !== "";
+  const sameWords = shown.view.q === view.q;              // whether the counts on screen are of the words asked for
   const sortBy = (next: Order) => setView({ order: next });
   const head = (key: SortKey, label: string) => ({ key, label, sort: ariaSort(order, key), onSort: () => sortBy(clicked(order, key)) });
-  const choice = SORT_CHOICES.findIndex(([o]) => o.key === order.key && o.dir === order.dir);
   return (
     <>
       <p className="ap-lede">{lede(page.sent_total)}</p>
-      <div className="ap-tools" data-tools="">
-        <label className="ap-find">
-          <span className="vh">{FIND_LABEL}</span>
-          <input type="search" className="input" value={words} placeholder={FIND_HINT} autoComplete="off" spellCheck={false}
-                 aria-label={FIND_LABEL} onChange={(e) => setWords(e.target.value)} data-find="" />
-        </label>
-        {searching || filter !== null ? (
-          <Button kind="quiet" size="sm" onClick={() => { setWords(""); setView({ q: "", outcome: null }); }} data-clear="">Clear</Button>
-        ) : null}
-        <label className="ap-sortby" data-sortby="">
-          <span>Sort by</span>
-          <select className="input" value={choice} onChange={(e) => sortBy(SORT_CHOICES[Number(e.target.value)]![0])}>
-            {SORT_CHOICES.map(([, said], i) => <option key={said} value={i}>{said}</option>)}
-          </select>
-        </label>
-      </div>
+      <Tools view={view} setView={setView} words={words} setWords={setWords} />
+      {failed !== null && !sameWords ? failed : <>
       {filled.length ? (
         <section className="tn-sec" aria-labelledby="ap-h-filled" data-section="filled">
           <div className="tn-sec-hd"><h2 id="ap-h-filled">Filled but not submitted <span className="n">{filled.length}</span></h2></div>
@@ -110,6 +138,13 @@ function Lists({ shown, view, setView, open, ask, words, setWords }: {
             </Chips>
           ) : null}
         </div>
+        {failed ?? <>
+        {sent.length === 0 && shown.view.q.trim() ? (
+          <p className="ap-lede" data-elsewhere="">
+            {"Only what you sent is listed here. "}
+            <Link to={`/postings?q=${encodeURIComponent(shown.view.q.trim())}`}>{`Look for "${shown.view.q.trim()}" in Postings`}</Link>
+          </p>
+        ) : null}
         <Table label="Sent" empty={noneFound(shown.view.q, shown.view.outcome)} onOpen={(key) => open(Number(key))}
                columns={[head("company", "Company"), head("title", "Role"), head("outcome", "Outcome"), head("sent", "Sent"),
                          { key: "note", label: "Note" }, { key: "act", label: "Change", align: "right" }]}
@@ -125,12 +160,15 @@ function Lists({ shown, view, setView, open, ask, words, setWords }: {
                    act: <Button kind="outlined" size="sm" onClick={() => ask(r.id, "outcome")} data-outcome-row="">Outcome</Button>,
                  } };
                })} />
+        {shown.view.q && !found && !filled.length ? <Elsewhere q={shown.view.q} onApplications /> : null}
         {sent.length ? (
           <Pager label="Sent" range={rangeWords((page.page - 1) * page.size + 1, sent.length, page.total)}
                  page={page.page} pages={page.pages} size={view.size} sizes={SIZES}
                  onPage={(to) => setView({ page: to })} onSize={(size) => setView({ size: size as Size })} />
         ) : null}
+        </>}
       </section>
+      </>}
     </>
   );
 }
@@ -205,6 +243,14 @@ export function Component() {
   }
   const shown: Shown | undefined = screen.current === null ? undefined : { ...screen.current,
     sent: screen.current.ids.map((id) => known.current.get(id)).filter((r): r is AppRow => r !== undefined) };
+  // Words or a chip whose read failed: said where the rows would be. A page, an order or a size that failed, or a refresh,
+  // leaves the rows, as they still answer what he asked to see. A first read that failed with words has no page to keep,
+  // but keeps the box.
+  const bare = useRef(false);                                     // no page yet, but the box is on screen: it stays
+  const askedFor = shown === undefined ? view.q !== "" || bare.current : shown.view.q !== view.q || shown.view.outcome !== view.outcome;
+  const failed = query.error !== null && data === undefined && askedFor
+    ? <Failed said={query.error.message} retry={() => void query.refetch()} /> : null;
+  bare.current = shown === undefined && (bare.current || failed !== null);
   useEffect(() => {
     if (opening === null || !known.current.has(opening)) return;
     setDrawn(opening);
@@ -258,17 +304,22 @@ export function Component() {
   return (
     <div className="tn-page ap-page" data-applications="">
       <PageLoad heading="Applications" blocks={[2, 5, 3]}
-                read={{ data: shown, error: query.error, isFetching: query.isFetching, refetch: query.refetch }}>
-        {(on) => (
+                read={{ data: shown ?? (bare.current ? null : undefined), error: query.error, isFetching: query.isFetching, refetch: query.refetch }}>
+        {(on) => on === null ? (
           <>
-            {query.error ? (
+            <Tools view={view} setView={setView} words={words} setWords={setWords} />
+            {failed ?? <p className="ap-said" role="status">Loading</p>}
+          </>
+        ) : (
+          <>
+            {query.error && failed === null ? (
               <p className="ap-said" role="alert" data-refresh-error="">
                 {`${query.error.message} What shows below is from the last read.`}{" "}
                 <Button kind="outlined" size="sm" onClick={() => void query.refetch()}>Try again</Button>
               </p>
             ) : null}
             <Lists shown={on} view={view} setView={setView} open={open} ask={(id, what) => setAsking({ id, what, open: true })}
-                   words={words} setWords={setWords} />
+                   words={words} setWords={setWords} failed={failed} />
           </>
         )}
       </PageLoad>
