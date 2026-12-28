@@ -6,11 +6,11 @@ years, education and knockouts, each checked in the item's own words. Core is as
 with policy.requirement_core_votes 3, a split escalated to requirement_core_check. The model never scores.
 Every example company is invented. Issue 38 (Robin, Nov 12) adds the kind rule to "soft", in the terms triage.md
 and posting_requirements.md use (architecture.md 2.4, 3).
+Issue 2024 (Robin, Dec 28): no cache mark, since no call read what this one wrote; the text sent is unchanged.
 -->
 The posting:
 
 {posting}
-<!-- cache -->
 Below are the qualifications this posting asks for. For each, answer its type and whether it is core to this job.
 
 Types:

@@ -197,14 +197,15 @@ def fill(body: str, fields: dict) -> list[str]:
     return [part.format(**fields) for part in parts]
 
 
-def content(parts: list[str], ttl: str | None = None) -> list[dict]:
+def content(parts: list[str], ttl: str | None = None, marked: bool = True) -> list[dict]:
     """The user message's blocks: the part above the mark cached, for an hour when
-    `ttl` says 1h, otherwise for the API's default five minutes, the rest plain (§3)."""
+    `ttl` says 1h, otherwise for the API's default five minutes, the rest plain (§3).
+    `marked` false sends the same blocks with no cache mark, as a lone triage does (issue 2024)."""
     if len(parts) == 1:
         return [{"type": "text", "text": parts[0]}]
     above, below = parts
     control = {"type": "ephemeral", "ttl": "1h"} if ttl == "1h" else {"type": "ephemeral"}
-    blocks = [{"type": "text", "text": above, "cache_control": control}]
+    blocks = [{"type": "text", "text": above, **({"cache_control": control} if marked else {})}]
     if below.strip():
         blocks.append({"type": "text", "text": below})
     return blocks
@@ -1460,6 +1461,63 @@ def cost(pol: dict, model: str, *, tokens_in: int | None, tokens_out: int | None
             + (tokens_out or 0) * p["output"]) / 1_000_000
 
 
+CACHE_REPORT_PROMPTS = ("tailor_plan", *EXTRACT_PROMPTS)   # the plan's calls and requirement extraction's
+FIVE_MINUTES, ONE_HOUR = 300, 3600                   # seconds a cache entry lives after its last use
+
+
+def cache_report(conn: sqlite3.Connection, pol: dict, month: str) -> str:
+    """A month's (`YYYY-MM`, UTC) plan and requirement calls priced as they were sent and as a five-minute write would
+    have been, one line a prompt, from their llm_call rows alone: it only reads, and asks no model (§3, Caching; issue
+    2024). Batch calls are left out, and so is a call with no tokens. A block is told by its prompt, model, effort,
+    thinking and cached tokens, since no row names it; never by prompt_hash, since a prompt's wordings share the block
+    and each logs its own hash (requirement_lines' votes). What a call wrote it would write again, at the five-minute rate; what it read it would still read when the block's last call was at most five minutes before it,
+    and otherwise write. The gap is between the two rows' created_at, when each reply came."""
+    if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month):
+        raise ValueError(f"month {month!r} is not YYYY-MM")
+    first = dt.date(int(month[:4]), int(month[5:]), 1)
+    after = (first + dt.timedelta(days=32)).replace(day=1)
+    since = first - dt.timedelta(days=1)             # the day before too: the block's last call may be there
+    rows = conn.execute(
+        f"""SELECT prompt, model, effort, thinking, tokens_in, tokens_out, COALESCE(cache_read_tokens, 0),
+                   COALESCE(cache_write_tokens, 0), COALESCE(cache_write_1h_tokens, 0), created_at
+            FROM llm_call WHERE prompt IN ({', '.join('?' * len(CACHE_REPORT_PROMPTS))}) AND batch_id IS NULL
+              AND tokens_out IS NOT NULL AND created_at >= ? AND created_at < ? ORDER BY created_at, id""",
+        (*CACHE_REPORT_PROMPTS, since.isoformat(), after.isoformat())).fetchall()
+    last: dict[tuple, dt.datetime] = {}
+    tally: dict[str, Counter] = {}
+    for prompt, model, effort, thinking, tokens_in, tokens_out, read, write, hour, created in rows:
+        at, block = jobs._parsed(created), (prompt, model, effort, thinking, read + write)
+        before = last.get(block)
+        gap = (at - before).total_seconds() if before is not None else None
+        if read + write:
+            last[block] = at
+        if created < first.isoformat():
+            continue
+        t = tally.setdefault(prompt, Counter())
+        lost = read if gap is None or gap > FIVE_MINUTES else 0   # read then, written again at five minutes
+        used = {"tokens_in": tokens_in, "tokens_out": tokens_out}
+        t["calls"] += 1
+        t["wrote"] += write
+        t["read"] += read
+        t["sent"] += cost(pol, model, **used, cache_read=read, cache_write=write, cache_write_1h=hour)
+        t["five"] += cost(pol, model, **used, cache_read=read - lost, cache_write=write + lost)
+        if read + write:
+            t["first" if gap is None else "within" if gap <= FIVE_MINUTES else "between" if gap <= ONE_HOUR else "past"] += 1
+    head = f"{month} (UTC), standard-price calls. A call's gap is the time since its block's last call."
+    if not tally:
+        return f"{head}\nNo plan or requirement call."
+    lines = [head]
+    for prompt in (p for p in CACHE_REPORT_PROMPTS if p in tally):
+        t = tally[prompt]
+        saved = t["sent"] - t["five"]
+        lines.append(f"{prompt}: {t['calls']} call{'' if t['calls'] == 1 else 's'}, {t['wrote']:,} tokens written and "
+                     f"{t['read']:,} read; as sent ${t['sent']:.4f}, at five minutes ${t['five']:.4f}, "
+                     f"{'five minutes saves' if saved >= 0 else 'five minutes costs'} ${abs(saved):.4f}"
+                     f"{'' if saved >= 0 else ' more'}; gaps: {t['first']} first, {t['within']} within 5 minutes, "
+                     f"{t['between']} from 5 to 60, {t['past']} past 60")
+    return "\n".join(lines)
+
+
 def highest_prices(pol: dict) -> dict:
     """The highest input, output and cache-write prices among policy.prices' valid entries,
     0 when none is valid: then the call's own price check refuses it (§2.1 Budget)."""
@@ -2533,6 +2591,16 @@ def night_batches(conn: sqlite3.Connection, start: str) -> dict:
             "unused": unused, "unused_cost": round(unused_cost, 4)}
 
 
+def lone_triage(conn: sqlite3.Connection, prompt_name: str, job_id: int | None) -> bool:
+    """Is this a triage job's triage call with no other triage job queued or running (§3, Caching; issue 2024)? Nothing
+    would read the block it writes, so it is sent with no cache mark. A held triage never runs by itself and doesn't
+    count; a call with no job, a check's or a bench's, is never lone."""
+    if prompt_name != "triage" or job_id is None:
+        return False
+    return conn.execute("SELECT 1 FROM job WHERE kind = 'triage_posting' AND state IN ('queued', 'running') AND id != ? LIMIT 1",
+                        (job_id,)).fetchone() is None
+
+
 def call(prompt_name: str, *, conn: sqlite3.Connection, job_id: int | None, reply: "type[BaseModel]",
          model: str | None = None, daily_ceiling: bool = True, wording: str | None = None, lean: bool = False,
          followup: str | None = None, **fields) -> Reply:
@@ -2617,6 +2685,7 @@ def call(prompt_name: str, *, conn: sqlite3.Connection, job_id: int | None, repl
                 held["pending"][key]["rehearsed"] = REHEARSAL.claude(prompt_name, model=model, reply=reply,
                                                                      fields=fields, filled=filled, max_tokens=max_tokens)
             raise BenchPending(key)
+        marked = not lone_triage(conn, prompt_name, job_id)   # past the batch's return above: a batch keeps its mark (issue 2024)
         got, api = None, None
         if REHEARSAL is not None:                    # a rehearsal: the reply built, nothing sent (issue 1300)
             got = REHEARSAL.claude(prompt_name, model=model, reply=reply, fields=fields, filled=filled,
@@ -2632,7 +2701,7 @@ def call(prompt_name: str, *, conn: sqlite3.Connection, job_id: int | None, repl
             api = client()
         try:
             if api is not None:
-                got = send(api, model, content(parts, ttl), max_tokens, effort, ttl, thinking, schema)
+                got = send(api, model, content(parts, ttl, marked), max_tokens, effort, ttl, thinking, schema)
             elif (replayed := replayed_error(got)) is not None:   # a recorded failure fails as it did (issue 1300)
                 raise replayed
         except Exception as error:
@@ -2646,7 +2715,8 @@ def call(prompt_name: str, *, conn: sqlite3.Connection, job_id: int | None, repl
                         path.write_text(json.dumps(failed, ensure_ascii=False, indent=2, default=str) + "\n",
                                         encoding="utf-8")
             log_call(conn, **row, tokens_in=None, tokens_out=None,
-                     timeout_cost=timeout_cost(pol, model, parts, ttl, max_tokens) if is_timeout(error) else None)
+                     timeout_cost=timeout_cost(pol, model, parts if marked else ["".join(parts)], ttl, max_tokens)
+                     if is_timeout(error) else None)
             if is_connection_error(error):
                 connection_failures += 1
                 if job_id is not None and not paid_in_run(conn, job_id):   # a job, free only while it repays nothing (§2.1)

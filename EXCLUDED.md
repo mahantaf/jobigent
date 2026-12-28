@@ -516,6 +516,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_backup_daily.py`: fails on the example data (tests/test_backup_daily.py)
 - `tests/test_backup_drive.py`: holds his own text
 - `tests/test_backup_memory.py`: fails on the example data (tests/test_backup_memory.py)
+- `tests/test_backup_newer_copy.py`: fails on the example data (tests/test_backup_newer_copy.py)
 - `tests/test_backup_one_copy_702.py`: fails on the example data (tests/test_backup_one_copy_702.py)
 - `tests/test_backup_portable_770.py`: fails on the example data (tests/test_backup_portable_770.py)
 - `tests/test_backup_room.py`: holds his own text
@@ -690,6 +691,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_live_view.py`: holds his own text
 - `tests/test_llm.py`: holds his own text
 - `tests/test_llm_breaks.py`: holds his own text
+- `tests/test_llm_cache.py`: fails on the example data (tests/test_llm_cache.py)
 - `tests/test_llm_night_held.py`: fails on the example data (tests/test_llm_night_held.py)
 - `tests/test_llm_outside.py`: holds his own text
 - `tests/test_llm_outside_zdr.py`: holds his own text
@@ -883,6 +885,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_runner_release_no_hold.py`: holds his own text
 - `tests/test_runner_release_waits.py`: holds his own text
 - `tests/test_runner_reports.py`: holds his own text
+- `tests/test_runner_review_findings.py`: fails on the example data (tests/test_runner_review_findings.py)
 - `tests/test_runner_review_limit_509.py`: holds his own text
 - `tests/test_runner_review_order_525.py`: holds his own text
 - `tests/test_runner_review_stop_513.py`: holds his own text
@@ -925,7 +928,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_settings_outside.py`: fails on the example data (tests/test_settings_outside.py::test_the_knob_is_listed_under_everything_else_off_when_absent)
 - `tests/test_settings_outside_zdr.py`: fails on the example data (tests/test_settings_outside_zdr.py::test_the_knob_is_listed_under_everything_else_true_when_absent)
 - `tests/test_settings_own_db.py`: fails on the example data (tests/test_settings_own_db.py)
-- `tests/test_settings_sample.py`: fails on the example data (tests/test_settings_sample.py::test_the_sample_s_jev_fields_row_is_the_api_s[settings@refused])
+- `tests/test_settings_sample.py`: fails on the example data (tests/test_settings_sample.py::test_the_sample_s_jev_fields_row_is_the_api_s[settings])
 - `tests/test_setup_timers_stay_on.py`: fails on the example data (tests/test_setup_timers_stay_on.py)
 - `tests/test_shopify_420.py`: fails on the example data (tests/test_shopify_420.py)
 - `tests/test_skills_rows.py`: holds his own text
