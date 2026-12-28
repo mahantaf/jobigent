@@ -925,7 +925,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_small_fixes_599.py`: holds his own text
 - `tests/test_small_fixes_611.py`: fails on the example data (tests/test_small_fixes_611.py)
 - `tests/test_split_swap.py`: holds his own text
-- `tests/test_start_stop.py`: fails on the example data (tests/test_start_stop.py::test_a_stop_ends_the_wait_with_no_transaction_open_and_nothing_changed)
+- `tests/test_start_stop.py`: fails on the example data (tests/test_start_stop.py::test_the_event_loop_runs_while_the_start_waits_and_one_thread_has_the_connection)
 - `tests/test_stored_reviews_1636.py`: fails on the example data (tests/test_stored_reviews_1636.py)
 - `tests/test_stories.py`: holds his own text
 - `tests/test_successfactors_418.py`: holds his own text

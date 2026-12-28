@@ -2,7 +2,7 @@
 
 `@over("title, want", CASES)` in place of `@pytest.mark.parametrize("title, want", CASES)`, for a test that takes nothing
 but its inputs: no fixture, so no case sees another's state. Every case runs whatever failed before it; the first failure is
-raised as it was, its case and every other failing case named beneath it."""
+raised as it was, its case and every other failing case named beneath it. A case that skips is a failure."""
 
 import functools
 import inspect
@@ -23,6 +23,8 @@ def over(names, cases):
             for case in cases:
                 try:
                     test(**dict(zip(names, (case,) if single else case, strict=True)))
+                except pytest.skip.Exception as e:                  # no Exception: it would end the test, earlier failures lost
+                    failed.append((case, AssertionError(f"a case can't skip: {e}")))
                 except (Exception, pytest.fail.Exception) as e:     # a socket the tests refuse fails as pytest.fail does
                     failed.append((case, e))
             if failed:

@@ -41,3 +41,21 @@ def test_no_case_a_case_of_the_wrong_length_and_a_call_to_fail_each_fail():
         over("a, b", [(1,)])(lambda a, b: None)()
     with pytest.raises(pytest.fail.Exception, match="refused"):
         over("n", [1])(lambda n: pytest.fail("refused"))()
+
+
+def test_a_case_that_skips_fails_and_hides_no_other():
+    seen = []
+
+    @over("n", [1, 2, 3])
+    def one(n):
+        seen.append(n)
+        assert n != 1, "1 is wrong"
+        if n == 2:
+            pytest.skip("no tool")
+
+    try:
+        one()
+    except (AssertionError, pytest.skip.Exception) as e:            # an uncaught skip would skip this test too
+        got = e
+    assert isinstance(got, AssertionError) and seen == [1, 2, 3]
+    assert [n.split(":")[0].strip() for n in got.__notes__[1:]] == ["1", "2"]
