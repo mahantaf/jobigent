@@ -841,6 +841,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_runner_dev_moves_api.py`: holds his own text
 - `tests/test_runner_disk_683.py`: holds his own text
 - `tests/test_runner_failed_tests.py`: holds his own text
+- `tests/test_runner_gathers_findings.py`: fails on the example data (tests/test_runner_gathers_findings.py)
 - `tests/test_runner_lab.py`: holds his own text
 - `tests/test_runner_lab_disk.py`: holds his own text
 - `tests/test_runner_lab_host.py`: holds his own text
