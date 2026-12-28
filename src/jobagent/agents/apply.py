@@ -1180,18 +1180,30 @@ def fill_form(payload: dict, *, conn: sqlite3.Connection, job_id: int, live: "Li
     drafts = (application.get("form_drafts") or {}).get("fields") or {}   # Form questions' drafts, offered on the card (#72)
     job = FETCH(slug, gh_id)
     api_fields = [f for f in gh.fields(job) if f["name"] not in gh.ABSENT_ON_LOAD and f["kind"] != "hidden"]
-    jev = jev_read(conn, job_id, application, api_fields, job) if not submit else None   # report only (issue 554)
+    jev = jev_read(conn, job_id, application, api_fields, job) if not submit else None   # beside each answer (issue 554)
     typed = {f["name"] for f in api_fields if f["kind"] in WROTE}
     added_drafts, added_edits = added_for(application, api_fields)   # his added questions, by their label (issue 741)
     drafts = {**added_drafts, **drafts}
     his = {k: v for k, v in {**added_edits, **edits(stored)}.items() if k in typed}   # his edit, as he typed it (issue 452)
     answers = {**mine, **his, **(payload.get("answers") or {})}
+    if by_jev(stored, submit):                       # policy.jev_fields decide: form_decide, no word pattern (issue 1803)
+        if submit:                                   # what the fill read and typed, replayed: no call, no newer draft
+            rows = stored.get("fields") or []
+            reads = {t["name"]: t["jev"] for t in rows if t.get("jev")}
+            drafts = {t["name"]: {"text": t["answer"], "passed": True} for t in rows if t["source"] == DRAFT}
+        else:
+            reads = jev["reads"] if jev is not None else {}
+        told, posting = descriptions_of(job), db.get(conn, "posting", application["posting_id"])
+        settle = lambda f: decided_entry({**f, "description": told.get(f["name"], "")}, reads.get(f["name"]), prof, conn,   # noqa: E731
+                                         answers, drafts, posting)
+    else:
+        settle = lambda f: resolve(f, prof, conn, answers, picks, drafts)   # noqa: E731
     plan, open_, asks = {}, [], []                   # asks: every field that needs him, parked together (§2.7)
     for f in api_fields:
         if f["name"] in gh.SHOWN_AFTER:              # race: read only once it shows
             continue
         try:
-            got = resolve(f, prof, conn, answers, picks, drafts)
+            got = settle(f)
         except Park as p:
             asks.append(p)
             continue
@@ -1232,7 +1244,7 @@ def fill_form(payload: dict, *, conn: sqlite3.Connection, job_id: int, live: "Li
             page_fields = [gh.page_field(d) for d in gh.PAGE_ONLY if form.present(d)]
             for f in page_fields:
                 f["required"] = form.required(f["dom"])
-                gather(asks, plan, f, lambda f=f: resolve(f, prof, conn, answers, picks, drafts) or {"answer": None, "source": EMPTY})
+                gather(asks, plan, f, lambda f=f: settle(f) or {"answer": None, "source": EMPTY})
             fields = [f for f in api_fields if f["name"] not in gh.SHOWN_AFTER] + page_fields
             total = len(fields) + sum(f["name"] in gh.SHOWN_AFTER for f in api_fields)   # every row the trace will hold
             went = Went(conn, job_id, total)          # "11 of 22 fields", once the form's fields are known (issue 457)
@@ -1251,7 +1263,7 @@ def fill_form(payload: dict, *, conn: sqlite3.Connection, job_id: int, live: "Li
                 late = next((f for f in api_fields if f["name"] == name), None)
                 if late and form.present(late["dom"]):
                     late["required"] = late["required"] or form.required(late["dom"])
-                    plan[name] = resolve(late, prof, conn, answers, picks, drafts) or {"answer": None, "source": EMPTY}
+                    plan[name] = settle(late) or {"answer": None, "source": EMPTY}
                     trace += run_fill(form, [late], plan, application, cap, went)
                 elif late:
                     trace.append(row(late, {"answer": None, "source": EMPTY}, None))
@@ -1301,12 +1313,67 @@ def fill_form(payload: dict, *, conn: sqlite3.Connection, job_id: int, live: "Li
     return {"application_id": application["id"], "screenshot_path": shot, "counts": counts, "fields": len(trace)}
 
 
-def jev_read(conn, job_id: int, application: dict, api_fields: list[dict], job: dict) -> dict | None:
-    """Jev's read of the form the fill reads off Greenhouse's data, on report (fields.read, issue 554, §2.7), before
-    anything is answered, so nothing it says reaches an answer: {reads, groups, record} by field name, or None when
-    nothing was read. A failed or refused call keeps nothing, and the fill goes on as today."""
+def by_jev(stored: dict, submit: bool) -> bool:
+    """Whether this fill's answers are form_decide's (issue 1803): a fill's by policy.jev_fields; a submit's as the fill
+    it refills was made, by its rows' `decided`, whatever the policy says now. A trace the extension left (no `dom`) is
+    no server fill's, so its submit goes by the policy."""
     from jobagent import fields as field_read
-    told = gh.descriptions(job) if isinstance(job, dict) else {}
+    rows = stored.get("fields") or []
+    if submit and any(t.get("dom") for t in rows):
+        return any(t.get("decided") for t in rows)
+    return field_read.mode() == "decide"
+
+
+def decided_entry(field: dict, read: dict | None, prof: dict, conn, mine: dict, drafts: dict, posting: dict) -> dict:
+    """One field of the server's fill under policy.jev_fields decide: form_decide.answer's as the plan holds it, {answer,
+    source, decided} with its `why` and `review` (§2.7, One function that answers a field; issue 1803). A field left his
+    parks with form_decide's line when the form requires it, when it asks for work authorization or sponsorship, when
+    LEGAL_PARK finds citizenship, residence, export rules or a clearance in it, as the legal rule parks one today
+    whatever Jev read, or when an answer he gave or a profile line has no place in it; any other optional one is left
+    untouched, its line kept on its row: "If yes, which visa?" may have no answer of his, and a park takes no blank one."""
+    from jobagent import form_decide                 # it imports this module: on use
+    meanings = ((read or {}).get("options") or {}).get("meanings")
+    got = form_decide.answer(field, read, meanings, prof, posting, mine, conn, drafts)
+    entry = {"answer": None, "source": got["source"], "decided": True, **{k: got[k] for k in ("why", "review") if got.get(k)}}
+    if got["source"] != HIS:
+        if got.get("options"):
+            entry["answer"] = got["options"] if field["kind"] == "multi" else got["options"][0]
+        else:
+            entry["answer"] = got.get("value")
+        return entry
+    why, name = got["why"], field["name"]
+    marked = why == OPEN_MARK_LINE
+    given = mine.get(name) is not None
+    status = LEGAL_PARK.search(field["label"] + " " + " ".join(field["options"]))   # it only parks: it never answers
+    legal_ = not given and bool(status or (read or {}).get("option") in ("work_authorization", "sponsorship")
+                                and form_decide.legal(field, read, posting) is not None)
+    unplaced = not marked and (given or field["dom"] in STANDARD or (read or {}).get("acts") == "fill")
+    if not (field["required"] or legal_ or unplaced):
+        return entry
+    p = Park("legal" if legal_ else "missing_profile_key" if why.startswith("Add ")   # ADD and missing_line open so
+             else "no_option" if unplaced and field["options"] else "needs_you", field, why)
+    if marked:                                       # his text back in the card's box, the mark his to fill (issue 1167)
+        p.draft = mine[name] if given else (drafts.get(name) or {}).get("text")
+    raise p
+
+
+def nothing_answers(field: dict, got: dict) -> Park:
+    """The park of a required field nothing answers, with form_decide's line when it left the field his."""
+    return Park("needs_you", field, got["why"] if got["source"] == HIS else "The form requires it, and nothing answers it.")
+
+
+def descriptions_of(job) -> dict[str, str]:
+    """The form's help texts by field name; none for a reply that is no job."""
+    return gh.descriptions(job) if isinstance(job, dict) else {}
+
+
+def jev_read(conn, job_id: int, application: dict, api_fields: list[dict], job: dict) -> dict | None:
+    """Jev's read of the form the fill reads off Greenhouse's data (fields.read, issue 554, §2.7), before anything is
+    answered: {reads, groups, record} by field name, or None when nothing was read. Under policy.jev_fields report it
+    reaches no answer; under decide it answers each field (decided_entry, issue 1803). A failed or refused call keeps
+    nothing: under report the fill goes on as today, under decide by the exact steps alone."""
+    from jobagent import fields as field_read
+    told = descriptions_of(job)
     read = [{**f, "description": told.get(f["name"], "")} for f in api_fields]
     posting = db.get(conn, "posting", application["posting_id"])
     company = conn.execute("SELECT name FROM company WHERE id = ?", (posting.get("company_id"),)).fetchone()
@@ -1331,9 +1398,9 @@ def gather(asks: list, plan: dict, field: dict, how) -> None:
 def precheck(field: dict, got: dict) -> None:
     """What the fill would park on for this field, found before anything is filled, so it joins the one park: a required
     field nothing answers, or a choice whose recorded options can't take the answer (§2.7)."""
-    if got["source"] == EMPTY and field["required"]:
-        raise Park("needs_you", field, "The form requires it, and nothing answers it.")
-    if got["source"] in (YOURS, EMPTY, "résumé") or got["answer"] is None:
+    if got["source"] in (EMPTY, HIS) and field["required"]:
+        raise nothing_answers(field, got)
+    if got["source"] in (YOURS, EMPTY, "résumé") or got["answer"] is None or got.get("decided"):   # decided: its options are the form's
         return
     if got["source"] == f"profile:{PHONE_KEY}" and field["kind"] == "choice" and field["options"]:
         country_options(field, got["answer"], field["options"])   # a page's phone country picker (#312)
@@ -1646,10 +1713,12 @@ def submitted(conn, application: dict, stored: dict, outcome: str, shot: str | N
 
 
 def row(field: dict, got: dict, option) -> dict:
-    """One trace row (§2.7): with `dom`, the element id the fill used, so the browser's plan needs no Greenhouse fetch."""
+    """One trace row (§2.7): with `dom`, the element id the fill used, so the browser's plan needs no Greenhouse fetch;
+    under policy.jev_fields decide with `decided`, and form_decide's `why` and `review` where it gave them (issue 1803)."""
     return {"name": field["name"], "dom": field["dom"], "label": field["label"], "type": field["kind"], "required": field["required"],
             "answer": None if got["answer"] is None else shown(got["answer"]) if not isinstance(got["answer"], list)
-            else [shown(v) for v in got["answer"]], "source": got["source"], "option": option}
+            else [shown(v) for v in got["answer"]], "source": got["source"], "option": option,
+            **({k: got[k] for k in ("decided", "why", "review") if got.get(k)} if got.get("decided") else {})}
 
 
 class Went:
@@ -1678,8 +1747,8 @@ def run_fill(form: Form, fields: list[dict], plan: dict, application: dict, cap:
             trace.append(row(f, {"answer": None, "source": YOURS}, None))
             continue
         if got["source"] in (YOURS, EMPTY) or (got["answer"] is None and got["source"] != "résumé"):
-            if got["source"] == EMPTY and f["required"]:
-                raise Park("needs_you", f, "The form requires it, and nothing answers it.")
+            if got["source"] in (EMPTY, HIS) and f["required"]:
+                raise nothing_answers(f, got)
             trace.append(row(f, got, None))
             continue
         if form.actions >= cap:
@@ -1689,9 +1758,11 @@ def run_fill(form: Form, fields: list[dict], plan: dict, application: dict, cap:
         option = None
         if got["source"] == "résumé":
             form.upload(f["dom"], pdf_path(application), resume_name(application))
-            got = {"answer": resume_name(application), "source": "résumé"}
+            got = {**got, "answer": resume_name(application), "source": "résumé"}
         elif f["kind"] in ("choice", "multi", "phone_country", "location"):
             category = got["source"].removeprefix("profile:demographics.") if got["source"].startswith("profile:demographics.") else None
+            if got.get("decided"):                   # exact text alone: PLAIN's word table isn't read under decide
+                category = None
             if f["options"]:
                 option_for(f, got["answer"], f["options"], category)   # parks before the page when no option can take it
             option = form.choose(f, got["answer"], category)
@@ -1843,7 +1914,7 @@ def readback(form: Form, trace: list[dict], fields: list[dict], application: dic
     by_name = {f["name"]: f for f in fields}
     for t in trace:
         f = by_name.get(t["name"])
-        if f is None or t["source"] in (YOURS, EMPTY):
+        if f is None or t["source"] in (YOURS, EMPTY, HIS):
             continue
         if t["source"] == "résumé":
             resume_attached(form, f, resume_name(application))
@@ -2073,7 +2144,7 @@ def browser_plan(application: dict) -> dict:
     `dom`, `kind`, `label` and `required`; for a field the fill answered, the text, or the exact option(s) it picked with
     what to type to find each (a location's city, the phone country's name, else the option itself), and for the phone
     country its ISO code, dialing code and name (`iso`, `dial`, `country`), which its read back takes (#72); `yours` for yours at
-    submit, left empty or a written question, which carry no value and are left untouched, but a written question the
+    submit, left empty, left to him or a written question, which carry no value and are left untouched, but a written question the
     fill answered with his edit of its draft, which carries his text (issue 452)."""
     answers = application["answers"] or {}
     fields = answers.get("fields") or []
@@ -2082,7 +2153,7 @@ def browser_plan(application: dict) -> dict:
     mine = edits(answers)
     for t in fields:
         edited = t["source"] == "you" and t["name"] in mine and t["answer"] == mine[t["name"]]   # his edit (issue 452)
-        yours = t["source"] in (YOURS, EMPTY) or (t["source"] != "résumé" and written(t) and not edited)
+        yours = t["source"] in (YOURS, EMPTY, HIS, DRAFT) or (t["source"] != "résumé" and written(t) and not edited)
         entry = {"name": t["name"], "dom": t["dom"], "kind": t["type"], "label": t["label"], "required": t["required"],
                  "yours": yours}
         if yours:
@@ -2654,6 +2725,46 @@ def form_field(field: dict, description: str = "") -> dict:
     return {"name": field["name"], "label": field["label"], "kind": field["kind"], "required": field["required"],
             "options": field["options"], "description": description, "limit": stated_limit(field["label"], description),
             "group": form_group({**field, "description": description})}
+
+
+def decided_group(field: dict, read: dict | None, posting: dict, greenhouse: bool) -> str:
+    """Where the form section lists a stored field under policy.jev_fields decide, as the fill answers it (issue 1803):
+    form_decide's exact steps first, a consent or a choice of one option yours at submit and Greenhouse's own field ids
+    usual, then form_decide.group_of Jev's read. A cover letter stays a cover letter when the form takes it as a file,
+    so it can still be drafted when he asks, and a legal line the posting's location leaves to him is his."""
+    from jobagent import form_decide                 # it imports this module: on use
+    if field["kind"] == "consent" or (field["kind"] in ("choice", "multi") and len(field["options"]) == 1):
+        return "yours_at_submit"
+    if greenhouse and (field["name"] == "resume" or gh.ALIASES.get(field["name"], field["name"]) in STANDARD):
+        return "usual"
+    if read and read["option"] == "cover_letter" and read["acts"] in ("attach", "draft"):
+        return "cover_letter"
+    if read and form_decide.legal(field, read, posting) == form_decide.NOT_US:
+        return "yours"
+    return form_decide.group_of(read)
+
+
+def decided_groups(form: dict, posting: dict) -> dict:
+    """The form with each field's group from the read it keeps (decided_group), and its counts."""
+    rows = [{**f, "group": decided_group(f, f.get("jev"), posting, form.get("source") == "greenhouse")} for f in form["fields"]]
+    return {**form, "fields": rows, "counts": form_counts(rows)}
+
+
+def unread_fields(form: dict) -> set[str]:
+    """The names of the fields only Jev could have listed that no read of Jev's covers, now or before: what a draft he
+    asked for can't be written from when Jev can't be reached (issue 1803, fix round 1)."""
+    return {f["name"] for f in form["fields"] if f["group"] == "yours" and not f.get("jev") and f["kind"] != "hidden"}
+
+
+def with_earlier_reads(form: dict, before: dict) -> dict:
+    """The form with the reads stored before for the fields that haven't changed (name, label, kind and options), when
+    Jev couldn't be reached under decide: a failed read never wipes a good one (issue 1803)."""
+    same = lambda f: (f["name"], f["label"], f["kind"], tuple(f["options"]))   # noqa: E731
+    had = {same(f): f["jev"] for f in before.get("fields") or [] if f.get("jev")}
+    rows = [{**f, "jev": had[same(f)]} if same(f) in had else f for f in form["fields"]]
+    if not any(f.get("jev") for f in rows):
+        return form
+    return {**form, "fields": rows, **({"jev_fields": before["jev_fields"]} if before.get("jev_fields") else {})}
 
 
 def form_counts(fields: list[dict]) -> dict:

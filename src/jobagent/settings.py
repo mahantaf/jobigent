@@ -147,7 +147,7 @@ LINES = {
                  "absent, add at 0.90: a posting it reads as a yes is skipped with no Claude call (§2.4)."),
     "jev_fields": ("Who decides what each field of a form asks for: off, the word patterns, and Jev isn't asked; report, "
                    "the word patterns, with Jev's read kept beside each field; decide, Jev's read. Fill this "
-                   "form follows decide; the fill on the server and the form read don't yet, and do what report does (§2.7)."),
+                   "form, the fill on the server and the form read all follow decide (§2.7)."),
     "evidence_check": "Run the evidence check's model call after triage; off ends each check unread (§2.4).",
     "poll_triage": "Triage and check what a poll or a discovery stores; off runs gate 1 alone (§2.3).",
     "night_poller": ("Let the night triage the poller's newest postings, 20 at a time, once your own are done; each "

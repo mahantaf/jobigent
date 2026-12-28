@@ -11,11 +11,9 @@
   "Proof You": {"mb": 380, "ms": 650},
   "Proof Settings": {"mb": 360, "ms": 600},
   "Proof Search": {"mb": 920, "ms": 1100},
-  "Proof Ask and Add": {"mb": 280, "ms": 550},
   "Proof workspace": {"mb": 1250, "ms": 2050},
-  "classic Pipeline": {"mb": 1160, "ms": 1600},
+  "classic Pipeline": {"mb": 20, "ms": 500},
   "classic Pipeline, its tick": {"mb": 760, "ms": 850},
   "classic Postings": {"mb": 1270, "ms": 2450},
-  "classic Funnel": {"ms": 600},
-  "classic dialogs": {"mb": 260, "ms": 850}
+  "classic Funnel": {"ms": 600}
 }

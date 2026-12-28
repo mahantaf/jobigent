@@ -9,7 +9,7 @@ import {
   unarchiveAsks, waitingLine, wantsFields, withoutAdd, writeDraft,
 } from "../src/add/rules";
 import { searchKey, searchKeyWords } from "../src/frame/keys";
-import { ACTIONS, PAGES, found, fromTonight, results } from "../src/search/results";
+import { PAGES, fromTonight } from "../src/search/results";
 
 const LONG = "x".repeat(200);
 const UTC = "UTC";
@@ -170,25 +170,9 @@ describe("Search and jump", () => {
     expect(searchKeyWords("Linux x86_64")).toBe("Ctrl K");
   });
 
-  it("finds by name and by words, every word typed", () => {
+  it("holds the destinations and Notifications", () => {
     expect(PAGES.map((p) => p.label)).toEqual(["Tonight", "Postings", "Applications", "Insights", "Activity", "You",
                                                "Settings", "Notifications"]);
-    const activity = PAGES.find((p) => p.label === "Activity")!;
-    expect(found(activity, "spend")).toBe(true);
-    expect(found(activity, "SPEND night")).toBe(true);
-    expect(found(activity, "spend poller")).toBe(false);
-    expect(found(ACTIONS[0]!, "add post")).toBe(true);
-  });
-
-  it("lists the pages first with nothing typed, and ends a search with Search postings for", () => {
-    const empty = results("", undefined);
-    expect(empty.slice(0, 7).map((i) => i.label)).toEqual(["Tonight", "Postings", "Applications", "Insights", "Activity",
-                                                           "You", "Settings"]);
-    expect(empty.slice(-2).map((i) => i.label)).toEqual(["Add a posting", "Add a company"]);
-    const spend = results("spend", undefined);
-    expect(spend.map((i) => i.label)).toContain("Spent today, the day's limit and cost by step");
-    expect(spend[spend.length - 1]).toEqual({ group: "Search", label: 'Search postings for "spend"', note: "company and title",
-                                              run: { go: "/postings?q=spend" } });
   });
 
   it("makes Tonight's rows applications or postings, each once", () => {

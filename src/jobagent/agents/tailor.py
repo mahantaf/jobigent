@@ -4638,6 +4638,7 @@ DRAFT_MODES = ("due", "read", "again", "one")        # payload.draft: a landed p
 DRAFTED = ("written", "cover_letter")                # the groups a draft is written for (§2.7)
 SKIPPED_LINE = "Not drafted: you write this company's answers yourself."
 MISSING_LINE = "Not drafted: config/profile.yaml has no {missing}, which drafting the answers needs."
+UNREAD_LINE = "Not drafted: Jev couldn't be reached, so the form's questions weren't sorted. Draft again to try once more."
 NO_PAGE_LINE = "Not drafted: the application's PDF is missing, and the drafts are written from the page."
 EARLIER_PAGE = "Written for an earlier page."
 CHECKS_FAILED = "drafts_failed"                      # the park's reason: drafts that failed after the rewrite (rule 8)
@@ -5630,6 +5631,7 @@ def draft_answers(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> di
         return {**base, "skipped": "sent"}
     before = application["form"] or {}
     read = apply.read_form(posting, before)
+    unread = set()                                    # fields Jev couldn't be reached for, under decide (issue 1803)
     kept = None                                       # a failed read never wipes a good one (#51, fix round 1)
     if read.get("kept"):                              # Greenhouse's API failed: its stored read stays, not the browser's
         kept = read["kept"]
@@ -5645,8 +5647,14 @@ def draft_answers(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> di
         read = {**read, "fields": [f for f in read["fields"] if not apply.is_added(f)]}   # his added ones go back below
         read = {**read, "fields": [f for f in read["fields"] if not f.get("standard")]}   # added below, as of today
         form = {**read, "read_at": db.now(conn), "counts": apply.form_counts(read["fields"])}
-        if found := fields.read(conn, job_id, form["fields"], company_of(conn, posting)):   # on report (issue 554)
+        decide = fields.mode() == "decide"
+        if found := fields.read(conn, job_id, form["fields"], company_of(conn, posting)):   # beside each field (issue 554)
             form = {**form, "fields": fields.attach(form["fields"], found), "jev_fields": fields.record(found)}
+        elif decide:                                  # Jev unreached: the reads kept before stand (issue 1803)
+            form = apply.with_earlier_reads(form, before)
+        if decide:                                    # listed as Jev read them, not as the word patterns do (issue 1803)
+            form = apply.decided_groups(form, posting)
+            unread = apply.unread_fields(form) if found is None else set()
         form = with_standard(form, posting, company_of(conn, posting), application["form_drafts"])
         form = apply.with_added(form, [f for f in before.get("fields") or [] if apply.is_added(f)])   # kept (issue 741)
     store_form(conn, application["id"], form)
@@ -5657,8 +5665,11 @@ def draft_answers(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> di
         return {**done, "drafted": 0, "not_drafted": "gone"}
     then = payload.get("then") or []                  # added after its batch request was asked: drafted after (issue 936)
     asked = [f for f in drafted_fields(form) if f["name"] not in then]
+    keys = payload.get("keys") or [payload.get("key")]
+    if mode != "read" and (unread & set(keys) if mode == "one" else unread):   # never skipped without a word (issue 1803)
+        store_form(conn, application["id"], {**form, "note": UNREAD_LINE})
+        return {**done, "drafted": 0, "not_drafted": "unread"}
     if mode == "one":                                 # Redraft: that one question only (#142); his added ones (issue 741)
-        keys = payload.get("keys") or [payload.get("key")]
         asked = [f for f in asked if f["name"] in keys]
         if not asked:
             return {**done, "drafted": 0, "not_drafted": "no_question"}

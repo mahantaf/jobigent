@@ -1094,6 +1094,37 @@ MIGRATIONS = [
            WHERE triage_verdict IS NULL AND archived_at IS NOT NULL""",
         "CREATE INDEX IF NOT EXISTS posting_closings ON posting (closed_at, state) WHERE closed_at IS NOT NULL",
     ),
+    # 65: what the queue, the alarms and the estimates read (issue 1824, §1, §5): indexes only, no row changed. A page's
+    # application as a queue row shows it, its review's computed parts and never its reply; the jobs that made, reviewed
+    # or revised a page, with what a row says of each; the done jobs of each paid kind and the Asks for fixes, by finish;
+    # the Asks' calls; and the few rows an alarm names. Each statement that reads one names it (INDEXED BY) and writes
+    # its WHERE. docs/decisions/issue-1824.md names each one's read
+    (
+        """CREATE INDEX IF NOT EXISTS application_latest ON application (posting_id, id, resume_path, review_score,
+           review_verdict, CAST(json_object('engine', review -> '$.computed.engine',
+           'borderline', review -> '$.computed.borderline', 'pessimistic', review -> '$.computed.pessimistic',
+           'optimistic', review -> '$.computed.optimistic', 'reading', review -> '$.computed.reading',
+           'core_mode', review -> '$.computed.core_mode', 'verdict', review -> '$.computed.verdict',
+           'park_rule', review -> '$.computed.park_rule', 'uncovered_core', review -> '$.computed.uncovered_core',
+           'unscored', review -> '$.computed.unscored',
+           'deductions', review -> '$.computed.readings.score.deductions') AS TEXT)) WHERE id > 0""",
+        """CREATE INDEX IF NOT EXISTS job_newest ON job (payload ->> '$.posting_id', kind, id, state, overnight,
+           payload ->> '$.fixes_only', CASE WHEN kind = 'revise_resume' THEN result ->> '$.reason' END,
+           CASE WHEN kind = 'tailor_resume' THEN result ->> '$.unexpected_stop' END)
+           WHERE kind IN ('review_resume', 'revise_resume', 'tailor_resume')""",
+        """CREATE INDEX IF NOT EXISTS job_paid ON job (kind, finished_at, id, started_at, payload ->> '$.fixes_only')
+           WHERE state = 'done' AND kind IN ('check_evidence', 'tailor_resume', 'review_resume', 'revise_resume',
+           'tailor_answer', 'tailor_cover_letter', 'fill_application')""",
+        """CREATE INDEX IF NOT EXISTS job_asks ON job (finished_at, id, started_at)
+           WHERE kind = 'review_resume' AND state = 'done' AND IFNULL(payload ->> '$.fixes_only', 0)""",
+        "CREATE INDEX IF NOT EXISTS job_failed ON job (finished_at, id) WHERE state = 'failed'",
+        """CREATE INDEX IF NOT EXISTS llm_call_asks ON llm_call (created_at, id, cost, batch_id, timeout_cost)
+           WHERE prompt = 'review_fixes'""",
+        """CREATE INDEX IF NOT EXISTS posting_unknown ON posting (open_unknowns, state, company_id, title, url,
+           open_checked_at) WHERE open_unknowns > 0 AND archived_at IS NULL""",
+        "CREATE INDEX IF NOT EXISTS company_streak ON company (empty_streak, status, ats_slug, archived_at)",
+        "CREATE INDEX IF NOT EXISTS company_review ON company (name COLLATE NOCASE) WHERE status = 'needs_review'",
+    ),
 ]
 
 
@@ -4191,8 +4222,6 @@ def overridden_ids(conn: sqlite3.Connection, ids=None) -> set[int]:
 ESTIMATE_JOBS = 20
 PAID_KINDS = ("triage_posting", "check_evidence", "tailor_resume", "review_resume", "revise_resume", "tailor_answer",
               "tailor_cover_letter", "fill_application")   # the kinds whose handlers call a model (§2.1)
-_SPENT = ("SELECT job_id, SUM(COALESCE(cost, timeout_cost, 0)) AS cost, MAX(prompt = 'triage') AS triaged FROM llm_call "
-          "WHERE job_id IS NOT NULL GROUP BY job_id")   # triaged: a Claude triage call, which a Jev skip never makes (#528)
 _RUN_SECONDS = "(julianday({j}.finished_at) - julianday({j}.started_at)) * 86400"
 _JOB_COST = "(SELECT SUM(COALESCE(l.cost, l.timeout_cost, 0)) FROM llm_call l WHERE l.job_id = {j}.id AND l.job_id > 0)"
 # estimates' rows for a triage alone (issue 1826): its last jobs walked newest first in job_triaged until ESTIMATE_JOBS
@@ -4208,6 +4237,14 @@ _TRIAGE_MEDIANS = f"""
           ORDER BY j.finished_at DESC, j.id DESC LIMIT ?) r
     LEFT JOIN job c INDEXED BY job_check_of ON c.kind = 'check_evidence' AND c.parent_job_id = r.id
     GROUP BY r.id"""
+# estimates' rows for another paid kind (issue 1824): its last jobs walked newest first in job_paid until ESTIMATE_JOBS of
+# them made a model call, each with its own calls. Ask for fixes is no review (#153).
+_KIND_MEDIANS = f"""
+    SELECT {_RUN_SECONDS.format(j='j')} AS seconds, {_JOB_COST.format(j='j')} AS cost FROM job j INDEXED BY job_paid
+    WHERE j.kind = ? AND j.state = 'done' AND j.kind IN ({', '.join(f"'{k}'" for k in PAID_KINDS if k != 'triage_posting')})
+      AND j.started_at IS NOT NULL AND j.finished_at IS NOT NULL AND NOT IFNULL(j.payload ->> '$.fixes_only', 0)
+      AND EXISTS (SELECT 1 FROM llm_call l WHERE l.job_id = j.id AND l.job_id > 0)
+    ORDER BY j.finished_at DESC, j.id DESC LIMIT ?"""
 
 
 def estimates(conn: sqlite3.Connection, kinds: tuple[str, ...] = PAID_KINDS) -> dict:
@@ -4216,24 +4253,10 @@ def estimates(conn: sqlite3.Connection, kinds: tuple[str, ...] = PAID_KINDS) -> 
     with `fixes_only` (Revise's Ask for fixes, issue #153) is no review and never read. Beside them, `review_fixes`, Ask
     for fixes' own estimate (ask_fixes_estimate). Read-only. `kinds`, some of PAID_KINDS, reads only those, by the same
     rule, and no `review_fixes` (GET /api/tonight's triage median, issue 409)."""
-    rows = conn.execute(_TRIAGE_MEDIANS, (ESTIMATE_JOBS,)).fetchall() if kinds == ("triage_posting",) else conn.execute(
-        f"""WITH spent AS ({_SPENT}),
-            ranked AS (SELECT j.id, j.kind, {_RUN_SECONDS.format(j='j')} AS seconds, s.cost,
-                              ROW_NUMBER() OVER (PARTITION BY j.kind ORDER BY j.finished_at DESC, j.id DESC) AS n
-                       FROM job j JOIN spent s ON s.job_id = j.id
-                       WHERE j.state = 'done' AND j.started_at IS NOT NULL AND j.finished_at IS NOT NULL
-                         AND j.kind IN ({', '.join('?' * len(kinds))})
-                         AND NOT IFNULL(json_extract(j.payload, '$.fixes_only'), 0)   -- Ask for fixes is no review (#153)
-                         AND (j.kind != 'triage_posting' OR s.triaged)),   -- a triage Jev skipped made no Claude call (#528)
-            checks AS (SELECT c.parent_job_id, SUM({_RUN_SECONDS.format(j='c')}) AS seconds, SUM(s.cost) AS cost
-                       FROM job c LEFT JOIN spent s ON s.job_id = c.id
-                       WHERE c.kind = 'check_evidence' AND c.parent_job_id IS NOT NULL GROUP BY c.parent_job_id)
-            SELECT r.kind, r.seconds + IFNULL(k.seconds, 0) AS seconds, r.cost + IFNULL(k.cost, 0) AS cost
-            FROM ranked r LEFT JOIN checks k ON r.kind = 'triage_posting' AND k.parent_job_id = r.id
-            WHERE r.n <= ?""", (*kinds, ESTIMATE_JOBS)).fetchall()
     out = {}
     for kind in kinds:
-        mine = [r for r in rows if r["kind"] == kind]
+        mine = (conn.execute(_TRIAGE_MEDIANS, (ESTIMATE_JOBS,)) if kind == "triage_posting"
+                else conn.execute(_KIND_MEDIANS, (kind, ESTIMATE_JOBS))).fetchall()
         out[kind] = {"jobs": len(mine),
                      "cost": statistics.median(r["cost"] for r in mine) if mine else None,
                      "seconds": statistics.median(r["seconds"] for r in mine) if mine else None,
@@ -4254,12 +4277,12 @@ def ask_fixes_estimate(conn: sqlite3.Connection) -> dict:
     calls, newest first, whichever job made them, each at the standard price; `jobs` how many calls it read; `seconds`
     the median run time of the last ESTIMATE_JOBS done Ask jobs (review_resume with `fixes_only`). Each null with none."""
     costs = [r[0] for r in conn.execute(
-        f"""SELECT {_STANDARD_COST} FROM llm_call WHERE prompt = 'review_fixes'
+        f"""SELECT {_STANDARD_COST} FROM llm_call INDEXED BY llm_call_asks WHERE prompt = 'review_fixes'
             ORDER BY created_at DESC, id DESC LIMIT ?""", (ESTIMATE_JOBS,))]
     seconds = [r[0] for r in conn.execute(
-        f"""SELECT {_RUN_SECONDS.format(j='j')} FROM job j
+        f"""SELECT {_RUN_SECONDS.format(j='j')} FROM job j INDEXED BY job_asks
             WHERE j.kind = 'review_resume' AND j.state = 'done' AND j.started_at IS NOT NULL AND j.finished_at IS NOT NULL
-              AND IFNULL(json_extract(j.payload, '$.fixes_only'), 0)
+              AND IFNULL(j.payload ->> '$.fixes_only', 0)
             ORDER BY j.finished_at DESC, j.id DESC LIMIT ?""", (ESTIMATE_JOBS,))]
     return {"jobs": len(costs), "cost": statistics.median(costs) if costs else None,
             "seconds": statistics.median(seconds) if seconds else None, **quartiles(costs)}
@@ -4899,6 +4922,18 @@ def queue_rows(conn: sqlite3.Connection, placed: list[dict], lean: bool = False)
 
 
 DETAIL_KINDS = ("review_resume", "revise_resume", "tailor_resume")   # the newest job of each a queue row reads (§5)
+# What the scorecard's lines on a queue row read of a review's `computed` (borderline, must_have_lines, unscored), as
+# application_latest holds it, so a row never opens the review's whole reply (issue 1824)
+_REVIEW_PARTS = ("engine", "borderline", "pessimistic", "optimistic", "reading", "core_mode", "verdict", "park_rule",
+                 "uncovered_core", "unscored")
+_REVIEW_SHOWN = ("CAST(json_object(" + ", ".join(f"'{k}', review -> '$.computed.{k}'" for k in _REVIEW_PARTS)
+                 + ", 'deductions', review -> '$.computed.readings.score.deductions') AS TEXT)")
+
+
+def _computed(shown: str) -> dict:
+    """A review's `computed` as the scorecard's lines read it, from _REVIEW_SHOWN: a part it doesn't hold is None."""
+    parts = json.loads(shown)
+    return {**parts, "readings": {"score": {"deductions": parts.pop("deductions")}}}
 
 
 def _ids_sql(ids) -> tuple[str, str]:
@@ -4959,22 +4994,20 @@ def queue_details(conn: sqlite3.Connection, rows: list[dict]) -> list[dict]:
     if not ids:
         return rows
     among, given = _ids_sql(ids)
-    latest = {r["posting_id"]: r for r in conn.execute(
-        f"""SELECT posting_id, id, resume_path, review_score, review_verdict, review FROM application
-            WHERE id IN (SELECT MAX(id) FROM application WHERE posting_id IN {among} GROUP BY posting_id)""", (given,))}
+    latest = {r["posting_id"]: r for r in conn.execute(   # oldest first, so a posting's newest is the one kept
+        f"""SELECT posting_id, id, resume_path, review_score, review_verdict, {_REVIEW_SHOWN} AS shown
+            FROM application INDEXED BY application_latest WHERE posting_id IN {among} AND id > 0
+            ORDER BY posting_id, id""", (given,))}
     newest: dict[tuple, dict] = {}                   # (kind, posting id) -> that posting's newest job of the kind (latest_job)
-    for r in conn.execute(
-            f"""SELECT kind, json_extract(payload, '$.posting_id') AS pid, MAX(id) AS id FROM job
-                WHERE kind IN ({', '.join('?' * len(DETAIL_KINDS))}) AND json_extract(payload, '$.posting_id') IN {among}
-                GROUP BY 1, 2""", (*DETAIL_KINDS, given)):
-        newest[(r["kind"], r["pid"])] = {"id": r["id"]}
-    by_id = {job["id"]: job for job in newest.values()}
     for r in conn.execute(                           # the fields the rows read of those jobs, and nothing of any other
-            f"""SELECT id, kind, state, overnight, IFNULL(json_extract(payload, '$.fixes_only'), 0) AS asking,
-                       CASE WHEN kind = 'revise_resume' THEN json_extract(result, '$.reason') END AS reason,
-                       CASE WHEN kind = 'tailor_resume' THEN json_extract(result, '$.unexpected_stop') END AS warning
-                FROM job WHERE id IN {_ids_sql(())[0]}""", (json.dumps(list(by_id)),)):
-        by_id[r["id"]].update(dict(r))
+            f"""SELECT payload ->> '$.posting_id' AS pid, id, kind, state, overnight,
+                       IFNULL(payload ->> '$.fixes_only', 0) AS asking,
+                       CASE WHEN kind = 'revise_resume' THEN result ->> '$.reason' END AS reason,
+                       CASE WHEN kind = 'tailor_resume' THEN result ->> '$.unexpected_stop' END AS warning
+                FROM job INDEXED BY job_newest
+                WHERE kind IN ({', '.join(f"'{k}'" for k in DETAIL_KINDS)}) AND payload ->> '$.posting_id' IN {among}
+                ORDER BY id""", (given,)):
+        newest[(r["kind"], r["pid"])] = dict(r)
     projected = _projected_pages(conn, latest)
     for item in rows:
         pid, refused = item["id"], item.pop("place_refused")
@@ -4983,10 +5016,10 @@ def queue_details(conn: sqlite3.Connection, rows: list[dict]) -> list[dict]:
         item["application_id"] = app["id"] if app else None
         item["review_score"] = app["review_score"] if app else None
         item["review_verdict"] = app["review_verdict"] if app else None
-        stored = json.loads(app["review"]) if app and isinstance(app["review"], str) else (app["review"] if app else None)
-        item["review_borderline"] = scorecard.borderline(item["review_score"], (stored or {}).get("computed"))   # §2.6, UI 2; a v2 page's own tag
-        item["review_must_haves"] = scorecard.must_have_lines((stored or {}).get("computed") or {})   # why the core rule parked it (0157)
-        item["review_unscored"] = scorecard.unscored((stored or {}).get("computed"))   # a question that answered none of its items
+        computed = _computed(app["shown"]) if app else {}
+        item["review_borderline"] = scorecard.borderline(item["review_score"], computed)   # §2.6, UI 2; a v2 page's own tag
+        item["review_must_haves"] = scorecard.must_have_lines(computed)   # why the core rule parked it (0157)
+        item["review_unscored"] = scorecard.unscored(computed)   # a question that answered none of its items
         item["review_projected"] = (projected.get((pid, app["resume_path"]))   # a structural Revise's page, unreviewed (#96)
                                     if app and item["review_score"] is None and app["resume_path"] else None)
         review = newest.get(("review_resume", pid))
@@ -5142,9 +5175,9 @@ def queue_page(conn: sqlite3.Connection, pol: dict, *, q: str | None = None, var
     placed = queue_places(conn, pol)[0]              # placed, never shaped: only the page's rows are (issue 1389)
     ids = [r["id"] for r in placed]
     latest = {r["posting_id"]: dict(r) for r in conn.execute(   # one read for the whole queue: what a filter or sort needs
-        """SELECT a.posting_id, a.resume_path, a.review_score, a.review_verdict FROM application a
-           WHERE a.id = (SELECT max(b.id) FROM application b WHERE b.posting_id = a.posting_id)
-             AND a.posting_id IN (SELECT value FROM json_each(?))""", (json.dumps(ids),))} if ids else {}
+        """SELECT posting_id, resume_path, review_score, review_verdict FROM application INDEXED BY application_latest
+           WHERE posting_id IN (SELECT value FROM json_each(?)) AND id > 0
+           ORDER BY posting_id, id""", (json.dumps(ids),))} if ids else {}   # oldest first: the newest is the one kept
     words = (q or "").lower()
 
     def passes(p: dict) -> bool:
@@ -5222,15 +5255,14 @@ def open_unknown_alarms(conn: sqlite3.Connection) -> list[dict]:
     """`open_unknown` (issue 1278, §2.3, Is it still open; §5): one alarm naming every live posting, not archived and
     not applied (issue 1347: an applied one is checked, never acted on), whose last OPEN_UNKNOWN_ALARM open checks or
     more in a row found unknown, oldest first; none when there is none. The live states are named, not the states
-    excluded, so the read seeks them through `posting_state` and never pages through every posting's text to reach
-    `open_unknowns`, stored after it (issue 1346: 50 ms of GET /api/tonight's 300 on a database of live's size, about
-    12 ms so)."""
+    excluded. The read is answered by `posting_unknown`, which holds only the postings an open check couldn't read
+    (issue 1824), never the live ones' rows, whose texts are stored before `open_unknowns` (issue 1346)."""
     states = tuple(s for s in OPEN_STATES if s != "applied")   # applied: checked, never in the alarm (issue 1347)
     rows = [{"id": r["id"], "title": r["title"], "company": r["company"], "url": r["url"], "unknowns": r["open_unknowns"],
              "checked_at": r["open_checked_at"]}
             for r in conn.execute(f"""SELECT p.id, p.title, p.url, p.open_unknowns, p.open_checked_at, c.name AS company
-                                     FROM posting p LEFT JOIN company c ON c.id = p.company_id
-                                     WHERE p.open_unknowns >= ? AND p.state IN ({", ".join("?" * len(states))})
+                                     FROM posting p INDEXED BY posting_unknown LEFT JOIN company c ON c.id = p.company_id
+                                     WHERE p.open_unknowns > 0 AND p.open_unknowns >= ? AND p.state IN ({", ".join("?" * len(states))})
                                        AND p.archived_at IS NULL ORDER BY p.id""", (OPEN_UNKNOWN_ALARM, *states))]
     if not rows:
         return []
@@ -5256,7 +5288,7 @@ def alarms(conn: sqlite3.Connection, pol: dict) -> list[dict]:
         for batch in conn.execute("""SELECT result FROM job INDEXED BY job_poll_batch WHERE kind = 'poll_all' AND state = 'done'
                                        AND json_extract(payload, '$.poll_job_id') = ? ORDER BY id""", (latest["id"],)):
             empty |= {e.get("company_id"): e for e in json.loads(batch["result"] or "{}").get("empty", [])}
-    for c in conn.execute("""SELECT * FROM company WHERE status = 'active' AND ats_slug IS NOT NULL
+    for c in conn.execute("""SELECT * FROM company INDEXED BY company_streak WHERE status = 'active' AND ats_slug IS NOT NULL
                                AND archived_at IS NULL AND empty_streak >= ? ORDER BY id""", (pol["empty_streak_alarm"],)):
         entry = empty.get(c["id"]) or {"company_id": c["id"], "name": c["name"], "ats": c["ats"],
                                       "slug": c["ats_slug"], "empty_streak": c["empty_streak"], "error": None}
@@ -5285,7 +5317,7 @@ def alarms(conn: sqlite3.Connection, pol: dict) -> list[dict]:
     out += open_unknown_alarms(conn)                 # issue 1278, §2.3, Is it still open
     out += unsure_alarms(conn, pol)                  # issue 1716, §2.4, Unsure titles
     review = [{"id": r["id"], "name": r["name"]}
-              for r in conn.execute("SELECT id, name FROM company WHERE status = 'needs_review'"
+              for r in conn.execute("SELECT id, name FROM company INDEXED BY company_review WHERE status = 'needs_review'"
                                     " ORDER BY name COLLATE NOCASE")]
     if review:
         out.append(_alarm("needs_review", "warn", f"{len(review)} compan{'y' if len(review) == 1 else 'ies'} in needs_review",
@@ -5294,9 +5326,9 @@ def alarms(conn: sqlite3.Connection, pol: dict) -> list[dict]:
     since = _ago(conn, FAILED_JOBS_HOURS)
     failed = f"state = 'failed' AND finished_at > ? AND NOT ({ARCHIVED_JOB})"   # an archived posting's never alarms (§5)
     by_kind = {r["kind"]: r["n"] for r in conn.execute(
-        f"SELECT kind, count(*) AS n FROM job WHERE {failed} GROUP BY kind ORDER BY kind", (since,))}
+        f"SELECT kind, count(*) AS n FROM job INDEXED BY job_failed WHERE {failed} GROUP BY kind ORDER BY kind", (since,))}
     if by_kind:
-        newest = conn.execute(f"SELECT id, error FROM job WHERE {failed}"
+        newest = conn.execute(f"SELECT id, error FROM job INDEXED BY job_failed WHERE {failed}"
                               " ORDER BY finished_at DESC, id DESC LIMIT 1", (since,)).fetchone()
         lines = (newest["error"] or "").strip().splitlines()
         last_line = lines[-1] if lines else None

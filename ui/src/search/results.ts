@@ -1,21 +1,24 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Search and jump; docs/console/add.md). Search's
-// results, with no React (the plan's §4.12): the pages, the things to do, the settings and money by name and by words
-// such as "spend", the applications and postings of Tonight's read, and last "Search postings for ...". Every word typed
-// must be found in an item's name or its words; with nothing typed, the pages, the first applications and two things
-// to do. Issue 999: once GET /api/search answers the words on screen, its companies, applications and postings, found
-// across everything by company, title and text, take the place of Tonight's rows.
+// results, with no React (the plan's §4.12). What the page knows: the pages and their tabs, the things to do, the
+// places for money, every setting (settings.ts names them), and Tonight's rows; and what the server found, GET
+// /api/search's companies, applications and postings (issue 999). One function, `match`, says how well a name answers
+// the words typed, for the page's items and the server's rows alike (issue 1896): exactly, by its start, by a word's
+// start, by its initials, inside it, by another word it is known by, or with a letter or two wrong. `find` puts the best
+// over all kinds first, then the rest in groups, at most five a group, and last "Search postings for ...".
 
 import type { components } from "../api/schema";
 import { DESTINATIONS, MORE } from "../frame/nav";
+import { TABS as POSTINGS_TABS, type Tab as PostingsTab } from "../pages/postings/model";
 
 type Tonight = components["schemas"]["Tonight"];
 export type Found = components["schemas"]["Search"];
 
 export type Group = "Go to" | "Do" | "Settings and money" | "Companies" | "Pages and applications" | "Postings" | "Search";
 
-/** What an item does when chosen: open an address, open Add on a tab, or one of the frame's own. */
+/** What an item does when chosen: open an address, one of Postings' tabs with it, open Add on a tab, or one of the
+ * frame's own. */
 export type Run =
-  | { readonly go: string }
+  | { readonly go: string; readonly tab?: PostingsTab }
   | { readonly add: "posting" | "company" | "paste" | "poll" }
   | { readonly frame: "theme" | "keys" | "bell" };
 
@@ -40,10 +43,21 @@ const PAGE_WORDS: Readonly<Record<string, string>> = {
   notifications: "bell alerts unread new needs waiting parked submit messages",   // only what needs him (issue 1084)
 };
 
+/** Insights' tabs, as ui/src/pages/insights/model.ts names them; its module isn't loaded for them. */
+export const INSIGHTS_TABS = [{ key: "funnel", label: "Funnel" }, { key: "kinds", label: "By kind of role" }] as const;
+
 /** The pages, each by its name and its words. */
 export const PAGES: readonly Item[] = [...DESTINATIONS, ...MORE.filter((d) => !DESTINATIONS.includes(d))].map((d) => ({
   group: "Go to" as const, label: d.label, words: PAGE_WORDS[d.part] ?? "", run: { go: d.to },
 }));
+
+/** The pages' tabs. Postings keeps its tab in the browser, not in its address, so its run names the tab too. */
+export const PAGE_TABS: readonly Item[] = [
+  ...POSTINGS_TABS.map((t): Item => ({ group: "Go to", label: `Postings: ${t.label}`, words: "tab",
+                                       run: { go: "/postings", tab: t.key } })),
+  ...INSIGHTS_TABS.map((t): Item => ({ group: "Go to", label: `Insights: ${t.label}`, words: "tab",
+                                       run: { go: `/insights/${t.key}` } })),
+];
 
 export const ACTIONS: readonly Item[] = [
   { group: "Do", label: "Add a posting", words: "new link job description", run: { add: "posting" } },
@@ -57,15 +71,12 @@ export const ACTIONS: readonly Item[] = [
     note: "N", run: { frame: "bell" } },
 ];
 
-export const SETTINGS: readonly Item[] = [
+/** The places for money, the app and his answers that are no setting of their own. */
+export const PLACES: readonly Item[] = [
   { group: "Settings and money", label: "Spent today, the day's limit and cost by step",
     words: "spend spent budget cost money credit price limit ceiling overdraft", run: { go: "/activity" } },
   { group: "Settings and money", label: "Tonight's run: Nightly, its hours and its budget",
     words: "nightly night overnight budget hours window switch half price", run: { go: "/activity" } },
-  { group: "Settings and money", label: "The poller: paused or running",
-    words: "poller pause paused poll boards", run: { go: "/settings" } },
-  { group: "Settings and money", label: "What runs by itself and what it may spend",
-    words: "settings policy knobs limit models engines spend", run: { go: "/settings" } },
   { group: "Settings and money", label: "Put the app on your phone",
     words: "install phone iphone home screen app", run: { go: "/settings" } },
   { group: "Settings and money", label: "Saved answers and your profile",
@@ -138,33 +149,192 @@ export function answers(found: Found | undefined, query: string): found is Found
   return found !== undefined && found.q.trim().toLowerCase() === query.trim().toLowerCase();
 }
 
-/** Local items shown before the whole search's rows, at most. */
-export const LOCAL_MOST = 6;
+// --------------------------------------------------------------- how a name answers the words (issue 1896)
 
-/** Whether every word of the query is in the item's name or words. */
-export function found(item: Item, query: string): boolean {
-  const hay = `${item.label} ${item.words ?? ""} ${item.note ?? ""}`.toLowerCase();
-  return query.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
+/** How a word matches, the best first; a row's is its worst word's. */
+export const EXACT = 0;
+export const START = 1;
+export const WORD_START = 2;
+export const INITIALS = 3;
+export const INSIDE = 4;
+/** By the words it is also found by, a setting's line or a note, not its name. */
+export const KNOWN_AS = 5;
+export const TYPO = 6;
+/** The server found it where the page can't see: in a posting's description or his notes. */
+export const IN_TEXT = 7;
+
+interface Name {
+  /** Lower case, with no accents. */
+  readonly text: string;
+  readonly words: readonly { readonly from: number; readonly text: string }[];
 }
 
-export const MOST = 14;
+function fold(name: string): Name {
+  const text = name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  return { text, words: [...text.matchAll(/[\p{L}\p{N}]+/gu)].map((w) => ({ from: w.index, text: w[0] })) };
+}
 
-/** The results for a query: with nothing typed, the pages, the first four applications, then Add a posting and Add a
- * company; else, once the whole search answers these words, the pages, things to do and settings found (at most six),
- * then its companies, applications and postings as it gives them; before it answers, every item found among those and
- * Tonight's rows, at most 14; last, "Search postings for ...". */
-export function results(query: string, tonight: Tonight | undefined, everything?: Found): Item[] {
-  const { pages, postings } = fromTonight(tonight);
-  const q = query.trim();
-  if (!q) return [...PAGES.slice(0, DESTINATIONS.length), ...pages.slice(0, 4), ...ACTIONS.slice(0, 2)];
-  const local = [...PAGES, ...ACTIONS, ...SETTINGS].filter((item) => found(item, q));
-  let all: Item[];
-  if (answers(everything, q)) {
-    const whole = fromSearch(everything);
-    all = [...local.slice(0, LOCAL_MOST), ...whole.companies, ...whole.pages, ...whole.postings];
-  } else {
-    all = [...local, ...pages.filter((item) => found(item, q)), ...postings.filter((item) => found(item, q))].slice(0, MOST);
+/** The words as `match` reads them, one space between: what two searches must share to be the same words. */
+export function plainWords(query: string): string {
+  return fold(query).text.trim().replace(/\s+/g, " ");
+}
+
+/** How many letters are wrong, missing, added or swapped between two words; past `most`, more than `most`. */
+export function lettersOff(a: string, b: string, most: number): number {
+  if (Math.abs(a.length - b.length) > most) return most + 1;
+  let before: number[] = [];
+  let last = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i += 1) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j += 1) {
+      let off = Math.min(last[j]! + 1, row[j - 1]! + 1, last[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) off = Math.min(off, before[j - 2]! + 1);
+      row.push(off);
+    }
+    before = last;
+    last = row;
   }
-  return [...all, { group: "Search", label: `Search postings for "${q}"`, note: "company and title",
-                    run: { go: `/postings?q=${encodeURIComponent(q)}` } }];
+  return last[b.length]!;
+}
+
+/** Letters a typed word may have wrong: none under four or with a digit in it, one from four, two from eight. */
+export function lettersAllowed(word: string): number {
+  return !/^\p{L}{4,}$/u.test(word) ? 0 : word.length < 8 ? 1 : 2;
+}
+
+/** Whether a word of the name starts with `typed`. */
+function startsWord(name: Name, typed: string): boolean {
+  return name.words.some((w) => name.text.startsWith(typed, w.from));
+}
+
+function matchWord(name: Name, also: Name, typed: string): number | null {
+  if (name.text === typed) return EXACT;
+  if (name.text.startsWith(typed)) return START;
+  if (startsWord(name, typed)) return WORD_START;
+  if (typed.length > 1 && name.words.map((w) => w.text[0]).join("").includes(typed)) return INITIALS;
+  if (name.text.includes(typed)) return INSIDE;
+  if (startsWord(also, typed)) return KNOWN_AS;
+  const allowed = lettersAllowed(typed);
+  return allowed > 0 && name.words.some((w) => lettersOff(typed, w.text, allowed) <= allowed) ? TYPO : null;
+}
+
+/** How well an item answers the words: the words together where its name is them or starts with them, else each word by
+ * itself, the worst one deciding; null when any word isn't found. */
+export function match(item: Item, query: string): number | null {
+  const typed = plainWords(query);
+  if (!typed) return null;
+  const name = fold(item.label);
+  const also = fold(`${item.words ?? ""} ${item.note ?? ""}`);
+  const whole = matchWord(name, also, typed);
+  if (whole !== null && whole <= START) return whole;
+  let rank = EXACT;
+  for (const word of typed.split(" ")) {
+    const one = matchWord(name, also, word);
+    if (one === null) return null;
+    rank = Math.max(rank, one);
+  }
+  return rank;
+}
+
+// --------------------------------------------------------------- what the bar shows
+
+/** What makes two items the same: the application or the posting they open, else their name and what they do. An
+ * application opens in its workspace from Tonight and may open on Applications from the server. */
+export function keyOf(item: Item): string {
+  const go = "go" in item.run ? item.run.go : "";
+  const application = /^\/page\/(\d+)\/|^\/applications\?open=(\d+)$/.exec(go);
+  if (application) return `application ${application[1] ?? application[2]}`;
+  return /^\/postings\/\d+$/.test(go) ? go : `${item.label} ${JSON.stringify(item.run)}`;
+}
+
+export interface Row {
+  readonly key: string;
+  readonly item: Item;
+}
+
+export interface Section {
+  readonly name: string;
+  readonly rows: readonly Row[];
+  /** What its heading opens: all of them, on the page that shows them. */
+  readonly all?: Item;
+}
+
+export const TOP = "Best match";
+export const OPENED = "Opened from here";
+/** Rows a group shows, at most. */
+export const MOST = 5;
+
+/** The groups' order. The page's own come first, so the server's rows, landing late, push none of those down. */
+const GROUPS: readonly Group[] = ["Go to", "Do", "Settings and money", "Pages and applications", "Postings", "Companies"];
+
+export interface Sources {
+  /** Every setting, once GET /api/settings has answered. */
+  readonly settings?: readonly Item[];
+  readonly tonight?: Tonight | undefined;
+  readonly everything?: Found | undefined;
+  /** The last things opened from here, the newest first. */
+  readonly recent?: readonly Item[];
+  /** The keys he chose before for these same words, the newest first. */
+  readonly chosen?: readonly string[];
+  readonly held?: Held | null;
+}
+
+/** Once he has moved the choice, whatever lands after: the row he moved to stays shown, and the best match stays it. */
+export interface Held {
+  readonly to: string;
+  readonly top: string | null;
+}
+
+function plain(item: Item): Row {
+  return { key: keyOf(item), item };
+}
+
+function searchFor(what: "postings" | "applications", q: string): Item {
+  return { group: "Search", label: `Search ${what} for "${q}"`, note: "company and title",
+           run: { go: `/${what}?q=${encodeURIComponent(q)}` } };
+}
+
+/** What the bar shows for the words typed. With none: what he last opened from here, or, with nothing kept, the pages.
+ * Else the best match over every kind, then the rest by kind, and last a search on the pages that list them. In a group
+ * the page's own rows come first and the server's join under them, each in `match`'s order, then what he chose before
+ * for the same words, then the order they came in. */
+export function find(query: string, sources: Sources): Section[] {
+  const q = query.trim();
+  const { pages, postings } = fromTonight(sources.tonight);
+  const own = [...PAGES, ...PAGE_TABS, ...ACTIONS, ...PLACES, ...(sources.settings ?? []), ...pages, ...postings];
+  if (!q) {
+    if (!sources.recent?.length) return [{ name: "Go to", rows: PAGES.map(plain) }];
+    const now = new Map(own.map((item) => [keyOf(item), item]));       // its note as it is now, when the page knows it
+    return [{ name: OPENED, rows: sources.recent.map((item) => plain(now.get(keyOf(item)) ?? item)) }];
+  }
+  const picked = (key: string) => {
+    const at = sources.chosen?.indexOf(key) ?? -1;
+    return at < 0 ? Number.POSITIVE_INFINITY : at;
+  };
+  type Ranked = Row & { readonly rank: number };
+  const best = (a: Ranked, b: Ranked) => a.rank - b.rank || (picked(a.key) < picked(b.key) ? -1 : picked(a.key) > picked(b.key) ? 1 : 0);
+  const ranked = (items: readonly Item[], unmatched: number | null): Ranked[] => items.flatMap((item) => {
+    const rank = match(item, q) ?? unmatched;
+    return rank === null ? [] : [{ key: keyOf(item), item, rank }];
+  }).sort(best);
+  const here = ranked(own, null);
+  const known = new Set(here.map((row) => row.key));
+  const whole = answers(sources.everything, q) ? fromSearch(sources.everything) : null;
+  const there = whole === null ? []
+    : ranked([...whole.companies, ...whole.pages, ...whole.postings], IN_TEXT).filter((row) => !known.has(row.key));
+  const all = [...here, ...there];
+  const top = all.find((row) => row.key === sources.held?.top) ?? [...all].sort(best)[0];
+  const sections: Section[] = top === undefined ? [] : [{ name: TOP, rows: [top] }];
+  for (const group of GROUPS) {
+    const found = all.filter((row) => row !== top && row.item.group === group);
+    if (!found.length) continue;
+    const at = found.findIndex((row) => row.key === sources.held?.to);
+    const rows = at < MOST ? found.slice(0, MOST) : [...found.slice(0, MOST - 1), found[at]!];
+    const list = group === "Postings" ? "postings" as const : group === "Pages and applications" ? "applications" as const : null;
+    sections.push({ name: group, rows, ...(list ? { all: searchFor(list, q) } : {}) });
+  }
+  // The headings' addresses again as rows, so the keys reach them.
+  const last = [...(all.some((row) => row.item.group === "Pages and applications") ? [searchFor("applications", q)] : []),
+                searchFor("postings", q)];
+  return [...sections, { name: "Search", rows: last.map(plain) }];
 }

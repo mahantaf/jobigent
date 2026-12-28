@@ -63,6 +63,10 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/... (a name holding his details, 150)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 151)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 152)`: named after his work or a company he applied to
+- `tests/... (a name holding his details, 153)`: named after his work or a company he applied to
+- `tests/... (a name holding his details, 154)`: named after his work or a company he applied to
+- `tests/... (a name holding his details, 155)`: named after his work or a company he applied to
+- `tests/... (a name holding his details, 156)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 16)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 17)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 18)`: named after his work or a company he applied to
@@ -158,7 +162,6 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/conftest.py`: holds his own text
 - `tests/fixtures/add_posting/remote.html`: holds his own text
 - `tests/fixtures/answerable_regression.yaml`: holds his own text
-- `tests/fixtures/ashby_forms/simple-ai-9a5f5694-e066-4087-9a13-b1a62d8d8025/requests.json`: holds his own text
 - `tests/fixtures/ats/ashby/modal.json`: holds his own text
 - `tests/fixtures/ats/lever/palantir.json`: holds his own text
 - `tests/fixtures/ats/phenom/ebay_from_0.json`: holds his own text
@@ -494,6 +497,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_applications_contract_480.py`: fails on the example data (tests/test_applications_contract_480.py)
 - `tests/test_applications_page.py`: holds his own text
 - `tests/test_apply.py`: holds his own text
+- `tests/test_apply_decide.py`: holds his own text
 - `tests/test_architecture.py`: holds his own text
 - `tests/test_archive.py`: fails on the example data (tests/test_archive.py)
 - `tests/test_archive_button.py`: fails on the example data (tests/test_archive_button.py)
@@ -831,6 +835,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_runner_lab_host.py`: holds his own text
 - `tests/test_runner_lab_map.py`: fails on the example data (tests/test_runner_lab_map.py)
 - `tests/test_runner_lab_packages.py`: fails on the example data (tests/test_runner_lab_packages.py)
+- `tests/test_runner_lab_sqlite.py`: holds his own text
 - `tests/test_runner_later_findings_202.py`: holds his own text
 - `tests/test_runner_limits_1048.py`: fails on the example data (tests/test_runner_limits_1048.py)
 - `tests/test_runner_live_retry.py`: holds his own text
@@ -1025,7 +1030,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tools/replay_selection.py`: replays the runner's merges into dev
 - `tools/selection_report.py`: reports the runner's merges into dev
 - `tools/test_times.py`: reads the server's test times
-- `ui/... (a name holding his details, 153)`: named after his work or a company he applied to
+- `ui/... (a name holding his details, 157)`: named after his work or a company he applied to
 - `ui/sample/activity.json`: holds his own text
 - `ui/sample/activity@off.json`: holds his own text
 - `ui/sample/activity@paused.json`: holds his own text
