@@ -531,7 +531,7 @@ OPTIONAL = {"nightly_budget": NUMBER, "overnight_start": int, "poller_paused": b
             "jev_fields": str, "answers_optional": str, "answers_extra": str, "research_days": int,
             "supported_threshold": NUMBER, "letter_plan": str, "letter_claim_place": str, "letter_reads": str,
             "letter_plan_check": str, "triage_per_company": int, "draft_on_land": str,
-            "title_read": str, "jev_unsure_per_night": int}
+            "title_read": str, "jev_unsure_per_night": int, "plan_spares": bool}
 ENGINES = ("v1", "v2", "typed")                      # policy.review_engine: absent is v1 (§2.6, §7; typed from build 7.6)
 READINGS = ("plain", "cautious", "hopeful")          # policy.review_reading, the v2 score its verdict reads: absent is plain (§2.6, §7)
 # The v2 review's prompts (build 7.3): their models and max_tokens entries are required only where they can run,

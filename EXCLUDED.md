@@ -765,6 +765,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_plan_check_quotes_957.py`: fails on the example data (tests/test_plan_check_quotes_957.py)
 - `tests/test_plan_check_settled_917.py`: fails on the example data (tests/test_plan_check_settled_917.py)
 - `tests/test_plan_revise.py`: holds his own text
+- `tests/test_plan_spares.py`: fails on the example data (tests/test_plan_spares.py)
 - `tests/test_poll.py`: holds his own text
 - `tests/test_poll_fetch_only.py`: fails on the example data (tests/test_poll_fetch_only.py)
 - `tests/test_poller_switches_324.py`: fails on the example data (tests/test_poller_switches_324.py)
@@ -1181,7 +1182,7 @@ saying "left out of the public code: the working candidate's own material".
 - `src/jobagent/prompts/review_requirements.md`: 1 passage
 - `src/jobagent/prompts/tailor_answer.md`: 4 passages
 - `src/jobagent/prompts/tailor_facts.md`: 5 passages
-- `src/jobagent/prompts/tailor_plan.md`: 26 passages
+- `src/jobagent/prompts/tailor_plan.md`: 27 passages
 - `src/jobagent/prompts/tailor_resume.md`: 14 passages
 - `src/jobagent/prompts/triage.md`: 3 passages
 - `src/jobagent/refresh.py`: 7 passages

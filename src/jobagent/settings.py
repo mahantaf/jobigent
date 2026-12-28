@@ -73,7 +73,7 @@ DEFAULTS = {"nightly_budget": None, "overnight_start": None, "poller_paused": Fa
             "letter_claim_place": "second", "letter_reads": "two", "letter_plan_check": "report",
             "triage_per_company": llm.TRIAGE_PER_COMPANY, "draft_on_land": "read", "outside_reader": None,
             "outside_reader_zdr": True, "letter_review": "off", "jev_deadline": "off", "title_read": "off",
-            "jev_unsure_per_night": llm.UNSURE_PER_NIGHT}
+            "jev_unsure_per_night": llm.UNSURE_PER_NIGHT, "plan_spares": False}
 
 # One line on what each knob does, from §7 and the sections it names.
 LINES = {
@@ -126,6 +126,8 @@ LINES = {
     "requirement_core_votes": "How many times the items call asks each item's core: 1 or 3 (§2.6).",
     "tailor_mode": "The tailor's mode: bank or facts (§2.6).",
     "tailor_select": "How the bank mode builds a page: variant, plan, or version, your version as it stands, then revised in code from its review (§2.6).",
+    "plan_spares": ("Ask the plan for spare bullets, which code adds when page 2 comes out short instead of planning the "
+                    "page again, and for a reply without what code prints itself; off sends today's request (§2.6)."),
     "answer_skip_companies": "Companies whose forms are read and listed but never drafted (§2.6).",
     "by_hand_companies": ("Companies you apply to yourself, in priority order: triaged, picked, tailored, reviewed and "
                           "their form questions drafted like any company, their queue rows colored with their place on "

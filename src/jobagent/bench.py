@@ -197,13 +197,26 @@ def reader_input(corpus: tailor.Corpus) -> dict:
 PLAN_ITEMS = 8                                       # the requirements a plan lists, expected: the reply's extra length (Nov 10)
 
 
+def _lean_sent(name: str) -> bool:
+    """Whether this run's calls of `name` send its lean wording as the tailor sends it: the plan's, with
+    policy.plan_spares (issue 2023)."""
+    return name == tailor.PLAN_PROMPT and tailor.plan_spares()
+
+
+def _body(name: str) -> str:
+    """A tailor prompt's body in the wording this run's calls send, lean or full (issue 2023)."""
+    return llm.select_lean(llm.load(name)[1], _lean_sent(name))
+
+
 def plan_reply_tokens() -> int:
     """What the plan adds to a tailor reply, sized from tailor_plan.md's reply template, not from past replies without a
     plan (the check of c680a21): PLAN_ITEMS plan entries at the template entry's length, the order and its reason."""
-    body = llm.load(tailor.PLAN_PROMPT)[1]
+    body = _body(tailor.PLAN_PROMPT)
     entry = re.search(r'"plan": \[\n(.*?)\n  \]', body, re.S)[1]
     order = re.findall(r'^  "order(?:_reason)?": .*$', body, re.M)
-    return PLAN_ITEMS * _tokens(entry) + sum(_tokens(line) for line in order)
+    spare = re.search(r'"spare": \[\n(.*?)\n  \]', body, re.S)   # policy.plan_spares' wording alone (issue 2023)
+    return (PLAN_ITEMS * _tokens(entry) + sum(_tokens(line) for line in order)
+            + (tailor.MAX_SPARES * _tokens(spare[1]) if spare else 0))
 
 
 def estimate_tailor(cases: list[dict], pol: dict, model: str, judge_model: str, seen: dict, corpus: tailor.Corpus,
@@ -218,7 +231,7 @@ def estimate_tailor(cases: list[dict], pol: dict, model: str, judge_model: str, 
     models = {"entailment_judge": judge_model, **{p: llm.knob(pol, "models", p) for p in READERS if p != "entailment_judge"}}
     rates = {p: llm.price(pol, models[p]) for p in READERS}
     ceilings = {"tailor_resume": llm.knob(pol, "max_tokens", prompt), **{p: llm.knob(pol, "max_tokens", p) for p in READERS}}
-    _, body = llm.load(prompt)
+    body = _body(prompt)
     parts = [llm.fill(body, case) for case in cases]
     fixed = _tokens(parts[0][0]) if parts else 0
     plain = sum(_tokens(p[1]) for p in parts)
@@ -568,7 +581,7 @@ def _brief_sent(name: str, replies: dict | None = None) -> bool:
 def _prompt_hashes(*names: str, replies: dict | None = None) -> dict:
     """Each prompt's hash in the wording its calls send, the brief one's apart (#133); `replies`, the run's reply models
     where they decide it (TYPED_REPLY_MODELS: the typed review always sends the full wording, issue 1135)."""
-    return {name: llm.variant_hash(llm.load(name)[0], None, brief=_brief_sent(name, replies)) for name in names}
+    return {name: llm.variant_hash(llm.load(name)[0], None, _lean_sent(name), _brief_sent(name, replies)) for name in names}
 
 
 def _brief_recorded(run: dict) -> list[str]:
@@ -578,7 +591,7 @@ def _brief_recorded(run: dict) -> list[str]:
     for name, recorded in (run.get("prompt_hashes") or {}).items():
         if name in llm.BRIEF_PROMPTS and name not in named and llm.brief_wanted(name):
             raw = llm.load(name)[0]
-            if recorded == llm.variant_hash(raw, None, brief=True) != llm.variant_hash(raw, None):
+            if recorded in {llm.variant_hash(raw, None, lean, brief=True) for lean in (False, True)}:
                 named.add(name)
     return sorted(named)
 
@@ -846,8 +859,9 @@ def bench_tailor(posting_ids: list[int], *, model: str, effort: str, label: str,
         guess = estimate_tailor(cases, pol, model, judge, seen, corpus, prompt)
         guess = with_extraction(guess, postings, llm.policy())
         rewrites_used = tailor.rewrites_enabled()
-        select_used = llm.tailor_select()
-    rewrites_said = f", rewrites {'on' if rewrites_used else 'off'}, selection {select_used}"
+        select_used, spares_used = llm.tailor_select(), _lean_sent(prompt)
+    rewrites_said = (f", rewrites {'on' if rewrites_used else 'off'}, selection {select_used}"
+                     + (", spare bullets asked" if spares_used else ""))
     print(f"bench-tailor {label}: {len(postings)} postings, mode {mode}, {prompt} on {model} {effort}, entailment_judge on {judge}"
           f"{f' {judge_effort}' if judge_effort else ''}, the review off{rewrites_said}", file=out)
     print(f"  fixed part about {guess['fixed']:,} tokens; {guess['mean_passes']:.2f} passes a posting expected, from past jobs", file=out)
@@ -875,7 +889,7 @@ def bench_tailor(posting_ids: list[int], *, model: str, effort: str, label: str,
            "expected": round(expected, 4), "spend_cap": stop_at,
            "config": {"model": model, "effort": effort, "judge_model": judge_model, "judge_effort": judge_effort,
                       "judge_used": judge, "route": route, "rewrites": rewrites_used, "mode": mode, "select": select_used,
-                      "cap": cap},
+                      **({"plan_spares": True} if spares_used else {}), "cap": cap},
            "prompt_hashes": _prompt_hashes(prompt, *READERS),
            "postings": [{"posting_id": p["id"], "title": p["title"], "jd": p["jd_text"], "requirements": p["requirements"]} for p in postings],
            "results": [], "first_run": first}

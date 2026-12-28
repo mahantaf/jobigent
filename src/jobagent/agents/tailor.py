@@ -28,6 +28,7 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+import time
 import traceback
 from collections import Counter
 from dataclasses import dataclass, field
@@ -121,6 +122,19 @@ class PlanReply(TailorReply):
     order: list[str]
     order_reason: str
     change_refused: str = ""                         # why it can't follow Robin's change, in plain words; empty otherwise (issue #37)
+
+
+class Spare(BaseModel):
+    """A bullet the plan leaves off, with the requirement it answers (issue 2023)."""
+    id: str
+    requirement: str = ""                            # its ID in the posting's list, or the posting's own line quoted
+
+
+class SparePlanReply(PlanReply):
+    """The plan's reply with policy.plan_spares (issue 2023): the spare bullets last, and no field code discards or
+    prints itself (a rewrite and its facts, and the summary, with rewrites off). A reply of the old shape reads too."""
+    summary: list[Sentence] = []
+    spare: list[Spare] = []
 
 
 class Number(BaseModel):
@@ -791,7 +805,7 @@ PAPERS_LINES = ("G10", "G10b")                       # the one-line publications
 PUBLICATIONS_LINE = "line"                           # left out of the public code: the working candidate's own material
 PUBLICATIONS_MOVED = "moved"                         # and where the fill moved its research role, trimmed, to page 1: the
                                                      # full list prints on page 2, the line dropped (issue 952, Robin, Dec 5)
-CODE_KEYS = ("research", "publications", "degree")   # what code keeps on a reply, never shown to the model again
+CODE_KEYS = ("research", "publications", "degree", "spare")   # what a reply holds for code, never shown to the model again
 RESEARCH_FAILED_SAID = ("Jev couldn't read whether this posting cares about research, so the page prints the one-line "
                         "publications bullet and no Publications section.")
 
@@ -1440,6 +1454,8 @@ def settle_summary(run: "Run", reply: dict) -> list[dict]:
     reply.pop(SUMMARY_CHANGE, None)
     fixed = version_summary(corpus, reply["variant"])
     reply["summary"] = fixed
+    if not before:                                   # the reply leaves it to code (policy.plan_spares): nothing changed
+        return []
     return [] if flat(fixed) == flat(before) else [{"what": f"printed version {reply['variant']}'s summary word for word",
                                                     "why": "with rewrites off, a page prints the summary Robin approved for its version"}]
 
@@ -2487,7 +2503,9 @@ def run_pass(run: Run, n: int, *, reviewed: bool, fill: bool = False) -> Page | 
     research = page_research(run)                    # Jev's read before the paid call: a missing price or key costs nothing (issue 558)
     degree = page_degree(run)                        # and its degree read, the same way: Education first or not (issue 627)
     if planned:                                      # its own prompt, so tailor_resume.md stays as live runs it (the check of c680a21)
-        got = llm.call(PLAN_PROMPT, conn=run.conn, job_id=run.job_id, reply=PlanReply, ledger=fixed["ledger"], bank=fixed["bank"],
+        spares = plan_spares()                       # off: today's request, byte for byte (issue 2023)
+        got = llm.call(PLAN_PROMPT, conn=run.conn, job_id=run.job_id, reply=SparePlanReply if spares else PlanReply,
+                       lean=spares, ledger=fixed["ledger"], bank=fixed["bank"],
                        variants=fixed["variants"], traits=fixed["traits"], not_in_inventory=fixed["not_in_inventory"],
                        working_familiarity=fixed["working_familiarity"], skills_terms=fixed["skills_terms"], selections=fixed["selections"],
                        versions=fixed["versions"], pinned=fixed["pinned"], rewrites=fixed["rewrites"], company=run.company or "",
@@ -2526,9 +2544,21 @@ def run_pass(run: Run, n: int, *, reviewed: bool, fill: bool = False) -> Page | 
             if failed := rule_failure(corpus, bullet, run.domain, run_names(run)):
                 fallbacks.append(fall_back(reply, bullet["id"], *failed))
         failures, warnings, report, compiled = checked_page(run, n, reply, applied)
+    judged = not failures
     if not failures and (fallen := judged_fallbacks(corpus, reply, run.readers)):   # the page changed: every rule check again, as on a first build (§2.6)
         fallbacks += fallen
         failures, warnings, report, compiled = checked_page(run, n, reply, applied)
+    spared = None
+    if fill and planned and length_only(failures) and plan_spares():   # a short page filled from Opus's spares (issue 2023)
+        spared = spared_page(run, n, reply, compiled, rewrites=run.rewrites)
+        if spared.filled:
+            reply.clear()
+            reply.update(spared.reply)
+            failures, warnings, report, compiled = spared.payload
+            applied += spared.applied
+            if not judged and (fallen := judged_fallbacks(corpus, reply, run.readers)):   # a short page's rewrites weren't judged yet
+                fallbacks += fallen
+                failures, warnings, report, compiled = checked_page(run, n, reply, applied)
     if not failures and fill:                        # page 1 filled in code, before anything reads the page (issue 952)
         filled = filled_page(run, n, reply, compiled, rewrites=run.rewrites)
         if filled.changed:
@@ -2542,7 +2572,8 @@ def run_pass(run: Run, n: int, *, reviewed: bool, fill: bool = False) -> Page | 
         warnings += more
     entry = {"pass": n, "failures": failures, "warnings": warnings, **({"fallbacks": fallbacks} if fallbacks else {}),
              **({"applied": applied} if (applied := [*(run.pre_applied if len(run.history) == 0 else []), *applied]) else {}), **said,
-             "placed": placed(corpus, reply), "changes": reply.get("changes") or [], "reply": own}
+             "placed": placed(corpus, reply), "changes": reply.get("changes") or [], "reply": own,
+             **({"spares": spared.record} if spared else {})}
     run.history.append(entry)
     plain.annotate(entry, view_names(corpus, reply))   # each line's sentence, stored beside it (§2.6)
     if failures:
@@ -3185,6 +3216,165 @@ def filled_page(run, n: int, reply: dict, compiled: "Compiled", rewrites: bool |
         return found[0], found[3], found
 
     return fill_page(run.corpus, run.posting, reply, compiled, build, reader=run_names(run), rewrites=rewrites)
+
+
+# ---------------------------------------------------------------- a short page filled from the plan's spares (issue 2023)
+
+MAX_SPARES = 6                                       # the spares the prompt asks for; any past them are ignored
+SPARE_BUILDS = 8                                     # the tries one short page may build, a hard cap (rule 8's spirit)
+SPARE_WHY = "page {page} held {n} lines, under its floor: a spare bullet of the plan's fills it (issue 2023)"
+NO_PAGE_TWO = "the page ends on page 1, so no role prints on page 2"          # why code left a page short, in its record
+NO_ROLE_ON_TWO = "no role with room for another bullet prints on page 2"
+NOTHING_FITS = "no spare or longer version fills page 2 with page 1 unchanged and every check passing"
+SPARES_CAPPED = f"the fill stopped at its {SPARE_BUILDS} builds"
+SPARE_LONGER_WHY = "page {page} held {n} lines, under its floor: a longer version fills it (issue 2023)"
+
+
+def plan_spares() -> bool:
+    """policy.plan_spares, absent being false: does the plan name spare bullets, which code adds to a short page (§2.6, §7)?"""
+    return llm.policy().get("plan_spares") is True
+
+
+def page_two_short(failures: list[dict]) -> bool:
+    """Is page 2 under its floor the only thing wrong?"""
+    return bool(failures) and all(f["layer"] == "pdf" and f["where"].startswith(f"page {PAGES} holds at least") for f in failures)
+
+
+def length_only(failures: list[dict]) -> bool:
+    """Did the page fail on being too short and nothing else: page 2 under its floor, or a page that ends on page 1? One
+    that runs past page 2 is too long, which no added bullet mends (issue 2023)."""
+    return bool(failures) and all(page_two_short([f]) or (f["layer"] == "pdf" and f["where"].startswith("page count")
+                                                          and bool(f.get("short"))) for f in failures)
+
+
+@dataclass
+class Spared:
+    """What filling a short page from the plan's spares did (issue 2023): the reply and the last kept build's own result,
+    its `applied` lines, whether page 2 reached its floor, and the tries and seconds it took."""
+    reply: dict
+    payload: object = None
+    applied: list = field(default_factory=list)
+    filled: bool = False
+    added: list = field(default_factory=list)
+    lengthened: list = field(default_factory=list)   # each (printed, longer)
+    builds: int = 0
+    seconds: float = 0.0
+    why: str = ""                                    # why page 2 is still short; empty once filled
+
+    @property
+    def record(self) -> dict:
+        """What the pass's `layers` entry keeps: tried and timed, whether or not it worked."""
+        return {"filled": self.filled, "builds": self.builds, "seconds": round(self.seconds, 1), "added": self.added,
+                "lengthened": [list(pair) for pair in self.lengthened], **({"why": self.why} if self.why else {})}
+
+
+def with_spare(reply: dict, posting: dict, spare: dict) -> dict:
+    """A copy of the reply whose plan names the spare under the requirement it answers, as a printed bullet's plan item
+    does: the item already there, else one of its own, by the requirement's ID or the posting's quoted line."""
+    out = json.loads(json.dumps(reply))
+    asked = spare.get("requirement") or ""
+    listed = next((it for it in posting.get("requirement_list") or [] if asked and it.get("id") == asked), None)
+    mine = (lambda it: it.get("requirement") == asked) if listed else \
+        (lambda it: not it.get("requirement") and normalized(it.get("text") or "") == normalized(asked))
+    if (item := next((it for it in out["plan"] if mine(it)), None)) is not None:
+        item["bullets"] = [*(item.get("bullets") or []), spare["id"]]
+    else:
+        out["plan"].append({"requirement": asked if listed else "", "text": review_score.item_text(listed) if listed else asked,
+                            "bullets": [spare["id"]], "why": ""})
+    return out
+
+
+def fill_spares(corpus: Corpus, posting: dict, reply: dict, compiled: "Compiled",
+                build: Callable[[dict], tuple[list, "Compiled", object]], *, reader: ledger.Reading | None = None,
+                rewrites: bool | None = None) -> Spared:
+    """A plan page whose only failure is that it is too short, filled in code (issue 2023, Fable's design of Dec 28): the
+    plan's `spare` bullets added in its order, then printed bullets swapped for their `longer_versions`, never the
+    version's order nor the bank's. Only in a role that prints on page 2 and holds under MAX_PER_ROLE bullets, so a page
+    that ends on page 1 has none and is left. Each try is Revise's add or swap (`plan_revision`), held to every rule
+    layer, then built and checked by `build(reply)`, which returns (its failures, its compile, its own result). It is kept
+    only when page 1's text is unchanged, page 2 holds more lines, and every check passes, its floor aside until page 2
+    reaches it, where the fill stops. At most SPARE_BUILDS builds. Short of the floor, `filled` is false and the caller
+    keeps the page and the failures it had."""
+    out, start = Spared(reply), time.monotonic()
+    title = lambda h: review_inputs.role_title(corpus.roles.get(h, h))
+
+    def read(built) -> tuple[str, str, int] | None:   # (page 1's text, page 2's, its lines), None with no page 2 to read
+        if built is None or built.errors or not built.pdf.is_file():
+            return None
+        try:
+            pages = pdf.page_texts(str(built.pdf))
+            return (pages[0], pages[1], len(pdf.baselines(str(built.pdf))[1])) if len(pages) == PAGES else None
+        except PdfError:
+            return None
+
+    now = read(compiled)
+    if now is None:
+        out.why = NO_PAGE_TWO
+        return out
+    state = {"reply": reply, "page": now}
+
+    def open_roles() -> list[str]:
+        return [h for h in page_one_roles(corpus, state["reply"], state["page"][1])
+                if len(role_ids(corpus, state["reply"], h)) < clarity.MAX_PER_ROLE]
+
+    def attempt(cand: dict, fix: dict, what: str, why: str) -> bool:
+        revised, broke = plan_revision(corpus, cand, posting, [fix], rewrites=rewrites, reader=reader)
+        if any(f["layer"] == "revise" or f["message"] not in base for f in broke):
+            return False
+        out.builds += 1
+        failures, built, own = build(revised)
+        page = read(built)
+        if page is None or (failures and not page_two_short(failures)):
+            return False
+        if page[0] != state["page"][0] or page[2] <= state["page"][2]:
+            return False
+        out.applied.append({"what": what, "why": why.format(page=PAGES, n=state["page"][2])})
+        state.update(reply=revised, page=page)
+        out.reply, out.payload, out.filled = revised, own, not failures
+        return True
+
+    if not open_roles():
+        out.why = NO_ROLE_ON_TWO
+        return out
+    base = {f["message"] for f in plan_revision(corpus, reply, posting, [], rewrites=rewrites, reader=reader)[1]}
+    for spare in (reply.get("spare") or [])[:MAX_SPARES]:
+        bid = spare["id"]
+        if out.filled or out.builds >= SPARE_BUILDS:
+            break
+        if bid not in corpus.bank or bid not in corpus.backers or role_of(corpus, bid) not in open_roles():
+            continue
+        if attempt(with_spare(state["reply"], posting, spare), {"action": "add", "with": bid},
+                   f"added {bid} to {title(role_of(corpus, bid))}", SPARE_WHY):
+            out.added.append(bid)
+    tried: set[tuple[str, str]] = set()
+    while not out.filled and out.builds < SPARE_BUILDS:
+        pair = next((p for h in open_roles() for p in longer_versions(corpus, state["reply"], h) if p not in tried), None)
+        if pair is None:
+            break
+        tried.add(pair)
+        old, new = pair
+        cand = json.loads(json.dumps(state["reply"]))
+        cand[LENGTHENED] = [*(cand.get(LENGTHENED) or []), [old, new]]
+        if attempt(cand, {"action": "swap", "target_id": old, "target": old, "with": new},
+                   LONGER_WHAT.format(out=old, new=new, role=title(role_of(corpus, new))), SPARE_LONGER_WHY):
+            out.lengthened.append(pair)
+    if not out.filled:
+        out.why = SPARES_CAPPED if out.builds >= SPARE_BUILDS else NOTHING_FITS
+    out.seconds = time.monotonic() - start
+    return out
+
+
+def spared_page(run, n: int, reply: dict, compiled: "Compiled", rewrites: bool | None = None) -> Spared:
+    """A tailor run's short page filled from its spares (`fill_spares`), each try built and checked as a pass's page is
+    (`checked_page`), in its own files beside the pass's (issue 2023)."""
+    count = [0]
+
+    def build(revised: dict):
+        count[0] += 1
+        found = checked_page(run, f"{n}-spare{count[0]}", revised, [])
+        return found[0], found[3], found
+
+    return fill_spares(run.corpus, run.posting, reply, compiled, build, reader=run_names(run), rewrites=rewrites)
 
 
 # ---------------------------------------------------------------- Revise, on demand (§2.6, §5)

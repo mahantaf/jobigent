@@ -16,6 +16,10 @@ below is copied from them on purpose and versioned by this file's hash;
 tests/test_tailor.py pins a hash of the two sections it copies and of the two
 sections here, and fails when any of them changes.
 
+Two wordings (issue 2023): the full blocks are today's text, the lean ones what
+policy.plan_spares sends in their place: the spare bullets, page 2's floor as the
+check has it, and a reply without what code discards or prints itself.
+
 The reply has no reasoning field, so none can reach a later reader. Python
 renders the LaTeX, and computes every check and every score.
 -->
@@ -44,6 +48,14 @@ it prints, its text.
 
 The variant you route to gives only the summary's examples and the skills rows'
 starting point. Its bullet list and its order don't decide this page: the plan
+[left out of the public code: the working candidate's own material]
+<!-- full -->
+section in your order whole on page 1, and page 2 at least 15 lines; no role prints
+<!-- end full -->
+<!-- lean -->
+section in your order whole on page 1, and page 2 at least 9 lines, or 15 where the
+publications list prints; no role prints
+<!-- end lean -->
 [left out of the public code: the working candidate's own material]
 lines from the bank.
 
@@ -83,9 +95,16 @@ outside the plan to show a trait. Never state a trait in words ("self-starter",
 [left out of the public code: the working candidate's own material]
    row labels and terms, and the `tech` of page projects. Every skills row holds
    at least two terms.
+<!-- full -->
 5. With rewrites off, Python prints the variant's summary word for word, whatever
    you write: return it as the variant prints it, sentence by sentence, unless
    Robin's change below asks for a different summary. With rewrites on, or for
+<!-- end full -->
+<!-- lean -->
+5. With rewrites off, Python prints the variant's summary word for word: leave
+   `summary` out of your reply, unless
+   Robin's change below asks for a different summary. With rewrites on, or for
+<!-- end lean -->
    that change, write the summary from the bullets this page prints, in his own
    words, starting from the variant's summary as an example of the register. Keep
    [left out of the public code: the working candidate's own material]
@@ -102,8 +121,14 @@ outside the plan to show a trait. Never state a trait in words ("self-starter",
 
 Rewrites: {rewrites}
 
+<!-- full -->
 When that says off, every bullet prints as the bank has it: `rewrite` is null and
 `facts` is empty.
+<!-- end full -->
+<!-- lean -->
+When that says off, every bullet prints as the bank has it: leave `rewrite` and
+`facts` out of your reply.
+<!-- end lean -->
 
 When it says on, you may rewrite a bank bullet to bring forward what this posting
 asks for. A rewrite restates recorded facts and adds none. Give the bank bullet's ID,
@@ -185,6 +210,16 @@ You build the page requirement by requirement:
    "bridges" to link two themes. Python fails each.
 7. Jobigent's entry prints on every page that has room for it: Python adds its
    [left out of the public code: the working candidate's own material]
+<!-- lean -->
+8. Last, list in `spare` up to 6 bullets the plan leaves off, best first, each with
+   the requirement it answers: the ones you would print next. Settle `bullets` and
+   `plan` first, as if there were no spares: a bullet the page needs goes in the
+   plan, never here. A spare doesn't print, unless page 2 comes out under its floor:
+   then Python adds them in your order until it holds enough. So each keeps every
+   rule a printed bullet keeps: it is in the bank, it is no second version of a piece
+   of work the page or an earlier spare prints, it overlaps none of them, and Gannet,
+   Driftwood, the thesis and L17 stand only under a requirement that admits them.
+<!-- end lean -->
 
 [left out of the public code: the working candidate's own material]
 - systems engineering depth: the split into microservices, or Kubernetes, Docker
@@ -272,7 +307,13 @@ ending on page 1, means adding length: a bullet the posting asks for in a role
 under 6, or a longer bank version. Either goes in the plan: name an added bullet
 under the requirement it serves, and put a longer version in its shorter one's
 place there. A layout failure means moving length between the
+<!-- full -->
 pages: page 2 under 15 lines needs more on the page; the first role section in
+<!-- end full -->
+<!-- lean -->
+pages: page 2 under its floor, 9 lines, or 15 where the publications list prints,
+needs more on the page; the first role section in
+<!-- end lean -->
 your order running onto page 2 needs less above it.
 
 ## Robin's change
@@ -308,11 +349,17 @@ Return ONLY this JSON:
 {{
   "variant": "<A, B, C, D or E: the one given above, when one is given>",
   "bullets": [
+<!-- full -->
     {{"id": "<bank ID>", "projects": ["<its project id>"], "rewrite": null, "facts": []}}
   ],
   "summary": [
     {{"text": "<one sentence>", "projects": ["<each project this sentence draws on>"]}}
   ],
+<!-- end full -->
+<!-- lean -->
+    {{"id": "<bank ID>", "projects": ["<its project id>"]}}
+  ],
+<!-- end lean -->
   "skills": [
     {{"label": "<row label>", "terms": ["<term>", "<term>"]}}
   ],
@@ -340,10 +387,25 @@ Return ONLY this JSON:
 <!-- brief -->
 <!-- end brief -->
   "change_refused": "<empty, unless you can't follow Robin's change: which rule or which missing words, in plain sentences>",
+<!-- full -->
   "summary_asked": "<yes or no: does Robin's change ask for a different summary>"
+<!-- end full -->
+<!-- lean -->
+  "summary_asked": "<yes or no: does Robin's change ask for a different summary>",
+  "spare": [
+    {{"id": "<bank ID>", "requirement": "<its ID from the list, or, where there is no list, the posting's own line, quoted>"}}
+  ]
+<!-- end lean -->
 }}
 
+<!-- full -->
 `bullets` is in print order; `rewrite` is null for the bank's text. Python places each under the role its project belongs to. `projects` on a bullet must be among those the bank lists for it.
+<!-- end full -->
+<!-- lean -->
+`bullets` is in print order. Python places each under the role its project belongs to. `projects` on a bullet must be among those the bank lists for it.
+
+With rewrites on, a bullet you rewrite also carries `"rewrite": "<your text>"` and `"facts": ["<fact ID>"]`. With rewrites on, or when Robin's change asks for a different summary, the reply also carries `"summary": [{{"text": "<one sentence>", "projects": ["<each project this sentence draws on>"]}}]`. Otherwise leave all three out.
+<!-- end lean -->
 
 `changes` is empty unless a previous attempt is shown above. When one is, give one
 <!-- explained -->
