@@ -450,7 +450,6 @@ export const STOPPED_OUT = "Review again runs the stopped review again, and asks
 export function againTitle(read: Pick<Read, "company">): string {
   return `Run the review again${read.company ? ` for ${read.company}` : ""}?`;
 }
-export const NOT_REVIEWED = "Not reviewed yet";
 export const NOT_REVIEWED_LINE =
   "A review reads the page as a recruiter would, against the posting. It gives a score, a verdict and fixes. It never changes the page.";
 export const HEADER_RUNS = "The header's button runs it and asks first.";
@@ -459,9 +458,11 @@ export const NEW_PAGE_LINE =
 export const NO_CARD = "This review kept nothing more than its score.";
 export const NO_PAGE = "There is no page to review yet.";
 
-/** The revised page waiting beside this one, with its score: "page 84.0 projected" until its review reads it. */
+/** The revised page waiting beside this one, with its score: "page 84.0 projected" until its review reads it, or "not
+ * reviewed" for one with neither (issue 2019). */
 export function waitingWords(read: Pick<Read, "revised">): string | null {
   const r = read.revised;
-  if (r === null || r.score === null) return null;
+  if (r === null) return null;
+  if (r.score === null) return "A revised page is waiting, not reviewed.";
   return `A revised page is waiting: ${pageScore(r.score, r.projected)}.${r.projected ? " No review has read it yet." : ""}`;
 }

@@ -437,6 +437,7 @@ export function Component() {
                                        [order, setOrder, words, answered]);
   // This week's read goes out with Tonight's and is handed to its panel, so the top bar runs once for both (issue 670).
   const week = useQuery(queryOptions("daily", { query: WEEK_QUERY }));
+  useQuery(queryOptions("estimates"));   // the price beside Review on a page with none, out with them too (issue 2019)
   // The last read that landed, and the ask that failed since: another order's or words' failed read draws the page from
   // the one before, its rows left out, and stays said while it is asked again, not only between two tries (issue 1913).
   const ask = JSON.stringify(tonightQuery(order, asked));

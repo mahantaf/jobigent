@@ -34,7 +34,6 @@ afterEach(() => {
 
 describe("the header's one button", () => {
   const cases: [Read["next_step"], string, string, boolean][] = [
-    ["review", "Review this page", "ask", false],
     ["fill", "Fill the form", "tab", false],
     ["compare", "Compare the pages", "tab", false],
     ["review_new", "Review the new page", "ask", false],

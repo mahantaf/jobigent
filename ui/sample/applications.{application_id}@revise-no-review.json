@@ -182,8 +182,8 @@
   "jobs": [],
   "step": "tailored",
   "step_said": "Tailored",
-  "next_step": "review",
-  "next_step_said": "Review this page",
+  "next_step": "fill",
+  "next_step_said": "Fill the form",
   "previous": {
     "application_id": 301,
     "company": "Brightwater",

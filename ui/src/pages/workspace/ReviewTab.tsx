@@ -4,7 +4,7 @@
 // requirements and where the page proves each (the list the highlight works from), the screening filters, the top
 // fixes, Gaps, the checks in code, and every other Scorecard row its engine records (review.ts narrows each engine's
 // card). A fix already true of the page is never listed; one that lowers the score is Revise's. Its states: no review
-// yet (the header's button is Review this page), a review running (a moving bar and its sentence), a review that
+// (Review and its price, issue 2019; the header's button on a projected page), a review running (a moving bar and its sentence), a review that
 // stopped (its words and Review again, its parked job run again through the Ask). Every word is the API's or review.ts's; no ID shows.
 // The highlight (issue 475, HighlightProvider.tsx): a requirement the page proves through a bullet, and a top fix about a bullet
 // the page prints, can be pointed at and picked, and each is marked while what is pointed at or pinned is it or a
@@ -19,13 +19,14 @@ import { unescaped } from "../../kit/plain";
 import { Job, unknownProgress } from "../../kit/Progress";
 import { toast } from "../../kit/Toast";
 import { QUEUED_AGAIN } from "../tonight/needs";
+import { NOT_REVIEWED, NotReviewed } from "../tonight/NotReviewed";
 import { REVIEW_LINE } from "../tonight/rows";
 import { HINT_NARROW, HINT_WIDE, type List, fixId, requirementId } from "./highlight";
 import { useHighlight, useTargetProps } from "./HighlightProvider";
 import type { AnyTab, Read } from "./model";
 import {
   ALL_DONE, COMPUTED, type Card, type Detail, HEADER_RUNS, LAST_REVIEW, NEW_PAGE_LINE, NO_CARD, NO_FIXES, NO_PAGE,
-  NOT_REVIEWED, NOT_REVIEWED_LINE, againTitle, type Requirement, RUNNING_WORDS, STOPPED, STOPPED_OUT, cardOf, gapsOf, lowerWords,
+  NOT_REVIEWED_LINE, againTitle, type Requirement, RUNNING_WORDS, STOPPED, STOPPED_OUT, cardOf, gapsOf, lowerWords,
   type TopFix, pageScore, stateOf, topFixes, verdictOf, waitingWords,
 } from "./review";
 
@@ -294,8 +295,9 @@ export function ReviewTab({ read, openTab }: { readonly read: Read; readonly ope
       <h3 className="h-pane">{NOT_REVIEWED}</h3>
       {read.next_step === "review_new" ? <p data-projected-new="">{NEW_PAGE_LINE}</p> : null}
       <p>{NOT_REVIEWED_LINE}</p>
-      {state.state === "none" && (read.next_step === "review" || read.next_step === "review_new")
-        ? <p className="soft xs">{HEADER_RUNS}</p> : null}
+      {state.state === "none" && read.next_step === "review_new" ? <p className="soft xs">{HEADER_RUNS}</p>
+        : state.state === "none" && read.submitted_at === null
+          ? <NotReviewed posting={read.posting_id} company={read.company} said={false} /> : null}
     </div>
   ) : null;
   return (

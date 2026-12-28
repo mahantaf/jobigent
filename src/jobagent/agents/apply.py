@@ -1407,11 +1407,16 @@ def decided_entry(field: dict, read: dict | None, prof: dict, conn, mine: dict, 
     source, decided} with its `why` and `review` (§2.7, One function that answers a field; issue 1803). A field left his
     parks with form_decide's line when the form requires it, when it asks for work authorization or sponsorship, when
     LEGAL_PARK finds citizenship, residence, export rules or a clearance in it, as the legal rule parks one today
-    whatever Jev read, or when an answer he gave or a profile line has no place in it; any other optional one is left
-    untouched, its line kept on its row: "If yes, which visa?" may have no answer of his, and a park takes no blank one."""
-    from jobagent import form_decide                 # it imports this module: on use
+    whatever Jev read (a consent is_consent knows stays his at submit), or when an answer he gave or a profile line has
+    no place in it; any other optional one is left untouched, its line kept on its row: "If yes, which visa?" may have no
+    answer of his, and a park takes no blank one."""
+    from jobagent import fields as field_read, form_decide   # they import this module: on use
     meanings = ((read or {}).get("options") or {}).get("meanings")
     got = form_decide.answer(field, read, meanings, prof, posting, mine, conn, drafts)
+    given = mine.get(field["name"]) is not None
+    status = LEGAL_PARK.search(field["label"] + " " + " ".join(field["options"]))   # it only parks: it never answers
+    if status and not given and got["source"] in (EMPTY, YOURS) and field["kind"] != "hidden" and not is_consent(field):
+        got = {"source": HIS, "why": field_read.LINES["legal_question"]}   # Jev read it as something else (issue 2048)
     entry = {"answer": None, "source": got["source"], "decided": True, **{k: got[k] for k in ("why", "review") if got.get(k)}}
     if got["source"] != HIS:
         if got.get("options"):
@@ -1423,8 +1428,6 @@ def decided_entry(field: dict, read: dict | None, prof: dict, conn, mine: dict, 
         return entry
     why, name = got["why"], field["name"]
     marked = why == OPEN_MARK_LINE
-    given = mine.get(name) is not None
-    status = LEGAL_PARK.search(field["label"] + " " + " ".join(field["options"]))   # it only parks: it never answers
     legal_ = not given and bool(status or (read or {}).get("option") in ("work_authorization", "sponsorship")
                                 and form_decide.legal(field, read, posting) is not None)
     unplaced = not marked and (given or field["dom"] in STANDARD or (read or {}).get("acts") == "fill")

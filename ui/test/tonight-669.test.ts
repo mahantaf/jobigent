@@ -1,6 +1,6 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Tonight; docs/console/tonight.md; issue 669), in
 // jsdom: a row's review in plain words, "page 92.5, send", with "projected" and "borderline" as words after it and
-// never a tag, and nothing at all for a page with no review (the track and "Next: Review this page" say it).
+// never a tag, and no words of its own for a page with no review (its row says "Not reviewed", ui/test/not-reviewed.test.ts).
 
 import { describe, expect, it } from "vitest";
 import { type Row, reviewWords } from "../src/pages/tonight/model";

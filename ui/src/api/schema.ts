@@ -5070,7 +5070,7 @@ export interface components {
        * Next Step
        * @enum {string}
        */
-      next_step: "next" | "back" | "went_through" | "filling" | "record" | "working" | "tailor_again" | "no_page" | "compare" | "review" | "review_new" | "submit" | "fill" | "revise";
+      next_step: "next" | "back" | "went_through" | "filling" | "record" | "working" | "tailor_again" | "no_page" | "compare" | "review_new" | "submit" | "fill" | "revise";
       /** Next Step Said */
       next_step_said: string;
       previous: components["schemas"]["Neighbour"] | null;

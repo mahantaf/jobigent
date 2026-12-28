@@ -1,0 +1,3 @@
+/* Implements docs/architecture.md §6 (Proof: Tonight and The workspace; issue 2019): "Not reviewed", Review and its price
+   on one line that wraps. */
+.nr { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-8); min-width: 0; }

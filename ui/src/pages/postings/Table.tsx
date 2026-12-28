@@ -138,7 +138,8 @@ function PostingLine({ row, filters, ticked, onTick, night, mine, opened }: {
   const goes = stateLink(row, filters.view === "dropped");
   const word = checkWord(row);
   const knocked = knockoutWords(row);
-  const review = pageReviewWords(row.review_score, row.review_verdict);
+  const review = pageReviewWords(row.review_score, row.review_verdict)
+    ?? (row.page_application_id !== null && !row.sent ? "not reviewed" : null);   // Review is in its drawer (issue 2019)
   const fit = (
     <>
       <Fit value={row.triage_score} />

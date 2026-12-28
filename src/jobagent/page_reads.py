@@ -74,7 +74,7 @@ _LISTED = "hide_skip_blocked=true"                   # a list never shows a skip
 FRAME = (ACTIVITY, Read("/api/notifications", "limit=20"), Read("/api/meta"))
 
 PAGES: dict[str, tuple[Read, ...]] = {
-    "Proof Tonight": (*FRAME, TONIGHT, DAILY),
+    "Proof Tonight": (*FRAME, TONIGHT, DAILY, ESTIMATES),   # the price beside Review on a page with none (issue 2019)
     "Proof Postings": (*FRAME, Read("/api/postings", f"{_LISTED}&sort=fit&dir=desc&page=1&size=100"), NIGHTLY),   # All
     "Proof Postings, Found for you": (*FRAME, Read("/api/postings", f"added_by=poller&{_LISTED}&sort=fit&dir=desc&page=1&size=100"),
                                       NIGHTLY),
@@ -91,9 +91,9 @@ PAGES: dict[str, tuple[Read, ...]] = {
     "Proof Search": (TONIGHT, SETTINGS, Read("/api/search", "q=engineer")),
     "Proof Ask and Add": (ESTIMATES, ACTIVITY),
     "Proof Triage all": (Read("/api/triage-all", f"added_by=poller&{_LISTED}"),),   # the click's question, 1 s after a restart
-    "Proof posting drawer": (POSTING, Read("/api/postings/{posting_id}/cost"), APPLICATION),
+    "Proof posting drawer": (POSTING, Read("/api/postings/{posting_id}/cost"), APPLICATION, ESTIMATES),
     "Proof workspace": (*FRAME, APPLICATION, Read("/api/applications/{application_id}/cost"), FIXES, JOB,
-                        Read("/api/applications/{application_id}/live"), Read("/api/applications/{application_id}/compare")),
+                        Read("/api/applications/{application_id}/live"), Read("/api/applications/{application_id}/compare"), ESTIMATES),
     "classic Pipeline": (ACTIVITY, STATS, Read("/api/alarms"), Read("/api/jobs", "state=needs_input"),
                          Read("/api/queue", f"{_LISTED}&sort=place&dir=asc&page=1&size=50"), COSTS, NIGHTLY, SETTINGS),
     "classic Pipeline, its tick": (ACTIVITY, STATS, NIGHTLY),

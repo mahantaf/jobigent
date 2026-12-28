@@ -120,7 +120,7 @@ describe("each row's next step", () => {
   it("Tailor and Review ask first; Compare the pages, Fill the form and Revise open their tab", () => {
     const step = (id: number) => { const r = rowOf(FULL, id); return stepOf(r, rowView(r)); };
     expect(step(1311)).toEqual({ does: "tailor" });                       // Next to tailor
-    expect(step(1203)).toEqual({ does: "review" });                       // a page with no review
+    expect(step(1203)).toEqual({ does: "review" });                       // a projected page no review has read
     expect(step(1202)).toEqual({ does: "open", to: "/page/302/form" });   // the review says send: Fill the form
     expect(step(1211)).toEqual({ does: "open", to: "/page/311/revise" }); // any other review: Revise
     expect(step(1210)).toEqual({ does: "open", to: "/page/310/compare" }); // a revised page waits: Compare the pages
@@ -248,7 +248,7 @@ describe("a row's controls", () => {
     click(row(el, 1202), "Fill the form");
     await settle();
     expect(where).toBe("/page/302/form");
-    expect(sent).toEqual([]);
+    expect(sent.filter(([, m]) => m !== "GET")).toEqual([]);              // a row with no review reads Review's price
   });
 
   it("Skip goes to the page's skip, which a posting row offers beside Tailor and a page row doesn't", () => {

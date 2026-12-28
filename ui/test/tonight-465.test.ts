@@ -68,7 +68,7 @@ describe("a row's step and next step", () => {
   const row = (lane: keyof TonightRead, i: number) => (FULL[lane] as Row[])[i]!;
   it("follows the workspace's order", () => {
     expect(rowView(row("ready", 0))).toMatchObject({ at: 3, next: "Fill the form", button: "Fill the form", spends: false });
-    expect(rowView(row("almost", 0))).toMatchObject({ at: 2, next: "Review this page", button: "Review", spends: true });
+    expect(rowView(row("almost", 0))).toMatchObject({ at: 3, next: "Review the new page", button: "Review", spends: true });
     expect(rowView(row("almost", 1))).toMatchObject({ next: "Compare the pages" });
     expect(rowView(row("almost", 2))).toMatchObject({ next: "Revise", button: "Revise" });
     expect(rowView(row("to_tailor", 0))).toMatchObject({ at: 1, button: "Tailor", spends: true });

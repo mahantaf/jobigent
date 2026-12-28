@@ -33,7 +33,7 @@ export const LANE_TITLES: Record<Lane, string> = {
   ready: "Ready to send", almost: "Almost ready", moving: "In motion", to_tailor: "Next to tailor", to_look: "Worth a look",
 };
 export const LANE_HINTS: Record<Lane, string> = {
-  ready: "Reviewed, and the review says send", almost: "A page exists. It needs a review or a revise first.",
+  ready: "Passed every check, and no review holds it back", almost: "A page exists. It needs a look or a revise first.",
   moving: "Being built, reviewed or read", to_tailor: "Worth applying to. No page yet.", to_look: "Close calls. Yours to decide.",
 };
 
@@ -114,8 +114,9 @@ export function ruledOut(row: Pick<Row, "state" | "triage_verdict">): boolean {
 }
 
 /** A row's view. Its step and next step follow the workspace's order (plain.workspace_step): a job in motion names
- * what it does; no page yet is tailored; a revised page waiting is compared; a page with no review is reviewed, a
- * projected one's new page too; a page whose review says send is filled; any other is revised. */
+ * what it does; no page yet is tailored; a revised page waiting is compared; a projected page no review has read is
+ * reviewed; a page whose review says send, or with no review, since it passed every check (issue 2019), is filled; any
+ * other is revised. */
 export function rowView(row: Row, jobs: ReadonlyMap<number, RunningJob> = new Map()): RowView {
   // A link whose page isn't read: its state and its two ways on are its own (postings/LinkRead.tsx, issue 1706).
   if (row.link_read) return { at: 0, busy: null, queued: null, next: null, button: null, spends: false };
@@ -163,16 +164,15 @@ export function rowView(row: Row, jobs: ReadonlyMap<number, RunningJob> = new Ma
   if (!page && offersAnyway(row)) return { at, busy: null, queued: null, next: TAILOR_ANYWAY, button: TAILOR_ANYWAY, spends: true };
   if (!page) return { at, busy: null, queued: null, next: "Tailor", button: "Tailor", spends: true };
   if (row.revise_waiting) return { at, busy: null, queued: null, next: "Compare the pages", button: "Compare the pages", spends: false };
-  if (!reviewed && !projected) return { at, busy: null, queued: null, next: "Review this page", button: "Review", spends: true };
   if (projected && !reviewed) return { at, busy: null, queued: null, next: "Review the new page", button: "Review", spends: true };
-  if (row.review_verdict === "send") return { at, busy: null, queued: null, next: "Fill the form", button: "Fill the form", spends: false };
+  if (row.review_verdict === "send" || !reviewed) return { at, busy: null, queued: null, next: "Fill the form", button: "Fill the form", spends: false };
   return { at, busy: null, queued: null, next: "Revise", button: "Revise", spends: false };
 }
 
 /** A row's review in plain words (issue 669): "page 78.4", then the verdict, a code with no words read with its
  * underscores as spaces, and "projected" and "borderline" where they apply, each a word after a comma, never a tag:
- * "page 92.5, send", "page 74.0, revise, borderline". No review and no projected score: null, and the row says nothing
- * of it (its track and "Next: Review this page" do). */
+ * "page 92.5, send", "page 74.0, revise, borderline". No review and no projected score: null, and a page's row says
+ * "Not reviewed" with Review and its price (NotReviewed.tsx, issue 2019). */
 export function reviewWords(row: Row): { score: string; after: string[] } | null {
   if (row.review_score === null && row.review_projected === null) return null;
   const score = (row.review_score ?? row.review_projected ?? 0).toFixed(1);

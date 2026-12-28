@@ -163,6 +163,7 @@ export function Component() {
   const from = (location.state as { from?: unknown } | null)?.from;
   const known = useKnownName(applicationId);
   const [filling, setFilling] = useState(false);          // the fill bar is open: the read is asked every 3 s
+  useQuery(queryOptions("estimates"));   // the price beside Review on a page with none, out with the read (issue 2019)
   const query = useQuery({
     ...queryOptions("application", { applicationId, active: true }),
     refetchInterval: (q) => (filling || runningOrFilling(q.state.data as Read | undefined) ? 3_000 : false),

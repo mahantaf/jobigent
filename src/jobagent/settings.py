@@ -71,7 +71,7 @@ DEFAULTS = {"nightly_budget": None, "overnight_start": None, "poller_paused": Fa
             "supported_threshold": llm.SUPPORTED_THRESHOLD, "yc_interest_words": apply.YC_WORDS,
             "letter_writer": "stories", "backup_off_server": True, "letter_plan": "off",
             "letter_claim_place": "second", "letter_reads": "two", "letter_plan_check": "report",
-            "triage_per_company": llm.TRIAGE_PER_COMPANY, "draft_on_land": "read", "outside_reader": None,
+            "triage_per_company": llm.TRIAGE_PER_COMPANY, "draft_on_land": "read", "review_on_land": "ask", "outside_reader": None,
             "outside_reader_zdr": True, "letter_review": "off", "jev_deadline": "off", "title_read": "off",
             "jev_unsure_per_night": llm.UNSURE_PER_NIGHT, "plan_spares": False}
 
@@ -166,6 +166,7 @@ LINES = {
                          "can answer it, never parking the application; skip, left to you (§2.6)."),
     "draft_on_land": ("What a landed page does with its form: read, the form is read and its questions listed, drafted "
                       "only when you click Draft; draft, its questions are drafted too, as before (§2.6)."),
+    "review_on_land": "Review a page as it lands, or only when you ask.",
     "answers_extra": ("An optional \"anything else\" question: left, not drafted; starting_point, a marked starting "
                       "point where one of your interests answers it (§2.6)."),
     "triage_per_company": ("A company's postings triaged a night by the night's run, a poll or a discovery, its best "
@@ -213,7 +214,7 @@ PLAIN = {
 CHOICES = {"page_read": llm.PAGE_READ_MODES, "review_engine": llm.ENGINES, "review_reading": llm.READINGS,
            "tailor_mode": llm.TAILOR_MODES, "tailor_select": llm.TAILOR_SELECTS, "requirement_core_votes": llm.CORE_VOTES,
            "requirement_lines_mode": llm.LINES_MODES, "review_votes": llm.REVIEW_VOTES, "add_triage": llm.ADD_TRIAGES,
-           "fixes_mode": llm.FIXES_MODES, "draft_on_land": llm.DRAFT_ON_LAND, "jev_fields": fields.MODES, "answers_optional": questions.ANSWERS_OPTIONAL,
+           "fixes_mode": llm.FIXES_MODES, "draft_on_land": llm.DRAFT_ON_LAND, "review_on_land": llm.REVIEW_ON_LAND, "jev_fields": fields.MODES, "answers_optional": questions.ANSWERS_OPTIONAL,
            "answers_extra": questions.ANSWERS_EXTRA, "letter_writer": tailor.LETTER_WRITERS,
            "letter_plan": questions.LETTER_PLANS, "letter_claim_place": questions.CLAIM_PLACES,
            "letter_reads": llm.LETTER_READS, "letter_plan_check": llm.PLAN_CHECKS,

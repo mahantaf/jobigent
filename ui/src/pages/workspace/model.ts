@@ -123,7 +123,7 @@ export function headOf(read: Pick<Read, "next_step" | "next_step_said" | "next">
     case "record": return [filled({ does: "record" })];
     case "tailor_again": return [filled({ does: "ask", action: "tailor" })];
     case "compare": return [filled({ does: "tab", tab: "compare" })];
-    case "review": case "review_new": return [filled({ does: "ask", action: "review" })];
+    case "review_new": return [filled({ does: "ask", action: "review" })];
     case "submit": case "fill": return [filled({ does: "tab", tab: "form" })];
     case "revise": return [
       { label: "Fill the form anyway", kind: "outlined", does: { does: "tab", tab: "form" }, disabled: false },

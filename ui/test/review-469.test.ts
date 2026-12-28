@@ -12,9 +12,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import { makeQueryClient } from "../src/api/queries";
 import type { Read } from "../src/pages/workspace/model";
 import {
-  ALL_DONE, NEW_PAGE_LINE, NO_CARD, NO_FIXES, NOT_REVIEWED, ROWS, RUNNING_WORDS, STOPPED, alreadyTrue, cardOf, keysOf, lowers,
+  ALL_DONE, NEW_PAGE_LINE, NO_CARD, NO_FIXES, ROWS, RUNNING_WORDS, STOPPED, alreadyTrue, cardOf, keysOf, lowers,
   lowerWords, pageScore, printedOf, stateOf, topFixes, waitingWords,
 } from "../src/pages/workspace/review";
+import { NOT_REVIEWED } from "../src/pages/tonight/NotReviewed";
 import { ReviewTab } from "../src/pages/workspace/ReviewTab";
 import base from "../sample/applications.{application_id}.json";
 import compare from "../sample/applications.{application_id}@compare.json";
@@ -206,11 +207,12 @@ describe("projected", () => {
 });
 
 describe("the three states", () => {
-  it("not reviewed yet: the header's button runs it", () => {
+  it("not reviewed: Review and its price, not the header's button (issue 2019)", () => {
     expect(stateOf(R(none)).state).toBe("none");
     const body = draw(R(none));
     expect(body.querySelector("[data-review=none] h3")!.textContent).toBe(NOT_REVIEWED);
-    expect(body.textContent).toContain("The header's button runs it and asks first.");
+    expect(body.querySelector("[data-review=none] [data-review-ask]")!.textContent).toBe("Review");
+    expect(body.textContent).not.toContain("The header's button runs it and asks first.");
   });
 
   it("a review running: a moving bar and a sentence, the last review below it", () => {

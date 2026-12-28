@@ -706,10 +706,10 @@ def _stamps(period: tuple[dt.date, dt.date] | None) -> tuple[str, str]:
     return tuple(dt.datetime.combine(day, dt.time()).astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") for day in period)
 
 
-def _newest_named(conn, names: list[str], most: int) -> list[int]:
-    """The ids of the newest `most` postings whose company and title hold every one of the phrases, in no other order:
-    ordering them by bm25 reads far more of the index."""
-    first, last = among("posting")
+def _newest_named(conn, kind: str, names: list[str], most: int) -> list[int]:
+    """The ids of the newest `most` records of a kind in NAMES whose company and title hold every one of the phrases, in
+    no other order: ordering them by bm25 reads far more of the index."""
+    first, last = among(kind)
     return [r[0] - first for r in conn.execute(
         "SELECT rowid FROM search_name WHERE search_name MATCH ? AND rowid BETWEEN ? AND ? ORDER BY rowid DESC LIMIT ?",
         (" AND ".join(names), first, last, most))]
@@ -755,7 +755,7 @@ def _by_state(conn, state: State | None) -> dict[str, list[tuple[int, str]]]:
     first, named, ids = among("posting")[0], "", ()
     if asked:                                        # the newest postings with that name
         by_name = ([i & MASK for i in _by_short(conn, "posting", asked, [], RANKED)] if any(w.short for w in asked)
-                   else _newest_named(conn, [w.name for w in asked], RANKED))
+                   else _newest_named(conn, "posting", [w.name for w in asked], RANKED))
         named, ids = "AND id IN (SELECT value FROM json_each(?))", (json.dumps(by_name),)
     index, column, values = (("posting_untriaged", "triage_verdict", state.verdicts) if state.verdicts
                              else ("posting_state", "state", db.POSTING_STATES))
@@ -961,24 +961,34 @@ def page_text(pdf: Path) -> str:
     return text
 
 
-JOBS_READ = 100                                      # the newest failed and waiting jobs a search reads, and those of the postings named
+JOBS_READ = 100                                      # the newest failed and waiting jobs a search reads, those of the postings named and the companies' researches
 _JOBS = """SELECT id FROM job INDEXED BY job_claim WHERE state IN ('needs_input', 'queued', 'held', 'waiting')
     UNION ALL SELECT id FROM job INDEXED BY job_failed WHERE state = 'failed'"""
 
 
 def job_entries(conn: sqlite3.Connection, state: State | None, asked: list[Word]) -> list[Entry]:
-    """The failed and waiting jobs a search may find, by what each does, its state and what it was for: the newest, and
-    those of the newest postings whose names hold the words that are neither. One opens its page's History tab, else its
-    posting, else Activity."""
+    """The failed and waiting jobs a search may find, by what each does, its state and what it was for: the newest, those
+    of the newest postings whose names hold the words that are neither, and the researches of the newest such companies.
+    One opens its page's History tab, else its posting, else Activity."""
+    from jobagent import db                          # db imports this module
     from jobagent.verify import plain
     ours = set(" ".join([*plain.JOB_TITLES.values(), *JOB_SAID.values()]).lower().replace(",", "").split())
     ids = [r[0] for r in conn.execute(f"SELECT id FROM ({_JOBS}) ORDER BY id DESC LIMIT ?", (JOBS_READ,))]
     names = [w.name for w in asked if w.name and w.typed.lower() not in ours]
     if names:
-        named = json.dumps(_newest_named(conn, names, JOBS_READ))
+        named = json.dumps(_newest_named(conn, "posting", names, JOBS_READ))
         ids += [r[0] for r in conn.execute(
             f"""SELECT id FROM job INDEXED BY job_posting WHERE json_extract(payload, '$.posting_id') IN (SELECT value FROM json_each(?))
                 AND id IN ({_JOBS}) ORDER BY id DESC LIMIT ?""", (named, JOBS_READ))]
+        companies = _newest_named(conn, "company", names, JOBS_READ)
+        if companies:                                # the kind's ids and the states' from indexes alone: only what is in both is opened
+            ids += [r[0] for r in conn.execute(
+                f"""{db._CLAIMERS} SELECT id FROM job WHERE id IN (
+                      SELECT j.id FROM claimer CROSS JOIN job j INDEXED BY job_ended ON j.claimed_by IS claimer.name
+                        AND j.kind = 'research_company'
+                      INTERSECT SELECT id FROM ({_JOBS}))
+                    AND payload ->> '$.company_id' IN (SELECT value FROM json_each(?)) ORDER BY id DESC LIMIT ?""",
+                (json.dumps(companies), JOBS_READ))]
     start, end = _stamps(state.period if state else None)
     out = []
     for r in conn.execute(

@@ -287,7 +287,7 @@
       "review_borderline": null,
       "review_must_haves": [],
       "review_unscored": null,
-      "review_projected": null,
+      "review_projected": 79.5,
       "review_job_state": null,
       "review_job_overnight": false,
       "review_job_asking": false,

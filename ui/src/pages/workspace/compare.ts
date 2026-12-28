@@ -30,6 +30,8 @@ export const KEEP = "Keep current";
 export const USED = "The revised page is your page now. Its score is projected until a review reads it.";
 export const KEPT = "Kept the current page. The revised one is discarded.";
 export const OPEN_TAB = "Open in a new tab";
+/** Use revised on a page with no projected score: the model pass's, with a review or without (issue 2019). */
+export const USED_PAGE = "The revised page is your page now.";
 /** plain.NO_REVISED, word for word: with no revised page waiting there is nothing to ask the route for. */
 export const NO_REVISED = "No revised page is waiting for this application, so there is nothing to compare.";
 export const NOT_FOUND = "Not marked on this page: its words weren't found once in the PDF's text. The list has it.";

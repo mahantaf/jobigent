@@ -33,6 +33,7 @@ import {
   type Action, type Filled, LANE_HINTS, LANE_TITLES, type Lane, type Row, type RunningJob, NO_SCORE, checkWord, grouped,
   reviewWords, rowView, ruledOut,
 } from "./model";
+import { NotReviewed } from "./NotReviewed";
 import { useOpenAdd } from "../../add/Add";
 import { type Drawn, arrive, followRow, heldBy, landedFlash } from "./moves";
 import { LiveViewLink, NextStep, RowMenu, SkipButton, useRows } from "./RowActions";
@@ -219,7 +220,7 @@ function PageRow({ lane, drawn, filled, jobs }: RowProps) {
                 <span className="unit">page</span> <b data-score="">{review.score}</b>
                 {review.after.map((word) => `, ${word}`).join("")}
               </p>
-            ) : null}
+            ) : row.resume_path !== null ? <NotReviewed posting={row.id} company={row.company} /> : null}
             {review || row.resume_path !== null ? <Warning row={row} /> : null}
             {view.next ? <p className="tn-next">{`Next: ${view.next}`}</p> : null}
           </>
@@ -284,7 +285,7 @@ export const LaneSection = memo(function LaneSection({ lane, rows, count, filled
   return (
     <Section id={lane} title={LANE_TITLES[lane]} n={count ?? staying} hint={LANE_HINTS[lane]}>
       {staying === 0 && rows.length === 0 ? (
-        <div className="tn-list tn-empty"><p><b>Nothing is ready to send yet.</b> A page lands here once a review says send.</p></div>
+        <div className="tn-list tn-empty"><p><b>Nothing is ready to send yet.</b> A page lands here once it passes every check.</p></div>
       ) : (
         <ul className="tn-list">
           {rows.map((d) => (pageShaped(d.row)

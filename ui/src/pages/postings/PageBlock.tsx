@@ -5,7 +5,7 @@
 // (model.ts's headOf): Review and Tailor again ask first through the Ask, Record as sent sends its route, and a tab's
 // step (Revise, Compare the pages, Fill the form, Submit) opens that tab of the workspace, whose Back returns to the
 // page the drawer was over; then Record as sent on an unsent page whose step is another; then the review's comments
-// (workspace/ReviewComments.tsx). It reads GET /api/applications/{id} once as the drawer opens and after an action,
+// (workspace/ReviewComments.tsx), or on a page with none Review and its price (issue 2019). It reads GET /api/applications/{id} once as the drawer opens and after an action,
 // never on a timer.
 
 import { useQuery } from "@tanstack/react-query";
@@ -15,9 +15,11 @@ import { queryOptions } from "../../api/queries";
 import { Ask } from "../../kit/Ask";
 import { Button } from "../../kit/Button";
 import { toast } from "../../kit/Toast";
+import { NotReviewed } from "../tonight/NotReviewed";
 import { REVIEW_LINE, REVIEW_QUEUED, reviewTitle } from "../tonight/rows";
 import { SentOnDialog } from "../tonight/SentOn";
 import { type AnyTab, type HeadButton, type Read, addressOf, headOf } from "../workspace/model";
+import { stateOf } from "../workspace/review";
 import { ReviewComments } from "../workspace/ReviewComments";
 import { TailorAsk } from "../workspace/TailorAsk";
 
@@ -51,6 +53,7 @@ export function pageButtons(read: Pick<Read, "next_step" | "next_step_said" | "n
 
 export function PageBlock({ applicationId, from }: { readonly applicationId: number; readonly from: string }) {
   const read = useQuery(queryOptions("application", { applicationId }));
+  useQuery(queryOptions("estimates"));   // the price beside Review on a page with none, out with the read (issue 2019)
   const navigate = useNavigate();
   const [asking, setAsking] = useState<"review" | "tailor" | null>(null);
   const [open, setOpen] = useState(false);
@@ -88,6 +91,8 @@ export function PageBlock({ applicationId, from }: { readonly applicationId: num
       ) : null}
       <p className="pd-h4">The review's comments</p>
       <ReviewComments read={r} />
+      {stateOf(r).state === "none" && r.submitted_at === null && r.next_step !== "review_new"
+        ? <NotReviewed posting={r.posting_id} company={r.company} said={false} /> : null}
       {asking === "review" ? (
         <Ask open={open} onClose={() => setOpen(false)} action="review" body={{ posting_id: r.posting_id }}
              title={reviewTitle(r)} go="Review" lines={[REVIEW_LINE]} onDone={() => toast(REVIEW_QUEUED)} data-k="ask" />

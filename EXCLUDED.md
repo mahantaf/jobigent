@@ -69,7 +69,11 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/... (a name holding his details, 156)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 157)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 158)`: named after his work or a company he applied to
+- `tests/... (a name holding his details, 159)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 16)`: named after his work or a company he applied to
+- `tests/... (a name holding his details, 160)`: named after his work or a company he applied to
+- `tests/... (a name holding his details, 161)`: named after his work or a company he applied to
+- `tests/... (a name holding his details, 162)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 17)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 18)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 19)`: named after his work or a company he applied to
@@ -245,10 +249,6 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/fixtures/greenhouse_forms/datadog-3851935/api.json`: holds his own text
 - `tests/fixtures/greenhouse_forms/datadog-3851935/aria.yml`: holds his own text
 - `tests/fixtures/greenhouse_forms/datadog-3851935/form.html`: holds his own text
-- `tests/fixtures/greenhouse_forms/figma-6008343004/api.json`: holds his own text
-- `tests/fixtures/greenhouse_forms/figma-6008343004/aria.yml`: holds his own text
-- `tests/fixtures/greenhouse_forms/figma-6008343004/form.html`: holds his own text
-- `tests/fixtures/greenhouse_forms/figma-6008343004/page.json`: holds his own text
 - `tests/fixtures/greenhouse_forms/gitlab-8773546002/api.json`: holds his own text
 - `tests/fixtures/greenhouse_forms/gitlab-8773546002/aria.yml`: holds his own text
 - `tests/fixtures/greenhouse_forms/gitlab-8773546002/form.html`: holds his own text
@@ -603,7 +603,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_discover.py`: holds his own text
 - `tests/test_draft_again_quote.py`: fails on the example data (tests/test_draft_again_quote.py)
 - `tests/test_draft_blocks_744.py`: fails on the example data (tests/test_draft_blocks_744.py)
-- `tests/test_draft_on_land.py`: fails on the example data (tests/test_draft_on_land.py)
+- `tests/test_draft_on_land.py`: holds his own text
 - `tests/test_education_page_one.py`: holds his own text
 - `tests/test_eightfold_373.py`: holds his own text
 - `tests/test_eightfold_373_fix1.py`: holds his own text
@@ -634,7 +634,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_form_batch_936.py`: fails on the example data (tests/test_form_batch_936.py)
 - `tests/test_form_built_1169.py`: holds his own text
 - `tests/test_form_decide.py`: holds his own text
-- `tests/test_form_finish.py`: fails on the example data (tests/test_form_finish.py)
+- `tests/test_form_finish.py`: holds his own text
 - `tests/test_form_join_893.py`: fails on the example data (tests/test_form_join_893.py)
 - `tests/test_form_link.py`: holds his own text
 - `tests/test_form_link_edit_452.py`: holds his own text
@@ -818,10 +818,12 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_review.py`: holds his own text
 - `tests/test_review_bullets.py`: holds his own text
 - `tests/test_review_checks.py`: holds his own text
+- `tests/test_review_findings_2048.py`: fails on the example data (tests/test_review_findings_2048.py)
 - `tests/test_review_fixes_ask_300.py`: fails on the example data (tests/test_review_fixes_ask_300.py)
 - `tests/test_review_fixes_on_request.py`: fails on the example data (tests/test_review_fixes_on_request.py)
 - `tests/test_review_held_1003.py`: holds his own text
 - `tests/test_review_log.py`: holds his own text
+- `tests/test_review_on_land.py`: holds his own text
 - `tests/test_review_quotes.py`: holds his own text
 - `tests/test_review_suite_typed.py`: fails on the example data (tests/test_review_suite_typed.py)
 - `tests/test_review_typed.py`: holds his own text
@@ -844,6 +846,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_runner_connector_1299.py`: fails on the example data (tests/test_runner_connector_1299.py)
 - `tests/test_runner_console_reads.py`: fails on the example data (tests/test_runner_console_reads.py)
 - `tests/test_runner_console_window_1108.py`: fails on the example data (tests/test_runner_console_window_1108.py)
+- `tests/test_runner_cut_short.py`: holds his own text
 - `tests/test_runner_deploy_580.py`: holds his own text
 - `tests/test_runner_dev_moves_api.py`: holds his own text
 - `tests/test_runner_disk_683.py`: holds his own text
@@ -893,6 +896,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_runner_run_on_live_587.py`: holds his own text
 - `tests/test_runner_scratch_git.py`: fails on the example data (tests/test_runner_scratch_git.py)
 - `tests/test_runner_second_look_1564.py`: fails on the example data (tests/test_runner_second_look_1564.py)
+- `tests/test_runner_setup_refused.py`: fails on the example data (tests/test_runner_setup_refused.py)
 - `tests/test_runner_shrink.py`: fails on the example data (tests/test_runner_shrink.py)
 - `tests/test_runner_shrink_cut_off.py`: fails on the example data (tests/test_runner_shrink_cut_off.py)
 - `tests/test_runner_stale_worktree_921.py`: holds his own text
@@ -908,6 +912,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_scratch.py`: fails on the example data (tests/test_scratch.py)
 - `tests/test_scratch_sweep_992.py`: fails on the example data (tests/test_scratch_sweep_992.py)
 - `tests/test_search_999.py`: holds his own text
+- `tests/test_search_company_jobs.py`: fails on the example data (tests/test_search_company_jobs.py)
 - `tests/test_search_index.py`: holds his own text
 - `tests/test_search_link_query_445.py`: holds his own text
 - `tests/test_search_platforms_390.py`: holds his own text
@@ -1062,7 +1067,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tools/replay_selection.py`: replays the runner's merges into dev
 - `tools/selection_report.py`: reports the runner's merges into dev
 - `tools/test_times.py`: reads the server's test times
-- `ui/... (a name holding his details, 159)`: named after his work or a company he applied to
+- `ui/... (a name holding his details, 163)`: named after his work or a company he applied to
 - `ui/sample/activity.json`: holds his own text
 - `ui/sample/activity@off.json`: holds his own text
 - `ui/sample/activity@paused.json`: holds his own text

@@ -107,8 +107,9 @@ def test_fixes_already_true_and_lower_projected_and_a_refresh_that_moves_nothing
 def test_the_three_states(harness):
     h, page = opened(harness, "review")
     body = page.locator(REVIEW)
-    assert body.locator("[data-review=none] h3").inner_text() == "Not reviewed yet"
-    assert page.inner_text("[data-head] .btn.filled") == "Review this page"
+    assert body.locator("[data-review=none] h3").inner_text() == "Not reviewed"
+    assert body.locator("[data-review=none] [data-review-ask]").inner_text() == "Review"      # not the header's (issue 2019)
+    assert page.inner_text("[data-head] .btn.filled") == "Fill and watch here"     # no extension in this browser
 
     show(h, page, "review-running", 303)
     body = page.locator(REVIEW)

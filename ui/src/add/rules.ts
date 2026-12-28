@@ -347,7 +347,7 @@ function happensWords(reply: AddReply, chosen: When, nightHour: string | null, t
     return reply.job_id !== null ? "Brought back from the archive; triage queued." : "Brought back from the archive; it stays expired.";
   }
   if (reply.blocked) return `Added the posting, blocked: ${reply.blocked}`;
-  if (hour) return `Added. It runs tonight from ${hour}: triage, then a tailored page and its review if it's worth applying.`;
+  if (hour) return `Added. It runs tonight from ${hour}: triage, then a tailored page if it's worth applying.`;
   if (reply.created === false) return `Already in your postings${reply.job_id !== null ? ", triage queued." : "."}`;
   if (reply.when === "now") return `Added. The model is reading it now. ${IN_MOTION}`;
   if (chosen === "tonight" && reply.created === true) {
@@ -409,7 +409,7 @@ export function readAsked(data: Readonly<Record<string, unknown>>): Asked | null
 }
 
 /** The question's lines: naming the whole chain. */
-export const CHAIN_LINE = "Triage, then a tailored page and its review if it's worth applying.";
+export const CHAIN_LINE = "Triage, then a tailored page if it's worth applying.";
 /** The chain's line with the tailor's estimate where one exists, as the Ask prices a tailor (kit/paid.quoteOf): "The
  * tailor: $0.66 to $0.90, from the middle half of your last 12 tailors. About 3 minutes."; with no tailor run yet, the
  * line alone, never a made-up number (issue 932; the classic console's chainLines). */

@@ -663,8 +663,10 @@ def tonight_split(conn, pol: dict, asked: set[int], on: dict | None = None, q: s
             continue                                  # sent, or waiting in Needs you
         if busy:
             moving.append(r)
-        elif (r["review_verdict"] == "send" and r["review_score"] is not None and not r["revise_waiting"]
-              and r["review_projected"] is None):
+        elif r["revise_waiting"] or r["review_projected"] is not None:   # two pages to compare, or a projection to review
+            almost.append(r)
+        elif (r["review_verdict"] == "send" and r["review_score"] is not None
+              or r["review_verdict"] is None and r["review_score"] is None):   # not reviewed: it passed every check (issue 2019)
             ready.append(r)
         else:
             almost.append(r)
@@ -4748,7 +4750,10 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
         if body.fixes_only:                      # Revise's Ask for fixes: review_fixes alone (issue #153)
             if pending and not asking:
                 raise HTTPException(409, "This page's review is queued; its fixes come with it.")
-            if not pending and not review_agent.fixes_unasked(db.unsent_application(conn, posting["id"])["review"]):
+            page = db.unsent_application(conn, posting["id"])
+            if not pending and page["review_score"] is None:   # a page lands unreviewed by default (issue 2019)
+                raise HTTPException(409, "This page isn't reviewed, so no review has fixes to ask for.")
+            if not pending and not review_agent.fixes_unasked(page["review"]):
                 raise HTTPException(409, "This page's review already has its fixes.")
         if pending and asking == body.fixes_only:  # the same job asked again: lifted, never a second (a review asked
             raise_priority(conn, pending["id"])    # while fixes are being asked is a whole new review, queued)

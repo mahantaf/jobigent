@@ -530,7 +530,7 @@ OPTIONAL = {"nightly_budget": NUMBER, "overnight_start": int, "poller_paused": b
             "jev_before_triage": bool, "credit_amount": NUMBER, "credit_since": str, "jev_gate": dict,
             "jev_fields": str, "answers_optional": str, "answers_extra": str, "research_days": int,
             "supported_threshold": NUMBER, "letter_plan": str, "letter_claim_place": str, "letter_reads": str,
-            "letter_plan_check": str, "triage_per_company": int, "draft_on_land": str,
+            "letter_plan_check": str, "triage_per_company": int, "draft_on_land": str, "review_on_land": str,
             "title_read": str, "jev_unsure_per_night": int, "plan_spares": bool}
 ENGINES = ("v1", "v2", "typed")                      # policy.review_engine: absent is v1 (§2.6, §7; typed from build 7.6)
 READINGS = ("plain", "cautious", "hopeful")          # policy.review_reading, the v2 score its verdict reads: absent is plain (§2.6, §7)
@@ -625,6 +625,7 @@ LINES_MODES = ("full", "lean")                       # policy.requirement_lines_
 REVIEW_VOTES = ("adaptive", 3)                       # policy.review_votes: absent is 3 (§2.6, §7; issue 135)
 FIXES_MODES = ("ask", "auto")                        # policy.fixes_mode, when the review writes its fixes: absent is ask (§2.6, §7; issue 300)
 DRAFT_ON_LAND = ("read", "draft")                    # policy.draft_on_land, a landed page's form job: absent is read (§2.6, §7; issue 1125)
+REVIEW_ON_LAND = ("ask", "always")                   # policy.review_on_land, a landed page's review: absent is ask (§2.1, §2.6, §7; issue 2019)
 TAILORS_PER_MINUTE = 5                               # policy.tailors_per_minute absent: the console's tailors a minute (§5, §7; issue 538)
 ADD_TRIAGES = ("now", "tonight", "never")           # policy.add_triage, what a one-click Add does about triage: absent is tonight (§5, §7; issue 178)
 EFFORTS = ("low", "medium", "high", "xhigh", "max")  # output_config.effort's levels; a prompt may have no entry (§3, §7)
@@ -730,6 +731,9 @@ def knob_errors(pol: dict) -> list[str]:
     on_land = pol.get("draft_on_land", _ABSENT)     # a landed page reads its form, or drafts it too (issue 1125)
     if on_land is not _ABSENT and _typed(on_land, str) and on_land not in DRAFT_ON_LAND:
         errors.append(f"draft_on_land ({on_land!r}, not one of {', '.join(DRAFT_ON_LAND)})")
+    reviewing = pol.get("review_on_land", _ABSENT)  # a landed page is reviewed, or waits for his Review (issue 2019)
+    if reviewing is not _ABSENT and _typed(reviewing, str) and reviewing not in REVIEW_ON_LAND:
+        errors.append(f"review_on_land ({reviewing!r}, not one of {', '.join(REVIEW_ON_LAND)})")
     reads = pol.get("letter_reads", _ABSENT)
     if reads is not _ABSENT and _typed(reads, str) and reads not in LETTER_READS:
         errors.append(f"letter_reads ({reads!r}, not one of {', '.join(LETTER_READS)})")
@@ -1182,6 +1186,15 @@ def draft_on_land(pol: dict | None = None) -> str:
     pol = policy() if pol is None else pol
     mode = pol.get("draft_on_land") or "read"
     return mode if mode in DRAFT_ON_LAND else "read"
+
+
+def review_on_land(pol: dict | None = None) -> str:
+    """policy.review_on_land, ask or always: when a landed page is reviewed (§2.1, The chain; §2.6; §7; issue 2019, Robin,
+    Dec 28). ask, only when he clicks Review; always, as it lands. A page the version route built is reviewed either way
+    (tailor.review_follows). Absent, or a value that isn't one, is ask."""
+    pol = policy() if pol is None else pol
+    mode = pol.get("review_on_land") or "ask"
+    return mode if mode in REVIEW_ON_LAND else "ask"
 
 
 def review_engine(pol: dict | None = None) -> str:

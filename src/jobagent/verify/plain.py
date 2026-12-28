@@ -1170,10 +1170,10 @@ TRACK = ("found", "triaged", "tailored", "reviewed", "filled", "sent")
 TRACK_SAID = {"found": "Found", "triaged": "Triaged", "tailored": "Tailored", "reviewed": "Reviewed", "filled": "Filled",
               "sent": "Sent"}
 NEXT_STEPS = ("next", "back", "went_through", "filling", "record", "working", "tailor_again", "no_page", "compare",
-              "review", "review_new", "submit", "fill", "revise")
+              "review_new", "submit", "fill", "revise")
 NEXT_STEP_SAID = {"next": "Next: {company}", "back": "Back to Tonight", "went_through": "Did it go through?",
                   "filling": "Filling", "record": "Record as sent", "tailor_again": "Tailor again",
-                  "no_page": "No page yet", "compare": "Compare the pages", "review": "Review this page",
+                  "no_page": "No page yet", "compare": "Compare the pages",
                   "review_new": "Review the new page", "submit": "Submit in the live view", "fill": "Fill the form",
                   "revise": "Revise"}
 SUBMIT_HERE = "Submit"                               # with a screen, Submit opens his own window, not the live view (§2.7)
@@ -1192,8 +1192,8 @@ def workspace_step(*, sent: bool, triaged: bool, page: bool, reviewed: bool, pro
     header (§4.3): a sent page offers the next application in Tonight's order, else Back to Tonight; a question of
     whether it went through asks it; a fill in his browser fills, then is his to record; a job on the page in motion
     (`working`, its kind) names what it does; a tailor parked with no page is tailored again; then no page yet; a
-    revised page waiting is compared; a page with no review is reviewed, a projected one's new page too; a filled form
-    is submitted; a page whose review says send is filled; any other is revised."""
+    revised page waiting is compared; a projected page with no review is reviewed; a filled form is submitted; a page whose
+    review says send, or with no review, since it passed every check (issue 2019), is filled; any other is revised."""
     step = ("sent" if sent else "filled" if filled or browser == "filled" else "reviewed" if reviewed or projected
             else "tailored" if page else "triaged" if triaged else "found")
     said = None
@@ -1214,13 +1214,11 @@ def workspace_step(*, sent: bool, triaged: bool, page: bool, reviewed: bool, pro
         code = "no_page"
     elif revised:
         code = "compare"
-    elif not reviewed and not projected:
-        code = "review"
     elif projected and not reviewed:
         code = "review_new"
     elif filled:
         code, said = "submit", SUBMIT_HERE if screen else None
-    elif verdict == "send":
+    elif verdict == "send" or not reviewed:          # a page with no review passed every check: ready (issue 2019)
         code = "fill"
     else:
         code = "revise"

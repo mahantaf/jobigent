@@ -18,7 +18,7 @@ import { Segmented } from "../../kit/Segmented";
 import { toast } from "../../kit/Toast";
 import {
   ASKED_HEAD, type Asked, CHANGED_HEAD, type Change, type Compare, KEEP, KEPT, LEGEND, MARK_TONE, MARK_WORDS,
-  NO_REVISED, NOTHING_CHANGED, PAGES_HEAD, SHOW_LABEL, USE, USED, type View, VIEWS, runsOn,
+  NO_REVISED, NOTHING_CHANGED, PAGES_HEAD, SHOW_LABEL, USE, USED, USED_PAGE, type View, VIEWS, runsOn,
 } from "./compare";
 import { ComparePages } from "./ComparePages";
 import { type Read, pageKey } from "./model";
@@ -92,7 +92,7 @@ function said(e: unknown): string {
 export function CompareTab({ read, phone }: { readonly read: Read; readonly phone: boolean }) {
   const client = useQueryClient();
   const jobId = read.revised?.job_id ?? null;
-  const [chose, setChose] = useState<{ jobId: number; which: "use" | "keep" } | null>(null);
+  const [chose, setChose] = useState<{ jobId: number; line: string; which: "use" | "keep" } | null>(null);
   const settled = chose !== null && (jobId === null || jobId === chose.jobId);
   const query = useQuery({
     queryKey: compareKey(read.id, jobId ?? 0),
@@ -112,6 +112,8 @@ export function CompareTab({ read, phone }: { readonly read: Read; readonly phon
   }, [settled]);
 
   const choose = async (which: "use" | "keep", job: number) => {
+    const used = read.revised?.projected ? USED : USED_PAGE;   // before the read changes: only code's own page is projected
+    const line = which === "use" ? used : KEPT;
     setSending(true);
     try {
       await send("post", which === "use" ? "/api/jobs/{job_id}/use-revised" : "/api/jobs/{job_id}/keep-current",
@@ -122,15 +124,15 @@ export function CompareTab({ read, phone }: { readonly read: Read; readonly phon
       return;
     }
     moved.current = true;
-    setChose({ jobId: job, which });
+    setChose({ jobId: job, line, which });
     setSending(false);
-    toast(which === "use" ? USED : KEPT);
+    toast(line);
     void afterAction(client);
   };
 
   let body;
   if (settled) {
-    body = <p className="ws-said" tabIndex={-1} ref={line} data-chose={chose!.which}>{chose!.which === "use" ? USED : KEPT}</p>;
+    body = <p className="ws-said" tabIndex={-1} ref={line} data-chose={chose!.which}>{chose!.line}</p>;
   } else if (jobId === null) {
     body = <p className="soft" data-no-revised="">{NO_REVISED}</p>;
   } else if (query.data === undefined) {

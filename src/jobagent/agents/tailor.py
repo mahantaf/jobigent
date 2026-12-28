@@ -127,7 +127,8 @@ class PlanReply(TailorReply):
 class Spare(BaseModel):
     """A bullet the plan leaves off, with the requirement it answers (issue 2023)."""
     id: str
-    requirement: str = ""                            # its ID in the posting's list, or the posting's own line quoted
+    requirement: str | None = ""                     # its ID in the posting's list, or the posting's own line quoted; a null
+    #                                                  reads as empty, so it never fails the paid reply (issue 2048)
 
 
 class SparePlanReply(PlanReply):
@@ -2651,14 +2652,19 @@ def review_in_tailor() -> bool:
 
 
 def tailor_resume(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> dict:
-    """The loop (§2.6), and for a chain job its review after it: a landed page, or on a
-    re-run a tailored posting whose unsent page has no review and none pending
-    (db.chain_review), enqueues review_resume, from state. Nothing enqueues a revise
-    (§2.1, The chain)."""
+    """The loop (§2.6), and for a chain job its review after it, where one follows (review_follows: by default only a
+    page the version route built, issue 2019): a landed page, or on a re-run a tailored posting whose unsent page has no
+    review and none pending (db.chain_review), enqueues review_resume, from state. Nothing enqueues a revise (§2.1, The
+    chain)."""
     result = tailor_loop(payload, conn=conn, job_id=job_id)
     enqueue = []
     if payload.get(db.CHAIN) is True and (found := db.chain_review(conn, result.get("posting_id"))):
-        enqueue.append({"kind": "review_resume", "payload": found})
+        page = db.unsent_application(conn, found["posting_id"])
+        # This job isn't done yet, so no done job says it built a version page: its result does, or, on a re-run after a
+        # crash, the page in this job's own folder that no model wrote.
+        mine = result.get("built") == VERSION or (page["tailor_model"] is None and Path(page["resume_path"]).parent.name == f"job-{job_id}")
+        if mine or review_follows(conn, found["posting_id"], page["resume_path"]):
+            enqueue.append({"kind": "review_resume", "payload": found})
     if result.get("skipped") in (None, "tailored"):   # a landed page whose form isn't read yet, chain or not (Robin, Nov 12)
         enqueue += form_successor(conn, result.get("application_id"))
     return {**result, "enqueue": enqueue} if enqueue else result
@@ -4329,8 +4335,8 @@ def revise_resume(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> di
     (`structural_pass`): no tailor call and no review, the page compiled and checked by the code layers, then waiting
     beside the current one with its projected score (issue #96). A page that fails a check there, and a Revise with a
     rewrite, a trim or his words, runs the model pass: tailor passes with the fixes you ticked and your change in words,
-    up to policy.tailor_passes while layers fail, the moves applied in code first, and a review of the first page that
-    passes, which then waits beside the current one for Use revised or Keep current. On a plan page a change makes a plan
+    up to policy.tailor_passes while layers fail, the moves applied in code first; the first page that passes is reviewed
+    where a review follows (`review_follows`, issue 2019), and waits beside the current one for Use revised or Keep current. On a plan page a change makes a plan
     call a pass (issue #37), and so does a fallback. A change the plan call refuses ends the job done with `refused`, its
     line. Any stop, and every pass failing, leaves the current page untouched."""
     posting = db.get(conn, "posting", payload["posting_id"])
@@ -4367,6 +4373,7 @@ def revise_resume(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> di
         run.ticked = list(plan.ticked)
         run.pre_applied += list(plan.moved) + fixes_applied(run.corpus, plan, plan.ticked)
     page = refused = None
+    reviewed = review_follows(conn, posting_id, plan.application["resume_path"])   # else his Review reads it (issue 2019)
     fallback, failed = list(plan.fallback), list(plan.failed)
     try:
         if plan.structural:                          # code builds the page: no tailor call and no review (issue #96)
@@ -4389,7 +4396,7 @@ def revise_resume(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> di
             first = len(run.history) + 1             # after a structural pass that failed, the model's passes follow it
             for n in range(first, first + passes):
                 jobs.write_progress(conn, job_id, **{"pass": n - first + 1, "passes": passes})   # "Pass 2 of 3" (issue 457)
-                if (page := run_pass(run, n, reviewed=True)) is not None:
+                if (page := run_pass(run, n, reviewed=reviewed)) is not None:
                     break
     except ChangeRefused as said:                    # the tailor can't follow his words: back to the box, no page (fix round 1)
         refused = said.line
@@ -4412,7 +4419,7 @@ def revise_resume(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> di
                **({"fallback": " ".join([FALLBACK_LEAD, *fallback])} if fallback and not built else {}),
                "earlier_review": plan.earlier.stored if plan.earlier else None,
                "revised_review": page.review.stored if page and page.review else None}
-    if page is None or (page.review is None and not built):   # no pass passed, or its review wouldn't join: the earlier page stands (§2.6)
+    if page is None or page.review_stopped:          # no pass passed, or its review wouldn't join: the earlier page stands (§2.6)
         remove_work_dir(job_id)
         return {**summary, "landed": "earlier", **({"refused": refused} if refused else {}), "passes": len(run.history), "layers": run.history,
                 "revised_reply": run.last_reply, "models": dict(run.readers.models),
@@ -4490,7 +4497,8 @@ def use_revised(conn: sqlite3.Connection, job_id: int) -> dict:
         job = waiting_revise(conn, job_id)
         detail = job["result"]["detail"]
         done = landed_revised(conn, job_id, job["payload"]["posting_id"], detail)
-        if detail.get("structural") and (night := overnight_review_start(conn)) is not None:   # its real review, overnight (#96)
+        if (detail.get("structural") and review_follows(conn, done["posting_id"], detail["resume_path"])
+                and (night := overnight_review_start(conn)) is not None):   # its real review, overnight (#96; issue 2019)
             done["review_job_id"] = jobs.enqueue(conn, "review_resume", {"posting_id": done["posting_id"], REVIEW_FOR: done["resume_path"]},
                                                  priority=jobs.CONSOLE_PRIORITY, parent_job_id=job_id, overnight=True, run_after=night)
         jobs.finish_parked(conn, job_id, done)
@@ -4670,6 +4678,13 @@ def version_built(conn: sqlite3.Connection, posting_id: int, resume_path: str | 
         if result.get("resume_path") == resume_path and "skipped" not in result:
             return row["kind"] == "tailor_resume" and result.get("built") == VERSION
     return False
+
+
+def review_follows(conn: sqlite3.Connection, posting_id: int, resume_path: str | None) -> bool:
+    """Is the page at `resume_path`, or the page a Revise makes from it, reviewed with no click: under
+    policy.review_on_land always, and for a page the version route built whatever the knob says, since its fixes and its
+    revise in code read its review (§2.1, The chain; §2.6; issue 2019, Robin, Dec 28: "review only when I ask")."""
+    return llm.review_on_land() == "always" or version_built(conn, posting_id, resume_path)
 
 
 class CodeRun:

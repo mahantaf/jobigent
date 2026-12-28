@@ -47,7 +47,7 @@ describe("the header's button does its step", () => {
     await page.until(() => document.querySelector("[data-tab-body=form] [data-yours-to-do]") !== null);
     page.answerFixture("GET", ROUTE, "review");
     await goTo(page, 303);
-    await click("[data-head] .btn.filled");
+    await click("[data-review=none] [data-review-ask]");                   // beside "Not reviewed" (issue 2019)
     await page.until(() => document.querySelector("dialog[data-k=ask] [data-figure]") !== null);
     expect(page.$("dialog[data-k=ask]").textContent).toContain("Review the page for Larkspur Health?");
     page.answer("POST", "/api/review", { job_id: 77 });

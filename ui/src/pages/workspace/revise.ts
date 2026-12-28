@@ -186,7 +186,7 @@ function counted(n: number): string {
 export function waitingScore(fixes: Pick<Fixes, "waiting">): string | null {
   const w = fixes.waiting;
   if (!w) return null;
-  return w.score === null ? "not scored" : pageScore(w.score, w.projected === true);
+  return w.score === null ? "not reviewed" : pageScore(w.score, w.projected === true);
 }
 
 /** The line above the box while a revised page waits. */

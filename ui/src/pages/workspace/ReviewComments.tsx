@@ -1,15 +1,16 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: The workspace, Review; docs/console/workspace.md, The
 // review's comments). The review's comments in short, for a panel or a dialog away from the workspace (issue 998,
 // Robin, Dec 6, items 14 and 24): the score and the verdict with what it means, the flags the review raised, the top
-// fixes with where each goes and why, and the gaps; with no review, "Not reviewed yet" and its line. Every word is
+// fixes with where each goes and why, and the gaps; with no review, "Not reviewed" and its line. Every word is
 // the API's or review.ts's, the same the Review tab draws; the Review tab keeps all of it, the requirements and the
 // highlight included.
 
 import { Pill, Tag } from "../../kit/Marks";
 import { unescaped } from "../../kit/plain";
+import { NOT_REVIEWED } from "../tonight/NotReviewed";
 import type { Read } from "./model";
 import "./comments.css";
-import { NOT_REVIEWED, NOT_REVIEWED_LINE, cardOf, gapsOf, pageScore, topFixes, verdictOf } from "./review";
+import { NOT_REVIEWED_LINE, cardOf, gapsOf, pageScore, topFixes, verdictOf } from "./review";
 
 /** What the drawer and Tonight's dialog say of a page with no review. */
 export const NO_COMMENTS = `${NOT_REVIEWED}. ${NOT_REVIEWED_LINE}`;
