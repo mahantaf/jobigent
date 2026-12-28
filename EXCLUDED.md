@@ -55,7 +55,14 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/... (a name holding his details, 143)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 144)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 145)`: named after his work or a company he applied to
+- `tests/... (a name holding his details, 146)`: named after his work or a company he applied to
+- `tests/... (a name holding his details, 147)`: named after his work or a company he applied to
+- `tests/... (a name holding his details, 148)`: named after his work or a company he applied to
+- `tests/... (a name holding his details, 149)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 15)`: named after his work or a company he applied to
+- `tests/... (a name holding his details, 150)`: named after his work or a company he applied to
+- `tests/... (a name holding his details, 151)`: named after his work or a company he applied to
+- `tests/... (a name holding his details, 152)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 16)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 17)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 18)`: named after his work or a company he applied to
@@ -153,7 +160,6 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/fixtures/answerable_regression.yaml`: holds his own text
 - `tests/fixtures/ashby_forms/simple-ai-9a5f5694-e066-4087-9a13-b1a62d8d8025/requests.json`: holds his own text
 - `tests/fixtures/ats/ashby/modal.json`: holds his own text
-- `tests/fixtures/ats/eightfold/nvidia_tidewater_job_893391203542.json`: holds his own text
 - `tests/fixtures/ats/lever/palantir.json`: holds his own text
 - `tests/fixtures/ats/phenom/ebay_from_0.json`: holds his own text
 - `tests/fixtures/ats/phenom/ebay_from_120.json`: holds his own text
@@ -1019,7 +1025,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tools/replay_selection.py`: replays the runner's merges into dev
 - `tools/selection_report.py`: reports the runner's merges into dev
 - `tools/test_times.py`: reads the server's test times
-- `ui/... (a name holding his details, 146)`: named after his work or a company he applied to
+- `ui/... (a name holding his details, 153)`: named after his work or a company he applied to
 - `ui/sample/activity.json`: holds his own text
 - `ui/sample/activity@off.json`: holds his own text
 - `ui/sample/activity@paused.json`: holds his own text

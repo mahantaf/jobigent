@@ -1057,6 +1057,43 @@ MIGRATIONS = [
         "CREATE INDEX IF NOT EXISTS job_fetches ON job (CAST(payload ->> '$.posting_id' AS INTEGER)) WHERE kind = 'ingest_url'",
         "CREATE INDEX IF NOT EXISTS llm_call_spent ON llm_call (created_at, job_id, prompt, cost, timeout_cost, night_of)",
     ),
+    # 64: what every page refreshes (issue 1822, §1, §5): indexes only, no row changed; each holds the columns one read of
+    # GET /api/activity, /api/stats or /api/nightly asks, and with a WHERE only the rows it counts, so the read opens none
+    # of the rows it doesn't show and never a posting's long texts. A JSON value is held as ->> gives it: the server's
+    # SQLite, 3.45.1, answers no json_extract from an index. docs/decisions/issue-1822.md names each one's read.
+    # The queue's places, his own and the open applications are read from 61's indexes, the saved links from 63's job_fetches
+    (
+        """CREATE INDEX IF NOT EXISTS job_checks ON job (CAST(payload ->> '$.posting_id' AS INTEGER),
+           payload ->> '$.triage_at', state, result ->> '$.skipped') WHERE kind = 'check_evidence'""",
+        "CREATE INDEX IF NOT EXISTS job_overnight ON job (started_at) WHERE overnight = 1",
+        "CREATE INDEX IF NOT EXISTS job_running ON job (claimed_by, kind, started_at) WHERE state = 'running'",
+        """CREATE INDEX IF NOT EXISTS job_triages ON job (created_at, state,
+           CAST(payload ->> '$.posting_id' AS INTEGER)) WHERE kind = 'triage_posting'""",
+        """CREATE INDEX IF NOT EXISTS job_triage_starts ON job (started_at, CAST(payload ->> '$.posting_id' AS INTEGER))
+           WHERE kind = 'triage_posting' AND started_at IS NOT NULL""",
+        """CREATE INDEX IF NOT EXISTS job_last ON job (claimed_by, kind,
+           max(IFNULL(started_at, ''), IFNULL(finished_at, '')))""",
+        "CREATE INDEX IF NOT EXISTS application_unsent ON application (posting_id) WHERE submitted_at IS NULL",
+        "CREATE INDEX IF NOT EXISTS llm_call_day ON llm_call (night_of, created_at)",
+        "CREATE INDEX IF NOT EXISTS llm_call_triage ON llm_call (job_id) WHERE prompt = 'triage'",
+        """CREATE INDEX IF NOT EXISTS llm_call_costed ON llm_call (prompt, id, cost, created_at)
+           WHERE job_id IS NOT NULL AND cost > 0""",
+        """CREATE INDEX IF NOT EXISTS llm_call_triages ON llm_call (prompt, created_at)
+           WHERE prompt IN ('triage', 'evidence_check') AND job_id IS NOT NULL""",
+        """CREATE INDEX IF NOT EXISTS posting_by_id ON posting (id, company_id, variant, source, kept_at, archived_at,
+           copy_of)""",
+        """CREATE INDEX IF NOT EXISTS posting_us ON posting (first_seen)
+           WHERE json_extract(triage_fields, '$.location_fit') IN ('us', 'unclear') AND state != 'expired'
+           AND archived_at IS NULL AND copy_of IS NULL""",
+        """CREATE INDEX IF NOT EXISTS posting_unsure ON posting (title_read ->> '$.at', source, kept_at)
+           WHERE state = 'discovered' AND triage_verdict IS NULL AND archived_at IS NULL AND copy_of IS NULL
+           AND json_extract(title_read, '$.unsure') IS NOT NULL""",
+        """CREATE INDEX IF NOT EXISTS posting_waiting ON posting (company_id, source, kept_at, poll_gate, jd_fetched_at)
+           WHERE state = 'discovered' AND triage_verdict IS NULL AND archived_at IS NULL AND copy_of IS NULL""",
+        """CREATE INDEX IF NOT EXISTS posting_unread ON posting (archived_at, company_id, source, kept_at, triage_rationale)
+           WHERE triage_verdict IS NULL AND archived_at IS NOT NULL""",
+        "CREATE INDEX IF NOT EXISTS posting_closings ON posting (closed_at, state) WHERE closed_at IS NOT NULL",
+    ),
 ]
 
 
@@ -1723,8 +1760,8 @@ def posting_by_url(conn: sqlite3.Connection, url: str, *, nocase: bool = False) 
 # typeof answers from the row's head, where IS NULL reads on past the posting's text (as _NIGHT_COUNTED), and the jobs'
 # postings are one set, read once a statement and never once a posting (issue 309); a null in it would make NOT IN null.
 UNFILLED_SQL = (f"(p.source = '{roles.MANUAL}' AND typeof(p.jd_fetched_at) = 'null' AND p.id IN ("
-                "SELECT CAST(json_extract(uj.payload, '$.posting_id') AS INTEGER) FROM job uj"
-                " WHERE uj.kind = 'ingest_url' AND json_extract(uj.payload, '$.posting_id') IS NOT NULL))")
+                "SELECT CAST(uj.payload ->> '$.posting_id' AS INTEGER) FROM job uj INDEXED BY job_fetches"
+                " WHERE uj.kind = 'ingest_url' AND CAST(uj.payload ->> '$.posting_id' AS INTEGER) IS NOT NULL))")
 
 
 def unfilled(conn: sqlite3.Connection, p) -> bool:
@@ -2287,16 +2324,22 @@ def _of(among: str | None) -> str:
 
 
 def _among(ids) -> str:
-    """Posting ids as SQL's list, each an integer, so nothing but a number reaches the statement (issue 1389)."""
-    return "(" + ", ".join(str(int(i)) for i in ids) + ")"
+    """Posting ids as SQL's list, each an integer, so nothing but a number reaches the statement (issue 1389). With no id
+    it is `(NULL)`, which matches nothing: SQLite 3.45, the server's, refuses `IN ()` beside INDEXED BY with "no query
+    solution" (issue 1888)."""
+    return "(" + (", ".join(str(int(i)) for i in ids) or "NULL") + ")"
 
 
-# Each posting's checks of each triage, grouped once: what _CHECKS_FOR finds for one posting, for all of them (issue 409).
+# Each posting's checks of each triage, grouped once: what _CHECKS_FOR finds for one posting, for all of them (issue 409),
+# from job_checks alone, which holds the four values it reads, or a page's own through job_posting (issue 1822).
 def _checks(among: str | None = None) -> str:
-    return f"""SELECT CAST(json_extract(payload, '$.posting_id') AS INTEGER) AS posting_id, json_extract(payload, '$.triage_at') AS triage_at,
+    about, triage = "CAST(payload ->> '$.posting_id' AS INTEGER)", "payload ->> '$.triage_at'"   # as job_checks holds them
+    # min() of a value its whole group shares is that value: named bare, SQLite opens each job's row for it. The CAST
+    # around it says the id is an integer, without which a join on it scans every check for each posting
+    return f"""SELECT CAST(min({about}) AS INTEGER) AS posting_id, min({triage}) AS triage_at,
                      MAX(state = 'dismissed') AS dismissed, SUM(state = 'failed') AS failed,
-                     MAX(CASE WHEN state = 'done' THEN json_extract(result, '$.skipped') = '{CHECK_OFF}' END) AS off
-              FROM job{" INDEXED BY job_posting" if among else ""} WHERE kind = 'check_evidence'{_of(among)} GROUP BY 1, 2"""
+                     MAX(CASE WHEN state = 'done' THEN result ->> '$.skipped' = '{CHECK_OFF}' END) AS off
+              FROM job INDEXED BY {"job_posting" if among else "job_checks"} WHERE kind = 'check_evidence'{_of(among)} GROUP BY {about}, {triage}"""
 
 
 _CHECKS = _checks()
@@ -2774,6 +2817,11 @@ _CHECK_PENDING = f"""(p.triage_model IS NOT NULL AND p.evidence_at IS NULL
                      AND (SELECT {_GIVEN_UP_JOINED} FROM ck WHERE ck.posting_id = p.id AND ck.triage_at IS p.triage_at) IS NULL)"""
 
 
+# The sent applications, then each one's posting, neither's row opened (issue 1822): a WHERE on submitted_at goes with it.
+_SENT_POSTINGS = ("application a INDEXED BY application_sent CROSS JOIN posting p INDEXED BY posting_by_id"
+                  " ON p.id = a.posting_id")
+
+
 def _places_sql(pol: dict) -> str:
     """Every (company_id, id, variant, opened) holding or waiting for one of its company's places, as pick_places and
     the queue read them (§2.5, issues 983 and 1127): its open applications (sent under the cooldown ago, not rejected),
@@ -2782,17 +2830,17 @@ def _places_sql(pol: dict) -> str:
     the check rules nothing), opened 0. A posting with an open application may appear twice, once each way;
     places_by_company counts it once. The checks are read from ck, every posting's checks grouped once (_CHECKS), which
     places_by_company builds once for the statement, never scanned per posting (issue 1187: GET /api/tonight's budget).
-    The three states are named once outside the OR, so the read seeks them, and CROSS JOIN reads the applications first:
-    either half walked every posting otherwise (issue 1491)."""
+    CROSS JOIN reads the applications first, and each half reads its own index alone, posting_by_id and posting_places,
+    but for a posting whose check may be to come, whose row holds the parts it would rule (issues 1491 and 1822)."""
     hours = 24 * int(pol["reapply_cooldown_days"])
     waits = f" AND NOT {_CHECK_PENDING}" if pol.get("evidence_check") is not False else ""
-    return f"""SELECT p.company_id, p.id, p.variant, 1 AS opened FROM application a CROSS JOIN posting p ON p.id = a.posting_id
+    return f"""SELECT p.company_id, p.id, p.variant, 1 AS opened FROM {_SENT_POSTINGS}
               WHERE a.submitted_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-{hours} hours') AND a.outcome != 'rejected'
-            UNION SELECT p.company_id, p.id, p.variant, 0 AS opened FROM posting p
-              WHERE {LIVE} AND p.state IN ({', '.join(repr(s) for s in (*SELECTED_STATES, 'triaged'))})
+            UNION SELECT p.company_id, p.id, p.variant, 0 AS opened FROM posting p INDEXED BY posting_places
+              WHERE {LIVE} AND p.state IN ({', '.join(repr(s) for s in QUEUE_STATES)})
                 AND (p.state IN ({', '.join(repr(s) for s in SELECTED_STATES)})
                 OR (p.state = 'triaged' AND p.triage_verdict IN ({', '.join(repr(v) for v in CHECKED_VERDICTS)})
-                    AND json_extract(p.triage_fields, '$.location_fit') IS NOT 'non_us'{waits}))"""
+                    AND CAST(json_extract(p.triage_fields, '$.location_fit') AS TEXT) IS NOT 'non_us'{waits}))"""
 
 
 def places_by_company(conn: sqlite3.Connection, pol: dict, *, company_id: int | None = None,
@@ -2872,7 +2920,8 @@ _TO_RUN = ", ".join(f"'{s}'" for s in TRIAGE_COUNTS)
 # A triage job `j` that takes one of its company's places (issue 1698): one that ended (done, failed, parked) only when it
 # made the Claude triage call, so a skip before the call, or a posting held at the unsure cap, gives the place back.
 _TOOK_PLACE = ("(j.state NOT IN ('done', 'failed', 'needs_input')"
-               " OR j.id IN (SELECT job_id FROM llm_call WHERE prompt = 'triage'))")
+               " OR EXISTS (SELECT 1 FROM llm_call tc WHERE tc.prompt = 'triage' AND tc.job_id = j.id))")
+_ABOUT = "CAST(j.payload ->> '$.posting_id' AS INTEGER)"   # the posting a triage job names, as job_triages holds it
 _UNSURE = "json_extract(p.title_read, '$.unsure')"  # the block a posting's title is unsure of, NULL when sure (§2.4)
 
 
@@ -2895,13 +2944,14 @@ def company_triages(conn: sqlite3.Connection, since: str) -> dict[int, int]:
     """Each company's postings a triage has taken in the night's day that began at `since` (issue 1028): one triage_posting
     job naming it, created since then or still to run (TRIAGE_COUNTS), never one dismissed, nor one that ended with no
     Claude triage call (_TOOK_PLACE, issue 1698), a posting counted once and only where counts_per_company. {company_id:
-    postings}, one grouped pass over the triage jobs."""
+    postings}, from the jobs still to run and the ones created since, never every triage job (issue 1822)."""
     return {r[0]: r[1] for r in conn.execute(
-        f"""SELECT p.company_id, count(DISTINCT p.id) FROM job j
-              JOIN posting p ON p.id = CAST(json_extract(j.payload, '$.posting_id') AS INTEGER)
-            WHERE j.kind = 'triage_posting' AND j.state != 'dismissed'
-              AND (j.state IN ({_TO_RUN}) OR (j.created_at >= ? AND {_TOOK_PLACE}))
-              AND p.company_id IS NOT NULL AND p.source IS NOT '{roles.MANUAL}' AND p.kept_at IS NULL
+        f"""SELECT p.company_id, count(DISTINCT p.id) FROM (
+                SELECT {_ABOUT} AS about FROM job j INDEXED BY job_claim WHERE j.kind = 'triage_posting' AND j.state IN ({_TO_RUN})
+                UNION ALL SELECT {_ABOUT} FROM job j INDEXED BY job_triages WHERE j.kind = 'triage_posting'
+                  AND j.state != 'dismissed' AND j.created_at >= ? AND {_TOOK_PLACE}) t
+              CROSS JOIN posting p INDEXED BY posting_by_id ON p.id = t.about
+            WHERE p.company_id IS NOT NULL AND p.source IS NOT '{roles.MANUAL}' AND p.kept_at IS NULL
             GROUP BY p.company_id""", (since,))}
 
 
@@ -2929,9 +2979,9 @@ def unsure_waiting(conn: sqlite3.Connection) -> dict:
     `oldest_at` the earliest title read among them and `oldest_days` its age in whole days, both None with none. His own
     never count, as they never do toward the cap (unsure_triaged)."""
     count, oldest, days = conn.execute(
-        f"""SELECT count(*), MIN(json_extract(p.title_read, '$.at')),
-                   (strftime('%s', 'now') - strftime('%s', MIN(json_extract(p.title_read, '$.at')))) / 86400
-            FROM posting p WHERE {UNTRIAGED_SQL} AND {_UNSURE} IS NOT NULL
+        f"""SELECT count(*), MIN(p.title_read ->> '$.at'),
+                   (strftime('%s', 'now') - strftime('%s', MIN(p.title_read ->> '$.at'))) / 86400
+            FROM posting p INDEXED BY posting_unsure WHERE {UNTRIAGED_SQL} AND {_UNSURE} IS NOT NULL
               AND p.source IS NOT '{roles.MANUAL}' AND p.kept_at IS NULL""").fetchone()
     return {"count": count, "oldest_at": oldest, "oldest_days": days}
 
@@ -3023,12 +3073,12 @@ def company_nights(conn: sqlite3.Connection, since: str, until: str | None) -> l
     until = until or "9999"
     counted = f"p.company_id IS NOT NULL AND p.source IS NOT '{roles.MANUAL}' AND p.kept_at IS NULL"
     triaged = dict(conn.execute(
-        f"""SELECT p.company_id, count(DISTINCT p.id) FROM job j
-              JOIN posting p ON p.id = CAST(json_extract(j.payload, '$.posting_id') AS INTEGER)
+        f"""SELECT p.company_id, count(DISTINCT p.id) FROM job j INDEXED BY job_triages
+              CROSS JOIN posting p INDEXED BY posting_by_id ON p.id = {_ABOUT}
             WHERE j.kind = 'triage_posting' AND j.state != 'dismissed' AND j.created_at >= ? AND j.created_at < ?
               AND {_TOOK_PLACE} AND {counted} GROUP BY p.company_id""", (since, until)).fetchall())
     full = dict(conn.execute(
-        f"""SELECT p.company_id, count(*) FROM posting p
+        f"""SELECT p.company_id, count(*) FROM posting p INDEXED BY posting_unread
             WHERE {counted} AND p.archived_at >= ? AND p.archived_at < ? AND p.triage_verdict IS NULL
               AND p.triage_rationale LIKE ? GROUP BY p.company_id""",
         (since, until, triage.COMPANY_FULL_LINE.split(":")[0] + ":%")).fetchall())
@@ -3036,7 +3086,7 @@ def company_nights(conn: sqlite3.Connection, since: str, until: str | None) -> l
     if not ids:
         return []
     waiting = dict(conn.execute(
-        f"""SELECT p.company_id, count(*) FROM posting p
+        f"""SELECT p.company_id, count(*) FROM posting p INDEXED BY posting_waiting
             WHERE p.company_id IN (SELECT value FROM json_each(?)) AND {UNTRIAGED_SQL} AND {counted}
               AND NOT EXISTS (SELECT 1 FROM job j WHERE j.kind = 'triage_posting'
                               AND j.state IN ({', '.join('?' * len(TRIAGE_COUNTS))})
@@ -4012,15 +4062,28 @@ def night_ready_count(conn: sqlite3.Connection, night: str) -> int:
     return (_night_count(conn, night) if counts is None else counts)[0]
 
 
+# (kind, claimer, latest start, latest move) of each kind and claimer with a job, the kinds given as a JSON list; the
+# claimers end with the NULL of a job no worker claimed.
+_MOVED = """WITH RECURSIVE claimer (name) AS (SELECT min(claimed_by) FROM job UNION
+                SELECT (SELECT min(j.claimed_by) FROM job j WHERE j.claimed_by > claimer.name) FROM claimer WHERE name IS NOT NULL)
+            SELECT kind, name, started, moved FROM (
+              SELECT k.value AS kind, claimer.name AS name,
+                     (SELECT max(j.started_at) FROM job j INDEXED BY job_moved
+                      WHERE j.claimed_by IS claimer.name AND j.kind = k.value) AS started,
+                     (SELECT max(max(IFNULL(j.started_at, ''), IFNULL(j.finished_at, ''))) FROM job j INDEXED BY job_last
+                      WHERE j.claimed_by IS claimer.name AND j.kind = k.value) AS moved
+              FROM claimer CROSS JOIN json_each(?) k) WHERE moved IS NOT NULL"""
+
+
 def _moved_once(conn: sqlite3.Connection) -> str | None:
-    """Inside read_once, each kind's and claimer's latest start and latest move, one grouped pass as JSON for
-    worker_status, which takes its lane's from them as its own read would; None outside it (issue 409)."""
+    """Inside read_once, each kind's and claimer's latest start and latest move, one read as JSON for worker_status,
+    which takes its lane's from them as its own read would; None outside it (issue 409). The claimers first, each found
+    from the one before it, then each one's last entry a kind in job_moved and job_last, never every job (issue 1822)."""
     if getattr(_ONCE, "nights", None) is None:
         return None
     if _ONCE.moved is None:
-        _ONCE.moved = json.dumps([list(r) for r in conn.execute(
-            "SELECT kind, claimed_by, max(started_at), max(max(IFNULL(started_at, ''), IFNULL(finished_at, '')))"
-            " FROM job GROUP BY kind, claimed_by")])
+        from jobagent import jobs                    # jobs imports this module: on use
+        _ONCE.moved = json.dumps([list(r) for r in conn.execute(_MOVED, (json.dumps(jobs.KINDS),))])
     return _ONCE.moved
 
 
@@ -4055,19 +4118,22 @@ def read_once():
 # The untriaged postings matching `which` that no triage has tried since the night's start (_night_split's rows), read
 # as `columns`.
 _NIGHT_ROWS = f"p.id, p.source, p.role_group, p.company_id, p.kept_at, p.poll_gate, {_UNSURE} AS unsure"
-_NIGHT_UNTRIED = f"""SELECT {{columns}} FROM posting p
+_NIGHT_UNTRIED = f"""SELECT {{columns}} FROM posting p{{index}}
             WHERE {UNTRIAGED_SQL} AND NOT {UNFILLED_SQL} AND {{which}} AND {{full}} AND p.id NOT IN (
-              SELECT CAST(json_extract(payload, '$.posting_id') AS INTEGER) FROM job
-              WHERE kind = 'triage_posting'
-                AND (state IN ({', '.join('?' * len(PENDING))}) OR created_at >= ? OR started_at >= ?)
-                AND json_extract(payload, '$.posting_id') IS NOT NULL)"""
+              SELECT {_ABOUT} FROM job j INDEXED BY job_claim WHERE j.kind = 'triage_posting'
+                AND j.state IN ({', '.join('?' * len(PENDING))}) AND {_ABOUT} IS NOT NULL
+              UNION ALL SELECT {_ABOUT} FROM job j INDEXED BY job_triages WHERE j.kind = 'triage_posting'
+                AND j.created_at >= ? AND {_ABOUT} IS NOT NULL
+              UNION ALL SELECT {_ABOUT} FROM job j INDEXED BY job_triage_starts WHERE j.kind = 'triage_posting'
+                AND j.started_at >= ? AND {_ABOUT} IS NOT NULL)"""
 
 
-def _night_sql(conn: sqlite3.Connection, which: str, columns: str = _NIGHT_ROWS, pol: dict | None = None) -> str:
+def _night_sql(conn: sqlite3.Connection, which: str, columns: str = _NIGHT_ROWS, pol: dict | None = None,
+               index: str = "") -> str:
     """_NIGHT_UNTRIED for `which`, a posting of a full company left out unless it is yours or brought back
     (not_full_sql, §2.1, Overnight; issue 983), read with today's policy, or `pol` when the caller has read it."""
     from jobagent import llm                          # llm imports this module: on use
-    return _NIGHT_UNTRIED.format(columns=columns, which=which, full=not_full_sql(conn, llm.policy() if pol is None else pol))
+    return _NIGHT_UNTRIED.format(columns=columns, index=index, which=which, full=not_full_sql(conn, llm.policy() if pol is None else pol))
 
 
 # A posting's company where it counts toward the company's night (counts_per_company, the same rule), else null, and
@@ -4084,7 +4150,7 @@ def _night_count(conn: sqlite3.Connection, night: str) -> tuple[int, int]:
     pol = llm.policy()                               # read once for the full companies and the room
     pairs = conn.cursor()
     pairs.row_factory = None                         # plain (company, marked) pairs, counted as they come
-    groups = Counter(pairs.execute(_night_sql(conn, "1", _NIGHT_COUNTED, pol), (*PENDING, night, night)))
+    groups = Counter(pairs.execute(_night_sql(conn, "1", _NIGHT_COUNTED, pol, " INDEXED BY posting_waiting"), (*PENDING, night, night)))
     used, cap = company_triages(conn, triage_day(conn, night)), llm.triage_per_company(pol)
     out = [groups.pop((None, 0), 0), groups.pop((None, 1), 0)]
     for company_id in {c for c, _ in groups}:
@@ -4695,7 +4761,8 @@ def queue_and(conn: sqlite3.Connection, pol: dict, also, *, detail: bool = True,
 # His own postings the queue holds whatever their verdict or fit (issue 1678, §2.5; Robin, Dec 24: "A job I add or tailor
 # by hand is never hidden."): one he added or brought back, live and not expired, never applied to, and not one he
 # dropped, whose Skip wrote `skipped_from` (one from before it left an apply or consider, hand_skip).
-OWN_QUEUED = f"""{LIVE} AND (p.source = '{roles.MANUAL}' OR p.kept_at IS NOT NULL)
+_OWN = f"{LIVE} AND (p.source = '{roles.MANUAL}' OR p.kept_at IS NOT NULL)"   # posting_own's rows (§1)
+OWN_QUEUED = f"""{_OWN}
                  AND (p.state IN ('discovered', 'triaged') OR (p.state = 'rejected'
                       AND p.triage_verdict IN ('skip', 'blocked') AND p.skipped_from IS NULL))
                  AND NOT EXISTS (SELECT 1 FROM application a WHERE a.posting_id = p.id AND a.submitted_at IS NOT NULL)"""
@@ -4978,7 +5045,9 @@ def close_calls(conn: sqlite3.Connection, limit: int = TO_LOOK, words: str | Non
                                                  AS company {_CLOSE_CALL} {order}""")
                if q in f"{r['company'] or ''} {r['title'] or ''}".lower()]
         return ids[:limit], len(ids)
-    ids = [r[0] for r in conn.execute(f"SELECT p.id {_CLOSE_CALL} {order} LIMIT ?", (limit,))]
+    # posting_state named: SQLite 3.45, the server's, would take posting_lean, 3.2 MB more on the guard's seed (issue 1822)
+    pinned = _CLOSE_CALL.replace("FROM posting p", "FROM posting p INDEXED BY posting_state", 1)
+    ids = [r[0] for r in conn.execute(f"SELECT p.id {pinned} {order} LIMIT ?", (limit,))]
     return ids, conn.execute(f"SELECT count(*) {_CLOSE_CALL}").fetchone()[0]
 
 
@@ -5115,10 +5184,11 @@ def stats(conn: sqlite3.Connection, pol: dict) -> dict:
         "companies_resolved": one("SELECT count(*) FROM company WHERE ats_slug IS NOT NULL AND archived_at IS NULL"),
         "companies_review": one("SELECT count(*) FROM company WHERE status = 'needs_review'"),
         **dict(zip(("postings", "postings_new_today"), conn.execute(   # one pass over the postings, both counts (issue 309)
-            f"SELECT count(*), IFNULL(SUM(p.first_seen > ?), 0) FROM posting p WHERE {TRACKED}", (_ago(conn, NEW_HOURS),)).fetchone())),
+            f"SELECT count(*), IFNULL(SUM(p.first_seen > ?), 0) FROM posting p INDEXED BY posting_us WHERE {TRACKED}", (_ago(conn, NEW_HOURS),)).fetchone())),
         "queue": len(queue_places(conn, pol)[0]),   # the places alone: no row shaped, none of its lookups (issues 309, 1389)
         "applications": one("SELECT count(*) FROM application WHERE submitted_at IS NOT NULL"),
-        "applications_parked": one(f"SELECT count(*) FROM application a JOIN posting p ON p.id = a.posting_id"
+        "applications_parked": one(f"SELECT count(*) FROM application a INDEXED BY application_unsent"
+                                   " CROSS JOIN posting p INDEXED BY posting_by_id ON p.id = a.posting_id"
                                    f" WHERE a.submitted_at IS NULL AND {LIVE}"),
     }
 
@@ -5138,7 +5208,7 @@ CLOSED_HOURS = 24                                    # Activity's closed_overnig
 def closed_overnight(conn: sqlite3.Connection) -> dict:
     """Activity's `closed_overnight` (issue 1278, §2.3, Is it still open; §5): the postings an open check first found
     closed in the last CLOSED_HOURS, `closed`, and of those the applied ones, `applied`, which stay applied."""
-    row = conn.execute("""SELECT count(*), COALESCE(SUM(state = 'applied'), 0) FROM posting
+    row = conn.execute("""SELECT count(*), COALESCE(SUM(state = 'applied'), 0) FROM posting INDEXED BY posting_closings
                           WHERE closed_at >= strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?)""",
                        (f"-{CLOSED_HOURS} hours",)).fetchone()
     return {"closed": row[0], "applied": row[1]}
@@ -5405,7 +5475,7 @@ def worker_status(conn: sqlite3.Connection, *, alive: bool, claimable: int, clai
     parameters (jobs.lane_where, §2.1, Lanes): its running jobs and its starts are that lane's alone."""
     where, params = lane
     running = [_activity_job(conn, r, ("id", "kind", "posting", "started_at", "seconds", "cancel_requested_at")) for r in conn.execute(
-        f"SELECT *, {_SECONDS} FROM job WHERE state = 'running' AND {where} ORDER BY started_at, id", params).fetchall()]
+        f"SELECT *, {_SECONDS} FROM job INDEXED BY job_running WHERE state = 'running' AND {where} ORDER BY started_at, id", params).fetchall()]
     if (moved := _moved_once(conn)) is not None:     # one grouped pass for every worker of the request (issue 409)
         last_started, last_moved = conn.execute(
             f"""WITH job AS (SELECT json_extract(value, '$[0]') AS kind, json_extract(value, '$[1]') AS claimed_by,
