@@ -880,7 +880,8 @@ class Form:
 MENU_MS, MENU_STILL_MS = 3_000, 300                  # a menu's wait at most, and how long its options must keep still
 MENU_POLL_MS = 50
 SHELL = "xpath=ancestor::*[contains(@class, 'select-shell') or contains(@class, 'select__container')][1]"   # a box's own select
-CLEAR = "[class*='clear-indicator'], button[aria-label^='Clear' i]"   # a select's own control that empties it
+# A select's own control that empties it, never a button that would submit the form: one with no type does (issue 2008).
+CLEAR = ":is([class*='clear-indicator'], button[aria-label^='Clear' i]):not(button:not([type=button]))"
 SUGGESTIONS = 20                                      # how many suggestions are read
 PLAYWRIGHT = None                                     # tests may point this at a factory; None imports Playwright's
 ROUTES = None                                         # tests: a function given each new page, to route its requests
@@ -1545,12 +1546,16 @@ def watch(form, deadline: float, live: "Live | None" = None) -> str:
     also applies his new input, in order, and writes the page's frame, every LIVE_POLL_MS."""
     import time
     poll = LIVE_POLL_MS if live is not None else POLL_MS
+
+    def over() -> bool:
+        """The deadline, or the watchdog's kill at it: its timer's clock and time.monotonic() can disagree (issue 1439)."""
+        return time.monotonic() >= deadline or getattr(form, "watchdog_fired", False)
     while True:
-        if time.monotonic() >= deadline:              # outside the try: a pass that keeps raising still ends (§2.7)
+        if over():                                    # outside the try: a pass that keeps raising still ends (§2.7)
             return "timed_out"
         try:
             if form.page.is_closed():
-                return "closed"
+                return "timed_out" if over() else "closed"   # the kill may land since the check above (issue 2008)
             if CONFIRM_URL.search(form.page.url):
                 return "confirmed"
             if form.page.locator(gh.FORM).count() == 0 and THANKS.search(form.page.locator("body").inner_text(timeout=PAGE_MS)):
@@ -1561,9 +1566,9 @@ def watch(form, deadline: float, live: "Live | None" = None) -> str:
                 live.frame(form.page)
             form.page.wait_for_timeout(poll)
         except Exception:                             # closed only when the page is closed or the browser gone (§2.7)
-            if time.monotonic() >= deadline or getattr(form, "watchdog_fired", False):   # the watchdog ended a call at
-                return "timed_out"                    # the deadline: its own record, since its timer's clock and
-            if gone(form):                            # time.monotonic() need not agree to the microsecond (issue 1439)
+            if over():                                # the watchdog ended a call at the deadline
+                return "timed_out"
+            if gone(form):
                 return "closed"
             time.sleep(poll / 1000)                   # the navigation after his click, say: wait one poll, look again
 

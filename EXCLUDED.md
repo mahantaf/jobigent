@@ -575,6 +575,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_company_places.py`: holds his own text
 - `tests/test_compare_451.py`: holds his own text
 - `tests/test_compare_testmon.py`: holds his own text
+- `tests/test_compare_testmon_reads.py`: fails on the example data (tests/test_compare_testmon_reads.py)
 - `tests/test_conftest.py`: fails on the example data (tests/test_conftest.py)
 - `tests/test_console_night_bar.py`: fails on the example data (tests/test_console_night_bar.py)
 - `tests/test_console_reads_309.py`: holds his own text
@@ -620,6 +621,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_fields_switch.py`: holds his own text
 - `tests/test_fill_choices_search.py`: holds his own text
 - `tests/test_fill_from_console.py`: holds his own text
+- `tests/test_fill_put_back.py`: fails on the example data (tests/test_fill_put_back.py)
 - `tests/test_fill_suggest.py`: holds his own text
 - `tests/test_fill_this_form.py`: holds his own text
 - `tests/test_fill_this_form_decide.py`: holds his own text
@@ -695,6 +697,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_llm_trailing.py`: holds his own text
 - `tests/test_main_resume.py`: holds his own text
 - `tests/test_make_room.py`: holds his own text
+- `tests/test_make_room_retry.py`: fails on the example data (tests/test_make_room_retry.py)
 - `tests/test_max_tokens_cost_896.py`: fails on the example data (tests/test_max_tokens_cost_896.py)
 - `tests/test_mcp_server.py`: fails on the example data (tests/test_mcp_server.py)
 - `tests/test_mcp_server_reads.py`: fails on the example data (tests/test_mcp_server_reads.py)
@@ -748,6 +751,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_page_read.py`: holds his details where they can't be swapped
 - `tests/test_page_reads.py`: fails on the example data (tests/test_page_reads.py)
 - `tests/test_page_reads_tried.py`: fails on the example data (tests/test_page_reads_tried.py::test_every_route_that_takes_words_is_named)
+- `tests/test_page_reads_tries.py`: fails on the example data (tests/test_page_reads_tries.py)
 - `tests/test_pairs.py`: holds his own text
 - `tests/test_parity.py`: fails on the example data (tests/test_parity.py::test_each_test_on_the_list_exists_and_each_proof_test_it_names_does)
 - `tests/test_per_company_1028.py`: holds his own text
@@ -842,6 +846,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_runner_disk_683.py`: holds his own text
 - `tests/test_runner_failed_tests.py`: holds his own text
 - `tests/test_runner_gathers_findings.py`: fails on the example data (tests/test_runner_gathers_findings.py)
+- `tests/test_runner_gathers_gave_up.py`: fails on the example data (tests/test_runner_gathers_gave_up.py)
 - `tests/test_runner_lab.py`: holds his own text
 - `tests/test_runner_lab_disk.py`: holds his own text
 - `tests/test_runner_lab_host.py`: holds his own text
@@ -869,7 +874,10 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_runner_ops_restart.py`: fails on the example data (tests/test_runner_ops_restart.py)
 - `tests/test_runner_pages.py`: fails on the example data (tests/test_runner_pages.py)
 - `tests/test_runner_pages_release.py`: fails on the example data (tests/test_runner_pages_release.py)
+- `tests/test_runner_pages_report.py`: fails on the example data (tests/test_runner_pages_report.py)
+- `tests/test_runner_pages_unfinished.py`: fails on the example data (tests/test_runner_pages_unfinished.py)
 - `tests/test_runner_public_export.py`: fails on the example data (tests/test_runner_public_export.py)
+- `tests/test_runner_reads_said.py`: fails on the example data (tests/test_runner_reads_said.py)
 - `tests/test_runner_release_592.py`: holds his own text
 - `tests/test_runner_release_merge.py`: holds his own text
 - `tests/test_runner_release_no_hold.py`: holds his own text
@@ -882,6 +890,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_runner_scratch_git.py`: fails on the example data (tests/test_runner_scratch_git.py)
 - `tests/test_runner_second_look_1564.py`: fails on the example data (tests/test_runner_second_look_1564.py)
 - `tests/test_runner_shrink.py`: fails on the example data (tests/test_runner_shrink.py)
+- `tests/test_runner_shrink_cut_off.py`: fails on the example data (tests/test_runner_shrink_cut_off.py)
 - `tests/test_runner_stale_worktree_921.py`: holds his own text
 - `tests/test_runner_start_record_253.py`: fails on the example data (tests/test_runner_start_record_253.py)
 - `tests/test_runner_suite_rerun_264.py`: fails on the example data (tests/test_runner_suite_rerun_264.py)
@@ -916,7 +925,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_settings_outside.py`: fails on the example data (tests/test_settings_outside.py::test_the_knob_is_listed_under_everything_else_off_when_absent)
 - `tests/test_settings_outside_zdr.py`: fails on the example data (tests/test_settings_outside_zdr.py::test_the_knob_is_listed_under_everything_else_true_when_absent)
 - `tests/test_settings_own_db.py`: fails on the example data (tests/test_settings_own_db.py)
-- `tests/test_settings_sample.py`: fails on the example data (tests/test_settings_sample.py::test_the_sample_s_jev_fields_row_is_the_api_s[settings])
+- `tests/test_settings_sample.py`: fails on the example data (tests/test_settings_sample.py::test_the_sample_s_jev_fields_row_is_the_api_s[settings@refused])
 - `tests/test_setup_timers_stay_on.py`: fails on the example data (tests/test_setup_timers_stay_on.py)
 - `tests/test_shopify_420.py`: fails on the example data (tests/test_shopify_420.py)
 - `tests/test_skills_rows.py`: holds his own text
@@ -1099,6 +1108,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `ui/test/add.test.ts`: holds his own text
 - `ui/test/applications-999.test.ts`: holds his own text
 - `ui/test/applications.test.ts`: holds his own text
+- `ui/test/elsewhere-again.test.ts`: holds his own text
 - `ui/test/elsewhere.test.ts`: holds his own text
 - `ui/test/failed-search.test.ts`: holds his own text
 - `ui/test/highlight-475.test.ts`: holds his own text

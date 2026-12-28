@@ -1,7 +1,8 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Postings, Tonight and Applications;
 // docs/console/postings.md, "Elsewhere"). The line under a search that matches nothing on its page (issue 1922): how
 // many the same words find in each other list, each a link that opens it there (places.ts). It asks only while it
-// is drawn, and never says there is none before every list has answered: one that can't be read says so. ArchivedToo is
+// is drawn, and never says there is none before every list has answered: one that can't be read says so, with Try again, which asks
+// the lists that failed once more (issue 2015). ArchivedToo is
 // the line of a search on All that does find something (issue 1930): how many archived postings match too, and Show them.
 
 import { useQuery } from "@tanstack/react-query";
@@ -35,7 +36,8 @@ export function Elsewhere({ q, onApplications = false, needs }: ElsewhereProps) 
   const reads = onApplications ? [live, archived] : [live, archived, applications];
   const places = placesOf(q, live.data as PostingsPage | undefined, archived.data as PostingsPage | undefined,
                           onApplications ? undefined : applications.data as AppPage | undefined);
-  const failed = reads.find((r) => r.data === undefined && r.error !== null)?.error ?? null;
+  const unread = reads.filter((r) => r.data === undefined && r.error !== null);
+  const failed = unread[0]?.error ?? null;
   const waiting = reads.some((r) => r.data === undefined && r.error === null);
   const inNeeds = needs !== undefined && needs.count > 0 ? needs : null;
   const items = [
@@ -48,7 +50,9 @@ export function Elsewhere({ q, onApplications = false, needs }: ElsewhereProps) 
       {items.length ? (
         <>{`"${q.trim()}" finds `}{items.map((item, i) => <Fragment key={item.key}>{i > 0 ? ", " : ""}{item}</Fragment>)}.</>
       ) : waiting ? lookingWords(q) : failed === null ? nowhereWords(q) : null}
-      {failed !== null ? ` ${unreadWords(failed.message)}` : null}
+      {failed !== null ? <>{` ${unreadWords(failed.message)} `}
+        <button type="button" className="linkbtn" data-ask-again="" onClick={() => unread.forEach((r) => void r.refetch())}>
+          Try again</button></> : null}
     </p>
   );
 }

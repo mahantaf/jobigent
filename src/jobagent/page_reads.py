@@ -173,10 +173,10 @@ def first(value, key: str):
 
 
 def try_all(base: str, get=fetch, clock=time.monotonic) -> dict:
-    """Every read of PAGES asked once of the API at `base`, one after another, those with an id last, about a posting, an
-    application and a job the first ones listed; then each route of WITH_WORDS twice, with words that match nothing and
-    with the name of a company listed. {"tried", "of", "failed": [{"url", "error"}]}: a status of 500 or above, or no
-    answer in ANSWER seconds, is a failure; `tried` is under `of` when LIMIT ran out first."""
+    """Every read of PAGES with no id asked once of the API at `base`, one after another; then each route of WITH_WORDS
+    twice, with words that match nothing and with the name of a company listed; and last the reads with an id, about a
+    posting, an application and a job the first ones listed. {"tried", "of", "failed": [{"url", "error"}]}: a status of
+    500 or above, or no answer in ANSWER seconds, is a failure; `tried` is under `of` when LIMIT ran out first."""
     began, failed, replies, tried = clock(), [], {}, 0
 
     def ask(url: str) -> object:
@@ -209,28 +209,31 @@ def try_all(base: str, get=fetch, clock=time.monotonic) -> dict:
     applications = replies.get("/api/applications/page") or {}
     ids = {"posting_id": first(postings, "id"), "job_id": first(list(replies.values()), "job_id"),
            "application_id": first([applications.get("sent"), applications.get("filled")], "id")}
-    with_ids = [read for read in reads if read.has_id]
-    for read in with_ids:
-        ask(read.url_with(ids))
     company = first(postings, "company")             # none in an empty database: then the words that match nothing alone
     searches = [next((read for read in plain if read.route == route), Read(route)).searching(words)
                 for route in WITH_WORDS for words in (NO_MATCH, company) if words]
-    for read in searches:
+    for read in searches:                            # before the ids: what LIMIT cuts off is never a search (issue 1932)
         ask(read.url)
+    with_ids = [read for read in reads if read.has_id]
+    for read in with_ids:
+        ask(read.url_with(ids))
     return {"tried": tried, "of": len(plain) + len(with_ids) + len(searches), "failed": failed}
 
 
-def try_at(base: str, get=fetch, clock=time.monotonic, sleep=time.sleep) -> dict:
-    """try_all once the API at `base` answers; one that never does in START seconds is the one failure."""
+def try_at(base: str, get=fetch, clock=time.monotonic, sleep=time.sleep, ended=lambda: None) -> dict:
+    """try_all once the API at `base` answers; one that never does in START seconds is the one failure, and so, at once,
+    is one whose process `ended` gives the exit status of."""
     until = clock() + START
     while True:
         try:
             get(base + "/api/meta")
             return try_all(base, get, clock)
         except (OSError, http.client.HTTPException):
-            if clock() >= until:
-                return {"tried": 1, "of": 1,
-                        "failed": [{"url": "/api/meta", "error": f"the API didn't answer in {START} s"}]}
+            status = ended()
+            if status is not None or clock() >= until:
+                error = f"the API didn't answer in {START} s" if status is None else \
+                    f"the API ended before it answered, with exit {status}"
+                return {"tried": 1, "of": 1, "failed": [{"url": "/api/meta", "error": error}]}
             sleep(2)
 
 
@@ -251,7 +254,7 @@ def try_copy(source: Path) -> dict:
         try:
             address = re.search(r"http://127\.0\.0\.1:\d+", server.stdout.readline())
             late.cancel()
-            got = try_at(address[0]) if address else None
+            got = try_at(address[0], ended=server.poll) if address else None
         finally:
             late.cancel()
             server.terminate()                       # it deletes its copy

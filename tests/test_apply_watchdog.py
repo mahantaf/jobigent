@@ -8,6 +8,8 @@ page calls the watchdog itself, at the instant the kill would land.
 
 import time
 
+import pytest
+
 from jobagent.agents import apply
 
 
@@ -47,6 +49,37 @@ def test_a_kill_that_lands_before_the_monotonic_deadline_still_ends_the_wait_tim
     form.page = KilledMidCall(lambda: apply.kill_browser(form))
     deadline = time.monotonic() + 3600                # the wait's own clock says the deadline is an hour away
     assert apply.watch(form, deadline) == "timed_out"
+
+
+@pytest.mark.parametrize("lands", ["between passes", "as a pass starts"])
+def test_a_kill_with_no_call_running_ends_the_wait_timed_out(lands):
+    """The kill lands while no call is out, so nothing raises and the next look at the page reads closed (issue 2008)."""
+    form = apply.Form(Gone(), None)
+    form.driver_pid = None
+
+    class Page:
+        url = KilledMidCall.url
+        dead = False
+
+        def is_closed(self):
+            if lands == "as a pass starts":
+                self.kill()
+            return self.dead
+
+        def locator(self, selector):
+            return self
+
+        def count(self):
+            return 1
+
+        def wait_for_timeout(self, ms):
+            self.kill()
+
+        def kill(self):
+            self.dead = True
+            apply.kill_browser(form)
+    form.page = Page()
+    assert apply.watch(form, time.monotonic() + 3600) == "timed_out"
 
 
 def test_a_browser_gone_with_no_watchdog_kill_is_still_a_closed_window():
