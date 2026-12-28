@@ -63,8 +63,8 @@ AS_IS = (*DEFAULT_EXCLUDED_CONTENT_TYPES, "application/pdf", "application/octet-
 IMMUTABLE = {"Cache-Control": "public, max-age=31536000, immutable"}   # assets/: named by their content
 # The routes that may call a model in the API's own process, "METHOD /path" as declared (§6, Proof, The routes that
 # call a model; issue 405). One does: Fill this form's answers ask Jev for its read of the form and what its
-# self-identification and legal options mean (issue 1801), on report, and go on as with no read when the call fails
-# (issue 554). Each route that tailors, reviews, drafts or triages queues a job.
+# self-identification and legal options mean (issue 1801), under report and decide, and go on as with no read when the
+# call fails (issue 554). Each route that tailors, reviews, drafts or triages queues a job.
 # llm.call and llm.decide refuse inside a request whose route isn't here (llm.refuse_in_request).
 MODEL_ROUTES: frozenset[str] = frozenset({"POST /api/applications/{application_id}/answers"})
 UI_BUILD_MISSING = "The new interface isn't built here, so /next/ shows the classic console"
@@ -2546,7 +2546,7 @@ def application_rows(conn, ids: list[int] | None = None) -> list[dict]:
     from jobagent.agents import apply as apply_agent, tailor as tailor_agent   # the Scorecard and the fill trace (§5)
     rows = db.applications(conn, listed=True, only=ids)  # an archived posting's unsent page never lists (§5)
     if not rows:
-        return []                                 # SQLite 3.45, the server's, refuses db.fill_jobs_of with no posting
+        return []                                 # no application listed: nothing below to read
     corpus = tailor_agent.Corpus() if any(r["review"] for r in rows) else None
     forms = db.pending_form_jobs(conn)
     saved = apply_agent.saved_answers(conn)       # once for the list (issue 454)

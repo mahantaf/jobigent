@@ -1,5 +1,5 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Postings; docs/console/postings.md). Postings' rules
-// with no React (the plan's R2, §4.2 and §17.5): the three tabs and the one remembered; the toolbar's state and the
+// with no React (the plan's R2, §4.2 and §17.5): the four tabs and the one remembered; the toolbar's state and the
 // query it makes of GET /api/postings, every list asked with hide_skip_blocked but the Skipped by rules view, the
 // Dropped by you view (issue 1686) and the live view while the search box holds words, which finds a rejected posting
 // too (issue 1441); the
@@ -124,6 +124,16 @@ export function filtersOn(f: Filters): number {
 export function matchable(f: Filters): Filters {
   const hidden = f.view === "live" && !f.q.trim() && (f.verdict === "skip" || f.verdict === "blocked");
   return hidden ? { ...f, verdict: null } : f;
+}
+
+/** The filters with new words in the search. As the words go, a pressed Skipped or dropped goes with them on the live
+ * view, which then hides the skipped and blocked again (issue 1958). Only then: with no words the chip can still be
+ * pressed, for what he dropped by hand, so `matchable` never releases it. */
+export function searchedFor(f: Filters, q: string): Filters {
+  const next = matchable({ ...f, q });
+  if (f.view !== "live" || !f.q.trim() || q.trim() || f.facets.state !== "rejected") return next;
+  const { state: _gone, ...facets } = next.facets;
+  return { ...next, facets };
 }
 
 /** The filters GET /api/postings and GET /api/triage-all take for a tab and its toolbar. Every list is asked with
@@ -497,7 +507,7 @@ export function fullDate(at: string | null): string {
   return localTime(at, { dateStyle: "medium", timeStyle: "short" }) ?? "";
 }
 
-/** The line over Found for you, from `last_poll` (§6, issue 171). */
+/** The last poll's line, over Found for you and All, from `last_poll` (§6, issues 171 and 1934). */
 export function lastPollWords(page: Pick<PostingsPage, "last_poll"> | undefined): string | null {
   if (page === undefined) return null;
   const poll = page.last_poll;

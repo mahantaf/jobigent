@@ -212,14 +212,15 @@ function useRowActions(read: TonightRead) {
     });
   }, [read]);
   const restore = useCallback(async (row: Row) => {
+    let reply: unknown;
     try {
-      await send("patch", "/api/postings/{posting_id}", { path: { posting_id: row.id }, body: { state: "triaged" } });
+      reply = await send("patch", "/api/postings/{posting_id}", { path: { posting_id: row.id }, body: { state: "triaged" } });
     } catch (e) {
       toast(said(e));
       return;
     }
     change(row.id, false);
-    toast(restoredWords(row));
+    toast(restoredWords(row, reply));
     void afterAction(client);
   }, [change, client]);
   const skip = useCallback(async (row: Row) => {

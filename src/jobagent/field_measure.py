@@ -400,6 +400,12 @@ def _marked(marks: dict, form: dict, field: dict) -> dict:
                                                                       {"expected": mark} if mark else {})}
 
 
+def marks_met(replay: dict, marks: dict) -> tuple[int, int, list[str]]:
+    """(the fields read again, how many of them hold a mark of his, the marks whose key is no field read again)."""
+    keys = [mark_key(form, f) for form, f in _each(replay)]
+    return len(keys), sum(1 for k in keys if marks.get(k)), [str(k) for k in marks if k not in keys]
+
+
 def replay_rows(replay: dict, marks: dict) -> list[dict]:
     """false_acts' rows of a replay: one for each field and repeat, as `decide` acts on the read."""
     return [{**_marked(marks, form, f), "probabilities": answer.get("probabilities") or {},
@@ -409,14 +415,19 @@ def replay_rows(replay: dict, marks: dict) -> list[dict]:
 
 # ------------------------------------------------ the options: his kept questions, and the set they join (run 4)
 
+def _asked_line(field: dict) -> str | None:
+    """The one of the seven lines Jev read a kept field as, then or on a repeat since, sure or not, or None."""
+    reads = [field["jev"].get("option"), *(read["option"] for read, _ in field.get("reads") or [])]
+    return next((o for o in reads if o in LINE_OF), None)
+
+
 def option_questions(kept_forms: list[dict]) -> list[dict]:
-    """Every different choice or multi on the kept forms that Jev read, then or on a repeat since, as one of the seven
-    lines, sure or not, with its options kept: {label, kind, options, description, line, applications}."""
+    """Every different choice or multi on the kept forms that Jev read as one of the seven lines (_asked_line), with its
+    options kept: {label, kind, options, description, line, applications}."""
     out = {}
     for form in kept_forms:
         for f in form["fields"]:
-            line_ = next((o for o in [f["jev"].get("option"), *(read["option"] for read, _ in f.get("reads") or [])]
-                          if o in LINE_OF), None)
+            line_ = _asked_line(f)
             if line_ is None or f["kind"] not in PICKED_KINDS or not f["options"]:
                 continue
             q = out.setdefault(question(f), {**{k: f[k] for k in ("label", "kind", "options", "description")},
@@ -521,10 +532,11 @@ def _same(a, b) -> bool:
 
 def dry(replay: dict, conn: sqlite3.Connection, prof: dict, marks: dict | None = None) -> dict:
     """form_decide.answer on every field read again, from the replay's reads and its option reads, with his profile, his
-    saved answers and the drafts he asked for, and no call: {rows, fields, options, differs, unread, optionless,
+    saved answers and the drafts he asked for, and no call: {rows, fields, options, differs, unread, by_id, optionless,
     unmarked, uncompared}. `rows` are false_acts', one a repeat; `fields` {what it does: how many}, by the first repeat; `options` and `differs` the
-    lines of the two lists that hold his values; `unread` the choices on the seven lines with options and no read of
-    them, matched on their exact text only; `optionless` those whose options were not kept, which no option read can ask;
+    lines of the two lists that hold his values; `unread` the choices on the seven lines with two options or more and no
+    read of them, matched on their exact text only; `by_id` such choices that only the form's own id puts on a line, whose
+    options neither a fill nor option_questions asks about; `optionless` those whose options were not kept, which no option read can ask;
     `unmarked` the options picked, each once a field, with no mark of his to be held against; `uncompared` the choices he
     answered whose options were not kept.
 
@@ -533,8 +545,8 @@ def dry(replay: dict, conn: sqlite3.Connection, prof: dict, marks: dict | None =
     from jobagent import form_decide as fd
     from jobagent.agents import apply
     marked = {question(c): dict(zip(c["options"], c["means"])) for c in load_options() if c.get("means")}
-    out = {"rows": [], "fields": {}, "options": [], "differs": [], "unread": 0, "optionless": 0, "unmarked": 0,
-           "uncompared": 0}
+    out = {"rows": [], "fields": {}, "options": [], "differs": [], "unread": 0, "by_id": 0, "optionless": 0,
+           "unmarked": 0, "uncompared": 0}
     apps = {}
     for form, f in _each(replay):
         if form["application_id"] not in apps:
@@ -571,8 +583,8 @@ def dry(replay: dict, conn: sqlite3.Connection, prof: dict, marks: dict | None =
                 did = "filled from your profile" if filled else "yours" if got.get("yours") else \
                     "left empty" if got["source"] == apply.EMPTY else "a saved answer, a draft or the resume"
                 out["fields"][did] = out["fields"].get(did, 0) + 1
-                if serves and meanings is None:
-                    out["unread" if f["options"] else "optionless"] += 1
+                if serves and meanings is None and len(f["options"]) != 1:   # one option is his at submit, read or not
+                    out["optionless" if not f["options"] else "unread" if _asked_line(f) else "by_id"] += 1
             if got in seen:                          # a repeat that comes out the same is one line
                 continue
             seen.append(got)

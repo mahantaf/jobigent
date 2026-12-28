@@ -894,6 +894,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_scratch.py`: fails on the example data (tests/test_scratch.py)
 - `tests/test_scratch_sweep_992.py`: fails on the example data (tests/test_scratch_sweep_992.py)
 - `tests/test_search_999.py`: holds his own text
+- `tests/test_search_index.py`: holds his own text
 - `tests/test_search_link_query_445.py`: holds his own text
 - `tests/test_search_platforms_390.py`: holds his own text
 - `tests/test_search_ranking.py`: fails on the example data (tests/test_search_ranking.py::test_a_search_counts_its_words_once_in_each_table)
@@ -1101,6 +1102,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `ui/test/failed-search.test.ts`: holds his own text
 - `ui/test/highlight-475.test.ts`: holds his own text
 - `ui/test/postings-counts.test.ts`: holds his own text
+- `ui/test/postings-places.test.ts`: holds his own text
 - `ui/test/postings-search.test.ts`: holds his own text
 - `ui/test/workspace-713.test.ts`: holds his own text
 

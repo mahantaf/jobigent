@@ -21,7 +21,7 @@ import { Button } from "../../kit/Button";
 import { Dialog } from "../../kit/Dialog";
 import { Menu, type MenuEntry } from "../../kit/Menu";
 import { toast } from "../../kit/Toast";
-import { LET_CHOOSE, TAILOR_LINE, VERSION_LABEL, VERSIONS, cancelTitle, tailorBody } from "../tonight/rows";
+import { LET_CHOOSE, TAILOR_LINE, VERSION_LABEL, VERSIONS, cancelTitle, restoredWhere, tailorBody } from "../tonight/rows";
 import { DOWNLOAD_CV, downloadCv } from "./links";
 import {
   type PostingFilters, type PostingRow, ARCHIVED, ARCHIVE_HOVER, NIGHT_CANCELLED, TAILOR_NOW, TAILOR_NOW_HOVER, TAILOR_QUEUED, TRIAGE_HOVER, TRIAGE_LINE, TRIAGE_QUEUED, anywayWords, archivedWords, nameOf, notRead, plural,
@@ -121,13 +121,14 @@ export function NightCancelButton({ row }: { readonly row: PostingRow }) {
 export function RestoreButton({ row }: { readonly row: PostingRow }) {
   const client = useQueryClient();
   const restore = async () => {
+    let reply: unknown;
     try {
-      await send("patch", "/api/postings/{posting_id}", { path: { posting_id: row.id }, body: { state: "triaged" } });
+      reply = await send("patch", "/api/postings/{posting_id}", { path: { posting_id: row.id }, body: { state: "triaged" } });
     } catch (e) {
       toastFailure(e);
       return;
     }
-    toast(`Restored ${row.company ?? "the posting"}. It is back where it was.`);
+    toast(`Restored ${row.company ?? "the posting"}. ${restoredWhere(reply)}`);
     void afterAction(client);
   };
   return <Button kind="tonal" size="sm" onClick={restore} data-act="restore">Restore</Button>;

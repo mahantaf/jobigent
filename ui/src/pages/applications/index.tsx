@@ -106,6 +106,7 @@ function Lists({ shown, view, setView, open, ask, words, setWords, failed }: Ask
   const { filled, counts } = page;
   const { order, outcome: filter } = view;
   const found = OUTCOMES.reduce((n, [k]) => n + counts[k], 0);
+  const nowhere = shown.view.q !== "" && !found && !filled.length;       // neither list holds the words
   const sameWords = shown.view.q === view.q;              // whether the counts on screen are of the words asked for
   const sortBy = (next: Order) => setView({ order: next });
   const head = (key: SortKey, label: string) => ({ key, label, sort: ariaSort(order, key), onSort: () => sortBy(clicked(order, key)) });
@@ -139,7 +140,7 @@ function Lists({ shown, view, setView, open, ask, words, setWords, failed }: Ask
           ) : null}
         </div>
         {failed ?? <>
-        {sent.length === 0 && shown.view.q.trim() ? (
+        {sent.length === 0 && shown.view.q.trim() && !nowhere ? (
           <p className="ap-lede" data-elsewhere="">
             {"Only what you sent is listed here. "}
             <Link to={`/postings?q=${encodeURIComponent(shown.view.q.trim())}`}>{`Look for "${shown.view.q.trim()}" in Postings`}</Link>
@@ -160,7 +161,7 @@ function Lists({ shown, view, setView, open, ask, words, setWords, failed }: Ask
                    act: <Button kind="outlined" size="sm" onClick={() => ask(r.id, "outcome")} data-outcome-row="">Outcome</Button>,
                  } };
                })} />
-        {shown.view.q && !found && !filled.length ? <Elsewhere q={shown.view.q} onApplications /> : null}
+        {nowhere ? <Elsewhere q={shown.view.q} onApplications /> : null}
         {sent.length ? (
           <Pager label="Sent" range={rangeWords((page.page - 1) * page.size + 1, sent.length, page.total)}
                  page={page.page} pages={page.pages} size={view.size} sizes={SIZES}
@@ -248,8 +249,12 @@ export function Component() {
   // but keeps the box.
   const bare = useRef(false);                                     // no page yet, but the box is on screen: it stays
   const askedFor = shown === undefined ? view.q !== "" || bare.current : shown.view.q !== view.q || shown.view.outcome !== view.outcome;
-  const failed = query.error !== null && data === undefined && askedFor
-    ? <Failed said={query.error.message} retry={() => void query.refetch()} /> : null;
+  // It stays said while the view is asked again, until a read lands (issue 1968).
+  const broke = useRef<{ readonly view: string; readonly said: string } | null>(null);
+  if (data !== undefined) broke.current = null;
+  else if (query.error !== null) broke.current = { view: JSON.stringify(view), said: query.error.message };
+  const failed = broke.current?.view === JSON.stringify(view) && askedFor
+    ? <Failed said={broke.current.said} retry={() => void query.refetch()} /> : null;
   bare.current = shown === undefined && (bare.current || failed !== null);
   useEffect(() => {
     if (opening === null || !known.current.has(opening)) return;

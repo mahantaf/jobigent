@@ -4,7 +4,7 @@ Implements docs/architecture.md §2.7 (An option's other words).
 The prompt, `jev_options.md`, its regression set, `tests/fixtures/option_regression.yaml`, the two thresholds and the
 pick are Fable's, as given (Dec 26). Jev is asked what every option means and never which is his: `state` and `read`
 take the form's field alone, and this module imports nothing that reads the profile's answers. `pick` is given his
-value by its caller and makes no call. `fields.read` asks `read` after its own call, for each field `asks` names
+value by its caller and makes no call. `fields.read` calls `ask` after its own call, for each field `asks` names
 (issue 1801); `form_decide.answer` calls `pick`."""
 
 import sqlite3
@@ -83,20 +83,28 @@ def read(conn: sqlite3.Connection, job_id: int | None, field: dict, *, console: 
     """What each option of one question means: one llm.decide call, one question an option, `{meanings: {option text:
     {plain answer: p}}, llm_call_id, prompt_hash}`. None for a field with no options, or on any failure, as
     fields.read: a cancel and a call made where none may be (llm.InRequest, the fetch lane) are raised."""
+    return ask(conn, job_id, field, console=console)[0]
+
+
+def ask(conn: sqlite3.Connection, job_id: int | None, field: dict, *, console: bool = False) -> tuple[dict | None, bool]:
+    """(read's result, whether the form's next option read is worth asking): False only when the gateway gave no reply (a
+    DecideError with no status, or a job's jobs.Defer) or the budget refused the call (jobs.Defer, jobs.NeedsInput), since
+    the next one would wait or be refused the same way; a reply that is an error or can't be read is this field's alone
+    (issue 1971)."""
     sent, questions = request(field)
     if not questions:
-        return None
+        return None, True
     failures = llm.connection_failures               # a swallowed failure gives its count back (issue 625)
     try:
         got = llm.decide(PROMPT, conn=conn, job_id=job_id, model=llm.JEV_MODEL, state=sent,
                          questions=questions, console=console)
     except (llm.InRequest, jobs.FetchLaneCall):
         raise
-    except Exception:                                # a failed or refused call: nothing kept, the field is his
+    except Exception as e:                           # a failed or refused call: nothing kept, the field is his
         llm.connection_failures = failures
-        return None
+        return None, not (isinstance(e, (jobs.Defer, jobs.NeedsInput)) or isinstance(e, llm.DecideError) and e.status is None)
     return {"meanings": {text: got.answers[k]["probabilities"] for k, text in _asked(field, sent["options"]).items()},
-            "llm_call_id": got.llm_call_id, "prompt_hash": got.prompt_hash}
+            "llm_call_id": got.llm_call_id, "prompt_hash": got.prompt_hash}, True
 
 
 def _one(value, options: list[str], meanings: dict) -> str | None:

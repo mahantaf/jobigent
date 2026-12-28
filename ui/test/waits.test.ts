@@ -162,6 +162,13 @@ describe("what is never sent", () => {
     await pass(1_500);
     view("<h1>Postings</h1><p data-page-error></p>");
     await pass(1_000);
+    for (const [path, mark] of [["/you", "data-part-error"], ["/applications", "data-results-error"]] as const) {
+      view(GREY);
+      waits.at(path);
+      await pass(1_500);
+      view(`<h1>Its name</h1><p ${mark}></p>`);
+      await pass(1_000);
+    }
     view(GREY);
     waits.at("/tonight");
     await pass(3_000);

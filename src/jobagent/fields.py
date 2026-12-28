@@ -215,7 +215,8 @@ def read(conn: sqlite3.Connection, job_id: int | None, fields: list[dict], compa
     {reads: one entry per given field, None for a hidden one, each {option, p, acts, why, prompt_hash}, llm_call_ids,
     prompt_hash}; then, for each read field_options.asks names, one call more on what its options mean, kept as the read's
     `options`, field_options.read's {meanings, llm_call_id, prompt_hash}, and left out when that call fails (issue 1801);
-    the first that fails is the form's last, so an outage costs one wait and not one a field (issue 1852).
+    the first with no reply, or refused by the budget, is the form's last, so an outage costs one wait and not one a field
+    (issue 1852), and any other failure is its own field's alone (issue 1971).
     None with the knob off, a form with nothing to ask, or any call failed or refused, so a failed read keeps
     nothing and the form goes on as today. A cancel and a call made where none may be (llm.InRequest, the fetch lane)
     are raised."""
@@ -248,11 +249,10 @@ def read(conn: sqlite3.Connection, job_id: int | None, fields: list[dict], compa
             continue
         got = not_asked(f) if key not in asked else rule(f, answers[key])
         got = {**got, "prompt_hash": phash}
-        if answering and field_options.asks(f, got) and field_options.request(f)[1]:
-            meant = field_options.read(conn, job_id, f, console=console)
+        if answering and field_options.asks(f, got):
+            meant, answering = field_options.ask(conn, job_id, f, console=console)
             if meant:
                 got["options"] = meant
-            answering = meant is not None
         reads.append(got)
     return {"reads": reads, "llm_call_ids": ids, "prompt_hash": phash}
 

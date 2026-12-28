@@ -4112,6 +4112,17 @@ def _fields_replay(run: dict, *, repeat: int, new: bool, folder: str | Path | No
 NO_LABELS = "  with no --labels the bars know no field's right answer: only the legal lines' own limits are checked"
 
 
+def _marks_said(replay: dict, marks: dict) -> str:
+    """What the bars could not check, said under them: with no --labels, NO_LABELS; else how many of the fields read
+    again hold a mark, any mark that is on none of them, by its key, and what the rest are held to."""
+    from jobagent import field_measure
+    if not marks:
+        return NO_LABELS
+    fields_, marked, stray = field_measure.marks_met(replay, marks)
+    lost = f"  --labels marks no field read again at: {', '.join(stray)}\n" if stray else ""
+    return f"{lost}  {marked} of {fields_} fields read again have a mark: on the others only the legal lines' own limits are checked"
+
+
 def _fields_report(replay: dict, marks: dict, out: TextIO) -> int:
     """What the new reads change, written to the replay's folder and counted: the fields whose action moved, the four
     lists as `decide` would act, and the bars over every repeat. No value of his."""
@@ -4126,8 +4137,7 @@ def _fields_report(replay: dict, marks: dict, out: TextIO) -> int:
     for (_, title, _), mine, path in zip(fm.LISTS.values(), found.values(), fm.write(found, folder)):
         print(f"  {title}: {len(mine)}, {path}", file=out)
     _print_bars(fm.replay_rows(replay, marks), out, ("Z1", "Z2", "Z4", "Z5"))   # no option is picked before the dry decide
-    if not marks:
-        print(NO_LABELS, file=out)
+    print(_marks_said(replay, marks), file=out)
     return 0
 
 
@@ -4163,13 +4173,15 @@ def _fields_dry(*, folder: str | Path | None, labels: str | Path | None, path: s
     if found["unread"]:
         print(f"  {found['unread']} choices have no option read, so only an option's exact text is matched: run "
               f"`python -m jobagent.cli jev-options --stored --yes`", file=out)
+    if found["by_id"]:
+        print(f"  {found['by_id']} choices are answered by the form's own field id where Jev read no such line, so their options "
+              "are never read and only an option's exact text is matched", file=out)
     if found["optionless"]:
         print(f"  {found['optionless']} choices kept no options, so no option read can ask about them", file=out)
     if found["uncompared"]:
         print(f"  {found['uncompared']} of your answers are on choices whose options were not kept, so they aren't compared", file=out)
     _print_bars(found["rows"], out)
-    if not marks:
-        print(f"{NO_LABELS}, and Z3 on the questions whose `means` you marked", file=out)
+    print(_marks_said(replay, marks) + ", and Z3 on the questions whose `means` you marked", file=out)
     if found["unmarked"]:
         print(f"  {found['unmarked']} picked options had no marks to be held against, so Z3 says nothing of them", file=out)
     return 0

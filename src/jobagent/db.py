@@ -1148,6 +1148,9 @@ MIGRATIONS = [
     # 67: the search index (issue 1916, §1, The search index): two FTS5 tables, the triggers that keep them, and the first
     # fill owed, which the API runs in small steps once it has started
     search_index.migration(),
+    # 68: the search index's triggers made again (issue 1969): a value that isn't JSON no longer refuses its write. What
+    # is indexed stays as it is, so no fill is owed
+    search_index.made_again(),
 ]
 
 
@@ -6011,7 +6014,8 @@ def search(conn: sqlite3.Connection, q: str) -> dict:
     search index (search_index.groups); `indexing`, the sentence while the index's first fill has more to do; and the
     fields it has had since issue 999, the companies, applications and postings. In those every word of `q`, case folded
     as LIKE folds ASCII, is found in a company's name, an application's company, title, posting's texts, own texts or
-    notes (his on the application and on its posting), or a posting's company, title or texts. A name holds a word
+    notes (his on the application and on its posting), one word in one of these and the next in another, or a posting's
+    company, title or texts, all in its names or all in its texts. A name holds a word
     anywhere in it, a text as the index finds it (search_index.words). Every posting is searched, archived, skipped and
     blocked ones too; an application as the Applications list holds them (an unsent page of an archived posting left
     out). Each row says where its words were found: `matched` "name" when the company and title hold every word, else
@@ -6052,24 +6056,22 @@ def search(conn: sqlite3.Connection, q: str) -> dict:
     n = SEARCH_LIMITS["applications"]
     rows = applications(named, pats, "name", n + 1)
     if len(rows) <= n:                               # the texts, only for the rows the names left room for
-        every = " AND ".join(w for w in asked if w)
-        texts, args, whole = [], [], []
+        texts, args = [], []                         # each word by itself: one in the posting's, another in a note
         by_text = "SELECT rowid - ? FROM search_text WHERE search_text MATCH ? AND rowid BETWEEN ? AND ?"
-        for kind, ids in (("posting", "p.id"), ("application", "a.id")) if every else ():
-            first, last = search_index.among(kind)
-            whole.append(f"{ids} IN ({by_text})")
-            args += [first, every, first, last]
         for pat, word in zip(pats, asked):
+            if not word:                             # a mark alone, which no text is asked for
+                continue
             either = [f"{hay} LIKE ? ESCAPE '\\'"]
             args.append(pat)
-            for kind, ids in (("application_note", "a.id IN (SELECT application_id FROM application_note WHERE id IN ({}))"),
-                              ("posting_note", "p.id IN (SELECT posting_id FROM posting_note WHERE id IN ({}))")) if word else ():
+            for kind, ids in (("posting", "p.id IN ({})"), ("application", "a.id IN ({})"),
+                              ("application_note", "a.id IN (SELECT application_id FROM application_note WHERE id IN ({}))"),
+                              ("posting_note", "p.id IN (SELECT posting_id FROM posting_note WHERE id IN ({}))")):
                 first, last = search_index.among(kind)
                 either.append(ids.format(by_text))
                 args += [first, word, first, last]
             texts.append(f"({' OR '.join(either)})")
-        found = " OR ".join([*whole, f"({' AND '.join(texts)})"])
-        rows += applications(f"NOT ({named}) AND ({found})", [*pats, *args], "text", n + 1 - len(rows))
+        if texts:
+            rows += applications(f"NOT ({named}) AND {' AND '.join(texts)}", [*pats, *args], "text", n + 1 - len(rows))
     out["applications"] = rows[:n]
     out["more"]["applications"] = len(rows) > n
     shown = json.dumps([a["posting_id"] for a in out["applications"]])

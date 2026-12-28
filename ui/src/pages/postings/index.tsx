@@ -33,7 +33,7 @@ import { PostingDrawer } from "./PostingDrawer";
 import { RulesTab } from "./Rules";
 import {
   DEFAULT_ORDER, type Filters, FROM_ROW, NO_FILTERS, NOTE_PARAM, type Order, SIZES, TABS, type Tab, emptyWords, filtersOn,
-  filtersQuery, isTab, lastPollWords, listQuery, matchable, nightReads, pagesOf, rangeWords, rememberTab, rememberedTab, skippedCount,
+  filtersQuery, isTab, lastPollWords, listQuery, matchable, nightReads, pagesOf, rangeWords, rememberTab, rememberedTab, searchedFor, skippedCount,
   type PostingRow, type PostingsPage, type PostingsQuery, startSize, tabOf,
 } from "./model";
 import { PostingsTable, takesTick } from "./Table";
@@ -144,7 +144,7 @@ export function Component() {
     setStates((was) => {
       const { typed, filters: { q } } = was[from];
       if (was[to].typed === typed && was[to].filters.q === q) return was;
-      return { ...was, [to]: { ...was[to], typed, filters: matchable({ ...was[to].filters, q }), page: 1 } };
+      return { ...was, [to]: { ...was[to], typed, filters: searchedFor(was[to].filters, q), page: 1 } };
     });
   }, []);
   // New words from Search while Postings is open: each list tab starts again from them.
@@ -200,7 +200,7 @@ export function Component() {
       setStates((was) => {
         const now = was[listTab];
         if (now.typed !== typed || now.filters.q === typed) return was;
-        return { ...was, [listTab]: { ...now, filters: matchable({ ...now.filters, q: typed }), page: 1 } };
+        return { ...was, [listTab]: { ...now, filters: searchedFor(now.filters, typed), page: 1 } };
       });
       setTicked(new Set());
     }, SEARCH_WAIT_MS);
@@ -371,11 +371,12 @@ export function Component() {
     );
   }
 
-  const poll = tab === "poller" ? lastPollWords(page) : null;
+  const poll = tab === "poller" || tab === "all" ? lastPollWords(page) : null;
   return (
     <div className="ps-page">
       <h1>Postings</h1>
-      <p className="ps-lede" data-last-poll="">{poll ?? (tab === "you" ? "The postings you added, from a link or pasted." : tab === "all" ? ALL_LINE : " ")}</p>
+      {tab === "all" ? <p className="ps-lede" data-all-line="">{ALL_LINE}</p> : null}
+      <p className="ps-lede" data-last-poll="">{poll ?? (tab === "you" ? "The postings you added, from a link or pasted." : "\u00a0")}</p>
       <div className="ps-tabs">
         <Segmented label="Which postings" value={tab}
                    items={TABS.map((t) => ({ key: t.key, label: t.label, count: tabCount(t.key) }))}

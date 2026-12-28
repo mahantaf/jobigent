@@ -259,9 +259,10 @@ def prompts() -> list[str]:
 _PROMPTS: list = [None, []]                          # the folder's names and its prompts, worked out once a change (#1389)
 
 
-def refusal(knob: str) -> str | None:
+def refusal(knob: str, named: list[str] | None = None) -> str | None:
     """Why `knob` can never be changed from the console, or None: a name outside §7, a rule 8 cap, prices, a whole
-    keyed block, the night's budget (the Nightly switch's, issue 1502), or an entry no prompt or job kind has (§6)."""
+    keyed block, the night's budget (the Nightly switch's, issue 1502), or an entry no prompt or job kind has (§6). `named`, `prompts()` as its caller
+    has read it, else read here."""
     block, dot, entry = knob.partition(".")
     if block not in knobs():
         return NOT_A_KNOB.format(knob=knob)
@@ -282,7 +283,7 @@ def refusal(knob: str) -> str | None:
         return NOT_A_KNOB.format(knob=knob)
     if block in KEYED_BY_KIND and entry not in jobs.KINDS:
         return NO_SUCH_ENTRY.format(knob=knob, block=block, entry=entry, what="not a job kind")
-    if block in KEYED_BY_PROMPT and entry not in prompts():
+    if block in KEYED_BY_PROMPT and entry not in (prompts() if named is None else named):
         return NO_SUCH_ENTRY.format(knob=knob, block=block, entry=entry, what="no such prompt")
     return None
 
@@ -359,10 +360,11 @@ def kind_of(knob: str) -> str:
             llm.WORD_OR_INT: "word_or_int"}[kind]
 
 
-def row(knob: str, pol: dict, file: dict, values: dict, *, editable: bool = True, priced: list[str] = ()) -> dict:
+def row(knob: str, pol: dict, file: dict, values: dict, *, editable: bool = True, priced: list[str] = (),
+        named: list[str] | None = None) -> dict:
     """One knob as the page shows it: the value in force, where it comes from (console, file or default), the file's
     own value when the console's hides it, what it does (and, for a few, in plain words), and whether and how it is
-    edited."""
+    edited. `named` is `refusal`'s."""
     block = knob.partition(".")[0]
     source = "console" if knob in values else "file" if present(file, knob) else "default"
     choices = list(priced) + [None] if block == "models" else CHOICES.get(block)
@@ -370,7 +372,7 @@ def row(knob: str, pol: dict, file: dict, values: dict, *, editable: bool = True
             "file": in_force(file, knob) if source == "console" else None,
             "file_has": present(file, knob), "line": LINES.get(block, "Not a §7 knob: nothing reads it."),
             "plain": PLAIN.get(knob),
-            "editable": editable and block in knobs() and refusal(knob) is None,
+            "editable": editable and block in knobs() and refusal(knob, named) is None,
             "kind": kind_of(knob) if block in knobs() else "map", "choices": list(choices) if choices else None}
 
 
@@ -393,9 +395,9 @@ def view(conn: sqlite3.Connection) -> dict:
     file, values = llm.file_policy(), db.settings(conn)
     pol = laid_over(file, values)
     priced = sorted(pol["prices"]) if isinstance(pol.get("prices"), dict) else []
-    one = lambda knob, **kw: row(knob, pol, file, values, priced=priced, **kw)   # noqa: E731
+    names = prompts()                                # once for all the rows: the folder's listing is a read each time (issue 1969)
+    one = lambda knob, **kw: row(knob, pol, file, values, priced=priced, named=names, **kw)   # noqa: E731
     spent = spend(conn)
-    names = prompts()
     sent_as = lambda n: llm.OUTSIDE_PROMPTS[0] if n == llm.REVIEW_LINE else n   # noqa: E731  its calls' prompt
     models = [{"prompt": n, **{cell: one(f"{cell}.{n}") for cell in PER_PROMPT},
                "spend": spent.get(sent_as(n), {"today": 0, "week": 0, "calls": 0})} for n in names]

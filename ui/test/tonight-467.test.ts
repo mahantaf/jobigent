@@ -20,7 +20,7 @@ import { type Drawn } from "../src/pages/tonight/moves";
 import { RowsContext, type Rows } from "../src/pages/tonight/RowActions";
 import {
   CANCEL_BILLED, STOPPING_HINT, cancelable, cancelTitle, cancelledWords, jobPage, menuOf, openTo,
-  restoredWords, skippedWords, stepOf, tailorBody, today,
+  restoredWhere, restoredWords, skippedWords, stepOf, tailorBody, today,
 } from "../src/pages/tonight/rows";
 import { KEYS, items, useTonightKeys } from "../src/pages/tonight/keys";
 import actions from "../sample/tonight@actions.json";
@@ -152,7 +152,15 @@ describe("each row's next step", () => {
 
   it("Skip's and Restore's words", () => {
     expect(skippedWords({ company: "Kestrel" })).toBe("Skipped Kestrel.");
-    expect(restoredWords({ company: "Kestrel" })).toBe("Restored Kestrel. It is back where it was.");
+    expect(restoredWords({ company: "Kestrel" }, { state: "triaged" })).toBe("Restored Kestrel. It is back where it was.");
+  });
+
+  it("Restore says a posting is back where it was unless its verdict still skips it, his own always (issue 1761)", () => {
+    const back = (reply: unknown) => restoredWhere(reply).includes("back where it was");
+    expect(back({ state: "rejected", source: "poll", kept_at: null })).toBe(false);
+    expect(back({ state: "rejected", source: "manual", kept_at: null })).toBe(true);
+    expect(back({ state: "rejected", source: "poll", kept_at: "2026-12-01T00:00:00Z" })).toBe(true);
+    expect(back({ state: "tailored", source: "poll", kept_at: null })).toBe(true);
   });
 });
 

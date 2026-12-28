@@ -9,6 +9,7 @@ import type { components } from "../../api/schema";
 import { money } from "../../frame/words";
 import { STAGES } from "../../kit/Track";
 import { localTime } from "../../kit/time";
+import { restoredWhere } from "../tonight/rows";
 
 type Schemas = components["schemas"];
 /** The application's read, `built` on it since issue 654 (connected, issue 489). */
@@ -296,8 +297,8 @@ export function droppedWords(company: string | null): string {
   return company ? `Dropped ${company}.` : "Dropped.";
 }
 
-export function restoredWords(company: string | null): string {
-  return `Restored${company ? ` ${company}` : ""}. It is back where it was.`;
+export function restoredWords(company: string | null, reply: unknown): string {
+  return `Restored${company ? ` ${company}` : ""}. ${restoredWhere(reply)}`;
 }
 
 /** A page Drop can take: unsent, its posting tailored. */

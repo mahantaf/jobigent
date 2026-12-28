@@ -49,6 +49,15 @@ describe("the places a page's rows keep", () => {
     expect(keepPlaces(edited, [24, 25, 26, 27, 29, 30], moved, 2)).toEqual([25, 26, 27, 28, 29, 30]);
   });
 
+  it("drop the farther of two rows come in from the page after, after an edit and then a row gone", () => {
+    // 25 a page: row 28 moved to page 3, then row 30 given an outcome the pressed chip leaves out
+    const from = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+    const moved = (id: number) => id === 28;
+    const edited = keepPlaces(from(26, 50), [26, 27, 29, ...from(30, 51)], moved, 2);
+    expect(edited).toEqual(from(26, 50));
+    expect(keepPlaces(edited, [26, 27, 29, ...from(31, 52)], moved, 2)).toEqual([...from(26, 29), ...from(31, 51)]);
+  });
+
   it("redraw a row wherever the page holds it, a filled one just sent leaving Filled", () => {
     const page = paged(fixture<AppRow[]>("/api/applications"))(new URLSearchParams("open=5"));
     const five = { ...page.opened!, outcome: "offer" } as AppRow;
@@ -57,6 +66,57 @@ describe("the places a page's rows keep", () => {
     const sent = { ...page.filled[0]!, submitted_at: "2026-11-24T20:00:00Z" };
     expect(redrawn(page, sent).filled.map((r) => r.id)).toEqual([6]);
     expect(redrawn(page, { ...five, id: 999 })).toBe(page);
+  });
+});
+
+describe("a search that failed, asked again", () => {
+  const FAILED = "[data-results-error]";
+  const down = (page: Page) => page.answer("GET", PAGE, { detail: "Internal Server Error" }, 500);
+  /** Try again pressed, its reply held back: the message stays, and no row stands under words it doesn't answer. */
+  async function heldRetry(page: Page): Promise<() => void> {
+    const said = page.text(FAILED);
+    const asked = page.asked("GET", PAGE);
+    const release = hold("GET", PAGE);
+    await click(`${FAILED} button`);
+    await page.until(() => page.asked("GET", PAGE) === asked + 1);
+    expect(page.all(FAILED).map((e) => e.textContent)).toEqual([said]);
+    expect(page.all(SENT)).toHaveLength(0);
+    return release;
+  }
+
+  it("keeps its message until the reply lands, words and a chip alike", async () => {
+    const page = await opened();
+    down(page);
+    await fill("[data-find]", NEWEST[30]!.company!);
+    await page.until(() => page.all(FAILED).length === 1);
+    let release = await heldRetry(page);
+    release();                                                                      // it fails again
+    await page.idle();
+    expect(page.all(FAILED)).toHaveLength(1);
+    page.answer("GET", PAGE, paged(LONG));
+    release = await heldRetry(page);
+    release();
+    await page.until(() => keys(page).includes(NEWEST[30]!.id));
+    expect(page.all(FAILED)).toHaveLength(0);
+
+    await click("[data-clear]");
+    await page.until(() => range(page) === "Rows 1 to 25 of 50");
+    down(page);
+    await click("[data-section=sent] .chip");
+    await page.until(() => page.all(FAILED).length === 1);
+    page.answer("GET", PAGE, paged(LONG));
+    release = await heldRetry(page);
+    release();
+    await page.until(() => page.all(SENT).length > 0);
+    expect(page.all(FAILED)).toHaveLength(0);
+  });
+
+  it("keeps it on a page opened with words, nothing read yet", async () => {
+    p = await open("/applications?q=a", down);
+    const release = await heldRetry(p);
+    p.answer("GET", PAGE, paged(LONG));
+    release();
+    await p.idle();
   });
 });
 
@@ -153,6 +213,10 @@ describe("a page at a time", () => {
     await act(async () => { await page.router!.navigate("/applications?q=zzqx"); });
     await page.until(() => document.querySelector("[data-section=sent] .tbl-empty") !== null);
     expect(page.text("[data-section=sent] .tbl-empty")).toBe('No sent application matches "zzqx".');
-    expect(document.querySelector("[data-elsewhere] a")!.getAttribute("href")).toContain("/postings?q=zzqx");
+    expect(page.all("[data-elsewhere], [data-found-in]").map((e) => e.hasAttribute("data-found-in"))).toEqual([true]);
+    await act(async () => { await page.router!.navigate("/applications?q=Northwind"); });     // filled, never sent
+    await page.until(() => document.querySelector("[data-elsewhere] a") !== null);
+    expect(document.querySelector("[data-elsewhere] a")!.getAttribute("href")).toBe("/postings?q=Northwind");
+    expect(page.all("[data-found-in]")).toHaveLength(0);
   });
 });

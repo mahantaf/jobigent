@@ -88,7 +88,7 @@ PAGES: dict[str, tuple[Read, ...]] = {
     "Proof Notifications": FRAME,
     "Proof You": (*FRAME, Read("/api/you/profile"), Read("/api/answers"), Read("/api/you/facts")),
     "Proof Settings": (*FRAME, SETTINGS),
-    "Proof Search": (TONIGHT, Read("/api/search", "q=engineer")),
+    "Proof Search": (TONIGHT, SETTINGS, Read("/api/search", "q=engineer")),
     "Proof Ask and Add": (ESTIMATES, ACTIVITY),
     "Proof Triage all": (Read("/api/triage-all", f"added_by=poller&{_LISTED}"),),   # the click's question, 1 s after a restart
     "Proof posting drawer": (POSTING, Read("/api/postings/{posting_id}/cost"), APPLICATION),

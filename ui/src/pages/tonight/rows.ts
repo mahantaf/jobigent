@@ -181,8 +181,17 @@ export function skippedWords(row: Pick<Row, "company">): string {
   return row.company ? `Skipped ${row.company}.` : "Skipped.";
 }
 
-export function restoredWords(row: Pick<Row, "company">): string {
-  return `Restored${row.company ? ` ${row.company}` : ""}. It is back where it was.`;
+/** Where Restore put a posting, from the posting its PATCH answers with (issue 1761): back where it was, except one the
+ * poller found that is `rejected` still, its drop undone and its verdict's skip standing. One of his own, added or
+ * brought back, is in the queue with its reason even so (§2.5). */
+export function restoredWhere(reply: unknown): string {
+  const p = (reply ?? {}) as { readonly state?: string; readonly source?: string; readonly kept_at?: string | null };
+  const his = p.source === "manual" || (p.kept_at ?? null) !== null;
+  return p.state === "rejected" && !his ? "It is no longer dropped, but its verdict still skips it." : "It is back where it was.";
+}
+
+export function restoredWords(row: Pick<Row, "company">, reply: unknown): string {
+  return `Restored${row.company ? ` ${row.company}` : ""}. ${restoredWhere(reply)}`;
 }
 
 const TAILOR_MOVING = new Set(["queued", "running", "held", "waiting"]);

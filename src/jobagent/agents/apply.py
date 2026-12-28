@@ -752,7 +752,7 @@ class Form:
 
     def suggest(self, field: dict, value, own: bool = False) -> str:
         """Fill a box whose suggestions load as he types (§2.7, issue 1806): type, take the one suggestion that is his
-        among the first SUGGESTIONS shown, click it, read the box back. Anything else leaves the box empty and parks."""
+        among the first SUGGESTIONS shown, click it, read the box back. Anything else empties the box and parks."""
         import time
         what = suggest_rules(field, value, own)
         try:
@@ -766,9 +766,19 @@ class Form:
             if self.shown(field["dom"]) != " ".join(option.split()):
                 raise Park("readback", field, NOT_KEPT)
         except Park:
-            self.el(field["dom"]).fill("")
+            self.empty(field["dom"])
             raise
         return option
+
+    def empty(self, dom: str):
+        """Leave a combobox with nothing typed and nothing picked (issue 1924): its text cleared, then a value it still
+        shows by the select's own clear control, clicked; no key is pressed. A select with no such control keeps its
+        value, and the field parks all the same."""
+        self.el(dom).fill("")
+        if self.shown(dom):
+            clear = self.el(dom).locator(SHELL).locator(CLEAR).first
+            if clear.is_visible():
+                clear.click()
 
     def pick(self, field: dict, option: str):
         """Click the menu's option whose text is exactly `option`; park, naming the field, when the menu lacks it."""
@@ -869,6 +879,8 @@ class Form:
 
 MENU_MS, MENU_STILL_MS = 3_000, 300                  # a menu's wait at most, and how long its options must keep still
 MENU_POLL_MS = 50
+SHELL = "xpath=ancestor::*[contains(@class, 'select-shell') or contains(@class, 'select__container')][1]"   # a box's own select
+CLEAR = "[class*='clear-indicator'], button[aria-label^='Clear' i]"   # a select's own control that empties it
 SUGGESTIONS = 20                                      # how many suggestions are read
 PLAYWRIGHT = None                                     # tests may point this at a factory; None imports Playwright's
 ROUTES = None                                         # tests: a function given each new page, to route its requests

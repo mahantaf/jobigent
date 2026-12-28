@@ -111,8 +111,8 @@ function DropDialog({ read, open, onClose }: { readonly read: Read; readonly ope
   const [error, setError] = useState<string | null>(null);
   const restore = async () => {
     try {
-      await send("patch", "/api/postings/{posting_id}", { path: { posting_id: read.posting_id }, body: { state: "triaged" } });
-      toast(restoredWords(read.company));
+      const reply = await send("patch", "/api/postings/{posting_id}", { path: { posting_id: read.posting_id }, body: { state: "triaged" } });
+      toast(restoredWords(read.company, reply));
       void afterAction(client);
     } catch (e) {
       toast(said(e));
@@ -167,8 +167,8 @@ export function HistoryTab({ read }: { readonly read: Read }) {
   const busy = moving(read);
   const restore = async () => {
     try {
-      await send("patch", "/api/postings/{posting_id}", { path: { posting_id: read.posting_id }, body: { state: "triaged" } });
-      toast(restoredWords(read.company));
+      const reply = await send("patch", "/api/postings/{posting_id}", { path: { posting_id: read.posting_id }, body: { state: "triaged" } });
+      toast(restoredWords(read.company, reply));
       void afterAction(client);
     } catch (e) {
       toast(said(e));

@@ -34,7 +34,8 @@ const KEPT = "proof.waited";
 
 /** The view's loading states: a page's grey blocks, Postings' table and Stopped by rules' line. */
 const LOADING = "[data-skeleton], [data-table][aria-busy=true], [data-rules-loading]";
-const FAILED = "[data-page-error]";
+/** A read that failed: the whole page's, one part's on You, or the rows' of an Applications opened with words. */
+const FAILED = "[data-page-error], [data-part-error], [data-results-error]";
 /** The frame's own reads, which no page waits for but the one that shows them. */
 const FRAME: Readonly<Record<string, Page | null>> = {
   "/api/activity": "activity", "/api/notifications": "notifications", "/api/meta": null, "/api/waited": null,

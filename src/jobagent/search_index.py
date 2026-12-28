@@ -9,7 +9,8 @@ one place that says which texts a kind is found by: the triggers that keep the i
 all read them there.
 
 `migration` is migration 67's statements. A database that has run it keeps the triggers it made, so a change to FIELDS,
-NAMES or `triggers` needs a migration that drops them, makes them again and owes the fill again.
+NAMES or `triggers` needs a migration that runs `made_again`, and owes the fill again where a record already indexed
+would be found by other texts.
 
 What no table holds is found from memory (issue 1911): `Shelf` keeps the text of each resume page and of his files in
 `config/` in the API's own process, never in the database, and each search lays its notifications and its failed and
@@ -36,35 +37,42 @@ KINDS = {"posting": (1, "posting"), "company": (2, "company"), "application": (3
          "answer": (4, "answer_bank"), "application_note": (5, "application_note"), "posting_note": (6, "posting_note"),
          "wrong_note": (7, "wrong_note"), "company_page": (8, "company_page")}
 
+
+def _json(column: str) -> str:
+    """A column's JSON, or NULL, which holds nothing, where SQLite can't read it as JSON: a reader of such a value raises,
+    and in a trigger that refuses the write itself (issue 1969)."""
+    return f"CASE WHEN json_error_position({column}) = 0 THEN {column} END"
+
+
 # kind -> its texts as (field, text) rows of the record whose id is {id}
 FIELDS = {
-    "company": """SELECT 'company' AS field, name AS text FROM company WHERE id = {id}
-        UNION ALL SELECT 'domain', domain FROM company WHERE id = {id}
-        UNION ALL SELECT 'about', t.atom FROM company x, json_tree(x.about) t WHERE x.id = {id} AND t.type = 'text'""",
-    "posting": """SELECT 'company' AS field, c.name AS text FROM posting x JOIN company c ON c.id = x.company_id WHERE x.id = {id}
-        UNION ALL SELECT 'title', title FROM posting WHERE id = {id}
-        UNION ALL SELECT 'location', location FROM posting WHERE id = {id}
-        UNION ALL SELECT 'description', jd_text FROM posting WHERE id = {id}
-        UNION ALL SELECT 'reason', triage_rationale FROM posting WHERE id = {id}
-        UNION ALL SELECT 'requirement', r.value ->> '$.text' FROM posting x, json_each(x.requirement_list) r
-            WHERE x.id = {id} AND r.type = 'object'""",
+    "company": f"""SELECT 'company' AS field, name AS text FROM company WHERE id = {{id}}
+        UNION ALL SELECT 'domain', domain FROM company WHERE id = {{id}}
+        UNION ALL SELECT 'about', t.atom FROM company x, json_tree({_json('x.about')}) t WHERE x.id = {{id}} AND t.type = 'text'""",
+    "posting": f"""SELECT 'company' AS field, c.name AS text FROM posting x JOIN company c ON c.id = x.company_id WHERE x.id = {{id}}
+        UNION ALL SELECT 'title', title FROM posting WHERE id = {{id}}
+        UNION ALL SELECT 'location', location FROM posting WHERE id = {{id}}
+        UNION ALL SELECT 'description', jd_text FROM posting WHERE id = {{id}}
+        UNION ALL SELECT 'reason', triage_rationale FROM posting WHERE id = {{id}}
+        UNION ALL SELECT 'requirement', r.value ->> '$.text' FROM posting x, json_each({_json('x.requirement_list')}) r
+            WHERE x.id = {{id}} AND r.type = 'object'""",
     # A draft he edited stands as his edit, never as it was drafted (`answers.edits`, §1), and an answer he wrote to a
     # question with no draft stands by itself, its label the form's
-    "application": """SELECT 'company' AS field, c.name AS text FROM application a JOIN posting x ON x.id = a.posting_id
-            JOIN company c ON c.id = x.company_id WHERE a.id = {id}
-        UNION ALL SELECT 'title', x.title FROM application a JOIN posting x ON x.id = a.posting_id WHERE a.id = {id}
+    "application": f"""SELECT 'company' AS field, c.name AS text FROM application a JOIN posting x ON x.id = a.posting_id
+            JOIN company c ON c.id = x.company_id WHERE a.id = {{id}}
+        UNION ALL SELECT 'title', x.title FROM application a JOIN posting x ON x.id = a.posting_id WHERE a.id = {{id}}
         UNION ALL SELECT CASE WHEN d.value ->> '$.group' = 'cover_letter' THEN 'cover_letter' ELSE 'draft' END,
             IFNULL(d.value ->> '$.label' || char(10), '') || IFNULL(IFNULL((SELECT e.value ->> '$.text'
-                FROM json_each(a.answers, '$.edits') e WHERE e.key = d.key), d.value ->> '$.text'), '')
-            FROM application a, json_each(a.form_drafts, '$.fields') d WHERE a.id = {id} AND d.type = 'object'
+                FROM json_each({_json('a.answers')}, '$.edits') e WHERE e.key = d.key AND e.type = 'object'), d.value ->> '$.text'), '')
+            FROM application a, json_each({_json('a.form_drafts')}, '$.fields') d WHERE a.id = {{id}} AND d.type = 'object'
         UNION ALL SELECT CASE WHEN f.value ->> '$.group' = 'cover_letter' THEN 'cover_letter' ELSE 'draft' END,
             IFNULL(f.value ->> '$.label' || char(10), '') || IFNULL(e.value ->> '$.text', '')
-            FROM application a JOIN json_each(a.answers, '$.edits') e
-            LEFT JOIN json_each(a.form, '$.fields') f ON f.type = 'object' AND f.value ->> '$.name' = e.key
-            WHERE a.id = {id} AND NOT EXISTS (SELECT 1 FROM json_each(a.form_drafts, '$.fields') d
+            FROM application a JOIN json_each({_json('a.answers')}, '$.edits') e
+            LEFT JOIN json_each({_json('a.form')}, '$.fields') f ON f.type = 'object' AND f.value ->> '$.name' = e.key
+            WHERE a.id = {{id}} AND e.type = 'object' AND NOT EXISTS (SELECT 1 FROM json_each({_json('a.form_drafts')}, '$.fields') d
                 WHERE d.key = e.key AND d.type = 'object')
         UNION ALL SELECT 'sent', IFNULL(f.value ->> '$.label' || char(10), '') || IFNULL(f.value ->> '$.answer', '')
-            FROM application a, json_each(a.answers, '$.fields') f WHERE a.id = {id} AND f.type = 'object'""",
+            FROM application a, json_each({_json('a.answers')}, '$.fields') f WHERE a.id = {{id}} AND f.type = 'object'""",
     "answer": """SELECT 'question' AS field, question_normalized AS text FROM answer_bank WHERE id = {id}
         UNION ALL SELECT 'answer', answer_text FROM answer_bank WHERE id = {id}
         UNION ALL SELECT 'wording', wording FROM answer_wording WHERE answer_id = {id}""",
@@ -157,6 +165,12 @@ def triggers() -> list[str]:
     return out
 
 
+def made_again() -> tuple[str, ...]:
+    """The statements that put every trigger as `triggers` gives it now in the place of the one a database has."""
+    made = triggers()
+    return (*(f"DROP TRIGGER IF EXISTS {re.search(r'search_[a-z_]+', trigger)[0]}" for trigger in made), *made)
+
+
 # ------------------------------------------------------------- the first fill
 
 FILL = "search_fill"                                 # its name in owed_step (§1): there while the fill has more to do
@@ -179,6 +193,19 @@ def filling(conn: sqlite3.Connection) -> bool:
     return conn.execute("SELECT 1 FROM owed_step WHERE name = ?", (FILL,)).fetchone() is not None
 
 
+def _one_by_one(conn: sqlite3.Connection, kind: str, ids: list[int]) -> None:
+    """A step's records each by itself, once the step's own statements failed: one whose texts SQLite can't read is named
+    in the log and passed, found by its name alone where it has one, so it never stops the fill."""
+    for i in ids:
+        try:
+            for statement in again(kind, f"SELECT {i} AS id"):
+                conn.execute(statement)
+        except sqlite3.OperationalError as e:
+            if e.sqlite_errorcode != sqlite3.SQLITE_ERROR:
+                raise
+            print(f"search index: the first fill passed {kind} {i}, whose texts can't be read: {e}", flush=True)
+
+
 def fill_step(conn: sqlite3.Connection, rows: int = FILL_ROWS) -> bool:
     """The fill's next step, in one transaction: the next `rows` records of the kind it is at, the newest first, and in
     owed_step's `why` the place it reached, {kind, before}; False once nothing is owed. A step run twice, or beside a
@@ -197,8 +224,13 @@ def fill_step(conn: sqlite3.Connection, rows: int = FILL_ROWS) -> bool:
             conn.execute("CREATE TEMP TABLE IF NOT EXISTS search_step (id INTEGER PRIMARY KEY)")
             conn.execute("DELETE FROM temp.search_step")
             conn.executemany("INSERT INTO temp.search_step (id) VALUES (?)", [(i,) for i in ids])
-            for statement in again(kind, "SELECT id FROM temp.search_step"):
-                conn.execute(statement)
+            try:
+                for statement in again(kind, "SELECT id FROM temp.search_step"):
+                    conn.execute(statement)
+            except sqlite3.OperationalError as e:
+                if e.sqlite_errorcode != sqlite3.SQLITE_ERROR:   # a lock, a full disk: no record's own
+                    raise
+                _one_by_one(conn, kind, ids)
             at = {"kind": kind, "before": ids[-1]}
         if len(ids) < rows:                          # this kind is done
             later = FILL_ORDER[FILL_ORDER.index(kind) + 1:]
@@ -576,7 +608,7 @@ def _row(conn, scratch, i: int, how: str, asked: list[Word]) -> dict | None:
 
 OUTCOME_WORDS = {"pending": "pending", "screen": "screen", "screens": "screen", "onsite": "onsite", "onsites": "onsite",
                  "offer": "offer", "offers": "offer", "rejected": "rejected", "rejection": "rejected", "rejections": "rejected"}
-SENT_WORDS = ("sent", "submitted", "applied")
+SENT_WORDS = ("sent", "submitted", "applied")         # "applied" only as `_applied_alone` says
 VERDICT_WORDS = {"skipped": "skip", "blocked": "blocked"}
 # a job's state -> the words it is found by and shown with
 JOB_SAID = {"failed": "failed", "needs_input": "waiting for you, parked", "queued": "waiting, queued", "held": "waiting, held",
@@ -630,15 +662,23 @@ def _period(tokens: list[str], today: dt.date) -> tuple[tuple[dt.date, dt.date],
     return None
 
 
+def _applied_alone(tokens: list[str], today: dt.date) -> bool:
+    """Does nothing but one period and FILLER stand beside "applied"? Beside any other word it is a name's, "Applied AI"."""
+    others = [t for t in tokens if t != "applied" and t not in FILLER]
+    return not others or ((days := _period(others, today)) is not None and days[1] == len(others))
+
+
 def state_of(q: str) -> State | None:
     """What the words of a query say of a state, or None when none names one: a day is read only beside a state."""
     from jobagent import jobs                        # jobs imports db, which imports this module
     tokens = [t for t in (w.strip(".,;:()\"'") for w in unicodedata.normalize("NFC", q).lower().split()) if t][:MAX_WORDS]
     known = {*OUTCOME_WORDS, *SENT_WORDS, *VERDICT_WORDS, *JOB_WORDS, "filled", "archived"}
+    today = jobs.clock().astimezone().date()
+    if "applied" in tokens and not _applied_alone(tokens, today):
+        known.discard("applied")                     # a word of a name (issue 1969)
     if not known & set(tokens):
         return None
     outcomes, verdicts, states, rest, kept, period, n = [], [], [], [], [], None, 0
-    today = jobs.clock().astimezone().date()
     while n < len(tokens):
         token, took = tokens[n], 1
         if token in OUTCOME_WORDS:
@@ -655,8 +695,8 @@ def state_of(q: str) -> State | None:
         if took == 1 and token not in FILLER and (period is None or token in known or token in rest):
             kept.append(token)
         n += took
-    return State(tuple(outcomes), any(t in SENT_WORDS for t in tokens), "filled" in tokens, "archived" in tokens, tuple(verdicts),
-                 tuple(states), period, " ".join(rest), " ".join(kept))
+    return State(tuple(outcomes), any(t in SENT_WORDS and t in known for t in tokens), "filled" in tokens, "archived" in tokens,
+                 tuple(verdicts), tuple(states), period, " ".join(rest), " ".join(kept))
 
 
 def _stamps(period: tuple[dt.date, dt.date] | None) -> tuple[str, str]:
@@ -943,11 +983,11 @@ def job_entries(conn: sqlite3.Connection, state: State | None, asked: list[Word]
     out = []
     for r in conn.execute(
             """SELECT j.id, j.kind, j.state, COALESCE(j.finished_at, j.started_at, j.created_at) AS at, p.id AS posting_id, p.title,
-                      COALESCE(c.name, CASE WHEN j.kind = 'discover_company' THEN j.payload ->> '$.name' END) AS company,
+                      COALESCE(CASE WHEN j.kind = 'discover_company' THEN j.payload ->> '$.name' END, c.name) AS company,
                       COALESCE(j.payload ->> '$.application_id', (SELECT max(a.id) FROM application a INDEXED BY application_posting
                                                                   WHERE a.posting_id = p.id)) AS application_id
                FROM job j LEFT JOIN posting p INDEXED BY posting_search ON p.id = j.payload ->> '$.posting_id'
-               LEFT JOIN company c ON c.id = p.company_id
+               LEFT JOIN company c ON c.id = IFNULL(p.company_id, j.payload ->> '$.company_id')
                WHERE j.id IN (SELECT value FROM json_each(?)) ORDER BY j.id DESC""", (json.dumps(ids),)):
         if start <= r["at"] < end:
             what = plain.job_title(r["kind"])

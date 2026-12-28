@@ -137,8 +137,9 @@ export function keepPlaces(drawn: readonly number[], now: readonly number[], sta
   while (out.length > now.length) {
     // the first row of page 1 is one just sent, never one from the page before
     const came = out.filter((id) => !had.has(id) && (page > 1 || id !== now[0]));
-    // past page 1 the rows come from the page before, at its top, so the farthest is the first of them (issue 1854)
-    const extra = (page > 1 ? came[0] : came.at(-1)) ?? out.filter((id) => here.has(id)).at(-1);
+    // past page 1 rows come from the page before, at the top, the farthest the first of them, or from the page after, at
+    // the bottom, the farthest the last (issues 1854 and 1968)
+    const extra = (page > 1 && came[0] === out[0] ? came[0] : came.at(-1)) ?? out.filter((id) => here.has(id)).at(-1);
     if (extra === undefined) break;
     out.splice(out.indexOf(extra), 1);
   }
