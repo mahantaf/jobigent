@@ -1,6 +1,7 @@
 /* Implements docs/architecture.md §6 (Proof, the new interface: Notifications; docs/console/notifications.md). The
    Notifications page: the line under the heading, Mark all as read, the list, and under it how many show of how many,
-   with Show more while there are more (issue 1084). */
+   with Show more while there are more (issue 1084); and one opened under its row (issue 2075): what happened, its items, a
+   block each, and its buttons, which stack at 44 px on a phone. */
 
 .notes-lede { margin: var(--sp-8) 0 0; color: var(--ink-2); max-width: 68ch; }
 .notes-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-12); margin-top: var(--sp-22); }
@@ -9,12 +10,39 @@
 .notes-box { margin-top: var(--sp-16); border: 1px solid var(--line-soft); border-radius: var(--r-panel);
              background: var(--raised); }
 .notes { list-style: none; margin: 0; padding: 0; }
-.notes > .note { grid-template-columns: 36px minmax(0, 1fr) auto; padding: 14px 18px; border-radius: 0; cursor: default;
-                 border-top: 1px solid var(--line-soft); }
-.notes > .note:first-child { border-top: 0; }
-.notes > .note:hover { background: none; }
-.notes > .note .note-g { width: 36px; height: 36px; border-radius: 10px; }
-.notes > .note .note-g .i { width: 18px; height: 18px; }
+.note-row { border-top: 1px solid var(--line-soft); scroll-margin-top: var(--sp-16); }
+.note-row:first-child { border-top: 0; }
+.note-row > .note { grid-template-columns: 36px minmax(0, 1fr) auto; padding: 14px 18px; border-radius: 0; }
+.note-row > .note:hover { background: none; }
+.note-row > .note .note-g { width: 36px; height: 36px; border-radius: 10px; }
+.note-row > .note .note-g .i { width: 18px; height: 18px; }
+.note-row > .nt-left { grid-template-columns: minmax(0, 1fr) auto; cursor: default; }
+
+/* one opened: under its row's words, past the glyph */
+.nt-open { padding: 0 18px 18px 64px; max-width: 760px; color: var(--ink); font-size: var(--t-sm); overflow-wrap: anywhere;
+           animation: nt-in 140ms var(--ease-out); }
+@keyframes nt-in { from { opacity: 0; } }
+.nt-open:focus-visible, .nt-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.nt-open p { margin: 0; }
+.nt-open > p + p, .nt-open > .nt-acts, .nt-open > .nt-looking, .nt-open > .ws-parked { margin-top: var(--sp-8); }
+.nt-open > .nt-acts { margin-top: var(--sp-14); }
+.nt-nothing, .nt-sub, .nt-why, .nt-more { color: var(--ink-2); }
+.nt-items { list-style: none; margin: var(--sp-14) 0 0; padding: 0; display: grid; gap: var(--sp-10); }
+.nt-item { display: grid; gap: var(--sp-6); padding: var(--sp-12) var(--sp-14); border: 1px solid var(--line-soft);
+           border-radius: var(--r-ctl); background: var(--ground); min-width: 0; }
+.nt-item[data-state="done"] { padding-block: var(--sp-8); }
+.nt-done { display: flex; align-items: center; gap: var(--sp-8); color: var(--ink-2); }
+.nt-done .i { width: 15px; height: 15px; flex: none; color: var(--go); }
+.nt-looking { display: flex; align-items: center; gap: var(--sp-8); color: var(--ink-2); }
+.nt-acts { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-8); }
+.nt-item > .nt-acts { margin-top: var(--sp-4); }
+.nt-act { min-width: 0; max-width: 100%; }
+.nt-open p.nt-refused { margin-top: var(--sp-6); max-width: 48ch; color: var(--stop); }
+.nt-box { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--sp-8); margin-top: var(--sp-4); }
+.nt-box .nt-act { margin-top: 26px; }                    /* the button beside the box, under the label's line */
+.nt-raw { margin: 0 0 var(--sp-8); max-height: 240px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+          font-size: var(--t-xs); }
+
 .notes-empty { padding: 28px 18px; }
 .notes-empty h2 { margin: 0; font-size: var(--t-md); font-weight: 700; }
 .notes-empty p { margin: var(--sp-6) 0 0; color: var(--ink-2); }
@@ -23,6 +51,17 @@
 .notes-more p { margin: 0; }
 
 @media (max-width: 760px) {
-  .notes > .note { padding: 12px 14px; gap: 2px 10px; }
+  .note-row { scroll-margin-top: 68px; }                   /* past the top bar, which stays */
+  .note-row > .note { padding: 12px 14px; gap: 2px 10px; }
   .notes-bar > .btn { margin-left: 0; }
+  .nt-open { padding: 0 14px 14px; max-width: none; }
+  .nt-acts, .nt-act { display: grid; width: 100%; }
+  .nt-box { grid-template-columns: minmax(0, 1fr); }
+  .nt-box .nt-act { margin-top: 0; }
+  .nt-open .nt-act > .btn, .nt-open .fold .btn { width: 100%; height: 44px; white-space: normal; }
+  .nt-open .nt-box .input { width: 100%; height: 44px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nt-open { animation-duration: 120ms; }
 }

@@ -5,7 +5,7 @@
 // anchored to the bell, over the page, moving nothing: the six newest, each with its glyph, title, detail and time and a
 // dot while unread, and "See all notifications". Focus goes to the first row; Up and Down move, wrapping, Home and End
 // go to the ends, and Tab stays inside; Escape or a click outside closes it and focus goes back to the bell. Choosing a
-// row opens its place and marks it read (POST /api/notifications/read), the dot and the count cleared at once. The one
+// row opens it in place on the Notifications page (`?at=<id>`), which marks it read (issue 2075). The one
 // read, `notifications` in queries.ts, is the bell's, the menu's and the page's, so their counts agree; it lists a page,
 // PAGE_SIZE of them, and the page asks for more (issue 1084). Hovering the bell with a mouse shows the latest few over
 // the page, with "See all notifications" at its foot (issue 1085): it moves no focus and nothing else, and goes when the
@@ -16,16 +16,17 @@ import {
   type KeyboardEvent, type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { useLocation, useNavigate } from "react-router";
+import { type NavigateOptions, useLocation, useNavigate } from "react-router";
 import { send } from "../api/client";
 import { QUERIES, queryOptions } from "../api/queries";
 import { Icon } from "../frame/icons";
 import { Button } from "../kit/Button";
+import { Tag } from "../kit/Marks";
 import { toast } from "../kit/Toast";
 import { useLayer } from "../kit/useLayer";
 import {
-  GLYPH, HEADING, MENU_EMPTY, MENU_SIZE, NEW, type Notification, type Notifications, PEEK_SIZE, SEE_ALL, arrived, bellLabel,
-  countWords, fullTime, limitOf, markedRead, newWords, placeOf, timeWords,
+  GLYPH, HEADING, MENU_EMPTY, MENU_SIZE, NEW, NOTHING_TO_DO, type Notification, type Notifications, PAGE, PEEK_SIZE, SEE_ALL,
+  arrived, bellLabel, countWords, fullTime, limitOf, markedRead, newWords, noteAddress, timeWords,
 } from "./model";
 import "./notifications.css";
 
@@ -157,25 +158,26 @@ function place(layer: HTMLElement, bell: HTMLElement): void {
   layer.style.left = `${Math.min(Math.max(EDGE, left), window.innerWidth - m.width - EDGE)}px`;
 }
 
-/** Opening a notification: it closes what showed it, opens its place, and marks it read when it wasn't. A workspace is
- * told the page he was on, as Search tells it, so its destination and its back are that page (issue 1459). */
+/** Choosing a notification: it closes what showed it and opens it in place on the Notifications page, which marks it read
+ * (issue 2075). From that page it takes the place of the one open, so Back still closes it to the list. */
 function useOpenNotification(onClose: () => void) {
   const navigate = useNavigate();
-  const { pathname } = useLocation();
-  const mark = useMarkRead();
-  const go = (where: string) => {
+  const { pathname, search, state } = useLocation();
+  const go = (where: string, options?: NavigateOptions) => {
     onClose();
-    window.setTimeout(() => navigate(where, where.startsWith("/page/") ? { state: { from: pathname } } : undefined), 0);
+    window.setTimeout(() => navigate(where, options), 0);
   };
   const choose = (n: Notification) => {
-    if (!n.read) mark.mutate([n.id]);
-    go(placeOf(n.link));
+    const here = pathname === PAGE;
+    const one = here && new URLSearchParams(search).has("at");
+    const inPage = one ? (state as { inPage?: boolean } | null)?.inPage === true : here;
+    go(noteAddress(n.id), { replace: one, state: { inPage, chosen: Date.now() } });
   };
   return { go, choose };
 }
 
 /** The latest few, shown while a mouse rests on the bell (issue 1085): over the page where the menu opens, moving no
- * focus; a row opens its place, and "See all notifications" the page. */
+ * focus; a row opens it on the page, and "See all notifications" the page. */
 export function BellPeek({ bell, onEnter, onLeave, onClose }: {
   readonly bell: RefObject<HTMLButtonElement | null>; readonly onEnter: () => void; readonly onLeave: () => void;
   readonly onClose: () => void;
@@ -216,16 +218,18 @@ export function BellPeek({ bell, onEnter, onLeave, onClose }: {
   );
 }
 
-/** One notification as a row: its glyph, its title with a dot while unread, its detail, and its time, with the page's
- * Open under it. */
-export function Row({ n, now, end }: { readonly n: Notification; readonly now: Date; readonly end?: ReactNode }) {
+/** One notification as a row: its glyph, its title with a dot while unread, "Nothing to do" on one that asks nothing of
+ * him, its detail, and its time, with the page's Open under it. */
+export function Row({ n, now, end, titleId }: { readonly n: Notification; readonly now: Date; readonly end?: ReactNode;
+                                               readonly titleId?: string }) {
   return (
     <>
       <span className={`note-g k-${n.kind}`} aria-hidden="true"><Icon name={GLYPH[n.kind]} /></span>
       <span className="note-text">
         <span className="note-title">
-          <b>{n.title_said}</b>
+          <b id={titleId}>{n.title_said}</b>
           {!n.read ? <><i className="note-dot" aria-hidden="true" /><span className="vh"> {NEW}</span></> : null}
+          {n.acts === false ? <> <Tag>{NOTHING_TO_DO}</Tag></> : null}
         </span>
         <span className="note-body">{n.body_said}</span>
       </span>

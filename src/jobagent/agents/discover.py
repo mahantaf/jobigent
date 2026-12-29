@@ -18,6 +18,7 @@ from jobagent import ats, db, jobs, llm
 from jobagent.agents import poll, triage
 from jobagent.ats import eightfold, names, sites, ycombinator
 from jobagent.jobs import NeedsInput
+from jobagent.verify import plain
 
 
 def slug_candidates(name: str) -> list[str]:
@@ -107,22 +108,36 @@ def _triage(conn: sqlite3.Connection, *, placed: bool = False, **scope) -> list[
                                                                        for p in found]
 
 
+LINK_UNREAD = "The site of the link you gave couldn't be read, so the link may still be right."   # refused or an error (#2090)
+
+
+def held_said(holder: dict) -> str:
+    """Why a board found is not this company's: another holds it, followed or, `dormant`, read by no poll (#2090)."""
+    if holder["status"] == "dormant":
+        return f"Its jobs board belongs to {holder['name']}, which isn't checked for new jobs."
+    return plain.held_said(holder["name"])
+
+
 def discover_company(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> dict:
     name = payload["name"]
     company = db.company_by_name(conn, name)
     if company is None:
         db.insert(conn, "company", {"name": name})
         company = db.company_by_name(conn, name)
+    # He let it go before this try; adding it again clears it (#2090). By its reason: a try that got no answer writes review_at too (#2125).
+    if company["status"] == "dormant" and company["review_reason"] == plain.DROPPED_REASON:
+        return {"company_id": company["id"], "resolved": False, "stages": [], "reason": "dropped"}
     link = (payload.get("url") or "").strip()
     if link and is_search_link(link):                # never to stage 1's probe (issue 373)
         return add_search(conn, company, link)
-    if company["ats_slug"]:
+    moving = bool(company["ats_slug"] and link and company["empty_streak"])   # his link for a board that lists nothing (issue 2073)
+    if company["ats_slug"] and not moving:
         return {"company_id": company["id"], "resolved": True, "already": True, **_gate(conn, company["id"]),
                 "enqueue": _triage(conn, company_id=company["id"], placed=True)}   # never lifts a board's backlog (§2.1)
     page = payload.get("url") or company["careers_url"] or (
         f"https://{company['domain']}" if company["domain"] else None)
     if page is None and not slug_candidates(name):   # nothing to try, now or on a retry (§2.2)
-        db.update(conn, "company", company["id"], {"status": "needs_review"})
+        db.set_review(conn, company["id"], plain.NOTHING_TO_SEARCH)
         return {"company_id": company["id"], "resolved": False, "stages": [], "reason": "no_slug_candidates"}
     stages, answered, hit, method, unread = [], False, None, None, []
     stopped = db.yc_stopped(conn)
@@ -137,7 +152,7 @@ def discover_company(payload: dict, *, conn: sqlite3.Connection, job_id: int) ->
                 hit, ok, scanned = scan_careers(page, client=client, yc=stopped is None, unread=unread)
                 answered |= ok
                 method = "careers_scan"
-            if hit is None:
+            if hit is None and not moving:           # its name found the board that lists nothing
                 stages.append("api_probe")
                 hit, ok = probe(name, client=client)
                 answered |= ok
@@ -152,14 +167,21 @@ def discover_company(payload: dict, *, conn: sqlite3.Connection, job_id: int) ->
                                 deadline=ycombinator.clock() + poll.YC_SECONDS)
     if hit is None and not answered:
         raise RuntimeError(f"discovery of {name!r}: no request got an answer, so the attempt is not counted (§2.2)")
+    if company["status"] != "dormant" and db.get(conn, "company", company["id"])["status"] == "dormant":
+        return {"company_id": company["id"], "resolved": False, "stages": stages, "reason": "dropped"}   # he let it go meanwhile
+    if hit is None and moving:                       # its board stays, and so does its alarm (issue 2073)
+        if not unread:
+            db.note_review(conn, company["id"], plain.NO_BOARD_AT_LINK)
+        return {"company_id": company["id"], "resolved": False, "stages": stages,
+                "reason": "yc_stopped" if unread else "no_board_at_link"}
     if hit is None:
-        previous = conn.execute(
+        earlier = [json.loads(r["result"] or "{}") for r in conn.execute(
             """SELECT result FROM job WHERE kind = 'discover_company' AND state = 'done' AND id != ?
                  AND json_extract(payload, '$.name') = ? COLLATE NOCASE
-               ORDER BY finished_at DESC, id DESC LIMIT 1""", (job_id, name)).fetchone()
-        earlier = json.loads(previous["result"]) if previous is not None else {}
-        if earlier.get("resolved") is False and not uncounted(earlier) and not unread:
-            db.update(conn, "company", company["id"], {"status": "needs_review"})
+               ORDER BY finished_at DESC, id DESC""", (job_id, name))]
+        second = bool(earlier) and earlier[0].get("resolved") is False and not uncounted(earlier[0])
+        if (second or company["status"] == "needs_review") and not unread:
+            db.set_review(conn, company["id"], plain.no_board_said(1 + misses(earlier), page=bool(page)))
         return {"company_id": company["id"], "resolved": False, "stages": stages,
                 **({"reason": "yc_stopped"} if unread else {})}
     kind, slug, postings = hit
@@ -167,12 +189,14 @@ def discover_company(payload: dict, *, conn: sqlite3.Connection, job_id: int) ->
     if read is not None:                             # a job left unread is found by the next poll (§2.3)
         postings, errors = read["ready"], read["errors"]
     holder = db.company_by_slug(conn, kind, slug)
-    if holder is not None:                           # one board, one company (§1, §2.2)
-        db.update(conn, "company", company["id"], {"status": "needs_review"})
+    if holder is not None and holder["id"] != company["id"]:   # one board, one company (§1, §2.2)
+        (db.note_review if moving else db.set_review)(conn, company["id"], held_said(holder))
         return {"company_id": company["id"], "resolved": False, "stages": stages,
                 "held_by": {"company_id": holder["id"], "name": holder["name"]}}
     fields = {"ats": kind, "ats_slug": slug, "resolution_method": method, "resolved_at": db.now(conn),
-              "status": "active"}
+              "status": "active", **db.NOT_IN_REVIEW}
+    if moving:                                       # the new board starts from no silent night, and no old search
+        fields |= {"empty_streak": 0, "searches": []}
     if method == "careers_scan":                     # the page after redirects (§2.2)
         fields |= {"careers_url": scanned, "domain": urlsplit(scanned).hostname}
     with db.transaction(conn):
@@ -205,21 +229,40 @@ def add_search(conn: sqlite3.Connection, company: dict, link: str) -> dict:
     link for the same search is there already; `ats` its platform, `ats_slug` the site's host, `resolution_method` `manual`,
     `status` `active`; then every search read at once as a poll reads them (poll.read_searches), with source
     `discovery`, and gate 1 after. A company on another board, or a site another company holds with searches of its
-    own, is not changed; a site a company holds with no searches (one a job link made, named by the host) moves here,
-    its postings with it, and that company is left with no board, dormant."""
+    own, is not changed, but one whose board lists nothing (empty_streak) moves to the link's site, its old searches
+    left behind, once the link is read and lists a posting: one that lists none, or can't be read, leaves the board, its
+    searches and its streak, and so its alarm (rule 7, issue 2073); a site a company holds with no searches (one a job link made, named by the host) moves
+    here, its postings with it, and that company is left with no board, dormant."""
     platform = ats.platform_of(link, "eightfold")    # an Eightfold site its page named (is_search_link)
     kind, host = platform.NAME, platform.host_of(link)
     stages = ["search_link"]
-    if company["ats_slug"] and (company["ats"], company["ats_slug"].lower()) != (kind, host.lower()):   # in any case (§5, issue 640)
+    elsewhere = bool(company["ats_slug"]) and (company["ats"], company["ats_slug"].lower()) != (kind, host.lower())   # in any case (§5, issue 640)
+    if elsewhere and not company["empty_streak"]:
         return {"company_id": company["id"], "resolved": False, "stages": stages, "reason": "other_board",
                 "board": {"ats": company["ats"], "slug": company["ats_slug"]}}
     holder = db.company_by_slug(conn, kind, host)
     if holder is not None and holder["id"] != company["id"] and holder["searches"]:   # one board, one company (§1, §2.2)
-        db.update(conn, "company", company["id"], {"status": "needs_review"})
+        (db.note_review if elsewhere else db.set_review)(conn, company["id"], held_said(holder))
         return {"company_id": company["id"], "resolved": False, "stages": stages,
                 "held_by": {"company_id": holder["id"], "name": holder["name"]}}
     taken = holder if holder is not None and holder["id"] != company["id"] else None
-    searches = list(company["searches"])
+    got = None
+    if elsewhere:                                    # read before anything is written: its board stays until postings are found
+        there = {**company, "ats": kind, "ats_slug": host, "searches": [link]}
+        with ats.client() as client:
+            got = poll.guarded(there, poll.known_urls(conn, there), client=client, described=poll.described_today(conn, there))
+        after = db.get(conn, "company", company["id"])   # one stopped by hand already was dormant: his letting it go tells (#2134)
+        if after["status"] == "dormant" and (company["status"] != "dormant" or after["review_reason"] == plain.DROPPED_REASON):
+            return {"company_id": company["id"], "resolved": False, "stages": stages, "reason": "dropped"}   # he let it go meanwhile
+        if not got["listed"]:
+            unread = got["stop"] or got["failed"]    # refused or an error: it says nothing about the link (#2090)
+            db.note_review(conn, company["id"], LINK_UNREAD if unread else plain.NO_BOARD_AT_LINK)
+            if poll.unanswered(got):
+                raise RuntimeError(f"discovery of {company['name']!r}: its search got no answer, so it is read again (§2.2)")
+            return {"company_id": company["id"], "resolved": False, "stages": stages, "reason": "no_board_at_link",
+                    **({"failed": _failed(got)} if got["failed"] else {}),
+                    **({f"{kind}_stop": got["stop"]} if got["stop"] else {})}
+    searches = [] if elsewhere else list(company["searches"])
     added = all(platform.search_key(s) != platform.search_key(link) for s in searches)
     if added:
         searches.append(link)
@@ -227,14 +270,18 @@ def add_search(conn: sqlite3.Connection, company: dict, link: str) -> dict:
         if taken is not None:                        # a company a job link made, with no search: its site and postings move here
             conn.execute("UPDATE posting SET company_id = ? WHERE company_id = ?", (company["id"], taken["id"]))
             db.update(conn, "company", taken["id"], {"ats": None, "ats_slug": None, "resolution_method": None,
-                                                     "resolved_at": None, "status": "dormant"})
+                                                     "resolved_at": None, "status": "dormant", **db.NOT_IN_REVIEW})
         db.update(conn, "company", company["id"], {
             "ats": kind, "ats_slug": host, "resolution_method": "manual", "status": "active",
             "resolved_at": company["resolved_at"] if company["ats"] == kind else db.now(conn),
-            "searches": searches})
+            "searches": searches, **({"empty_streak": 0} if elsewhere else {}), **db.NOT_IN_REVIEW})
     company = db.get(conn, "company", company["id"])
-    with ats.client() as client:
-        read = poll.read_searches(conn, company, client=client, source="discovery", marked=not llm.poll_triage())
+    marked = not llm.poll_triage()
+    if got is not None:
+        read = poll.store_searches(conn, company, got, source="discovery", marked=marked)
+    else:
+        with ats.client() as client:
+            read = poll.read_searches(conn, company, client=client, source="discovery", marked=marked)
     if read["unanswered"]:
         raise RuntimeError(f"discovery of {company['name']!r}: no search got an answer, so it is read again (§2.2)")
     return {"company_id": company["id"], "resolved": True, "stages": stages, "ats": kind, "slug": host,
@@ -242,16 +289,32 @@ def add_search(conn: sqlite3.Connection, company: dict, link: str) -> dict:
             **({"took_from": {"company_id": taken["id"], "name": taken["name"]}} if taken is not None else {}),
             "described": read["described"], "described_later": read["later"],
             **({"errors": read["errors"]} if read["errors"] else {}),
-            **({"failed": [{"search": s, "error": str(e)} for s, e in read["failed"]]} if read["failed"] else {}),
+            **({"failed": _failed(read)} if read["failed"] else {}),
             **({"listed_nothing": [s for s, _ in read["nothing"]]} if read["nothing"] else {}),
             **({f"{kind}_stop": read["stop"]} if read["stop"] else {}),
             **_gate(conn, company["id"]), "enqueue": _triage(conn, company_id=company["id"], placed=True)}
 
 
+def _failed(read: dict) -> list[dict]:
+    """A read's failed searches as a job's result keeps them."""
+    return [{"search": link, "error": str(e)} for link, e in read["failed"]]
+
+
 def uncounted(result: dict) -> bool:
     """A zero-yield attempt that doesn't count toward needs_review: YC refused it, or a stop kept its YC board unread
-    (issue 180, §2.2)."""
-    return "yc_stop" in result or result.get("reason") == "yc_stopped"
+    (issue 180, §2.2), or he let the company go while it ran (issue 2073)."""
+    return "yc_stop" in result or result.get("reason") in ("yc_stopped", "dropped")
+
+
+def misses(earlier: list[dict]) -> int:
+    """How many counted attempts in a row found no board, from a company's earlier results, newest first: what its
+    review_reason counts as tries (issue 2073)."""
+    n = 0
+    for result in earlier:
+        if result.get("resolved") is not False:
+            break
+        n += not uncounted(result)
+    return n
 
 
 def _gate(conn: sqlite3.Connection, company_id: int) -> dict:
@@ -395,7 +458,7 @@ def ingest_url(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> dict:
             if not company["ats_slug"] and not company["searches"]:   # a board or searches it has are kept (§2.3)
                 fields = {"ats": kind, "ats_slug": slug, "resolution_method": "manual", "resolved_at": db.now(conn)}
                 if company["status"] == "needs_review" or (company["status"] == "dormant" and payload.get(COMPANY_MADE)):
-                    fields["status"] = "active"         # resolved now, or made by this add, so polled; dormant stays (§5)
+                    fields |= {"status": "active", **db.NOT_IN_REVIEW}   # resolved now, or made by this add, so polled; dormant stays (§5)
                 db.update(conn, "company", company["id"], fields)
         new_id = saved["id"] if saved is not None else save_link(conn, payload["url"])[0]
         if described := bool((match[0]["jd"] or "").strip()):

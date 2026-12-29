@@ -1,0 +1,45 @@
+{
+  "id": "alarm:empty_board:41",
+  "what_said": "Its jobs page has listed no jobs for 3 nights. A wrong address looks the same as no openings.",
+  "if_nothing_said": "If you do nothing, the page is read again every night, and no new job of theirs is found while it lists none.",
+  "items": [
+    {
+      "key": "company:41",
+      "name": "Tessellate",
+      "sub_said": null,
+      "why_said": "Its jobs page opens and lists no jobs.",
+      "state": "open",
+      "done_said": null,
+      "link": null,
+      "url": "https://jobs.example.com/ramp",
+      "input": {
+        "label": "New careers page link",
+        "field": "url",
+        "action": {
+          "label": "Use this link",
+          "method": "POST",
+          "path": "/api/companies",
+          "body": {
+            "name": "Tessellate",
+            "url": ""
+          },
+          "paid": false,
+          "kind": null
+        }
+      },
+      "actions": [
+        {
+          "label": "Stop following",
+          "method": "POST",
+          "path": "/api/companies/41/drop",
+          "body": null,
+          "paid": false,
+          "kind": null
+        }
+      ],
+      "raw": null
+    }
+  ],
+  "actions": [],
+  "more": 0
+}

@@ -44,12 +44,13 @@ import { useFocusMemory, useMoves } from "./moves";
 import { type Rows, RowsContext, said } from "./RowActions";
 import { OPENED_HERE, openTo, openedHere, restoredWords, skippedWords } from "./rows";
 import { NightNothing, NightlyRun } from "./NightlyRun";
-import { NotReadYet, Watch, WorkingNow } from "./Side";
+import { NotReadYet, WorkingNow } from "./Side";
 import { ThisWeek } from "./ThisWeek";
 import { type Daily, WEEK_QUERY } from "./thisweek-model";
 import {
   type Need, type Row, type RunningJob, type TonightRead, filledAt, headline, isEmpty, needKey, nextRunWords,
 } from "./model";
+import { Watch } from "./Watch";
 import "./tonight.css";
 
 type WeekRead = { readonly data: Daily | undefined; readonly error: Error | null };

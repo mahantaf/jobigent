@@ -30,8 +30,8 @@ and rule 4's tells, the long dash among them, and a limit the form stated failin
 
 What Python does here, and nothing more: it builds the material block from config/claims.yaml and config/topics.yaml,
 selecting nothing by the posting and leaving out what his review of Dec 14 withdrew (issue 1271), so the block above
-the prompt's cache mark is the same bytes for every call of a form; it renders the one text to read, its form's other
-texts and the company's notes; it parses the replies; and it checks and stores. Pass 1's plan is never sent to the
+the prompt's cache mark, the system message of a call on the outside model, is the same bytes for every call of a form;
+it renders the one text to read, its form's other texts and the company's notes; it parses the replies; and it checks and stores. Pass 1's plan is never sent to the
 reviewer: `draft_field` renders only the text's key, kind, label, help text, limit and text. A failed call (a refusal,
 a reply cut at max_tokens, the network, the budget) decides nothing and is not retried.
 
@@ -53,6 +53,7 @@ or fail it; how many are his word for word is only counted.
 
 import copy
 import datetime as dt
+import functools
 import json
 import re
 from pathlib import Path
@@ -154,7 +155,8 @@ def jobigent_field(material: dict) -> str:
 
 
 def material(ledger: dict, topics: dict) -> dict:
-    """The fields above the cache mark of every whole-text prompt (DESIGN.md §3), {record, tellings, own, jobigent,
+    """The fields above the cache mark of every whole-text prompt (DESIGN.md §3), the system message where the prompt goes
+    to the outside model (read_text.md without the last two), {record, tellings, own, jobigent,
     interests, rewrites, voice}: built from the ledger and the loaded topics file alone, so they are the same bytes for
     every call of a form and select nothing by the posting. {interests} as the mindset writer renders them, {rewrites}
     and {voice} as the topics writer's are today. Beside them, never above the mark: `ids`, every id pass 1 may cite
@@ -257,6 +259,8 @@ class ReadReply(_Reply):
 FAULTS = ("untied", "unearned", "twice", "any_company", "off_question", "repeats", "too_much", "steps", "thin",
           "forced")
 REVIEW = "review"                                    # a flag's `check` when the reviewer's note raised it
+
+
 NOT_FOUND = "its sentence is not in the draft"      # a note whose copied sentence matches no sentence: reported only
 
 
@@ -265,60 +269,73 @@ def _norm(text: str) -> str:
 
 
 def note_at(note: dict, runs: list[dict]) -> int | None:
-    """The number, from 1, of the run whose words hold the note's copied sentence (its brackets removed, quotation
-    marks, spacing, case and the full stop aside), or that the sentence holds whole; None when none does."""
-    want = _norm(note.get("sentence"))
+    """The number, from 1, of the run whose words hold the note's copied sentence (the brackets of both, quotation
+    marks, spacing, case and the full stop aside), or, where none does, of the longest run the note holds whole that is
+    more than half of its words, so a short sentence inside a longer copy is not taken for it; None when none is."""
+    want = _norm(plain(note.get("sentence") or ""))
     if not want:
         return None
     said = [_norm(plain(r["text"])) for r in runs]
     for n, r in enumerate(said, 1):
         if r and want in r:
             return n
-    for n, r in enumerate(said, 1):
-        if r and r in want:
-            return n
-    return None
+    held = [(len(r.split()), -n) for n, r in enumerate(said, 1) if r and r in want and 2 * len(r.split()) > len(want.split())]
+    return -max(held)[1] if held else None
 
 
-def note_flags(notes: list[dict], runs: list[dict]) -> list[dict]:
+def note_flags(notes: list[dict], runs: list[dict], *, unplaced: bool = False) -> list[dict]:
     """The reviewer's notes as flags on the text's runs (issue 1273): each {n, check "review", note (its kind), level,
     why, do, sentence, kind, mend}, `kind` fails for a note of facts, which after two mends keeps the text from being
-    typed (FABLE-REVIEW.md question 5a), and shown for quality and style, which block nothing; a note whose sentence the
-    text no longer holds word for word is cleared and gives none, and one never found in the draft is reported."""
+    typed (FABLE-REVIEW.md question 5a), and shown for quality and style, which block nothing. A note whose sentence the
+    text no longer holds word for word is cleared and gives none. A note of facts whose sentence the text it was made on
+    did not hold either (its `n`, as `read` gave it, is None) is not dropped (issue 2116): it is a flag on the whole
+    text, `n` None, which fails it and is not sent to the mend pass, there being no sentence to mend. `unplaced` holds
+    every note of facts the text no longer holds that way (`after_last_review`)."""
     out = []
     for note in notes or []:
         n = note_at(note, runs)
         level = level_of(note.get("kind"))
+        why = " ".join(str(note.get("why") or "").split())
         if n is None:
-            continue
-        out.append({"n": n, "check": REVIEW, "note": note.get("kind"), "level": level,
-                    "why": " ".join(str(note.get("why") or "").split()), "do": " ".join(str(note.get("do") or "").split()),
-                    "sentence": note.get("sentence"), "kind": "fails" if level == FACTS else "shown", "mend": True})
+            if level != FACTS or not (unplaced or ("n" in note and note["n"] is None)):
+                continue
+            why = f"{why} (the reviewer's note on {_said(note.get('sentence'))}, which the text does not hold in those words)"
+        out.append({"n": n, "check": REVIEW, "note": note.get("kind"), "level": level, "why": why,
+                    "do": " ".join(str(note.get("do") or "").split()), "sentence": note.get("sentence"),
+                    "kind": "fails" if level == FACTS else "shown", "mend": n is not None})
     return out
 
 
 def needs_last_review(notes: list[dict] | None, mended: dict) -> bool:
     """Whether a mended text is reviewed once more (issue 1273's fix round; Robin, Dec 16): the draft's review gave an
-    `unsupported` note and a mend pass ran, so the text may have changed since that review."""
-    return bool(mended.get("passes")) and any(level_of(n.get("kind")) == FACTS for n in notes or [])
+    `unsupported` note and the mends changed the text since. A pass that ran and changed nothing leaves the text that
+    review read, and no second one is paid for (issue 2116)."""
+    return any(level_of(n.get("kind")) == FACTS for n in notes or []) \
+        and sentences(mended["body"]) != sentences(mended["before"])
 
 
-def after_last_review(mended: dict, last: dict) -> dict:
+def after_last_review(mended: dict, last: dict, notes: list[dict] | None = None) -> dict:
     """The mended text's flags once the last review has read it (Robin, Dec 16, 3:29 AM: "Answer to question I am on
     the same page as your recommendations"): an `unsupported` note stands only where the last review still names one in
     the text, a reworded sentence that keeps the claim included; every note of facts from the draft's review gives way
-    to the last review's, and quality and style notes stand as before. A last review that failed changes nothing: the
-    draft's notes of facts stand while their sentences stand word for word."""
-    if last.get("failure") or last.get("reply") is None:
-        return mended
+    to the last review's, and quality and style notes stand as before. After a last review that failed, nothing has read
+    the mended sentences, so every note of facts of the draft's review, `notes`, stands: on its sentence where the text
+    still holds it, else on the whole text (issue 2116)."""
     runs = mended["checked"]["runs"]
     kept = [f for f in mended["flags"] if not (f.get("check") == REVIEW and f.get("level") == FACTS)]
-    facts = [n for n in last.get("notes") or [] if level_of(n.get("kind")) == FACTS]
-    return {**mended, "flags": kept + note_flags(facts, runs)}
+    failed = bool(last.get("failure")) or last.get("reply") is None
+    facts = [n for n in (notes if failed else last.get("notes")) or [] if level_of(n.get("kind")) == FACTS]
+    return {**mended, "flags": kept + note_flags(facts, runs, unplaced=failed)}
 
 
 def _stamp() -> str:
     return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def calls_since(conn, before: int, job_id: int | None) -> list[int]:
+    """The llm_call rows this job wrote past `before`, the last row there was before its call: the other lanes' and
+    slots' processes write rows of their own meanwhile (issue 2116). With no job, the rows of no job."""
+    return [r[0] for r in conn.execute("SELECT id FROM llm_call WHERE id > ? AND job_id IS ? ORDER BY id", (before, job_id))]
 
 
 def _reply_fault(e: BaseException) -> bool:
@@ -357,11 +374,11 @@ def read(conn, text: dict, *, material: dict, company: str, title: str, posting:
         from jobagent import jobs
         if isinstance(e, (jobs.Defer, jobs.NeedsInput)) and job_id is not None:
             raise                                    # a job's budget or connection: the job's to handle, as any call's
-        record["calls"] = [r[0] for r in conn.execute("SELECT id FROM llm_call WHERE id > ?", (before,))]
+        record["calls"] = calls_since(conn, before, job_id)
         record["llm_call_id"] = record["calls"][-1] if record["calls"] else None
         record["failure"] = {"reason": getattr(e, "reason", None) or type(e).__name__, "detail": str(e)[:500]}
         return record
-    record["calls"] = [r[0] for r in conn.execute("SELECT id FROM llm_call WHERE id > ?", (before,))]
+    record["calls"] = calls_since(conn, before, job_id)
     runs = sentences(text.get("text") or "")
     found = []
     for note in got.fields.get("notes") or []:
@@ -603,17 +620,27 @@ def sentences(text: str) -> list[dict]:
 KIND_ORDER = ("topic", "project", "interest")   # which kind a bare id takes when it names more than one
 
 
-def resolve_ids(reply: dict, known: dict) -> dict:
-    """The reply with each id written without its kind, as `Marlpit` for `project:Marlpit`, given the one id of `known`
-    that ends in `:<id>`, or, where it ends more than one, the first of KIND_ORDER's kinds among them (Dec 13: `Marlpit`
-    is a telling and a project), in the plan's id lists and in the text's brackets; an id that names none is left as it
-    is, for the shape check to name (Dec 13: the first blind run named its work bare, and both replies were thrown out).
-    Only how an id is spelled changes: nothing is chosen, added or dropped."""
+def own_ids(cites: list[str]) -> dict[str, str]:
+    """{the id without its kind: the id} of what a sentence cites, the first where two share it: what a mend's bare id
+    names before `id_fixer` picks among kinds, since the mend keeps its sentence's bracket (issue 2116)."""
+    out: dict[str, str] = {}
+    for i in cites:
+        if ":" in i:
+            out.setdefault(i.split(":", 1)[1], i)
+    return out
+
+
+def id_fixer(known, changed: list[dict] | None = None):
+    """The function that spells one id as `known` spells it: an id written without its kind, as `Marlpit` for
+    `project:Marlpit`, becomes the one id of `known` that ends in `:<id>`, or, where it ends more than one, the first of
+    KIND_ORDER's kinds among them (Dec 13: `Marlpit` is a telling and a project); an id that names none is left as it is.
+    Each id it changes is added once to `changed`, when given, as {from, to}."""
     tails: dict[str, list[str]] = {}
     for k in known:
         if ":" in k:
             tails.setdefault(k.split(":", 1)[1], []).append(k)
-    def fix(i: str) -> str:
+
+    def spelled(i: str) -> str:
         if i in known or i == JOB or not tails.get(i):
             return i
         if len(tails[i]) == 1:
@@ -622,6 +649,26 @@ def resolve_ids(reply: dict, known: dict) -> dict:
             if f"{kind}:{i}" in tails[i]:
                 return f"{kind}:{i}"
         return i
+
+    def fix(i: str) -> str:
+        to = spelled(i)
+        if changed is not None and to != i and {"from": i, "to": to} not in changed:
+            changed.append({"from": i, "to": to})
+        return to
+    return fix
+
+
+def resolve_ids(reply: dict, known: dict, changed: list[dict] | None = None) -> dict:
+    """The reply with each id written without its kind given its kind (`id_fixer`, which adds what it changed to
+    `changed`), in the plan's id lists and in the text's brackets; an id that names none is left for the shape check to
+    name (Dec 13: the first blind run named its work bare, and both replies were thrown out), and a bracket none of whose
+    ids change stays as it was written. Only how an id is spelled changes: nothing is chosen, added or dropped."""
+    fix = id_fixer(known, changed)
+
+    def bracket(m: re.Match) -> str:
+        was = [i.strip() for i in m[1].split(",") if i.strip()]
+        now = [fix(i) for i in was]
+        return m[0] if now == was else "[" + ", ".join(now) + "]"
     out = dict(reply)
     for k in ("rests_on", "wants", "shows", "brings"):
         if isinstance(out.get(k), dict) and isinstance(out[k].get("ids"), list):
@@ -636,8 +683,7 @@ def resolve_ids(reply: dict, known: dict) -> dict:
         out["division"] = [{**d, "work": [fix(i) for i in d["work"]]} if isinstance(d, dict)
                            and isinstance(d.get("work"), list) else d for d in out["division"]]
     if isinstance(out.get("text"), str):
-        out["text"] = CITE.sub(lambda m: "[" + ", ".join(fix(i.strip()) for i in m[1].split(",") if i.strip()) + "]",
-                               out["text"])
+        out["text"] = CITE.sub(bracket, out["text"])
     return out
 
 
@@ -736,6 +782,13 @@ def asks_choice(wording: str) -> bool:
     """Whether write_text.md as it is loaded asks, in this wording, for the plan's `choice` (issue 1213): the live prompt
     does not since issue 1233, being the wording of Dec 12 again; the brief's of Dec 13, which `cli bench-whole --prompts
     dec13` sends, does."""
+    path = llm._FILES.get().get(WRITE_PROMPT) or llm.PROMPTS / f"{WRITE_PROMPT}.md"
+    return _asks_choice(path, path.stat().st_mtime_ns, wording)
+
+
+@functools.lru_cache(maxsize=16)
+def _asks_choice(path: Path, changed_at: int, wording: str) -> bool:
+    """`asks_choice` of the file at `path`, read once for each version of it and wording (issue 2116)."""
     return '"choice"' in llm.select_variant(llm.load(WRITE_PROMPT)[1], wording)
 
 
@@ -792,10 +845,11 @@ def write(conn, field_or_letter: dict, *, material: dict, posting: dict, notes, 
     1273), a reply that fails then keeping the first draft.
 
     Returns {key, prompt, wording, effort, reply, model, prompt_hash, llm_call_id, at, tries, calls, problems, failure,
-    text, sentences, outside_ids, projects, division, missing, dropped_ids}: `text` with its brackets removed, `division` the one this call made on
+    text, sentences, outside_ids, projects, division, missing, dropped_ids, resolved}: `text` with its brackets removed, `division` the one this call made on
     a form's first call, `missing` what the run had to send empty (the sheet, while config/topics.yaml holds none),
     `dropped_ids` the unknown ids taken out of the last reply's plan lists (`dropped_ids`, issue 1314), its `reply`
-    without them.
+    without them, and `resolved` the ids the last reply wrote without their kind, each {from, to} (`id_fixer`), its
+    `reply` holding them as resolved.
 
     `prompt` (issue 1329, docs/writer/dec17/; cli bench-whole round 5d alone, nothing live): ONECALL_PROMPT, the new
     wording in one call, whose form's first call makes the choice as the live one divides the material, its reply
@@ -813,7 +867,7 @@ def write(conn, field_or_letter: dict, *, material: dict, posting: dict, notes, 
               "problems": [], "failure": None, "text": None, "sentences": [], "outside_ids": [], "projects": [],
               "division": None, "missing": [NO_SHEET] if prompt == WRITE_PROMPT and wording == LETTER
                                                          and not fields.get("sheet") else [],
-              "dropped_ids": []}
+              "dropped_ids": [], "resolved": []}
     known = material.get("ids") or {}
     choice_asked = asks_choice(wording) if prompt == WRITE_PROMPT else False
     for _ in range(tries):
@@ -822,19 +876,20 @@ def write(conn, field_or_letter: dict, *, material: dict, posting: dict, notes, 
         try:
             got = _send(conn, job_id, reply_model, wording, fields, lean, prompt)
         except ValueError as e:                      # a reply not the schema; one raised before any call is not
-            made = [r[0] for r in conn.execute("SELECT id FROM llm_call WHERE id > ?", (before,))]
+            made = calls_since(conn, before, job_id)
             if not made and not _reply_fault(e):   # a bench replay writes no row (issue 1272)
                 raise
             record["calls"] += made
             said = "; ".join(line.strip() for line in str(e).splitlines()[:7] if line.strip())
             problems, reason = [f"the reply is not the schema: {said[:600]}"], NOT_PARSED
         else:
-            record["calls"] += [r[0] for r in conn.execute("SELECT id FROM llm_call WHERE id > ?", (before,))]
-            reply = resolve_ids(got.fields, known)
+            record["calls"] += calls_since(conn, before, job_id)
+            resolved: list[dict] = []
+            reply = resolve_ids(got.fields, known, resolved)
             dropped = dropped_ids(reply, known, wording)   # a plan list's unknown id: dropped and kept (issue 1314)
             reply = without_dropped(reply, dropped)
-            record.update(reply=reply, dropped_ids=dropped, model=got.model, prompt_hash=got.prompt_hash, llm_call_id=got.llm_call_id,
-                          at=_stamp())
+            record.update(reply=reply, dropped_ids=dropped, resolved=resolved, model=got.model, prompt_hash=got.prompt_hash,
+                          llm_call_id=got.llm_call_id, at=_stamp())
             _keep_trailing(record, got)
             problems, reason = shape_problems(reply, text=text, known=known, posting=fields["posting"], form=form,
                                               first=first, choice=choice_asked), SHAPE_FAILED
@@ -1059,14 +1114,14 @@ def select(conn, *, material: dict, posting: dict, notes, form: list[dict], note
                            interests=f["interests"], rewrites=f["rewrites"], voice=f["voice"], company=f["company"],
                            title=f["title"], posting=f["posting"], notes=f["notes"], form=f["form"], note=f["note"])
         except ValueError as e:
-            made = [r[0] for r in conn.execute("SELECT id FROM llm_call WHERE id > ?", (before,))]
+            made = calls_since(conn, before, job_id)
             if not made and not _reply_fault(e):
                 raise
             record["calls"] += made
             said = "; ".join(line.strip() for line in str(e).splitlines()[:7] if line.strip())
             problems, reason = [f"the reply is not the schema: {said[:600]}"], NOT_PARSED
         else:
-            record["calls"] += [r[0] for r in conn.execute("SELECT id FROM llm_call WHERE id > ?", (before,))]
+            record["calls"] += calls_since(conn, before, job_id)
             reply = resolve_ids(got.fields, known)
             record.update(reply=reply, model=got.model, prompt_hash=got.prompt_hash, llm_call_id=got.llm_call_id,
                           at=_stamp())
@@ -1138,11 +1193,11 @@ def read_letter(conn, body: str, *, company: str, title: str, posting: str | Non
         from jobagent import jobs
         if isinstance(e, (jobs.Defer, jobs.NeedsInput)) and job_id is not None:
             raise
-        record["calls"] = [r[0] for r in conn.execute("SELECT id FROM llm_call WHERE id > ?", (before,))]
+        record["calls"] = calls_since(conn, before, job_id)
         record["llm_call_id"] = record["calls"][-1] if record["calls"] else None
         record["failure"] = {"reason": getattr(e, "reason", None) or type(e).__name__, "detail": str(e)[:500]}
         return record
-    record["calls"] = [r[0] for r in conn.execute("SELECT id FROM llm_call WHERE id > ?", (before,))]
+    record["calls"] = calls_since(conn, before, job_id)
     kept, dropped = comments_kept(got.fields.get("comments") or [], letter)
     record.update(model=got.model, prompt_hash=got.prompt_hash, llm_call_id=got.llm_call_id, reply=got.fields,
                   comments=kept, dropped=dropped)
@@ -1236,11 +1291,11 @@ def _read_once(conn, prompt: str, fields: dict, reply, *, model: str | None, job
         from jobagent import jobs
         if isinstance(e, (jobs.Defer, jobs.NeedsInput)) and job_id is not None:
             raise
-        record["calls"] = [r[0] for r in conn.execute("SELECT id FROM llm_call WHERE id > ?", (before,))]
+        record["calls"] = calls_since(conn, before, job_id)
         record["llm_call_id"] = record["calls"][-1] if record["calls"] else None
         record["failure"] = {"reason": getattr(e, "reason", None) or type(e).__name__, "detail": str(e)[:500]}
         return None
-    record["calls"] = [r[0] for r in conn.execute("SELECT id FROM llm_call WHERE id > ?", (before,))]
+    record["calls"] = calls_since(conn, before, job_id)
     record.update(model=got.model, prompt_hash=got.prompt_hash, llm_call_id=got.llm_call_id, reply=got.fields)
     return got.fields
 
@@ -1359,12 +1414,12 @@ def revise(conn, body: str, comments: list[dict], *, asked: dict, ctx: dict, mat
                            title=posting.get("title") or "", posting=mindset.posting_text(posting_jd(posting))["text"],
                            notes=notes_field(notes), draft=body, comments=comments_field(comments), must=must)
         except ValueError as e:                      # a reply not the shape: the draft stands
-            made = [r[0] for r in conn.execute("SELECT id FROM llm_call WHERE id > ?", (before,))]
+            made = calls_since(conn, before, job_id)
             if not made and not _reply_fault(e):
                 raise
             record.update(calls=made, failure={"reason": NOT_PARSED, "detail": str(e)[:500]})
         else:
-            record["calls"] = [r[0] for r in conn.execute("SELECT id FROM llm_call WHERE id > ?", (before,))]
+            record["calls"] = calls_since(conn, before, job_id)
             reply = got.fields
             record.update(reply=reply, model=got.model, prompt_hash=got.prompt_hash, llm_call_id=got.llm_call_id,
                           took=[{**c, "comment": comments[n] if n < len(comments) else None}
@@ -1486,8 +1541,9 @@ def draft(field: dict, record: dict, mended: dict | None = None) -> dict:
     standing with its reason, a long sentence or a length with its count, shown and failing nothing; `his`, how many of
     its sentences are his word for word; `waits`, an open mark that is not optional; and `mend`, its passes, calls and
     fallbacks; `jev`, Jev's reading (`jev_record`), whose flags stand on `flags` with the words the card shows.
-    `dropped_ids`, the unknown ids pass 1 took out of the plan's lists, each with its list and reason (issue 1314). Without
-    it, only the shape has been checked."""
+    `dropped_ids`, the unknown ids pass 1 took out of the plan's lists, each with its list and reason (issue 1314);
+    `resolved`, the ids pass 1 wrote without their kind, each {from, to} (`id_fixer`). Without `mended`, only the shape
+    has been checked."""
     from jobagent.agents import tailor
     reply = record.get("reply") or {}
     mended_calls = list((mended or {}).get("calls") or [])
@@ -1499,7 +1555,7 @@ def draft(field: dict, record: dict, mended: dict | None = None) -> dict:
             "first_text": reply.get("text") or None, "drafted_by": by, "pass": record.get("tries", 0),
             "outcome": reply.get("outcome") if not record.get("failure") else None, "mark": None,
             "missing": list(record.get("missing") or []), "dropped_ids": list(record.get("dropped_ids") or []),
-            "voice": None}
+            "resolved": list(record.get("resolved") or []), "voice": None}
     if record.get("failure") or reply.get("outcome") == "his":
         failed = bool(record.get("failure"))
         return {**base, "text": None, "body": "", "words": 0, "characters": 0, "sentences": 0, "projects": [],
@@ -1684,7 +1740,7 @@ def limit_flags(body: str, asked: dict) -> list[dict]:
 
 def _source_flags(n: int, said: str, cites: list[str], key: str, ctx: dict) -> list[dict]:
     """Rule 5's deterministic part on one sentence that cites his material (§7.1): ledger.check_generated, answer=True,
-    against the projects of what it cites, the Jobigent ban among its failures (no figure, his counts let through); a
+    against the projects of what it cites, the Jobigent ban among its failures (no figure, his counts let through where it cites Jobigent); a
     sentence that cites only interests, which list no projects, held to their own text: each number and each
     technology it holds stands in that text."""
     from jobagent.agents import tailor
@@ -1708,8 +1764,9 @@ def _source_flags(n: int, said: str, cites: list[str], key: str, ctx: dict) -> l
     names = [nm for t in told for nm in [*(t.get("names") or []), *((t.get("names_when_asked") or []) if tools else [])]]
     posting = ctx["posting"]
     known = " ".join([posting.get("company") or "", posting.get("title") or "", SELF, *names, texts])
+    counts = jobigent_counts(ctx) if topics_file.JOBIGENT_PROJECT in pids else []   # his counts on Jobigent, only there
     out = []
-    for e in ledger.check_generated(key, _uncounted(said, jobigent_counts(ctx)), backers, ledger=corpus.ledger,
+    for e in ledger.check_generated(key, _uncounted(said, counts), backers, ledger=corpus.ledger,
                                     inventory=corpus.inventory, waivable=corpus.waivable, known_extra=known,
                                     reader=ctx["reader"], answer=True):
         why = e.split(": ", 1)[-1]
@@ -1904,7 +1961,8 @@ def _replace(runs: list[dict], changes: dict[int, list[dict]]) -> tuple[list[dic
 def applied(runs: list[dict], flags: list[dict], reply: dict, asked: dict, ctx: dict, *,
             n_pass: int) -> tuple[list[dict], list[dict]]:
     """One mend pass's reply applied, then held in Python (§6): only a flagged sentence changes, and for a length flag
-    a sentence may be cut; a change is one sentence or two; the fact lock (tailor.added_facts: no number, technology,
+    a sentence may be cut; a change is one sentence or two; an id its bracket names without its kind is given it, the
+    sentence's own cite of that name first, then as in pass 1's reply (`id_fixer`); the fact lock (tailor.added_facts: no number, technology,
     name or role verb the text did not hold); a bracket changes only for a flag about the source, and names only ids
     of his material or `job`; then the checks run again with the change in the text, and a change whose new sentences
     fail one keeps its Before. Returns (the runs, each fallback {pass, sentence, check, why})."""
@@ -1915,6 +1973,7 @@ def applied(runs: list[dict], flags: list[dict], reply: dict, asked: dict, ctx: 
     cut = any(f["n"] is None and f["mend"] for f in flags)
     before = plain(render(runs))
     known = set(ctx["material"].get("ids") or {}) | {JOB}
+    fix = id_fixer(ctx["material"].get("ids") or {})
     fell = lambda k, c, why: {"pass": n_pass, "sentence": k, "check": c, "why": why}   # noqa: E731
     changes: dict[int, list[dict]] = {}
     fallbacks = []
@@ -1930,7 +1989,9 @@ def applied(runs: list[dict], flags: list[dict], reply: dict, asked: dict, ctx: 
             changes[k] = []
             continue
         new = sentences(after) or [{"text": after, "cites": [], "paragraph": 0}]
-        new = [{**x, "cites": x["cites"] or list(runs[k - 1]["cites"])} for x in new]
+        own = own_ids(runs[k - 1]["cites"])
+        new = [{**x, "cites": [i if i in known else own.get(i) or fix(i) for i in x["cites"]] or list(runs[k - 1]["cites"])}
+               for x in new]
         if len([s for x in new for s in pieces(x["text"])]) > 2:
             fallbacks.append(fell(k, "two_sentences", "a sentence may become one sentence or two"))
         elif added := tailor.added_facts(plain(after), before, ctx["corpus"]):
@@ -1965,11 +2026,14 @@ def mend(text: str, flags: list[dict], *, conn, asked: dict, ctx: dict, job_id: 
     draft (`read`, issue 1273), their flags (`note_flags`) already among `flags`: after each pass a note stands while
     its sentence stands word for word, and a sentence the pass changed or cut clears it. Whether a note of facts still
     stands after the last pass is the last review's (`after_last_review`, run by the caller).
-    Every note goes to the mend pass, and the pass may leave a style note alone (mend_text.md). `passes`, the numbers of
+    Every note on a sentence goes to the mend pass, and the pass may leave a style note alone (mend_text.md): a note of
+    quality or style whose sentence a pass did not try to change is shown and asks for no second pass (issue 2116), and
+    one whose change Python refused goes to it again. `passes`, the numbers of
     the passes this call makes, (first, last), never past MENDS: a bench runs and keeps one pass a call, (n, n), the
     next given the last one's body and flags (issue 1297)."""
     record = {"before": text, "passes": 0, "calls": [], "fallbacks": [], "problems": [], "stopped": None}
     body, checked = text, None
+    noted = note_flags(notes, sentences(text))
     for n in range(passes[0], min(passes[1], MENDS) + 1):
         todo = [f for f in flags if f["mend"]]
         if not todo:
@@ -1987,13 +2051,13 @@ def mend(text: str, flags: list[dict], *, conn, asked: dict, ctx: dict, job_id: 
                            question=fields["question"], limit=fields["limit"], section=fields["section"],
                            flagged=fields["flagged"], sources=fields["sources"], rewrites=fields["rewrites"])
         except ValueError as e:                      # a reply not the shape: this pass changes nothing
-            made = [r[0] for r in conn.execute("SELECT id FROM llm_call WHERE id > ?", (before,))]
+            made = calls_since(conn, before, job_id)
             if not made and not _reply_fault(e):   # a bench replay writes no row (issue 1272)
                 raise
             record["calls"] += made
             record["problems"].append(f"pass {n}: the reply is not the schema: {str(e).splitlines()[0][:300]}")
             continue
-        record["calls"] += [r[0] for r in conn.execute("SELECT id FROM llm_call WHERE id > ?", (before,))]
+        record["calls"] += calls_since(conn, before, job_id)
         _keep_trailing(record, got, **{"pass": n})
         mended, fell = applied(runs, todo, got.fields, asked, ctx, n_pass=n)
         record["fallbacks"] += fell
@@ -2001,11 +2065,14 @@ def mend(text: str, flags: list[dict], *, conn, asked: dict, ctx: dict, job_id: 
         checked = check(body, asked, ctx)
         if jev is not None:                          # Jev after Python's checks, only the changed sentences asked (§6)
             jev = jev_read(conn, body, asked, ctx, prior=jev, job_id=job_id)
-        flags = checked["flags"] + (jev["flags"] if jev is not None else []) + note_flags(notes, checked["runs"])
+        tried = {runs[f["sentence"] - 1]["text"] for f in fell if 1 <= f["sentence"] <= len(runs)}
+        noted = [{**f, "mend": False} if f["n"] and f["level"] != FACTS and checked["runs"][f["n"] - 1]["text"] not in tried
+                 else f for f in note_flags(notes, checked["runs"])]   # left alone: no pass is made for it again
+        flags = checked["flags"] + (jev["flags"] if jev is not None else []) + noted
     checked = checked or check(body, asked, ctx)
     ids = ctx["material"].get("ids") or {}
     projects = sorted({p for r in checked["runs"] for i in r["cites"] for p in ids.get(i, [])})
-    left = checked["flags"] + (jev["flags"] if jev is not None else []) + note_flags(notes, checked["runs"])
+    left = checked["flags"] + (jev["flags"] if jev is not None else []) + noted
     return {**record, "body": body, "text": stripped(body) or None, "flags": left, "checked": checked, "jev": jev,
             "projects": projects}
 
@@ -2243,7 +2310,7 @@ def run_text(conn, field: dict, *, application_id: int, form: list[dict], materi
     if needs_last_review(found, mended):              # the last review: what still blocks typing (Robin, Dec 16)
         last = review({"reply": {"text": mended["body"]}})
         rec = calls(rec, last)
-        mended = after_last_review(mended, last)
+        mended = after_last_review(mended, last, found)
         view = {**view, "last": review_view(last)}
     entry = keep({**draft(field, rec, mended), "read": view, "path": REVIEWED})
     store(conn, application_id, key, entry, rec, page=page)
@@ -2573,7 +2640,7 @@ def _decide(conn, prompt: str, state: dict, questions, job_id: int | None):
                                 questions=questions), None
     except (llm.DecideError, llm.InvalidReply) as e:
         got, error = None, f"{type(e).__name__}: {' '.join(str(e).split())[:300]}"
-    return got, [r[0] for r in conn.execute("SELECT id FROM llm_call WHERE id > ?", (before,))], error
+    return got, calls_since(conn, before, job_id), error
 
 
 def _text_flag(n: int, block: dict, p: float) -> dict:
@@ -2691,7 +2758,7 @@ def jev_read(conn, body: str, asked: dict, ctx: dict, *, prior: dict | None = No
             except (llm.DecideError, llm.InvalidReply) as e:
                 p, error = None, f"{type(e).__name__}: {' '.join(str(e).split())[:300]}"
             row = {"key": key, "n": u["n"], "text": u["state"]["say"], "p": p, "threshold": at, "error": error,
-                   "llm_call_ids": [r[0] for r in conn.execute("SELECT id FROM llm_call WHERE id > ?", (before,))],
+                   "llm_call_ids": calls_since(conn, before, job_id),
                    "reused": False}
         out["supported"].append(row)
         if row["error"] is not None:
@@ -2917,7 +2984,7 @@ def outside(text: str, *, company: str, title: str, posting: str | None, questio
         from jobagent import jobs
         if isinstance(e, (jobs.Defer, jobs.NeedsInput)) and job_id is not None:
             raise                                    # a job's budget or connection: the job's to handle, as any call's
-        made = [r[0] for r in conn.execute("SELECT id FROM llm_call WHERE id > ?", (before,))]
+        made = calls_since(conn, before, job_id)
         record.update(mark=NOT_READ_OUTSIDE, llm_call_id=made[-1] if made else None,
                       prompt_hash=llm.prompt_hash(OUTSIDE_FILE.read_text(encoding="utf-8")),
                       failure={"reason": getattr(e, "reason", None) or type(e).__name__, "detail": str(e)[:500]})

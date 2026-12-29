@@ -1,0 +1,29 @@
+{
+  "id": "job:4351:0",
+  "what_said": "It reached its spending cap for one page. Run it again, or open its details first; dismiss it if another run isn't worth it.",
+  "if_nothing_said": "If you do nothing, it waits here and on Tonight.",
+  "items": [],
+  "actions": [
+    {
+      "label": "Run again",
+      "method": "POST",
+      "path": "/api/jobs/4351/answer",
+      "body": {},
+      "paid": true,
+      "kind": "tailor_resume"
+    },
+    {
+      "label": "Details",
+      "page": "#/page/305/history"
+    },
+    {
+      "label": "Dismiss",
+      "method": "POST",
+      "path": "/api/jobs/4351/dismiss",
+      "body": null,
+      "paid": false,
+      "kind": null
+    }
+  ],
+  "more": 0
+}

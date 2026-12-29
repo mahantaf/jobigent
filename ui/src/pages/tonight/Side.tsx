@@ -2,17 +2,12 @@
 // Beside the list (the plan's §4.1): Tonight's run (NightlyRun.tsx); Not read yet, how many postings wait for the model,
 // what reading them all costs at the triage median and how many nights that is at tonight's budget, and "Choose what
 // to read first", a link to Insights' piles; Working now, each lane's worker and triage slot in its own line, a running
-// tailor as its pass of three, any other running job as a moving bar with no amount (§4.15); and Watch, each alarm the
-// API sends opening to what happened and what to do, and its buttons from its `next` (issue 466): Add company opens Add
-// through its address, Open Settings opens Settings, and an alarm with no action has none. "Spent today" isn't repeated
-// here.
+// tailor as its pass of three, any other running job as a moving bar with no amount (§4.15). Watch, under them, is
+// Watch.tsx's. "Spent today" isn't repeated here.
 
 import { Link } from "react-router";
-import { Fold } from "../../kit/Fold";
-import { Pill } from "../../kit/Marks";
 import { Bar, Segments, tailorProgress } from "../../kit/Progress";
-import { ActionButtons } from "./Cards";
-import { type Alarm, type RunningJob, type TonightRead, type Working, backlogWords } from "./model";
+import { type RunningJob, type TonightRead, type Working, backlogWords } from "./model";
 
 /** The Insights tab that holds the piles of postings not read yet, by kind of role. */
 export const PILES = "/insights/kinds";
@@ -59,32 +54,6 @@ export function WorkingNow({ working, jobs }: WorkingNowProps) {
                 </li>
               );
             })}
-          </ul>
-        )}
-      </div>
-    </section>
-  );
-}
-
-export function Watch({ watch }: { readonly watch: readonly Alarm[] }) {
-  return (
-    <section className="tn-panel" aria-labelledby="tn-h-watch" data-section="watch">
-      <div className="tn-panel-hd">
-        <h3 id="tn-h-watch">Watch</h3>
-        {watch.length ? <Pill tone="wait">{watch.length}</Pill> : null}
-      </div>
-      <div className="tn-panel-bd">
-        {watch.length === 0 ? <p className="soft">Nothing to watch.</p> : (
-          <ul className="tn-watch">
-            {watch.map((alarm, i) => (
-              <li key={`${alarm.kind}-${alarm.title}`} data-alarm={alarm.kind} data-k={`alarm-${i}`}>
-                <Fold summary={<><span className={alarm.sev === "bad" ? "dot stop" : "dot wait"} aria-hidden="true" />{alarm.title}</>}>
-                  <p>{alarm.detail}</p>
-                  <p><b>What to do:</b> {alarm.next.said}</p>
-                  {alarm.next.actions.length ? <ActionButtons actions={alarm.next.actions} need={null} /> : null}
-                </Fold>
-              </li>
-            ))}
           </ul>
         )}
       </div>

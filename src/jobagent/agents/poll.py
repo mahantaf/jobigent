@@ -247,9 +247,15 @@ def store_searches(conn: sqlite3.Connection, company: dict, got: dict, *, source
             (board, board))}                         # (issue 640, §2.3)
         expired = db.expire_missing(conn, board, set(listed) | {e["url"] for e in errors} | mine)
     return {"new": new, "expired": expired, "errors": errors, "failed": failed, "nothing": got["nothing"],
-            "unanswered": bool(failed) and len(failed) == got["searches"] and not any(e.answered for _, e in failed),
+            "unanswered": unanswered(got),
             "stop": stop, "described": got["described"], "later": max(0, got["need"] - got["described"] - sum(
                 1 for e in errors if e["error"].startswith("job details:")))}
+
+
+def unanswered(got: dict) -> bool:
+    """Whether none of a company's searches got an answer at all, so its read is tried again (§2.2)."""
+    failed = got["failed"]
+    return bool(failed) and len(failed) == got["searches"] and not any(e.answered for _, e in failed)
 
 
 def searches_error(read: dict) -> str | None:

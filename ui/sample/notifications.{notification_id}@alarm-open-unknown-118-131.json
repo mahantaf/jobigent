@@ -1,0 +1,61 @@
+{
+  "id": "alarm:open_unknown:118-131",
+  "what_said": "The nightly check couldn't tell whether these two postings are still open.",
+  "if_nothing_said": "If you do nothing, they stay in your lists as open, and the check reads them again each night.",
+  "items": [
+    {
+      "key": "posting:118",
+      "name": "Fenwick Labs",
+      "sub_said": "Applied AI Engineer",
+      "why_said": "Its page couldn't be read for 3 nights.",
+      "state": "open",
+      "done_said": null,
+      "link": "#/postings/118",
+      "url": "https://jobs.example.com/fenwick/118",
+      "input": null,
+      "actions": [
+        {
+          "label": "Archive",
+          "method": "POST",
+          "path": "/api/postings/118/archive",
+          "body": null,
+          "paid": false,
+          "kind": null
+        },
+        {
+          "label": "Open posting",
+          "page": "#/postings/118"
+        }
+      ],
+      "raw": null
+    },
+    {
+      "key": "posting:131",
+      "name": "Greywick",
+      "sub_said": "Software Engineer, Agents",
+      "why_said": "Its page couldn't be read for 2 nights.",
+      "state": "open",
+      "done_said": null,
+      "link": "#/postings/131",
+      "url": "https://jobs.example.com/greywick/131",
+      "input": null,
+      "actions": [
+        {
+          "label": "Archive",
+          "method": "POST",
+          "path": "/api/postings/131/archive",
+          "body": null,
+          "paid": false,
+          "kind": null
+        },
+        {
+          "label": "Open posting",
+          "page": "#/postings/131"
+        }
+      ],
+      "raw": null
+    }
+  ],
+  "actions": [],
+  "more": 0
+}

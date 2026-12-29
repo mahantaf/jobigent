@@ -10,8 +10,9 @@ import { type Mutation, MutationCache, QueryClient, type QueryKey } from "@tanst
 import { get, type GetPath, type Reply } from "./client";
 
 /** Where a query's timer runs: always, on Activity or Tonight only, while an ask for fixes runs, while the live view is
- * open, or while one of the application's jobs runs or a fill is open. The page that reads it says whether it holds. */
-export type While = "always" | "activity" | "tonight" | "asking-fixes" | "live-open" | "running-or-filling";
+ * open, while one of the application's jobs runs or a fill is open, or while an item of the opened notification is worked
+ * on. The page that reads it says whether it holds. */
+export type While = "always" | "activity" | "tonight" | "asking-fixes" | "live-open" | "running-or-filling" | "item-working";
 
 export interface Query {
   /** Its key in the query client; a route of one application or job adds its id after it. */
@@ -77,6 +78,9 @@ export const QUERIES = {
   notifications: { key: ["notifications"], path: "/api/notifications", everyMs: 30_000, while: "always",
                    whileVisible: true, waitForLast: true, onOpen: true, onFocus: "always", staleMs: null,
                    afterAction: true },
+  // One of them opened in place on the Notifications page (issue 2075); a key of its own, since `notifications`' holds lists.
+  notification: { key: ["notification"], path: "/api/notifications/{notification_id}", everyMs: 3_000, while: "item-working",
+                  whileVisible: true, waitForLast: true, onOpen: true, onFocus: "always", staleMs: null, afterAction: true },
   // Postings' list (issue 492), the posting's drawer and Stopped by rules (issue 479).
   postings: { key: ["postings"], path: "/api/postings", ...ON_DEMAND },
   posting: { key: ["postings", "one"], path: "/api/postings/{posting_id}", ...ON_DEMAND },
@@ -140,6 +144,8 @@ export interface Reading {
   readonly jobId?: number;
   /** A route of one posting: its id (issue 479). */
   readonly postingId?: number;
+  /** A route of one notification: its id, a word such as "job:12:0" (issue 2075). */
+  readonly notificationId?: string;
   /** The route's query, as a window's days or GET /api/postings' filters, sort and page: sent with it and kept in its
    * key, so each is its own reply. */
   readonly query?: Readonly<Record<string, string | number | boolean | undefined>>;
@@ -152,19 +158,19 @@ export interface Reading {
 export function queryOptions<N extends Opened>(name: N, reading: Reading = {}) {
   const q: Query = QUERIES[name];
   const param = q.path.includes("{application_id}") ? "application_id" : q.path.includes("{job_id}") ? "job_id"
-    : q.path.includes("{posting_id}") ? "posting_id" : null;
+    : q.path.includes("{posting_id}") ? "posting_id" : q.path.includes("{notification_id}") ? "notification_id" : null;
   const id = param === "application_id" ? reading.applicationId : param === "job_id" ? reading.jobId
-    : param === "posting_id" ? reading.postingId : undefined;
+    : param === "posting_id" ? reading.postingId : param === "notification_id" ? reading.notificationId : undefined;
   if (param !== null && id === undefined) {
-    throw new Error(`${q.path} needs its ${param === "job_id" ? "job's" : param === "posting_id" ? "posting's" : "application's"} id`);
+    throw new Error(`${q.path} needs its ${param.replace(/_id$/, "")}'s id`);
   }
-  const ids = param !== null ? [id] : [];
+  const ids = param === null ? [] : [typeof id === "string" ? { id } : id];   // a key's words name its entry (keyOf)
   const active = q.while === "always" || reading.active === true;
   const query = reading.query && Object.keys(reading.query).length ? reading.query : undefined;
   return {
     queryKey: [...q.key, ...ids, ...(query ? [query] : [])] as QueryKey,
     queryFn: ({ signal }: { signal: AbortSignal }) => (param !== null
-      ? get(q.path as "/api/applications/{application_id}/cost", { path: { [param]: id } as { application_id: number }, signal })
+      ? get(q.path as "/api/applications/{application_id}/cost", { path: { [param]: id } as unknown as { application_id: number }, signal })
       : query
         ? get(q.path as "/api/costs", { query: query as { days?: number }, signal })
         : get(q.path as "/api/alarms", { signal })) as Promise<Reply<(typeof QUERIES)[N]["path"]>>,

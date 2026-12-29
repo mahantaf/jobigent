@@ -6,6 +6,13 @@
     "low": null,
     "high": null,
     "n": 0,
+    "minutes": null,
+    "half": {
+      "cost": null,
+      "low": null,
+      "high": null,
+      "minutes": null
+    },
     "noun_said": "triage",
     "nouns_said": "triages"
   },
@@ -16,6 +23,13 @@
     "low": null,
     "high": null,
     "n": 0,
+    "minutes": null,
+    "half": {
+      "cost": null,
+      "low": null,
+      "high": null,
+      "minutes": null
+    },
     "noun_said": "evidence check",
     "nouns_said": "evidence checks"
   },
@@ -26,6 +40,13 @@
     "low": null,
     "high": null,
     "n": 0,
+    "minutes": null,
+    "half": {
+      "cost": null,
+      "low": null,
+      "high": null,
+      "minutes": null
+    },
     "noun_said": "tailor",
     "nouns_said": "tailors"
   },
@@ -36,6 +57,13 @@
     "low": null,
     "high": null,
     "n": 0,
+    "minutes": null,
+    "half": {
+      "cost": null,
+      "low": null,
+      "high": null,
+      "minutes": null
+    },
     "noun_said": "review",
     "nouns_said": "reviews"
   },
@@ -46,6 +74,13 @@
     "low": null,
     "high": null,
     "n": 0,
+    "minutes": null,
+    "half": {
+      "cost": null,
+      "low": null,
+      "high": null,
+      "minutes": null
+    },
     "noun_said": "revision",
     "nouns_said": "revisions"
   },
@@ -56,6 +91,8 @@
     "low": null,
     "high": null,
     "n": 0,
+    "minutes": null,
+    "half": null,
     "noun_said": "answer",
     "nouns_said": "answers"
   },
@@ -66,6 +103,8 @@
     "low": null,
     "high": null,
     "n": 0,
+    "minutes": null,
+    "half": null,
     "noun_said": "cover letter",
     "nouns_said": "cover letters"
   },
@@ -76,6 +115,8 @@
     "low": null,
     "high": null,
     "n": 0,
+    "minutes": null,
+    "half": null,
     "noun_said": "form fill",
     "nouns_said": "form fills"
   },
@@ -86,6 +127,13 @@
     "low": null,
     "high": null,
     "n": 0,
+    "minutes": null,
+    "half": {
+      "cost": null,
+      "low": null,
+      "high": null,
+      "minutes": null
+    },
     "noun_said": "fixes call",
     "nouns_said": "fixes calls"
   }

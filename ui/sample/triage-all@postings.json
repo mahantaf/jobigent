@@ -223,6 +223,13 @@
   "low": 0.017,
   "high": 0.027,
   "n": 30,
+  "minutes": 0.7,
+  "half": {
+   "cost": 0.0105,
+   "low": 0.0085,
+   "high": 0.0135,
+   "minutes": 15.0
+  },
   "noun_said": "triage",
   "nouns_said": "triages"
  },

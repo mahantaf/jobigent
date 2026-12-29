@@ -304,16 +304,28 @@ class Alarms(RootModel[list[Alarm]]):
 
 # ------------------------------------------------------------- GET /api/estimates
 
+class HalfPrice(Closed):
+    """The same jobs with every Claude call at a batch's price (issue 2077): their cost's median and quartiles, and the
+    usual minutes of the jobs that waited for one, each null with none."""
+    cost: float | None
+    low: float | None
+    high: float | None
+    minutes: float | None
+
+
 class Estimate(Closed):
-    """A kind's medians over its latest jobs: `cost` in dollars and `seconds`, both null with no history; `low` and
+    """A kind's medians over its latest jobs: `cost` in dollars, at the full price, and `seconds`, both null with no history; `low` and
     `high`, the first and third quartiles of their cost, the quote's range, null with no history, and `n`, how many
-    (issue 410); the kind's count in words, one and many (plain.ESTIMATE_NOUNS, issue 407)."""
+    (issue 410); `minutes`, the usual minutes of the jobs made at once, null with none, and `half`, the price in a batch,
+    null for a kind no batch takes (issue 2077); the kind's count in words, one and many (plain.ESTIMATE_NOUNS, issue 407)."""
     jobs: int
     cost: float | None
     seconds: float | None
     low: float | None
     high: float | None
     n: int
+    minutes: float | None
+    half: HalfPrice | None
     noun_said: str
     nouns_said: str
 
@@ -631,7 +643,9 @@ class TriageAllForecast(Closed):
 
 class Notification(Closed):
     """One notification, derived on read (issue 456): its id, the source row's kind and id; its kind; its two sentences;
-    when it happened; whether he read it; and where it opens, a workspace tab or a page of the new console."""
+    when it happened; whether he read it; where it opens, a workspace tab or a page of the new console; and, since issue
+    2073, `count`, how many things it is about, null for one that is always about one, and `acts`, false for one with
+    nothing for him to do, which the bell doesn't count."""
     id: str
     kind: Literal[plain.NOTIFICATION_KINDS]
     title_said: str
@@ -639,12 +653,50 @@ class Notification(Closed):
     at: str
     read: bool
     link: str
+    count: int | None
+    acts: bool
+
+
+class NoticeInput(Closed):
+    """A box in an opened notification: its label, the key of its button's body it fills, and the button."""
+    label: str
+    field: str
+    action: RouteAction
+
+
+class NoticeItem(Closed):
+    """One thing an opened notification is about (issue 2073): its key, unchanged between reads; its name; a word beside
+    it; why; whether it waits (`open`), is being worked on or is done, with what became of it; its place in the console
+    and its page outside; its box; its buttons; and the raw error, for a closed fold alone."""
+    key: str
+    name: str
+    sub_said: str | None
+    why_said: str | None
+    state: Literal["open", "working", "done"]
+    done_said: str | None
+    link: str | None
+    url: str | None
+    input: NoticeInput | None
+    actions: list[RouteAction | PageAction]
+    raw: str | None
+
+
+class NotificationOpened(Closed):
+    """GET /api/notifications/:id (issue 2073): one notification opened: what happened; what happens if he does nothing,
+    null once it no longer stands, when `what_said` is what became of it; its items, at most 20, and how many `more`; and
+    the buttons for the whole of it."""
+    id: str
+    what_said: str
+    if_nothing_said: str | None
+    items: list[NoticeItem]
+    actions: list[RouteAction | PageAction]
+    more: int
 
 
 class Notifications(Closed):
     """GET /api/notifications: the last 30 days' that need him, newest first, before a time or not, at most `limit` of
-    them; `total`, how many there are past the limit too, and `unread`, how many of every one he hasn't read (issues 456
-    and 1084)."""
+    them; `total`, how many there are past the limit too, and `unread`, how many of every one he hasn't read with
+    something for him to do (issues 456, 1084 and 2073)."""
     notifications: list[Notification]
     total: int
     unread: int
@@ -1123,6 +1175,15 @@ class Settings(Closed):
     errors: list[str]
 
 
+class WatchAlarm(Alarm):
+    """An alarm in Tonight's Watch (issue 2076): with its notification's id, which opens it, its title and its line, and
+    `acts`, false for one with nothing for him to do."""
+    id: str
+    title_said: str
+    body_said: str
+    acts: bool
+
+
 class Tonight(Closed):
     """GET /api/tonight: the evening's page in one read (issue 409): what needs him, the page lanes, the workers, the
     backlog, the switch and the alarms."""
@@ -1137,7 +1198,7 @@ class Tonight(Closed):
     working: list[Working]
     backlog: TonightBacklog
     tonight: Nightly
-    watch: list[Alarm]
+    watch: list[WatchAlarm]
 
 
 # ------------------------------------------------------------- GET /api/postings (Postings, issue 657)
@@ -1609,6 +1670,22 @@ class Shown(Closed):
     revised: Open | None
 
 
+class BatchWait(Closed):
+    """What a waiting job waits for (db.batch_wait, issue 2077): since when, whether a batch already holds its request,
+    whether Now would change anything, and that in words."""
+    since: str
+    sent: bool
+    can_go: bool
+    said: str
+
+
+class JobNow(Closed):
+    """POST /api/jobs/:id/now's reply (issue 2077): the job as it stands, and what it does now, in words."""
+    job_id: int
+    state: JobState
+    said: str
+
+
 class Job(Closed):
     """GET /api/jobs/:id (issue 654): a job, and on a tailor, a review or a revise how its page was built (`shown`).
     The job's own row and the words beside it are open: each is optional here, so a reply naming only the four typed
@@ -1631,6 +1708,8 @@ class Job(Closed):
     run_after: str | None = sometimes()
     connection_deferred_at: str | None = sometimes()
     overnight: int = sometimes()
+    at_once: int = sometimes()                        # 1 once he asked for it now: its calls wait for no batch (issue 2077)
+    batch: BatchWait | None = sometimes()             # a waiting job's alone (issue 2077)
     cancel_requested_at: str | None = sometimes()
     claimed_by: str | None = sometimes()
     posting: PostingRef | None = sometimes()
@@ -2296,6 +2375,14 @@ class Unarchived(Closed):
     blocked: str | None = sometimes()
 
 
+class CompanyDropped(Closed):
+    """POST /api/companies/:id/drop (issue 2073): the company, no longer polled or searched, and its waiting searches
+    dismissed."""
+    company_id: int
+    status: Literal["dormant"]
+    dismissed: list[int]
+
+
 class LinkReadAgain(Closed):
     """POST /api/postings/:id/read: the job reading the saved link's page, and the posting as a row shows it (issue 1705)."""
     job_id: int
@@ -2328,6 +2415,7 @@ ROUTES: dict[str, type[BaseModel]] = {
     "/api/triage-all": TriageAllForecast,             # its GET, the pile's question; the POST carries none
     "/api/notifications": Notifications,
     "/api/notifications/read": NotificationsRead,
+    "/api/notifications/{notification_id}": NotificationOpened,   # one opened (issue 2073)
     "/api/postings/archive": ArchivedMany,
     "/api/applications": Applications,
     "/api/applications/page": ApplicationsPage,
@@ -2345,6 +2433,7 @@ ROUTES: dict[str, type[BaseModel]] = {
     "/api/applications/{application_id}/form/fields/{key}": FormView,   # DELETE: one he added, removed
     "/api/applications/{application_id}/browser": BrowserReported,
     "/api/jobs/{job_id}": Job,
+    "/api/jobs/{job_id}/now": JobNow,
     "/api/tonight": Tonight,
     "/api/postings": Postings,
     "/api/nightly": Nightly,
@@ -2360,6 +2449,7 @@ ROUTES: dict[str, type[BaseModel]] = {
     "/api/ingest/check": IngestCheck,                 # Add's six (issue 672)
     "/api/ingest": Ingested,
     "/api/companies": Queued,
+    "/api/companies/{company_id}/drop": CompanyDropped,   # issue 2073
     "/api/poll": Queued,
     "/api/postings/{posting_id}/lift": Lifted,
     "/api/postings/{posting_id}/unarchive": Unarchived,

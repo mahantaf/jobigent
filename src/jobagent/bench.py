@@ -5380,12 +5380,12 @@ def whole_sets(test: str, prompts: str | None) -> tuple[str, ...]:
     return (prompts,) if prompts else (CURRENT,) if test == "0b" else ROUND_SETS
 
 
-def _columns(test: str, sets: tuple[str, ...]) -> list[str]:
-    """Every column of a run: Test 0b's arms; a round's writer, or 5b's two, each with its prompt set after a space when
-    the run writes with more than one."""
+def _columns(test: str, sets: tuple[str, ...], writers: dict | None = None) -> list[str]:
+    """Every column of a run: Test 0b's arms; a round's writer, or 5b's (`writers`, {column: model}, WHOLE_WRITERS when
+    none is given), each with its prompt set after a space when the run writes with more than one."""
     if test == "0b":
         return list(WHOLE_ARMS)
-    bases = tuple(WHOLE_WRITERS) if test == "5b" else ("writer",)
+    bases = tuple(writers or WHOLE_WRITERS) if test == "5b" else ("writer",)
     return [f"{b} {s}" if len(sets) > 1 else b for b in bases for s in sets]
 
 
@@ -5585,19 +5585,20 @@ def history_line(prompt: str, entry: dict | None) -> str:
             f"{entry['tokens_out']:,.0f} out" + (", thinking included" if entry.get("thought") else ""))
 
 
-def _units(test: str, items: list[dict], sets: tuple[str, ...] = ("current",)) -> list[tuple[dict, str]]:
+def _units(test: str, items: list[dict], sets: tuple[str, ...] = ("current",),
+           writers: dict | None = None) -> list[tuple[dict, str]]:
     """(item, column) of every text a test writes: Test 0b each item in both arms, round 5a each item once on the
-    policy's writer, round 5b each item by both writers, a round's in each prompt set (`_columns`)."""
-    return [(it, column) for column in _columns(test, sets) for it in items]
+    policy's writer, round 5b each item by each of its writers, a round's in each prompt set (`_columns`)."""
+    return [(it, column) for column in _columns(test, sets, writers) for it in items]
 
 
-def _write_model(pol: dict, column: str) -> str:
-    return WHOLE_WRITERS.get(_base(column)) or llm.knob(pol, "models", writer.WRITE_PROMPT)
+def _write_model(pol: dict, column: str, writers: dict | None = None) -> str:
+    return (writers or WHOLE_WRITERS).get(_base(column)) or llm.knob(pol, "models", writer.WRITE_PROMPT)
 
 
 def estimate_whole(test: str, items: list[dict], pol: dict, material: dict, seen: dict, *, batch: bool,
                    sets: tuple[str, ...] = ("current",), units: list[tuple[dict, str]] | None = None,
-                   kept: dict | None = None) -> dict:
+                   kept: dict | None = None, writers: dict | None = None) -> dict:
     """What a test costs (§13's arithmetic on the prices and the token counts). Expected: pass 1 for every text and a
     tenth more for a reply asked again, the reviewer once on the outside model at its price with nothing cached and one
     mend pass for every text of round 5, each reply's output the history's mean (`seen`), THINKING_OUT more for a prompt
@@ -5606,7 +5607,7 @@ def estimate_whole(test: str, items: list[dict], pol: dict, material: dict, seen
     checked. At most: every writer call asked twice (rule 8), a redraft and a second review for a redo, a last review
     after the mends (issue 1273), two mend passes, every reply at its max_tokens, nothing cached. With `batch`, the Claude
     calls at BATCH_PRICE_FACTOR (Jev and the reviewer never batch). `kept`, a resume's steps already answered, {(column,
-    item): {step}} (issue 1297): none of them is counted again."""
+    item): {step}} (issue 1297): none of them is counted again. `writers`, round 5b's (`_columns`)."""
     kept = kept or {}
     factor = llm.BATCH_PRICE_FACTOR if batch else 1.0
     jev = llm.price(pol, llm.JEV_MODEL)["input"]
@@ -5639,7 +5640,7 @@ def estimate_whole(test: str, items: list[dict], pol: dict, material: dict, seen
         output["worst"] += n_worst * most
 
     retry = 1 + WHOLE_RETRY_SHARE
-    for it, column in (units if units is not None else _units(test, items, sets)):
+    for it, column in (units if units is not None else _units(test, items, sets, writers)):
         done = kept.get((column, it["item"])) or set()
         with llm.prompt_files(prompt_set_files(_set_of(column, sets))):
             write_body, read_body = llm.load(writer.WRITE_PROMPT)[1], llm.load(writer.READ_PROMPT)[1]
@@ -5651,7 +5652,7 @@ def estimate_whole(test: str, items: list[dict], pol: dict, material: dict, seen
                                      division=None, written=None, note=it.get("note"))
         head, below = (_tokens(part) for part in llm.fill(body, fields))
         if "write" not in done:
-            priced(writer.WRITE_PROMPT, _write_model(pol, column), head, below, None, retry, writer.CALLS)
+            priced(writer.WRITE_PROMPT, _write_model(pol, column, writers), head, below, None, retry, writer.CALLS)
         most_write = llm.knob(pol, "max_tokens", writer.WRITE_PROMPT)
         out_write = min(expected_out(writer.WRITE_PROMPT), most_write)
         sentences = LETTER_SENTENCES if wording == writer.LETTER else ANSWER_SENTENCES
@@ -5674,7 +5675,7 @@ def estimate_whole(test: str, items: list[dict], pol: dict, material: dict, seen
             output["expected"] += first_read * out_read
             output["worst"] += reads * most_read
             if "redo" not in done:                   # the one redraft a redo asks: at most, never expected
-                w_rates = llm.price(pol, _write_model(pol, column))
+                w_rates = llm.price(pol, _write_model(pol, column, writers))
                 worst += factor * ((head + below) * w_rates["input"] + most_write * w_rates["output"]) / 1_000_000
                 calls["worst"] += 1
                 output["worst"] += most_write
@@ -5716,13 +5717,14 @@ STEP_NAMES = {"write": "the draft", "read": "its review", "redo": "the redraft",
               **{f"mend_{n}": f"mend pass {n}" for n in range(1, writer.MENDS + 1)}, "last_read": "the last review",
               "choice": "the choice", "letter_read": "the reader's read", "revise": "the revise",   # these three: 5d
               "facts_read": "the fact check", "style_read": "the reading note",   # these two: 5e (issue 1342)
-              "checks_before": "the checks of the first draft"}   # round 5a's, code alone: no call, no output kept
+              **{k: "the checks of the first draft" for k in ("checks_before", "checks_after")}}   # 5a's, and a letter's
+#                                                     under letter_review off: code alone, no call, no output kept
 STEP_CALLS = {"write": "the writer's call", "read": "the reviewer's call", "redo": "the redraft's call",
               "redo_read": "the reviewer's call on the redraft", "last_read": "the last review's call",
               **{f"mend_{n}": f"mend pass {n}'s call" for n in range(1, writer.MENDS + 1)},
               "choice": "the choice's call", "letter_read": "the reader's call", "revise": "the revise call",
               "facts_read": "the fact check's call", "style_read": "the reading note's call",
-              "checks_before": "the checks of the first draft"}
+              **{k: "the checks of the first draft" for k in ("checks_before", "checks_after")}}
 
 
 def _slug(column: str) -> str:
@@ -5750,6 +5752,13 @@ class Steps:
         self.folder, self.scratch, self.out, self.named = folder, scratch, out, named
         self.records: dict = dict(saved or {})
         self.broken: list[str] = []
+        self.capped: list[str] = []                  # the items whose voice read the run's cap stopped (issue 2100)
+
+    def stop_of(self, stop: str | None) -> str | None:
+        """Why the run stopped: `stop`, or the cap reached while Jev read his voice rules, naming the items not read."""
+        if stop or not self.capped:
+            return stop
+        return f"{llm.SPEND_CAP}, Jev's voice rules not read on {', '.join(dict.fromkeys(self.capped))}"
 
     @staticmethod
     def load(folder: Path) -> dict:
@@ -5829,7 +5838,8 @@ class Steps:
 
     def finals(self, column: str, item: str, sig: str, make: Callable[[], dict]) -> dict:
         """A finished item's finals, `make()`, kept beside its record by `sig`, what they were made from: a resume whose
-        item and form-mates are unchanged reads them again and calls nothing (Jev's voice rules)."""
+        item and form-mates are unchanged reads them again and calls nothing (Jev's voice rules). Finals whose voice read
+        the run's cap stopped (`capped`) are not kept: none is held as read."""
         if self.folder is None:
             return make()
         f = self._file(column, item, ".finals.json")
@@ -5840,6 +5850,8 @@ class Steps:
         except (OSError, ValueError):
             pass
         made = make()
+        if item in self.capped:
+            return json.loads(json.dumps(made, ensure_ascii=False, default=str))
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(json.dumps({"sig": sig, "finals": made}, ensure_ascii=False, indent=1, default=str) + "\n",
                      encoding="utf-8")
@@ -5851,11 +5863,12 @@ def _sig(*parts) -> str:
 
 
 def _write_one(scratch, it: dict, material: dict, column: str, division: dict | None, written: list[dict],
-               redo: str | None = None) -> dict:
-    """Pass 1 on one item (§4), in the column's writer or arm: write's record, or {failure} for a call that failed. An
+               redo: str | None = None, writers: dict | None = None) -> dict:
+    """Pass 1 on one item (§4), in the column's writer (`writers`, round 5b's, as `_columns` takes them) or arm: write's record, or {failure} for a call that failed. An
     item rerun with his answer (--answers, issue 1275) carries it as `note`, sent as the writer's {note}. `redo`, the
     reviewer's line: the one redraft, told it, with one try (issue 1273)."""
-    lines = {"models": {writer.WRITE_PROMPT: WHOLE_WRITERS[_base(column)]}} if _base(column) in WHOLE_WRITERS else {}
+    writers = writers or WHOLE_WRITERS
+    lines = {"models": {writer.WRITE_PROMPT: writers[_base(column)]}} if _base(column) in writers else {}
     mark = _replay_mark()
     again = {"second_try": writer.REDO.format(redo=redo), "tries": 1} if redo else {}
     try:
@@ -5957,7 +5970,7 @@ def _finish(scratch, it: dict, body: str, ctx: dict, notes: list[dict] | None = 
     last = None
     if review is not None and writer.needs_last_review(notes, mended):   # the last review (Robin, Dec 16)
         last = step("last_read", lambda: _reviewed("last_read", review(mended["body"])))
-        mended = writer.after_last_review(mended, last)
+        mended = writer.after_last_review(mended, last, notes)
     return {"body": mended["body"], "text": mended["text"], "flags": mended["flags"], "checked": mended["checked"],
             "projects": mended["projects"], "drafted": {"flags": checked["flags"], "runs": checked["runs"]},
             "mend": {k: mended[k] for k in ("passes", "calls", "fallbacks", "problems", "stopped", "trailing") if k in mended},
@@ -5996,12 +6009,13 @@ def _written(step: str, rec: dict) -> dict:
     return rec
 
 
+LOST_BEFORE = "the checks of before"                 # round 5a's first draft, checked before `after` is tried
 STAGES = {"write": "pass 1", "read": "the review", "redo": "the redraft", "redo_read": "the redraft's review",
           "last_read": "the last review", **{f"mend_{n}": f"the mend pass {n} of after" for n in range(1, writer.MENDS + 1)}}
 
 
 def _round_form(scratch, group: list[dict], material: dict, topics: dict, corpus, reader, column: str,
-                both: bool, steps: Steps | None = None) -> dict[str, dict]:
+                both: bool, steps: Steps | None = None, writers: dict | None = None) -> dict[str, dict]:
     """Every pass on one form's items, one text after another as the live jobs run them (§2, §7.3, §14; issue 1273):
     pass 1, the reviewer on what it wrote, with a `redo` the one redraft and its review, then the final text through the
     checks with the reviewer's notes beside them and at most two mends; with `both` (round 5a) the writer's first draft
@@ -6034,7 +6048,8 @@ def _round_form(scratch, group: list[dict], material: dict, topics: dict, corpus
         stage = "pass 1"
         try:
             rec = entry["write"] = step("write", lambda: _written("write", _write_one(scratch, it, material, column,
-                                                                                      division, written)))
+                                                                                      division, written,
+                                                                                      writers=writers)))
             division = division or rec.get("division")
             reply = rec.get("reply") or {}
             if reply.get("outcome") != "his" and writer.path_of(it["text"]) == writer.FIRST_DRAFT:
@@ -6054,7 +6069,7 @@ def _round_form(scratch, group: list[dict], material: dict, topics: dict, corpus
                     stage = "the redraft"
                     entry["redo"] = {"line": redo, "write": None, "read": None}
                     again = entry["redo"]["write"] = step("redo", lambda: _written(
-                        "redo", _write_one(scratch, it, material, column, division, written, redo=redo)))
+                        "redo", _write_one(scratch, it, material, column, division, written, redo=redo, writers=writers)))
                     got = again.get("reply") or {}
                     if got.get("outcome") != "his":
                         final, plan = (got.get("text") or "").strip(), got
@@ -6064,7 +6079,7 @@ def _round_form(scratch, group: list[dict], material: dict, topics: dict, corpus
                 ctx = _context(it, material, topics, corpus, reader, plan, written)
                 entry["final"] = "after"
                 if both:
-                    stage = "the checks of before"
+                    stage = LOST_BEFORE
                     entry["versions"]["before"] = _as_drafted(it, body, _context(it, material, topics, corpus, reader,
                                                                                   reply, written))
                 stage = "the checks and mends of after"
@@ -6096,7 +6111,8 @@ def _round_form(scratch, group: list[dict], material: dict, topics: dict, corpus
 def _step_of(stage: str, steps: Steps, column: str, item: str) -> str:
     """The step a raised failure broke: the first of the stage's steps not kept."""
     order = {"pass 1": ["write"], writer.READ_PROMPT: ["read"], "the redraft": ["redo"],
-             "the redraft's review": ["redo_read"], "the checks of before": ["checks_before"]}.get(stage) \
+             "the redraft's review": ["redo_read"], LOST_BEFORE: ["checks_before"],
+             "the checks of after": ["checks_after"]}.get(stage) \
         or [*(f"mend_{n}" for n in range(1, writer.MENDS + 1)), "last_read"]
     kept = ((steps.records.get((column, item)) or {}).get("steps") or {})
     return next((k for k in order if k not in kept), order[-1])
@@ -6123,14 +6139,15 @@ def _entry_reason(r: dict) -> str | None:
     return (r.get("failure") or r["write"].get("failure") or {}).get("reason")
 
 
-def _forms(test: str, items: list[dict], sets: tuple[str, ...]) -> list[tuple[str, list[dict]]]:
+def _forms(test: str, items: list[dict], sets: tuple[str, ...],
+           writers: dict | None = None) -> list[tuple[str, list[dict]]]:
     """(column, form) of every form a test writes, each column's forms in the order `form_groups` gives."""
-    return [(column, group) for column in _columns(test, sets) for group in form_groups(items)]
+    return [(column, group) for column in _columns(test, sets, writers) for group in form_groups(items)]
 
 
 def _run_units(test: str, items: list[dict], scratch, material: dict, topics: dict, corpus, reader,
                done: dict, sets: tuple[str, ...] = ("current",), forms: list | None = None, steps: Steps | None = None,
-               whole_pass: bool = False) -> dict:
+               whole_pass: bool = False, writers: dict | None = None) -> dict:
     """One pass over every form of the test in every column, each form from its start: an answered request replays, so
     a form whose calls are all answered finishes, and one that waits on a batch raises BenchPending and is left for the
     next round. `done` holds the forms finished in an earlier round. Each column's calls send its prompt set's three
@@ -6139,7 +6156,7 @@ def _run_units(test: str, items: list[dict], scratch, material: dict, topics: di
     unless `whole_pass` (--batch: the round in flight finishes, its answered requests read and kept). {(column,
     application_id): result}."""
     steps = steps if steps is not None else Steps()
-    for column, group in (forms if forms is not None else _forms(test, items, sets)):
+    for column, group in (forms if forms is not None else _forms(test, items, sets, writers)):
         key = (column, group[0]["application_id"])
         if key in done:
             continue
@@ -6147,7 +6164,7 @@ def _run_units(test: str, items: list[dict], scratch, material: dict, topics: di
             with llm.prompt_files(prompt_set_files(_set_of(column, sets))):
                 done[key] = (_write_form(scratch, group, material, column, steps) if test == "0b"
                              else _round_form(scratch, group, material, topics, corpus, reader, column, test in AS_5A,
-                                              steps))
+                                              steps, writers))
         except llm.BenchPending:
             continue
         if any(_stop_reason(_entry_reason(r)) for r in done[key].values()):
@@ -6207,7 +6224,7 @@ def _send_batch(scratch, pol: dict, held: dict, *, api, sleep, out: TextIO) -> s
 def _run_passes(test: str, items: list[dict], scratch, material: dict, topics: dict, corpus, reader, pol: dict, *,
                 cap: float, batch: bool, api, sleep, out: TextIO,
                 sets: tuple[str, ...] = ("current",), forms: list | None = None,
-                steps: Steps | None = None) -> tuple[dict, str | None]:
+                steps: Steps | None = None, writers: dict | None = None) -> tuple[dict, str | None]:
     """Every form of the test, at once or, with `batch`, in rounds: each round runs every unfinished form from its start
     until each waits on a request, sends what waits as one batch, and goes again once it ended. (results, why it stopped).
     An item that breaks (`steps.broken`, issue 1297) stops the run: at once, or with `batch` once the round in flight
@@ -6215,11 +6232,13 @@ def _run_passes(test: str, items: list[dict], scratch, material: dict, topics: d
     done: dict = {}
     steps = steps if steps is not None else Steps()
     if not batch:
-        return _run_units(test, items, scratch, material, topics, corpus, reader, done, sets, forms, steps), None
+        return _run_units(test, items, scratch, material, topics, corpus, reader, done, sets, forms, steps,
+                          writers=writers), None
     with llm.bench_batched(BATCHED) as held:
         while True:
             held["pending"] = {}
-            _run_units(test, items, scratch, material, topics, corpus, reader, done, sets, forms, steps, whole_pass=True)
+            _run_units(test, items, scratch, material, topics, corpus, reader, done, sets, forms, steps, whole_pass=True,
+                       writers=writers)
             if not held["pending"] or steps.broken:
                 return done, None
             if refused := _batch_ready(scratch, pol, cap, held):
@@ -6289,10 +6308,10 @@ def _writer_sentences(body: str, ctx: dict) -> list[str]:
     return [s for r in writer.sentences(body or "") for s in writer.pieces(r["text"]) if stories.flat(s) not in his]
 
 
-def voice_flags(scratch, it: dict, body: str, ctx: dict, pol: dict) -> dict:
+def voice_flags(scratch, it: dict, body: str, ctx: dict, pol: dict, capped: list | None = None) -> dict:
     """Jev's reading of his voice rules (jev_rules.md, §7.2) on the sentences the writer worded itself, one decide a
     sentence: {flags, sentences, errors}, each flag {sentence, check "voice:<block>", why, p}. A failed call decides
-    nothing for its sentence (§3)."""
+    nothing for its sentence (§3). Where the run's cap stops the reading, the item is added to `capped`."""
     from jobagent.verify import voice
     said = _writer_sentences(body, ctx)
     if not said:
@@ -6304,6 +6323,8 @@ def voice_flags(scratch, it: dict, body: str, ctx: dict, pol: dict) -> dict:
     except jobs.NeedsInput as e:                     # the run's cap reached: Jev reads nothing more, and nothing is decided
         if e.reason != llm.SPEND_CAP:
             raise
+        if capped is not None:
+            capped.append(it["item"])
         return {"flags": [], "sentences": len(said), "errors": len(said)}
     flags = [{"sentence": s["text"], "check": f"voice:{x['rule']}", "why": x["says"], "p": x["p"], "kind": "fails"}
              for s in got["sentences"] for x in s["failed"]]
@@ -6336,12 +6357,14 @@ def _flag_rows(flags: list[dict], runs: list[dict]) -> list[dict]:
     return out
 
 
-def _version(scratch, it: dict, v: dict, plan: dict, ctx: dict, pol: dict, *, voice: bool) -> dict:
+def _version(scratch, it: dict, v: dict, plan: dict, ctx: dict, pol: dict, *, voice: bool,
+             capped: list | None = None) -> dict:
     """One final version as the page and the bench report hold it: its text as he reads it, words, the share of a
     letter, his sentences word for word, every flag left with the rule that raised it, the long sentences left, and the
     sentences that cite outside the plan's sources (A3)."""
     runs = [{**r, "text": writer.plain(r["text"])} for r in v["checked"]["runs"]]
-    read_voice = voice_flags(scratch, it, v["body"], ctx, pol) if voice else {"flags": [], "sentences": 0, "errors": 0}
+    read_voice = (voice_flags(scratch, it, v["body"], ctx, pol, capped) if voice
+                  else {"flags": [], "sentences": 0, "errors": 0})
     flags = _flag_rows(v["flags"], runs) + read_voice["flags"]
     chosen = set((plan.get("rests_on") or {}).get("ids") or [])
     outside = [n for n, r in enumerate(runs, 1) if chosen and set(r["cites"]) - chosen - {writer.JOB}]
@@ -6407,12 +6430,18 @@ def lost_said(failure: dict) -> str:
     return f"lost{where}, {failure['reason']}{detail}"
 
 
+def lost_of(entry: dict) -> dict | None:
+    """The failure of a version pass 1 wrote and a later step lost; None for a text left to him or never written, which
+    lost none. The page and the report count by it alike."""
+    rec = entry["write"]
+    return None if rec.get("failure") or (rec.get("reply") or {}).get("outcome") == "his" else entry.get("failure")
+
+
 def _his_column(entry: dict) -> dict:
     """A column with no version: a text pass 1 left to him, no text and why; or a version pass 1 wrote and a later
     step lost, shown as lost with its reason, never as his (issue 1272)."""
     rec, reply = entry["write"], entry["write"].get("reply") or {}
-    lost = entry.get("failure") if not rec.get("failure") and reply.get("outcome") != "his" else None
-    if lost:
+    if lost := lost_of(entry):
         return {"text": None, "outcome": None, "his_why": None, "his_quote": None, "lost": lost_said(lost),
                 "words": 0, "his": [], "sentences": 0, "flags": [], "long": []}
     why = (reply.get("his_why") or None) if not rec.get("failure") else f"not written: {rec['failure']['reason']}"
@@ -6489,7 +6518,7 @@ def _rule_tally(rows: list[dict]) -> dict:
 
 
 def test0b_rows(scratch, items: list[dict], results: dict, material: dict, topics: dict, corpus, reader,
-                pol: dict) -> list[dict]:
+                pol: dict, capped: list | None = None) -> list[dict]:
     """Each first draft of Test 0b held to what checks it: Python's checks (§7.1), the letter's two limits counted, and
     Jev's voice rules (§7.2), {item, arm, outcome, failure, text, flags, counts, voice}; nothing is mended."""
     rows = []
@@ -6519,7 +6548,7 @@ def test0b_rows(scratch, items: list[dict], results: dict, material: dict, topic
                 if len(counts["figures"]) > LETTER_FIGURES:
                     row["flags"].append({"sentence": None, "check": "letter_figures", "kind": "counted",
                                          "why": f"gives {len(counts['figures'])} figures, over {LETTER_FIGURES}"})
-            read = voice_flags(scratch, it, body, ctx, pol)
+            read = voice_flags(scratch, it, body, ctx, pol, capped)
             row["flags"] += read["flags"]
             row["voice"] = {k: read[k] for k in ("sentences", "errors")}
     return rows
@@ -6592,9 +6621,10 @@ def report_round(test: str, items: list[dict], results: dict, finals: dict, out:
                 if again.get("reply") is not None:
                     for line in note_lines(again.get("notes") or [], indent="    "):
                         print(line, file=out)
-            if entry.get("failure"):                   # a version lost after pass 1, shown with its reason (issue 1272)
+            if lost := lost_of(entry):                 # a version lost after pass 1, shown with its reason (issue 1272)
                 totals["lost"] += 1
-                print(f"  {entry.get('final') or 'the version'}: {lost_said(entry['failure'])}", file=out)
+                name = "before" if lost.get("stage") == LOST_BEFORE else entry.get("final") or "the version"
+                print(f"  {name}: {lost_said(lost)}", file=out)
             for name in entry["versions"]:
                 v = finals[(column, it["item"], name)]
                 totals["texts"] += 1
@@ -6702,19 +6732,6 @@ def answers_page(test: str, items: list[dict], by_column: dict, finals: dict, pl
 
 # ---- the command
 
-@contextlib.contextmanager
-def _whole_writers(named: dict | None):
-    """WHOLE_WRITERS held to `named` for one run, as it stands when None or empty, and put back after."""
-    kept = dict(WHOLE_WRITERS)
-    WHOLE_WRITERS.clear()
-    WHOLE_WRITERS.update(named or kept)
-    try:
-        yield
-    finally:
-        WHOLE_WRITERS.clear()
-        WHOLE_WRITERS.update(kept)
-
-
 def _set_hashes(name: str, prompts) -> dict:
     """Each prompt's hash as the set sends it (§3): the kept file's for Dec 12, the live one's for the current."""
     with llm.prompt_files(prompt_set_files(name)):
@@ -6729,7 +6746,7 @@ def _bench_whole(*, path: str | Path, test: str | None, label: str | None = None
                 answers: str | Path | None = None, saved: str | None = None, resume: str | None = None,
                 choice_only: bool = False, topics_path: str | Path | None = None, from_5d: str | None = None,
                 from_5e: str | None = None, baseline: bool = False, _plan: dict | None = None,
-                _resumed: dict | None = None, _gate: dict | None = None) -> int:
+                _resumed: dict | None = None, _gate: dict | None = None, _writers: dict | None = None) -> int:
     """cli bench-whole (issue 1168; docs/writer/DESIGN.md §14, Test 0b, rounds 5a and 5b; round 5c, issue 1294;
     §2.6, The whole-text writer):
     one test on a sqlite3 .backup copy. The estimate prints first, from the llm_call history of each prompt or its
@@ -6750,7 +6767,8 @@ def _bench_whole(*, path: str | Path, test: str | None, label: str | None = None
     the estimate and the cap hold as for every run, and its page, answers.json, shows each letter's questions, his answer,
     the saved draft and the rewrite. Each item's steps are kept as they answer in items/<column>/<item>.json, the first
     item that breaks stops the run, and `resume`, a run's label, continues that run in its folder from each item's first
-    unfinished step, the steps kept never sent again (issue 1297, `resume_plan`). Robin runs it; tests replay
+    unfinished step, the steps kept never sent again (issue 1297, `resume_plan`). `_writers`, {column: model}, is the
+    saved round 5b's for --resume and --answers; `writers` names some of today's. Robin runs it; tests replay
     recordings."""
     if resume is not None and _resumed is None:      # --resume (issue 1297): the saved run's own test, sets and items
         got, refused = resume_plan(resume, Path(root), test=test, label_given=label, answers=answers)
@@ -6770,14 +6788,14 @@ def _bench_whole(*, path: str | Path, test: str | None, label: str | None = None
                              batch=bool(batch or run_.get("batch")), api=api, sleep=sleep,   # in batch (issue 1385)
                              _resumed=got, _gate=_gate)
         sets_ = tuple(run_.get("prompt_sets") or ("current",))
-        with _whole_writers(run_.get("writers") if run_["test"] == "5b" else None):
-            return _bench_whole(path=path, test=run_["test"], label=resume, go=go, cap=cap, batch=batch,
-                               chosen={**(run_.get("chosen") or {}), **(chosen or {})}, root=root, out=out,
-                               first_run_all=True, seed=seed, api=api, sleep=sleep,
-                               prompts=sets_[0] if len(sets_) == 1 and run_["test"] not in ("5d", "5e") else None,
-                               only=tuple(run_.get("items") or ()), choice_only=bool(run_.get("choice_only")),
-                               answers=got["answers"], saved=run_.get("from") if run_["test"] == "5e" else None,
-                               _plan=got["plan"], _resumed=got, _gate=_gate)
+        return _bench_whole(path=path, test=run_["test"], label=resume, go=go, cap=cap, batch=batch,
+                            chosen={**(run_.get("chosen") or {}), **(chosen or {})}, root=root, out=out,
+                            first_run_all=True, seed=seed, api=api, sleep=sleep,
+                            prompts=sets_[0] if len(sets_) == 1 and run_["test"] not in ("5d", "5e") else None,
+                            only=tuple(run_.get("items") or ()), choice_only=bool(run_.get("choice_only")),
+                            answers=got["answers"], saved=run_.get("from") if run_["test"] == "5e" else None,
+                            _plan=got["plan"], _resumed=got, _gate=_gate,
+                            _writers=run_.get("writers") if run_["test"] == "5b" else None)
     if answers is not None and _plan is None:        # --answers (issue 1275): the saved round's test, sets and writers
         if given := [flag for flag, value in (("--writers", writers), ("--only", only)) if value]:
             print(f"--answers reruns the letters its file answers, by the saved round's writers: leave out "
@@ -6799,12 +6817,11 @@ def _bench_whole(*, path: str | Path, test: str | None, label: str | None = None
         if not (len(sets) == 1 and sets[0] in WHOLE_PROMPT_SETS) and sets != whole_sets(run_["test"], None):
             print(f"the saved run's prompt sets, {', '.join(sets)}, are not this code's; nothing read or sent", file=out)
             return 1
-        with _whole_writers(run_.get("writers") if run_["test"] == "5b" else None):
-            return _bench_whole(path=path, test=run_["test"], label=label, go=go, cap=cap, batch=batch, chosen=chosen,
-                               root=root, out=out, first_run_all=first_run_all, seed=seed, api=api, sleep=sleep,
-                               prompts=sets[0] if len(sets) == 1 else None,
-                               only=tuple(dict.fromkeys(i for _, i in plan["reruns"])), answers=answers, _plan=plan,
-                               _gate=_gate)
+        return _bench_whole(path=path, test=run_["test"], label=label, go=go, cap=cap, batch=batch, chosen=chosen,
+                            root=root, out=out, first_run_all=first_run_all, seed=seed, api=api, sleep=sleep,
+                            prompts=sets[0] if len(sets) == 1 else None,
+                            only=tuple(dict.fromkeys(i for _, i in plan["reruns"])), answers=answers, _plan=plan,
+                            _gate=_gate, _writers=run_.get("writers") if run_["test"] == "5b" else None)
     if test is None:
         print("--test names the test to run, unless --answers reruns a saved round or --resume continues a run", file=out)
         return 1
@@ -6847,10 +6864,8 @@ def _bench_whole(*, path: str | Path, test: str | None, label: str | None = None
         if test != "5b" or (bad := sorted(set(writers) - set(WHOLE_WRITERS))):
             print(f"--writers takes {', '.join(WHOLE_WRITERS)} with --test 5b; nothing read or sent", file=out)
             return 1
-        with _whole_writers({k: m for k, m in WHOLE_WRITERS.items() if k in writers}):
-            return _bench_whole(path=path, test=test, label=label, go=go, cap=cap, batch=batch, chosen=chosen, root=root,
-                               out=out, first_run_all=first_run_all, seed=seed, api=api, sleep=sleep, prompts=prompts,
-                               only=only, _gate=_gate)
+        _writers = {k: m for k, m in WHOLE_WRITERS.items() if k in writers}
+    by_writer = _writers or dict(WHOLE_WRITERS)      # round 5b's columns, passed down to each step
     from jobagent import refresh
     from jobagent import topics as topics_file
     from jobagent.agents import tailor
@@ -6873,7 +6888,7 @@ def _bench_whole(*, path: str | Path, test: str | None, label: str | None = None
         return 1
     pairs = [(pol["models"][p], pol["effort"][p]) for p in prompts if p not in llm.OUTSIDE_PROMPTS]
     pairs += [(pol["models"][llm.REVIEW_LINE], None)] if writer.READ_PROMPT in prompts else []   # the reviewer (issue 1273)
-    pairs += [(m, pol["effort"][writer.WRITE_PROMPT]) for m in WHOLE_WRITERS.values()] if test == "5b" else []
+    pairs += [(m, pol["effort"][writer.WRITE_PROMPT]) for m in by_writer.values()] if test == "5b" else []
     if refused := _refusal(pol, label, root, pairs, path, existing=_resumed is not None):
         print(refused, file=out)
         return 1
@@ -6918,13 +6933,14 @@ def _bench_whole(*, path: str | Path, test: str | None, label: str | None = None
                      if item in by_name]
         broken: list[str] = []
         seen = whole_history(src, records=records_of(root), broken=broken)
-        units = _units(test, items, sets) if forms is None else [(g[0], c) for c, g in forms]
+        units = _units(test, items, sets, by_writer) if forms is None else [(g[0], c) for c, g in forms]
         kept_steps = None
         if _resumed is not None:                     # only the steps not kept are estimated, and run (issue 1297)
-            units, kept_steps = resume_units(_resumed["records"], units, len(_columns(test, sets)) > 1, out)
+            units, kept_steps = resume_units(_resumed["records"], units, len(_columns(test, sets, by_writer)) > 1, out)
             if not units and _nothing_left(label, root / label, out):
                 return 0
-        guess = estimate_whole(test, items, pol, material, seen, batch=batch, sets=sets, units=units, kept=kept_steps)
+        guess = estimate_whole(test, items, pol, material, seen, batch=batch, sets=sets, units=units, kept=kept_steps,
+                               writers=by_writer)
         no_room = refresh.budget_refusal(src, guess["expected"]["dollars"], "the run expects to spend", bound="about")
     finally:
         src.close()
@@ -7003,7 +7019,7 @@ def _bench_whole(*, path: str | Path, test: str | None, label: str | None = None
         run = {"kind": "whole", "test": test, "label": label, "source": str(path), "source_user_version": version,
                "batch": batch, "models": {p: pol["models"][p] for p in prompts},
                "efforts": {p: pol["effort"][p] for p in prompts},
-               "writers": dict(WHOLE_WRITERS) if test == "5b" else None,
+               "writers": dict(by_writer) if test == "5b" else None,
                "prompt_hashes": {p: llm.variant_hash(llm.load(p)[0], None) for p in prompts}, "prompt_sets": list(sets),
                "prompt_set_hashes": {s: _set_hashes(s, prompts) for s in sets},
                "estimate": {"expected": round(e["dollars"], 4), "at_most": at_most(guess), "cap": cap, "seen": seen},
@@ -7021,12 +7037,12 @@ def _bench_whole(*, path: str | Path, test: str | None, label: str | None = None
         spent_before = _run_spent(scratch)           # a resume's cap is on what it spends itself
         _write_run(folder, run)
         corpus, reader = tailor.Corpus(), tailor.names_reader(scratch, None)
-        steps = Steps(folder, scratch, steps_saved, out, named=len(_columns(test, sets)) > 1)
+        steps = Steps(folder, scratch, steps_saved, out, named=len(_columns(test, sets, by_writer)) > 1)
         run_cap = math.inf if rehearsal is not None else spent_before + cap   # a rehearsal spends nothing (issue 1320)
         with llm.overlaid({llm.SPEND_CAP: run_cap}):
             results, stop = _run_passes(test, items, scratch, material, topics, corpus, reader, pol,
                                         cap=run_cap, batch=batch, api=api, sleep=sleep, out=out, sets=sets,
-                                        forms=forms, steps=steps)
+                                        forms=forms, steps=steps, writers=by_writer)
             if stop is None:
                 reasons = [_entry_reason(r) for g in results.values() for r in g.values()]
                 stop = next((s for s in map(_stop_reason, reasons) if s), None)
@@ -7037,7 +7053,7 @@ def _bench_whole(*, path: str | Path, test: str | None, label: str | None = None
                     for name, rec in got.items():
                         rows = steps.finals(arm, name, _sig(rec), lambda arm=arm, app=app, name=name, rec=rec: {
                             "rows": test0b_rows(scratch, [it for it in items if it["item"] == name],
-                                                {(arm, app): {name: rec}}, material, topics, corpus, reader, pol)})
+                                                {(arm, app): {name: rec}}, material, topics, corpus, reader, pol, steps.capped)})
                         rows_0b += rows["rows"]
                 order = {(a, it["item"]): n for n, (a, it) in enumerate((a, it) for a in WHOLE_ARMS for it in items)}
                 rows_0b.sort(key=lambda r: order.get((r["arm"], r["item"]), len(order)))
@@ -7069,7 +7085,7 @@ def _bench_whole(*, path: str | Path, test: str | None, label: str | None = None
                                                                      others),
                                             lambda it=it, entry=entry, ctx=ctx: {
                                                 name: _version(scratch, it, v, entry["write"].get("reply") or {}, ctx,
-                                                               pol, voice=True)
+                                                               pol, voice=True, capped=steps.capped)
                                                 for name, v in entry["versions"].items()})
                         for name, v in made.items():
                             finals[(column, it["item"], name)] = v
@@ -7088,12 +7104,13 @@ def _bench_whole(*, path: str | Path, test: str | None, label: str | None = None
                 (folder / "whole.json").write_text(json.dumps(record, ensure_ascii=False, indent=1, default=str) + "\n",
                                                    encoding="utf-8")
                 run["totals"] = report_round(test, items, by_column, finals, out)
+        stop = steps.stop_of(stop)
         run["spent"] = _run_spent(scratch)
         run["seed"] = seed
         if stop:
             run["stopped"] = stop
             print(f"stopped: {stop}; spent ${run['spent'] - spent_before:.2f}; what ran is in {folder}"
-                  + (f"; continue it with --resume {label}" if steps.broken else ""), file=out)
+                  + (f"; continue it with --resume {label}" if steps.broken or steps.capped else ""), file=out)
     finally:
         scratch.close()
         _write_run(folder, run, final=True)
@@ -7653,7 +7670,8 @@ def _bench_5d(*, path, label, go, cap, chosen, root, out, first_run_all, seed, c
                         ctx = _context(it, material, topics, corpus, reader, _plan_5d(entry), [])
                         made = steps.finals(column, item, _sig(entry["versions"], _plan_5d(entry)),
                                             lambda it=it, entry=entry, ctx=ctx: {
-                                                n: _version(scratch, it, v, _plan_5d(entry), ctx, pol, voice=True)
+                                                n: _version(scratch, it, v, _plan_5d(entry), ctx, pol, voice=True,
+                                                        capped=steps.capped)
                                                 for n, v in entry["versions"].items()})
                         for n, v in made.items():
                             finals[(column, item, n)] = v
@@ -7667,12 +7685,13 @@ def _bench_5d(*, path, label, go, cap, chosen, root, out, first_run_all, seed, c
                         "finals": {f"{c}/{i}/{n}": v for (c, i, n), v in finals.items()}}, ensure_ascii=False, indent=1,
                         default=str) + "\n", encoding="utf-8")
                     run["totals"] = report_5d(items, results, finals, scratch, out)
+            stop = steps.stop_of(stop)
             run["spent"] = _run_spent(scratch)
             run["seed"] = seed
             if stop:
                 run["stopped"] = stop
                 print(f"stopped: {stop}; spent ${run['spent'] - spent_before:.2f}; what ran is in {folder}"
-                      + (f"; continue it with --resume {label}" if steps.broken else ""), file=out)
+                      + (f"; continue it with --resume {label}" if steps.broken or steps.capped else ""), file=out)
         finally:
             scratch.close()
             _write_run(folder, run, final=True)
@@ -8144,7 +8163,8 @@ def _bench_5e(*, path, label, go, cap, chosen, root, out, first_run_all, seed, s
                     ctx = _context(it, material, topics, corpus, reader, _plan_5d(entry), [])
                     made = steps.finals(column, item, _sig(entry["versions"], _plan_5d(entry)),
                                         lambda it=it, entry=entry, ctx=ctx: {
-                                            n: _version(scratch, it, v, _plan_5d(entry), ctx, pol, voice=True)
+                                            n: _version(scratch, it, v, _plan_5d(entry), ctx, pol, voice=True,
+                                                        capped=steps.capped)
                                             for n, v in entry["versions"].items()})
                     for n, v in made.items():
                         finals[(column, item, n)] = v
@@ -8158,12 +8178,13 @@ def _bench_5e(*, path, label, go, cap, chosen, root, out, first_run_all, seed, s
                     "finals": {f"{c}/{i}/{n}": v for (c, i, n), v in finals.items()}}, ensure_ascii=False, indent=1,
                     default=str) + "\n", encoding="utf-8")
                 run["totals"] = report_5e(items, results, finals, scratch, out)
+            stop = steps.stop_of(stop)
             run["spent"] = _run_spent(scratch)
             run["seed"] = seed
             if stop:
                 run["stopped"] = stop
                 print(f"stopped: {stop}; spent ${run['spent'] - spent_before:.2f}; what ran is in {folder}"
-                      + (f"; continue it with --resume {label}" if steps.broken else ""), file=out)
+                      + (f"; continue it with --resume {label}" if steps.broken or steps.capped else ""), file=out)
         finally:
             scratch.close()
             _write_run(folder, run, final=True)
@@ -8825,7 +8846,8 @@ def _bench_5f(*, path, label, go, cap, chosen, root, out, first_run_all, seed, o
                     ctx = _context(it, materials[column], topics_of[column], corpus, reader, _plan_5d(entry), [])
                     made = steps.finals(column, item, _sig(entry["versions"], _plan_5d(entry)),
                                         lambda it=it, entry=entry, ctx=ctx: {
-                                            n: _version(scratch, it, v, _plan_5d(entry), ctx, pol, voice=True)
+                                            n: _version(scratch, it, v, _plan_5d(entry), ctx, pol, voice=True,
+                                                        capped=steps.capped)
                                             for n, v in entry["versions"].items()})
                     for n, v in made.items():
                         finals[(column, item, n)] = v
@@ -8840,12 +8862,13 @@ def _bench_5f(*, path, label, go, cap, chosen, root, out, first_run_all, seed, o
                     default=str) + "\n", encoding="utf-8")
                 even = evenness_5f(order, results, finals, {c: materials[c]["ids"] for c in COLUMNS_5F})
                 run["totals"] = report_5f(order, results, finals, even, f_hash, scratch, out)
+            stop = steps.stop_of(stop)
             run["spent"] = _run_spent(scratch)
             run["seed"] = seed
             if stop:
                 run["stopped"] = stop
                 print(f"stopped: {stop}; spent ${run['spent'] - spent_before:.2f}; what ran is in {folder}"
-                      + (f"; continue it with --resume {label}" if steps.broken else ""), file=out)
+                      + (f"; continue it with --resume {label}" if steps.broken or steps.capped else ""), file=out)
         finally:
             scratch.close()
             _write_run(folder, run, final=True)
@@ -8900,6 +8923,7 @@ class Rehearsal:
     def __init__(self, pol: dict, expected: dict, most_seen: dict):
         self.pol, self.expected, self.most_seen = pol, expected, most_seen
         self.would, self.worst, self.calls, self.made, self.risks = 0.0, 0.0, [], 0, []
+        self.mends: set[str] = set()                 # the texts whose first mend pass answered (`_mend`)
         self.fingerprint = None                      # the items the run read, set by _bench_whole once it found them
         self.estimate = None                         # the paid run's start check, {expected, at_most, cap}, set there too
 
@@ -8931,6 +8955,8 @@ class Rehearsal:
             value = self._choose(value, fields)
         if prompt == writer.REVISE_PROMPT:          # the revise keeps the draft: nothing of the letter is built
             value.update(keep=True, body="", comments=[{"took": False, "why": "a rehearsal keeps the draft"}])
+        if prompt == writer.MEND_PROMPT:
+            value = self._mend(value, fields)
         tokens_out = self._note(prompt, model, len(filled.encode()) // 4, max_tokens, batch=llm.BENCH_BATCH is not None)
         return {"model": model, "text": json.dumps(value, ensure_ascii=False), "stop_reason": "end_turn",
                 "tokens_in": len(filled.encode()) // 4, "tokens_out": tokens_out}
@@ -8945,6 +8971,18 @@ class Rehearsal:
         if (fields.get("division") or "").strip() == writer.NONE_YET:
             value["division"] = [{"key": k, "takes": "its own part"}
                                  for k in re.findall(r"^- key: (\S+?), kind:", fields.get("form") or "", re.M)]
+        return value
+
+    def _mend(self, value: dict, fields: dict) -> dict:
+        """A text's first mend pass changes nothing, so a second runs, and the second cuts its first sentence at the
+        comma, so the last review, which reads only a changed text (issue 2116), runs too."""
+        section = fields["section"]
+        if section not in self.mends:
+            self.mends.add(section)
+            return value
+        self.mends.discard(section)                  # the same text in another column starts at its own first pass
+        if cut := re.match(r"1\. (.+),[^,\[]*\. \[", section):
+            value["sentences"] = [{"n": 1, "after": f"{cut[1]}."}]
         return value
 
     @staticmethod
@@ -9237,12 +9275,25 @@ def resume_plan(label: str, root: Path, *, test: str | None, label_given: str | 
 
 def pages_built(folder: Path, page: str = "whole.json") -> bool:
     """Whether a run's pages stand over its items as they are: `page`, the last one written, is there and no record or
-    finals under items/ is newer. A run that died after its last item left none, or an earlier stage's (issue 2088)."""
+    finals under items/ is newer. A run that died after its last item left none, or an earlier stage's (issue 2088). And
+    whether every clean item that has versions has its finals beside it: a run whose cap stopped Jev's voice read wrote
+    its pages without keeping them (issue 2116); a --choice-only run's items have none."""
     try:
         built = (folder / page).stat().st_mtime_ns
     except FileNotFoundError:
         return False
-    return all(f.stat().st_mtime_ns <= built for f in (folder / ITEMS_DIR).glob("*/*.json"))
+    if any(f.stat().st_mtime_ns > built for f in (folder / ITEMS_DIR).glob("*/*.json")):
+        return False
+    return page == CHOICE_FILE or not finals_unread(folder)
+
+
+def finals_unread(folder: Path) -> list[Path]:
+    """The records of a run's clean items whose finals were not kept. An entry with no `versions` key is Test 0b's draft,
+    which has finals too; an empty one is a text with no version, which needs none."""
+    return [f for f in (folder / ITEMS_DIR).glob("*/*.json") if not f.name.endswith(".finals.json")
+            and not f.with_name(f"{f.stem}.finals.json").exists()
+            and (rec := json.loads(f.read_text(encoding="utf-8"))).get("clean")
+            and (rec.get("entry") or {}).get("versions", True)]
 
 
 def _nothing_left(label: str, folder: Path, out: TextIO, page: str = "whole.json") -> bool:
@@ -9251,8 +9302,8 @@ def _nothing_left(label: str, folder: Path, out: TextIO, page: str = "whole.json
     if pages_built(folder, page):
         print(f"bench-whole --resume {label}: every item is clean; nothing to run, nothing sent", file=out)
         return True
-    print(f"bench-whole --resume {label}: every item is clean, but the run ended before its pages were built: they are "
-          "built from the kept records", file=out)
+    print(f"bench-whole --resume {label}: every item is clean, but the run ended before its pages were done: they are "
+          "built from the kept records, and Jev reads the voice rules of any final not kept", file=out)
     return False
 
 

@@ -11,7 +11,7 @@
 // (so the read lands after the collapse, not in it). The list shows 8 and "Show all 14". The section starts closed, its
 // count in its heading, and Show opens it (issue 1085); Show is the page's filled button when nothing else holds it, and a
 // card still leaving when he presses Hide is gone at once (issue 1458).
-// Watch's alarms use the same buttons (ActionButtons). No code, id or job kind is ever drawn.
+// No code, id or job kind is ever drawn.
 
 import { PRIORITY_HOVER } from "../../kit/Marks";
 import { useQueryClient } from "@tanstack/react-query";
@@ -25,14 +25,14 @@ import { Button } from "../../kit/Button";
 import { Dialog } from "../../kit/Dialog";
 import { toast } from "../../kit/Toast";
 import {
-  DISMISS_LINE, DISMISS_TITLE, type Plan, type RouteAction, changesWords, costWords, kindOf, labelOf, planOf, retriedWords,
+  DISMISS_LINE, DISMISS_TITLE, type Plan, type RouteAction, changesWords, costWords, kindOf, planOf, retriedWords,
 } from "./needs";
 import { Section } from "./Lanes";
 import { type Action, type Filled, type Need, NEEDS_SHOWN } from "./model";
 import { FROM_TONIGHT } from "./rows";
 import { ParkedAnswers } from "../workspace/ParkedAnswers";
 
-// --------------------------------------------------------------- one card's or alarm's buttons
+// --------------------------------------------------------------- one card's buttons
 
 type Post = (method: string, path: string, ask: { body?: object }) => Promise<unknown>;
 
@@ -51,13 +51,11 @@ type Dismissing = Extract<Plan, { does: "dismiss" }>;
 
 export interface ActionButtonsProps {
   readonly actions: readonly Action[];
-  /** The card's need; null for an alarm. */
-  readonly need: Need | null;
+  readonly need: Need;
   /** This card holds the page's one filled button. */
   readonly filled?: boolean;
-  /** The API took an action that clears the card; the card asks for the page again once it has left. With none, the
-   * page is asked for again at once. */
-  readonly onCleared?: () => void;
+  /** The API took an action that clears the card; the card asks for the page again once it has left. */
+  readonly onCleared: () => void;
   /** The answers card's Answer: opens or closes its questions in the card; `answering` while they are open. */
   readonly onAnswer?: () => void;
   readonly answering?: boolean;
@@ -72,7 +70,7 @@ export function ActionButtons({ actions, need, filled = false, onCleared, onAnsw
   const [dismissError, setDismissError] = useState<string | null>(null);
   const client = useQueryClient();
   /** A free route's request. The page is asked for again once the card has left, so the read lands after moment 4's
-   * collapse rather than in it; with no card to leave, or on a refusal, at once. */
+   * collapse rather than in it; on a refusal, at once. */
   const request = async (action: RouteAction): Promise<void> => {
     try {
       await sendRoute(action);                            // its Button stays busy, so a second click sends nothing
@@ -80,7 +78,6 @@ export function ActionButtons({ actions, need, filled = false, onCleared, onAnsw
       void afterAction(client);
       throw e;
     }
-    if (onCleared === undefined) void afterAction(client);
   };
 
   const run = async (plan: Plan) => {
@@ -113,7 +110,7 @@ export function ActionButtons({ actions, need, filled = false, onCleared, onAnsw
           return;
         }
         toast(plan.done);
-        if (plan.leaves) onCleared?.();
+        onCleared();
     }
   };
 
@@ -134,7 +131,7 @@ export function ActionButtons({ actions, need, filled = false, onCleared, onAnsw
     const done = dismissing.done;
     setDismissing(null);
     toast(done);
-    onCleared?.();
+    onCleared();
   };
 
   return (
@@ -145,7 +142,7 @@ export function ActionButtons({ actions, need, filled = false, onCleared, onAnsw
           <Button key={`${action.label}-${i}`} kind={kindOf(action, i, filled)} paid={plan.does === "ask"} size="sm"
                   onClick={() => run(plan)} data-action={i}
                   {...(plan.does === "answer" ? { "aria-expanded": !!answering } : {})}>
-            {labelOf(action, actions)}
+            {action.label}
           </Button>
         );
       })}
@@ -153,10 +150,10 @@ export function ActionButtons({ actions, need, filled = false, onCleared, onAnsw
         <Ask open={askOpen} onClose={() => setAskOpen(false)} action={asking.paid}
              {...(asking.kind ? { kind: asking.kind } : {})} {...(asking.values ? { values: asking.values } : {})}
              {...(asking.body ? { body: asking.body } : {})} title={asking.title} go={asking.go}
-             lines={need ? [need.title_said] : []}
+             lines={[need.title_said]}
              onDone={() => {
                toast(asking.done);
-               onCleared?.();
+               onCleared();
              }} />
       ) : null}
       <Dialog open={dismissing !== null} onClose={() => setDismissing(null)} title={DISMISS_TITLE} error={dismissError}
@@ -167,7 +164,7 @@ export function ActionButtons({ actions, need, filled = false, onCleared, onAnsw
                   <Button kind="danger" onClick={dismiss} data-go="">Dismiss</Button>
                 </>
               )}>
-        {need ? <p className="dlg-line"><b>{need.title_said}</b></p> : null}
+        <p className="dlg-line"><b>{need.title_said}</b></p>
         <p className="dlg-line">{DISMISS_LINE}</p>
       </Dialog>
     </div>

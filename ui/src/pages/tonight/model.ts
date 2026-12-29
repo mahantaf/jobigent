@@ -17,7 +17,7 @@ export type Row = Schemas["Row"];
 /** A need as GET /api/tonight sends it, and `changes`, how many changes a revised page waiting holds: not served yet (a
  * backend issue adds it to contract.Need), so the page is built on it now and draws it when it comes. */
 export type Need = Schemas["Need"] & { changes?: number };
-export type Alarm = Schemas["Alarm"];
+export type WatchAlarm = Schemas["WatchAlarm"];
 export type Working = Schemas["Working"];
 export type Nightly = Schemas["Nightly"];
 export type NightlyIn = Schemas["NightlyIn"];

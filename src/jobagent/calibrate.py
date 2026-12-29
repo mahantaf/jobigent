@@ -459,8 +459,8 @@ def report(run: dict, labels: list[dict], threshold: int) -> str:
 
 STORED_VERDICT = "COALESCE(json_extract(p.triage_scoring, '$.verdict.verdict'), p.triage_verdict)"
 # ^ Python's own verdict of the stored result: a queued posting keeps its column when the check lowers it (§2.4)
-STORED_CALLS = {"triage": ("triage_posting", "triage_prompt_hash"),
-                "evidence_check": ("check_evidence", "evidence_prompt_hash")}   # prompt: its job's kind, its hash's column
+STORED_CALLS = {"triage": ("triage_posting", "triage_prompt_hash", "triage_at"),   # prompt: its job's kind, its hash's
+                "evidence_check": ("check_evidence", "evidence_prompt_hash", "evidence_at")}   # column, when it was stored
 
 
 def bench_stopped(posting: dict, overridden: bool) -> str | None:
@@ -544,7 +544,8 @@ def stored_arm(conn: sqlite3.Connection, posting: dict, case: dict, threshold: i
     """The stored result, the arm never paid for again: Python's verdict, the fit, the flags (without
     check_lowered_verdict, which says only that the posting was queued), the rows, whether its check landed, and the
     tokens and dollars of every priced call its two jobs made, a refused or failed try's too, as the new arm counts its
-    own, None where their rows are gone. `drifted` when today's Python reads the same stored
+    own, None where their rows are gone. Each job is the last with a priced call no later than the result it stored
+    (`triage_at`, `evidence_at`), so a later one that was paid for and stored nothing is not counted. `drifted` when today's Python reads the same stored
     replies to another verdict or fit, so a rule changed since is not taken for the new arm's doing. None for a posting
     no model triaged."""
     if posting["triage_model"] is None:
@@ -552,7 +553,7 @@ def stored_arm(conn: sqlite3.Connection, posting: dict, case: dict, threshold: i
     fields, scored = posting["triage_fields"] or {}, posting["triage_scoring"] or {}
     checked = posting["evidence_at"] is not None
     calls = []
-    for prompt, (kind, column) in STORED_CALLS.items():
+    for prompt, (kind, column, at) in STORED_CALLS.items():
         if prompt == "evidence_check" and not checked:
             continue
         calls.append([dict(r) for r in conn.execute(
@@ -560,8 +561,8 @@ def stored_arm(conn: sqlite3.Connection, posting: dict, case: dict, threshold: i
                              WHERE l.prompt = ? AND l.prompt_hash = ? AND l.cost IS NOT NULL AND j.kind = ?
                                AND json_extract(j.payload, '$.posting_id') = ?)
                SELECT tokens_in, cache_read_tokens, cache_write_tokens, tokens_out, cost, batch_id FROM paid
-               WHERE job_id = (SELECT job_id FROM paid ORDER BY id DESC LIMIT 1) ORDER BY id""",
-            (prompt, posting[column], kind, posting["id"]))])
+               WHERE job_id = (SELECT job_id FROM paid WHERE created_at <= ? ORDER BY id DESC LIMIT 1) ORDER BY id""",
+            (prompt, posting[column], kind, posting["id"], posting[at]))])
     arm = {"verdict": (scored.get("verdict") or {}).get("verdict") or posting["triage_verdict"],
            "fit": posting["triage_score"], "rows": _arm_rows(fields, scored), "checked": checked,
            "flags": [f for f in posting["triage_flags"] or [] if f != triage.CHECK_LOWERED_FLAG],

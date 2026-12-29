@@ -1,7 +1,6 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Notifications; docs/console/notifications.md; issue
-// 1459), in jsdom: a workspace opened from the bell's menu, or its hover, is told the page he was on, so that page stays
-// the current destination and the workspace's back returns to it, as Search does; from another workspace, back says it
-// goes to the page he came from, and no destination is current.
+// 2075), in jsdom: a row chosen in the bell's menu, or its hover, opens that notification on the Notifications page, in the
+// place of one already open there; and a workspace opened from an opened notification goes back to it (issue 1459).
 
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, createElement as h } from "react";
@@ -25,10 +24,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function opened(at: string, which: "menu" | "peek") {
-  const data = fixture<{ notifications: { link: string; read: boolean }[] }>("/api/notifications");
-  data.notifications[0] = { ...data.notifications[0]!, link: "#/page/12/review", read: true };
-  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(data), { status: 200 })));
+async function chosen(at: string, which: "menu" | "peek", state?: object) {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(fixture("/api/notifications")), { status: 200 })));
   const bell = document.createElement("button");
   box = document.createElement("div");
   document.body.append(box);
@@ -37,29 +34,46 @@ async function opened(at: string, which: "menu" | "peek") {
   box.append(mount);
   const layer = which === "menu" ? h(BellMenu, { anchor: bell, onClose: () => {} })
     : h(BellPeek, { bell: { current: bell }, onEnter: () => {}, onLeave: () => {}, onClose: () => {} });
-  const router = createMemoryRouter([{ path: "*", element: layer }], { initialEntries: [at] });
+  const [pathname = "", search = ""] = at.split("?");
+  const router = createMemoryRouter([{ path: "*", element: layer }], { initialEntries: ["/you", { pathname, search, state }], initialIndex: 1 });
   root = createRoot(mount);
   await act(async () => { root!.render(h(QueryClientProvider, { client: makeQueryClient() }, h(RouterProvider, { router }))); });
   await vi.waitFor(() => { if (!document.querySelector("[data-note]")) throw new Error("no rows yet"); });
   await click("[data-note]");
-  await vi.waitFor(() => expect(router.state.location.pathname).toBe("/page/12/review"));
-  return router.state.location;
+  await vi.waitFor(() => expect(router.state.location.search).toBe("?at=job:4410:0"));
+  return router;
 }
 
-describe("a workspace opened from the bell", () => {
-  it.each(["menu", "peek"] as const)("keeps the page he was on as its own, from the %s", async (which) => {
-    const { pathname, state } = await opened("/tonight", which);
-    expect(state).toEqual({ from: "/tonight" });
-    expect(currentOf(pathname, state.from)?.label).toBe("Tonight");
+describe("a row chosen from the bell", () => {
+  it.each(["menu", "peek"] as const)("opens that notification on its page, from the %s", async (which) => {
+    const router = await chosen("/tonight", which);
+    expect(router.state.location.pathname).toBe("/notifications");
+    expect(router.state.location.state).toMatchObject({ inPage: false });
+    await act(async () => { await router.navigate(-1); });
+    expect(router.state.location.pathname).toBe("/tonight");
   });
 
-  it("is Notifications' when he was there", async () => {
-    expect((await opened("/notifications", "menu")).state).toEqual({ from: "/notifications" });
+  it("from the list is closed to the list by Back", async () => {
+    const router = await chosen("/notifications", "menu");
+    expect(router.state.location.state).toMatchObject({ inPage: true });
+    await act(async () => { await router.navigate(-1); });
+    expect(router.state.location).toMatchObject({ pathname: "/notifications", search: "" });
   });
 
-  it("from another workspace goes back to it, and says so rather than Tonight", async () => {
-    const { pathname, state } = await opened("/page/7/form", "menu");
-    expect(backOf(state.from)).toEqual({ to: "/page/7/form", label: BACK_TO_PAGE });
-    expect(currentOf(pathname, state.from)).toBeNull();
+  it("takes the place of the one open, so Back never opens that one again", async () => {
+    const router = await chosen("/notifications?at=alarm:x", "menu", { inPage: true });
+    expect(router.state.location.state).toMatchObject({ inPage: true });
+    await act(async () => { await router.navigate(-1); });
+    expect(router.state.location.pathname).toBe("/you");
+  });
+});
+
+describe("a workspace opened from a notification", () => {
+  it("goes back to it, with Notifications current", () => {
+    const from = "/notifications?at=job:4410:0";
+    expect(backOf(from)).toEqual({ to: from, label: "Back to Notifications" });
+    expect(currentOf("/page/12/form", from)?.label).toBe("Notifications");
+    expect(backOf("/page/7/form")).toEqual({ to: "/page/7/form", label: BACK_TO_PAGE });
+    expect(currentOf("/page/12/form", "/page/7/form")).toBeNull();
   });
 });

@@ -1,0 +1,31 @@
+{
+  "id": "alarm:wrong_note:7",
+  "what_said": "You marked the the fact northwind-end in your record as wrong. Fix it in config/claims.yaml, then clear the note.",
+  "if_nothing_said": "If you do nothing, it stays in use as it is.",
+  "items": [
+    {
+      "key": "note:7",
+      "name": "The fact northwind-end in your record",
+      "sub_said": null,
+      "why_said": "Your note: \"I left Northwind in Sep 2022, not Aug.\"",
+      "state": "open",
+      "done_said": null,
+      "link": "#/you?at=fact:northwind-end",
+      "url": null,
+      "input": null,
+      "actions": [
+        {
+          "label": "Clear the note",
+          "method": "POST",
+          "path": "/api/you/notes/7/clear",
+          "body": {},
+          "paid": false,
+          "kind": null
+        }
+      ],
+      "raw": null
+    }
+  ],
+  "actions": [],
+  "more": 0
+}

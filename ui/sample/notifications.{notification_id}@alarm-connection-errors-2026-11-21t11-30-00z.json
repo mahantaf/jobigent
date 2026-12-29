@@ -1,0 +1,8 @@
+{
+  "id": "alarm:connection_errors:2026-11-21T11:30:00Z",
+  "what_said": "The server couldn't reach the model, so 3 jobs wait.",
+  "if_nothing_said": "Nothing to do: they try again on their own.",
+  "items": [],
+  "actions": [],
+  "more": 0
+}

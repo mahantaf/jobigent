@@ -21,6 +21,7 @@ type Way = "" | "fwd" | "back";
 /** The workspace's addresses, `#/page/:applicationId/:tab`. */
 const WORKSPACE = "/page/";
 const APPLICATIONS = "/applications";                 // its find words and an opened detail (issue 999)
+const NOTIFICATIONS = "/notifications";               // the one opened in place, `?at=<id>` (issue 2075)
 
 /** Postings' addresses, the list and a posting's drawer over it (issue 479). */
 function postings(path: string): boolean {
@@ -33,10 +34,11 @@ function tonight(path: string): boolean {
 }
 
 /** A move one page draws itself: between workspaces or their tabs, between Postings or Tonight and a posting's drawer
- * over it, or within Applications, its find words or an application's detail in the address (issue 999). */
+ * over it, or within Applications, its find words or an application's detail in the address (issue 999), or within
+ * Notifications, the one opened (issue 2075). */
 function within(from: string, to: string): boolean {
   return (from.startsWith(WORKSPACE) && to.startsWith(WORKSPACE)) || (postings(from) && postings(to))
-    || (tonight(from) && tonight(to)) || (from === APPLICATIONS && to === APPLICATIONS);
+    || (tonight(from) && tonight(to)) || (from === to && (to === APPLICATIONS || to === NOTIFICATIONS));
 }
 
 function wayOf(from: string, to: string): Way {

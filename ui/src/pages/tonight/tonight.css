@@ -100,8 +100,17 @@
 .dot.busy { background: var(--accent); }
 .dot.stop { background: var(--stop); }
 .dot.wait { background: var(--wait); }
-.tn-watch .fold summary { display: flex; align-items: center; gap: var(--sp-8); overflow-wrap: anywhere; }
-.tn-watch .fold-body p { margin: 0 0 var(--sp-6); color: var(--ink-2); }
+.tn-watch > li { min-width: 0; }
+.tn-watch > li > .fold > summary { overflow-wrap: anywhere; }
+.tn-watch > li > .fold > summary .dot { flex: none; }
+.tn-watch > li > .fold > .fold-body { padding-left: 0; }
+.tn-alarm { display: grid; justify-items: start; gap: var(--sp-4); min-width: 0; }
+.tn-alarm b { font-weight: 650; }
+.tn-alarm .soft { font-size: var(--t-sm); font-weight: 400; }
+/* an alarm opened: Notifications' own block (notifications.css) in the side column's width */
+.tn-watch .nt-open { padding: 0; }
+.tn-watch .nt-box { grid-template-columns: minmax(0, 1fr); }
+.tn-watch .nt-box .nt-act { margin-top: 0; }
 
 .tn-failed { border: 1px solid var(--line-soft); border-radius: var(--r-panel); padding: var(--sp-14) var(--sp-16);
              display: flex; flex-wrap: wrap; gap: var(--sp-8); align-items: center; background: var(--raised); }
@@ -120,7 +129,7 @@
 
 /* Needs you's cards (issue 466): one a stopped thing, the title, the posting, what happened and what it cost, how often
    a second run worked, what to do and its buttons, the way out first; a card that leaves is moved by the Web
-   Animations API (Cards.tsx), its box collapsing, so nothing here animates. Watch's buttons sit under what to do. */
+   Animations API (Cards.tsx), its box collapsing, so nothing here animates. */
 .tn-cards > .tn-card { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--sp-6);
                        padding: 14px 18px; }
 .tn-card-hd { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-4) var(--sp-8); min-width: 0;
@@ -130,7 +139,6 @@
 .tn-happened, .tn-todo { font-size: var(--t-sm); }
 .tn-retried { font-size: var(--t-sm); }
 .tn-card .tn-acts { justify-content: flex-start; margin-top: var(--sp-4); }
-.tn-watch .tn-acts { justify-content: flex-start; }
 @media (max-width: 760px) {
   .tn-cards > .tn-card { padding: 14px; }
 }

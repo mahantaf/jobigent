@@ -139,6 +139,13 @@
     "low": null,
     "high": null,
     "n": 0,
+    "minutes": null,
+    "half": {
+      "cost": null,
+      "low": null,
+      "high": null,
+      "minutes": null
+    },
     "noun_said": "triage",
     "nouns_said": "triages"
   },

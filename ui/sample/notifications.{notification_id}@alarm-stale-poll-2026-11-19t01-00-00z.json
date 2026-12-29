@@ -1,0 +1,17 @@
+{
+  "id": "alarm:stale_poll:2026-11-19T01:00:00Z",
+  "what_said": "No check for new jobs has finished in 36 hours. The last one finished Tue 5:00 AM.",
+  "if_nothing_said": "If you do nothing, no new postings arrive until one runs.",
+  "items": [],
+  "actions": [
+    {
+      "label": "Check now",
+      "method": "POST",
+      "path": "/api/poll",
+      "body": null,
+      "paid": false,
+      "kind": null
+    }
+  ],
+  "more": 0
+}

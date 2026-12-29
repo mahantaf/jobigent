@@ -1,0 +1,27 @@
+{
+  "id": "job:4342:0",
+  "what_said": "The page couldn't be read as a posting. Check that the link opens the posting, then add it again, or dismiss this.",
+  "if_nothing_said": "If you do nothing, it waits here and on Tonight.",
+  "items": [],
+  "actions": [
+    {
+      "label": "Add it again",
+      "method": "POST",
+      "path": "/api/ingest",
+      "body": {
+        "url": "https://jobs.example.com/kestrel/7"
+      },
+      "paid": true,
+      "kind": "triage_posting"
+    },
+    {
+      "label": "Dismiss",
+      "method": "POST",
+      "path": "/api/jobs/4342/dismiss",
+      "body": null,
+      "paid": false,
+      "kind": null
+    }
+  ],
+  "more": 0
+}

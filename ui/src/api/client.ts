@@ -142,13 +142,21 @@ export function fixtureName(path: string): string {
   return path.slice(ROOT.length).split("/").join(".");
 }
 
-/** A read in sample mode: the fixture of the variant `?sample=<variant>` names when there is one, else the route's
- * own; a copy, so nothing a page does changes it. A write sends nothing and says so. */
-async function fromSample(method: Method, path: string): Promise<unknown> {
+/** The variant that is one thing's own reply, named by its id: "alarm:empty_board:41" is "alarm-empty-board-41" (issue
+ * 2075); null for a route of no one thing. */
+export function variantOf(values: Record<string, unknown> | undefined): string | null {
+  const ids = Object.values(values ?? {});
+  return ids.length ? ids.map((id) => String(id).toLowerCase().replace(/[^a-z0-9]+/g, "-")).join("-") : null;
+}
+
+/** A read in sample mode: the fixture of the variant `?sample=<variant>` names when there is one, else the one the
+ * thing's id names, else the route's own; a copy, so nothing a page does changes it. A write sends nothing and says so. */
+async function fromSample(method: Method, path: string, values?: Record<string, unknown>): Promise<unknown> {
   if (method !== "get") throw new ApiError(SAMPLE_WRITE, SAMPLE_STATUS);
   const name = fixtureName(path);
   const variant = new URLSearchParams(window.location.search).get("sample");
-  const load = (variant ? FIXTURES[`${SAMPLE_DIR}${name}@${variant}.json`] : undefined) ?? FIXTURES[`${SAMPLE_DIR}${name}.json`];
+  const load = [variant, variantOf(values)].map((v) => (v ? FIXTURES[`${SAMPLE_DIR}${name}@${v}.json`] : undefined))
+    .find((found) => found !== undefined) ?? FIXTURES[`${SAMPLE_DIR}${name}.json`];
   if (load === undefined) throw new ApiError(`Sample data holds no reply for GET ${path}.`, SAMPLE_STATUS);
   const data = structuredClone(await load());
   if (isObject(data) && REFUSAL in data) {
@@ -168,7 +176,7 @@ async function request(method: Method, path: string, ask: { path?: unknown; quer
                                                              signal?: AbortSignal }, pdf = false): Promise<unknown> {
   if (inSample()) {
     if (pdf) throw new ApiError(SAMPLE_NO_PDF, SAMPLE_STATUS);
-    return fromSample(method, path);
+    return fromSample(method, path, ask.path as Record<string, unknown> | undefined);
   }
   const url = address(path, ask.path as Record<string, unknown> | undefined, ask.query as Record<string, unknown> | undefined);
   const headers: Record<string, string> = { Accept: pdf ? "application/pdf" : "application/json" };

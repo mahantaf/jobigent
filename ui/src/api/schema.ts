@@ -101,6 +101,10 @@ export interface paths {
     /** Notifications Get */
     get: operations["notifications_get_api_notifications_get"];
   };
+  "/api/notifications/{notification_id}": {
+    /** Notification Get */
+    get: operations["notification_get_api_notifications__notification_id__get"];
+  };
   "/api/notifications/read": {
     /** Notifications Read */
     post: operations["notifications_read_api_notifications_read_post"];
@@ -222,6 +226,14 @@ export interface paths {
      * running; anything else a 409 saying why (§2.1, Cancelling).
      */
     post: operations["cancel_api_jobs__job_id__cancel_post"];
+  };
+  "/api/jobs/{job_id}/now": {
+    /**
+     * Job Now
+     * @description A queued or waiting job goes on at the full price from here (issue 2077; §2.1, Batches, day and night; §5):
+     * {job_id, state, said}, `said` what it does, a request already in a batch waited for and never paid twice.
+     */
+    post: operations["job_now_api_jobs__job_id__now_post"];
   };
   "/api/tailor": {
     /** Tailor */
@@ -468,6 +480,10 @@ export interface paths {
   "/api/companies": {
     /** Companies */
     post: operations["companies_api_companies_post"];
+  };
+  "/api/companies/{company_id}/drop": {
+    /** Company Drop */
+    post: operations["company_drop_api_companies__company_id__drop_post"];
   };
   "/api/companies/{company_id}/research": {
     /**
@@ -861,6 +877,21 @@ export interface components {
       sent_at: string | null;
     };
     /**
+     * BatchWait
+     * @description What a waiting job waits for (db.batch_wait, issue 2077): since when, whether a batch already holds its request,
+     * whether Now would change anything, and that in words.
+     */
+    BatchWait: {
+      /** Since */
+      since: string;
+      /** Sent */
+      sent: boolean;
+      /** Can Go */
+      can_go: boolean;
+      /** Said */
+      said: string;
+    };
+    /**
      * BrowserField
      * @description One field of the extension's `filled` report: its name, whether it landed, and what it shows (§5, fix round 1).
      */
@@ -1008,6 +1039,22 @@ export interface components {
       closed: number;
       /** Applied */
       applied: number;
+    };
+    /**
+     * CompanyDropped
+     * @description POST /api/companies/:id/drop (issue 2073): the company, no longer polled or searched, and its waiting searches
+     * dismissed.
+     */
+    CompanyDropped: {
+      /** Company Id */
+      company_id: number;
+      /**
+       * Status
+       * @constant
+       */
+      status: "dormant";
+      /** Dismissed */
+      dismissed: number[];
     };
     /** CompanyIn */
     CompanyIn: {
@@ -1294,9 +1341,10 @@ export interface components {
     };
     /**
      * Estimate
-     * @description A kind's medians over its latest jobs: `cost` in dollars and `seconds`, both null with no history; `low` and
+     * @description A kind's medians over its latest jobs: `cost` in dollars, at the full price, and `seconds`, both null with no history; `low` and
      * `high`, the first and third quartiles of their cost, the quote's range, null with no history, and `n`, how many
-     * (issue 410); the kind's count in words, one and many (plain.ESTIMATE_NOUNS, issue 407).
+     * (issue 410); `minutes`, the usual minutes of the jobs made at once, null with none, and `half`, the price in a batch,
+     * null for a kind no batch takes (issue 2077); the kind's count in words, one and many (plain.ESTIMATE_NOUNS, issue 407).
      */
     Estimate: {
       /** Jobs */
@@ -1311,6 +1359,9 @@ export interface components {
       high: number | null;
       /** N */
       n: number;
+      /** Minutes */
+      minutes: number | null;
+      half: components["schemas"]["HalfPrice"] | null;
       /** Noun Said */
       noun_said: string;
       /** Nouns Said */
@@ -1427,6 +1478,8 @@ export interface components {
        * @default false
        */
       required?: boolean;
+      /** Now */
+      now?: boolean | null;
     };
     /**
      * FormAdded
@@ -1550,6 +1603,8 @@ export interface components {
        * @default false
        */
       cover_letter?: boolean;
+      /** Now */
+      now?: boolean | null;
     };
     /**
      * FormPending
@@ -1581,6 +1636,8 @@ export interface components {
      */
     FormRedraftIn: {
       quoted?: components["schemas"]["QuoteIn"] | null;
+      /** Now */
+      now?: boolean | null;
       /** Key */
       key: string;
       /**
@@ -1896,6 +1953,21 @@ export interface components {
       detail?: components["schemas"]["ValidationError"][];
     };
     /**
+     * HalfPrice
+     * @description The same jobs with every Claude call at a batch's price (issue 2077): their cost's median and quartiles, and the
+     * usual minutes of the jobs that waited for one, each null with none.
+     */
+    HalfPrice: {
+      /** Cost */
+      cost: number | null;
+      /** Low */
+      low: number | null;
+      /** High */
+      high: number | null;
+      /** Minutes */
+      minutes: number | null;
+    };
+    /**
      * Headline
      * @description The counts the headline's two sentences need, and last night in one line.
      */
@@ -1926,6 +1998,8 @@ export interface components {
     /** IngestIn */
     IngestIn: {
       quoted?: components["schemas"]["QuoteIn"] | null;
+      /** Now */
+      now?: boolean | null;
       /** Url */
       url?: string | null;
       /** Jd Text */
@@ -2054,6 +2128,9 @@ export interface components {
       connection_deferred_at?: string | null;
       /** Overnight */
       overnight?: number;
+      /** At Once */
+      at_once?: number;
+      batch?: components["schemas"]["BatchWait"] | null;
       /** Cancel Requested At */
       cancel_requested_at?: string | null;
       /** Claimed By */
@@ -2069,6 +2146,21 @@ export interface components {
       screen?: boolean | null;
       /** Triage Flags Said */
       triage_flags_said?: string[];
+    };
+    /**
+     * JobNow
+     * @description POST /api/jobs/:id/now's reply (issue 2077): the job as it stands, and what it does now, in words.
+     */
+    JobNow: {
+      /** Job Id */
+      job_id: number;
+      /**
+       * State
+       * @enum {string}
+       */
+      state: "queued" | "running" | "done" | "failed" | "needs_input" | "dismissed" | "held" | "waiting";
+      /** Said */
+      said: string;
     };
     /**
      * JobRef
@@ -2658,9 +2750,54 @@ export interface components {
       text: string;
     };
     /**
+     * NoticeInput
+     * @description A box in an opened notification: its label, the key of its button's body it fills, and the button.
+     */
+    NoticeInput: {
+      /** Label */
+      label: string;
+      /** Field */
+      field: string;
+      action: components["schemas"]["RouteAction"];
+    };
+    /**
+     * NoticeItem
+     * @description One thing an opened notification is about (issue 2073): its key, unchanged between reads; its name; a word beside
+     * it; why; whether it waits (`open`), is being worked on or is done, with what became of it; its place in the console
+     * and its page outside; its box; its buttons; and the raw error, for a closed fold alone.
+     */
+    NoticeItem: {
+      /** Key */
+      key: string;
+      /** Name */
+      name: string;
+      /** Sub Said */
+      sub_said: string | null;
+      /** Why Said */
+      why_said: string | null;
+      /**
+       * State
+       * @enum {string}
+       */
+      state: "open" | "working" | "done";
+      /** Done Said */
+      done_said: string | null;
+      /** Link */
+      link: string | null;
+      /** Url */
+      url: string | null;
+      input: components["schemas"]["NoticeInput"] | null;
+      /** Actions */
+      actions: (components["schemas"]["RouteAction"] | components["schemas"]["PageAction"])[];
+      /** Raw */
+      raw: string | null;
+    };
+    /**
      * Notification
      * @description One notification, derived on read (issue 456): its id, the source row's kind and id; its kind; its two sentences;
-     * when it happened; whether he read it; and where it opens, a workspace tab or a page of the new console.
+     * when it happened; whether he read it; where it opens, a workspace tab or a page of the new console; and, since issue
+     * 2073, `count`, how many things it is about, null for one that is always about one, and `acts`, false for one with
+     * nothing for him to do, which the bell doesn't count.
      */
     Notification: {
       /** Id */
@@ -2680,12 +2817,36 @@ export interface components {
       read: boolean;
       /** Link */
       link: string;
+      /** Count */
+      count: number | null;
+      /** Acts */
+      acts: boolean;
+    };
+    /**
+     * NotificationOpened
+     * @description GET /api/notifications/:id (issue 2073): one notification opened: what happened; what happens if he does nothing,
+     * null once it no longer stands, when `what_said` is what became of it; its items, at most 20, and how many `more`; and
+     * the buttons for the whole of it.
+     */
+    NotificationOpened: {
+      /** Id */
+      id: string;
+      /** What Said */
+      what_said: string;
+      /** If Nothing Said */
+      if_nothing_said: string | null;
+      /** Items */
+      items: components["schemas"]["NoticeItem"][];
+      /** Actions */
+      actions: (components["schemas"]["RouteAction"] | components["schemas"]["PageAction"])[];
+      /** More */
+      more: number;
     };
     /**
      * Notifications
      * @description GET /api/notifications: the last 30 days' that need him, newest first, before a time or not, at most `limit` of
-     * them; `total`, how many there are past the limit too, and `unread`, how many of every one he hasn't read (issues 456
-     * and 1084).
+     * them; `total`, how many there are past the limit too, and `unread`, how many of every one he hasn't read with
+     * something for him to do (issues 456, 1084 and 2073).
      */
     Notifications: {
       /** Notifications */
@@ -2898,6 +3059,16 @@ export interface components {
     PageView: {
       /** Sections */
       sections: components["schemas"]["PrintedSection"][];
+    };
+    /**
+     * Paid
+     * @description The body of a route whose job's calls may wait for a batch (§2.1, Batches, day and night; §5; issue 2077): `now`,
+     * optional, true for at once at the full price, that job and what it leads to; else policy.day_batch decides.
+     */
+    Paid: {
+      quoted?: components["schemas"]["QuoteIn"] | null;
+      /** Now */
+      now?: boolean | null;
     };
     /**
      * PassReview
@@ -3773,6 +3944,8 @@ export interface components {
      */
     ReviewIn: {
       quoted?: components["schemas"]["QuoteIn"] | null;
+      /** Now */
+      now?: boolean | null;
       /** Posting Id */
       posting_id: number;
       /**
@@ -3789,6 +3962,8 @@ export interface components {
      */
     ReviseIn: {
       quoted?: components["schemas"]["QuoteIn"] | null;
+      /** Now */
+      now?: boolean | null;
       /** Posting Id */
       posting_id: number;
       /** Fixes */
@@ -4616,6 +4791,8 @@ export interface components {
      */
     TailorIn: {
       quoted?: components["schemas"]["QuoteIn"] | null;
+      /** Now */
+      now?: boolean | null;
       /** Posting Id */
       posting_id?: number | null;
       /** Variant */
@@ -4655,7 +4832,7 @@ export interface components {
       backlog: components["schemas"]["TonightBacklog"];
       tonight: components["schemas"]["Nightly"];
       /** Watch */
-      watch: components["schemas"]["Alarm"][];
+      watch: components["schemas"]["WatchAlarm"][];
     };
     /**
      * TonightBacklog
@@ -4694,6 +4871,8 @@ export interface components {
     TriageAllIn: {
       /** Posting Ids */
       posting_ids: number[];
+      /** Now */
+      now?: boolean | null;
     };
     /** Triaged */
     Triaged: {
@@ -4860,6 +5039,40 @@ export interface components {
       score: number | null;
       /** Projected */
       projected?: boolean;
+    };
+    /**
+     * WatchAlarm
+     * @description An alarm in Tonight's Watch (issue 2076): with its notification's id, which opens it, its title and its line, and
+     * `acts`, false for one with nothing for him to do.
+     */
+    WatchAlarm: {
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "empty_board" | "poller_paused" | "stale_poll" | "seed_error" | "yc_stopped" | "open_unknown" | "unsure_waiting" | "needs_review" | "failed_jobs" | "daily_ceiling" | "connection_errors" | "wrong_note" | "backup_failed" | "ui_build_missing";
+      /**
+       * Sev
+       * @enum {string}
+       */
+      sev: "bad" | "warn";
+      /** Title */
+      title: string;
+      /** Detail */
+      detail: string;
+      /** Data */
+      data: {
+        [key: string]: unknown;
+      };
+      next: components["schemas"]["Next"];
+      /** Id */
+      id: string;
+      /** Title Said */
+      title_said: string;
+      /** Body Said */
+      body_said: string;
+      /** Acts */
+      acts: boolean;
     };
     /**
      * WentThroughIn
@@ -5630,6 +5843,28 @@ export interface operations {
       };
     };
   };
+  /** Notification Get */
+  notification_get_api_notifications__notification_id__get: {
+    parameters: {
+      path: {
+        notification_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["NotificationOpened"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   /** Notifications Read */
   notifications_read_api_notifications_read_post: {
     requestBody: {
@@ -6134,7 +6369,7 @@ export interface operations {
     };
     requestBody?: {
       content: {
-        "application/json": components["schemas"]["Quoted"] | null;
+        "application/json": components["schemas"]["Paid"] | null;
       };
     };
     responses: {
@@ -6315,6 +6550,32 @@ export interface operations {
       };
     };
   };
+  /**
+   * Job Now
+   * @description A queued or waiting job goes on at the full price from here (issue 2077; §2.1, Batches, day and night; §5):
+   * {job_id, state, said}, `said` what it does, a request already in a batch waited for and never paid twice.
+   */
+  job_now_api_jobs__job_id__now_post: {
+    parameters: {
+      path: {
+        job_id: number;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["JobNow"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   /** Tailor */
   tailor_api_tailor_post: {
     requestBody: {
@@ -6346,7 +6607,7 @@ export interface operations {
     };
     requestBody?: {
       content: {
-        "application/json": components["schemas"]["Quoted"] | null;
+        "application/json": components["schemas"]["Paid"] | null;
       };
     };
     responses: {
@@ -7050,7 +7311,7 @@ export interface operations {
     };
     requestBody?: {
       content: {
-        "application/json": components["schemas"]["Quoted"] | null;
+        "application/json": components["schemas"]["Paid"] | null;
       };
     };
     responses: {
@@ -7612,6 +7873,28 @@ export interface operations {
       200: {
         content: {
           "application/json": components["schemas"]["Queued"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Company Drop */
+  company_drop_api_companies__company_id__drop_post: {
+    parameters: {
+      path: {
+        company_id: number;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["CompanyDropped"];
         };
       };
       /** @description Validation Error */

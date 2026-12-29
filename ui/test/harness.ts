@@ -22,6 +22,7 @@ import { Toaster, clearToasts } from "../src/kit/Toast";
 import * as activity from "../src/pages/activity";
 import * as applications from "../src/pages/applications";
 import * as insights from "../src/pages/insights";
+import * as notifications from "../src/pages/notifications";
 import * as postings from "../src/pages/postings";
 import * as settings from "../src/pages/settings";
 import * as tonight from "../src/pages/tonight";
@@ -66,6 +67,7 @@ const PAGES: RouteObject[] = [
   { path: "applications", lazy: async () => applications },
   { path: "page/:applicationId/:tab", lazy: async () => workspace },
   { path: "activity", lazy: async () => activity },
+  { path: "notifications", lazy: async () => notifications },
   { path: "settings", lazy: async () => settings },
   { path: "insights/:tab", lazy: async () => insights },
   { path: "you", lazy: async () => you },

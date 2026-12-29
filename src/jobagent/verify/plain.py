@@ -5,7 +5,9 @@ docs/architecture.md §2.6.
 left out of the public code: the working candidate's own material
 """
 
+import datetime as dt
 import re
+from zoneinfo import ZoneInfo
 
 from jobagent.verify import clarity
 
@@ -260,6 +262,7 @@ REASONS = {
     "spend_cap": "It reached its spending limit.",
     "drafts_failed": "Some drafted answers still failed their checks after a rewrite.",
     "daily_cost_ceiling": "It reached the day's spending limit, so it waits for tomorrow.",
+    "calls_in_flight": "Other jobs' model calls hold what is left of the budget, so it tries again in a few minutes.",
     "nightly_budget": "It waits for tonight's budget.",
     "connection_error": "The model couldn't be reached, so it waits to try again.",
     "not_on_board": "The link isn't a posting on the company's board.",
@@ -342,6 +345,19 @@ DEFERRED_HELD = ("Requests still to read hold the rest of the night's budget. Th
 def deferred_said(reason: str, *, held: bool = False) -> str:
     """Why a night's jobs are put off, as a sentence; `held`, by the reserves of requests still out (issue 1014)."""
     return DEFERRED_HELD if held else DEFERRED.get(reason) or reason_said(reason)
+
+
+# What a job waiting for a batch says, and what Now does to it (§2.1, Batches, day and night; issue 2077).
+BATCH_WAIT_SAID = {
+    (False, False): "Waiting for the next batch, at half price. Now sends it at once, at the full price.",
+    (True, False): "In a batch now, at half price, usually a few minutes. Now makes the rest of its calls at once, at the full price.",
+    (False, True): "Going on at once, at the full price.",
+    (True, True): "Its answer is already in a batch, paid for once, so it waits for that. The rest goes at once, at the full price."}
+
+
+def batch_wait_said(*, sent: bool, asked: bool) -> str:
+    """A waiting job's line: whether a batch already holds its request, and whether he asked for it now."""
+    return BATCH_WAIT_SAID[sent, asked]
 
 
 STOPPED_ON_ERROR = "it stopped on an error; its log says why"
@@ -819,6 +835,7 @@ NEXT_SAID = {
     "spend_cap": "Run it again, or raise its spending limit in Settings first.",
     "drafts_failed": "Read the drafts on the Form tab, then run it again or dismiss it.",
     "daily_cost_ceiling": "Wait for the day's reset, or raise the day's limit in Settings, then run it again.",
+    "calls_in_flight": "Leave it: it tries again on its own in a few minutes.",
     "nightly_budget": "Run it now, or leave it for tonight's run.",
     "connection_error": "Run it again once the model can be reached; it waits and tries on its own too.",
     "not_on_board": "Check that the link is the posting's own page on its board, then add it again.",
@@ -936,6 +953,9 @@ ALARM_SAID = {
     "ui_build_missing": "Nothing to do: the runner builds it on the next update.",
     "wrong_note": "Fix what your note names, then clear the note.",   # with no item; alarm_next names its place (issue 454)
 }
+# The setting that ends each of these alarms, where its Settings button opens (issue 2076)
+ALARM_KNOBS = {"daily_ceiling": "daily_cost_ceiling", "poller_paused": "poller_paused",
+               "unsure_waiting": "jev_unsure_per_night"}
 ALARM_UNKNOWN = "Read what happened, then check the server's logs."
 BACKUP_AGAIN = "then run it again: `systemctl --user start jobagent-backup`."
 BACKUP_SAID = {   # backup_failed's reasons that say what to do (issue 942; docs/server.md, Backup and restore)
@@ -947,8 +967,8 @@ BACKUP_SAID = {   # backup_failed's reasons that say what to do (issue 942; docs
 
 def alarm_next(kind: str, data) -> dict:
     """`next` for one alarm (§5, GET /api/alarms and GET /api/tonight's `watch`): {said, actions, retried}, Add company
-    for each company it names that has no working board, Open Settings for a limit or the poller's switch, and no button
-    where no route can do it."""
+    for each company it names that has no working board, Open Settings, at its own setting, for a limit or the poller's
+    switch, and no button where no route can do it."""
     data = data if isinstance(data, dict) else {}
     actions: list[dict] = []
     if kind == "empty_board" and isinstance(data.get("name"), str):
@@ -956,8 +976,8 @@ def alarm_next(kind: str, data) -> dict:
     elif kind == "needs_review":
         actions = [route_action("Add company", "POST", "/api/companies", {"name": c["name"]})
                    for c in data.get("companies") or [] if isinstance(c, dict) and isinstance(c.get("name"), str)]
-    elif kind in ("daily_ceiling", "poller_paused", "unsure_waiting"):
-        actions = [page_action("Open Settings", SETTINGS_PAGE)]
+    elif kind in ALARM_KNOBS:
+        actions = [knob_action("Open Settings", ALARM_KNOBS[kind])]
     elif kind == "wrong_note" and type(data.get("note_id")) is int:   # a "This is wrong" note: Clear it (issue 454)
         from jobagent import db
         actions = [route_action(db.NOTE_CLEAR, "POST", f"/api/you/notes/{data['note_id']}/clear", {})]
@@ -995,6 +1015,554 @@ def money(dollars) -> str:
 def headed(company, what: str) -> str:
     """left out of the public code: the working candidate's own material"""
     return f"{company}: {what}" if company else capital(what)
+
+
+# An alarm as a notification (issue 2073): its title, its line, and once it is opened what happened, what happens if he
+# does nothing, true of the code, and the buttons for the whole of it. No name of a table, a knob or a job kind, and no
+# raw error. db.alarms keeps its own words, which the classic console and the server's log read.
+
+PACIFIC = ZoneInfo("America/Los_Angeles")            # his clock, for a time inside a sentence
+NOTHING_TO_DO = ("yc_stopped", "connection_errors", "ui_build_missing")   # listed, and not on the bell's count
+GROUPS = ("needs_review", "open_unknown", "failed_jobs")   # one notification for several, its id naming each one
+AGAIN_ALONE = "Nothing to do: it tries again on its own."
+NAMED = 3                                            # the names a line gives before "and 2 more"
+SMALL = ("", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
+DROPPED_REASON = "You stopped following it."
+NO_REVIEW_REASON = "Its last search found no jobs board."   # a company in review since before issue 2073
+NOTHING_TO_SEARCH = "Its name has no letters or digits a jobs board's address could use, so there was nothing to search for."
+NO_BOARD_AT_LINK = "The link you gave leads to no jobs board with jobs on it."
+FAILED_WHAT = {"poll_all": "the check for new jobs failed", "discover_company": "the search for its jobs board failed",
+               "ingest_url": "the link couldn't be read", "research_company": "its site couldn't be read",
+               "check_open": "the check for closed postings failed", "triage_posting": "the posting couldn't be read",
+               "check_evidence": "the posting couldn't be checked against your record",
+               "tailor_resume": "the resume couldn't be tailored", "review_resume": "the resume couldn't be reviewed",
+               "revise_resume": "the resume couldn't be revised", "tailor_answer": "the form couldn't be read",
+               "tailor_cover_letter": "the cover letter couldn't be written",
+               "fill_application": "the form couldn't be filled"}
+DRAFT_FAILED = "the form's answers couldn't be drafted"   # a tailor_answer that was to draft, once the form itself was read
+FAILED_ELSE = "a job failed"
+# Why a job failed, by failed_cause's code, each closing "<what failed>: ..." (issue 2074)
+CAUSE_SAID = {
+    "covered": "something on the page covered what it had to click",
+    "unclickable": "a button or a field on the page couldn't be clicked",
+    "page": "the page didn't load",
+    "page_slow": "the page didn't show what was expected in time",
+    "browser": "the browser closed before it was done",
+    "refused": "the site refused to answer",
+    "gone": "the site has no such page any more",
+    "site_error": "the site answered with an error",
+    "site_answer": "the site's answer couldn't be read",
+    "model": "the model's service answered with an error",
+    "reply": "the model's reply couldn't be read",
+    "connection": "no connection could be made",
+    "missing": "a file or a setting it needs is missing on the server",
+    "busy": "the database was busy",
+    "crashed": "the server's worker stopped while it ran",
+}
+CAUSE_UNKNOWN = "it stopped on an error this page has no words for; the technical detail has it whole"
+FORM_CAUSES = ("covered", "unclickable", "page", "page_slow", "browser", "gone", "refused")   # the form's page, never the draft
+_BLOCKED = re.compile(r"attempting \w+ action|\bwaiting \d+ms")        # Playwright's log of a click it tried again and again
+_NO_NET = re.compile(r"ERR_(?:INTERNET|NAME|CONNECTION|ADDRESS|NETWORK|TIMED_OUT|PROXY)|got (?:an HTTP response|an answer)|"
+                     r"no reply from the gateway|Connection (?:refused|reset)|Name or service not known")
+_STATUS = re.compile(r"(?:Client|Server) error '(\d{3})|\bHTTP (\d{3})\b")
+_MISSING = re.compile(r"\bis not set \(|\bis missing\b|not found on PATH|Executable doesn't exist|^policy (?:lacks|knobs missing)")
+WAITS_WHAT = {"poll_all": "The check for new jobs", "discover_company": "The search for its jobs board",
+              "ingest_url": "Reading the link", "research_company": "Reading its site",
+              "check_open": "The check for closed postings", "triage_posting": "Reading the posting",
+              "check_evidence": "Checking the posting against your record", "tailor_resume": "Tailoring the resume",
+              "review_resume": "Reviewing the resume", "revise_resume": "Revising the resume",
+              "tailor_answer": "Drafting the form's answers", "tailor_cover_letter": "Writing the cover letter",
+              "fill_application": "Filling the form"}
+BACKUP_WHY = {"Drive is full": "Google Drive is full.", "no Drive connection": "Google Drive isn't connected.",
+              "Drive's sign-in expired": "The sign-in to Google Drive expired.",
+              "no room on the server": "The server has no room left to make the copy."}
+BACKUP_WHY_ELSE = "The copy to Google Drive didn't finish."
+SEED_WHY = (("no name before it", "it has a link and no company name before it"),
+            ("no host", "its link names no site"), ("wave marker", "it starts as a group's line and isn't one"))
+SEED_WHY_ELSE = "it couldn't be read"
+SEED_HOW = ("A line is the company's name, then its careers page's link if you have one, as in \"Acme "
+            "https://acme.com/careers\". A group starts with a line like \"[wave 2]\".")
+SEED_FILE = "data/companies.txt"                     # he fixes the line there, so he is told where
+
+
+def when_said(at, now) -> str | None:
+    """A stored time in his clock, inside a sentence: "Sat 9:10 PM" within the last six days or the next, else "Dec 3,
+    9:10 PM"; None for no time."""
+    try:
+        then, today = (dt.datetime.strptime(t, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc).astimezone(PACIFIC)
+                       for t in (at, now))
+    except (TypeError, ValueError):
+        return None
+    day = f"{then:%a} " if abs((then.date() - today.date()).days) < 7 else f"{then:%b} {then.day}, "
+    return day + clock_said(then)
+
+
+def clock_said(when: dt.datetime) -> str:
+    return f"{when.hour % 12 or 12}:{when:%M %p}"
+
+
+def names_said(names) -> str:
+    """The first three names, then how many more, each name once: "Clay, Codes Health, Kensho and 2 more"."""
+    names = [n for n in dict.fromkeys(names) if isinstance(n, str) and n]
+    if len(names) > NAMED:
+        return f"{', '.join(names[:NAMED])} and {len(names) - NAMED} more"
+    return and_list(names) if names else ""
+
+
+def small(n: int) -> str:
+    """A count as a word up to ten: "five"."""
+    return SMALL[n] if 0 < n < len(SMALL) else str(n)
+
+
+def no_board_said(tries: int, *, page: bool) -> str:
+    """Why a company's search gave up (company.review_reason, §1): where it looked, and how many tries found nothing."""
+    where = "on its careers page or under its name" if page else "under this name"
+    return f"No jobs board was found {where}, after {count(tries, 'try', 'tries')}."
+
+
+def held_said(holder) -> str:
+    return f"Its jobs board is already followed as {holder}."
+
+
+def note_item(title: str, item) -> str:
+    """left out of the public code: the working candidate's own material"""
+    from jobagent import db                          # db imports this module: its names are read at call time
+    kind, _, ref = (item if isinstance(item, str) else "").partition(":")
+    said = title.removeprefix("You marked ").removesuffix(" as wrong")
+    if kind == "profile":
+        label = db.profile_label(ref)
+        if not ref.startswith("identity."):
+            return f'your answer to "{label}"'
+        return f"your {label if label[1:] != label[1:].lower() else label[:1].lower() + label[1:]}"
+    if kind == "answer":
+        return said.replace("the saved answer", "your saved answer", 1)
+    return f"the {said.replace(' in the ledger', ' in your record')}"
+
+
+def note_quoted(note) -> str:
+    """His note as a sentence: its own closing mark ends it."""
+    note = str(note or "")
+    return f'Your note: "{note}"' + ("" if note.endswith((".", "!", "?")) else ".")
+
+
+def note_place_said(item) -> str:
+    """Where a note's item is fixed, for him: the file he opens, or his saved answers."""
+    from jobagent import db
+    item = item if isinstance(item, str) else ""
+    return "your saved answers" if item.startswith("answer:") else db.note_place(item)
+
+
+def seed_why(error) -> str:
+    return next((said for part, said in SEED_WHY if part in str(error or "")), SEED_WHY_ELSE)
+
+
+def failed_groups(data: dict) -> list[dict]:
+    return [g for g in data.get("failed") or [] if isinstance(g, dict)]
+
+
+def failed_cause(error) -> str | None:
+    """The kind of error a failed job kept (CAUSE_SAID), None for one none of them knows (issue 2074): read from the
+    traceback's last exception, its type and its message, never from the code lines above it."""
+    text = str(error or "")
+    if text.startswith("crashed: left running"):
+        return "crashed"
+    last = text.rsplit("Traceback (most recent call last):", 1)[-1]
+    found = re.search(r"^\S.*", last, re.M | re.S)     # the frames are all indented, the exception's own line isn't
+    whole = found[0] if found else last
+    named = re.match(r"([A-Za-z_][\w.]*)(?::\s*|\s*$)", whole)
+    path = named[1] if named else ""
+    kind, said = path.rpartition(".")[2], whole[named.end():] if named else whole
+    if "intercepts pointer events" in said:
+        return "covered"
+    if _BLOCKED.search(said):
+        return "unclickable"
+    if kind == "TargetClosedError" or "browser has been closed" in said:
+        return "browser"
+    if _MISSING.search(said) or kind == "FileNotFoundError":
+        return "missing"
+    if path.startswith("anthropic.") and "Error code:" in said or said.startswith("the gateway answered "):
+        return "model"
+    if kind in ("ConnectError", "ConnectTimeout", "ReadTimeout", "ReadError", "RemoteProtocolError", "ConnectionError",
+                "APIConnectionError", "APITimeoutError", "gaierror", "ConnectionRefusedError") or _NO_NET.search(said):
+        return "connection"
+    if "net::ERR_" in said or said.startswith("Page.goto"):
+        return "page"
+    if path.startswith("playwright.") and kind == "TimeoutError":
+        return "page_slow"
+    if kind in ("ValidationError", "InvalidReply"):
+        return "reply"
+    if status := _STATUS.search(said):
+        code = int(status[1] or status[2])
+        return ("refused" if code in (401, 403, 407, 429, 451) else "gone" if code in (404, 410) else "site_error")
+    if kind == "JSONDecodeError":
+        return "site_answer"
+    return "busy" if kind == "OperationalError" and "locked" in said else None
+
+
+def failed_what(kind, draft, cause) -> str:
+    """What failed, by the kind of job; a form's job that was to draft failed at the form's page, or past it."""
+    if kind == "tailor_answer" and draft in ("due", "again", "one") and cause not in FORM_CAUSES:
+        return DRAFT_FAILED
+    return FAILED_WHAT.get(kind, FAILED_ELSE)
+
+
+def failed_why(job: dict, now: str) -> str:
+    """A failed job in two sentences: what failed and why; when, after how many tries, and what it spent (issue 2074)."""
+    cause = failed_cause(job["error"])
+    what = capital(failed_what(job["kind"], job["payload"].get("draft"), cause))
+    at, tries, spent = when_said(job["at"], now), job["attempts"], job["spent"] or 0
+    tried = f", after {count(tries, 'try', 'tries')}" if tries else ""
+    cost = "nothing was spent" if not spent else f"{'less than $0.01' if spent < 0.005 else money(spent)} was spent"
+    return f"{what}: {CAUSE_SAID.get(cause, CAUSE_UNKNOWN)}. It failed{' ' + at if at else ''}{tried}, and {cost}."
+
+
+def failed_name(job: dict) -> str:
+    """The company a failed job is about, else its posting, else the job."""
+    return job["company"] or job["title"] or {"ingest_url": "A link you added"}.get(job["kind"]) or WAITS_WHAT.get(job["kind"], "A job")
+
+
+# What became of a failed job that left the alarm, by the state of its later run
+FAILED_DONE = {"done": "it ran again and finished", "failed": "it ran again and failed, which has its own line",
+               "needs_input": "it ran again and waits for you on Tonight"}
+FAILED_EACH = "If you do nothing, each one's own line says what happens to it."
+FAILED_OLD = "it failed over a day ago"
+
+
+def failed_next(job: dict, *, again: str | None = None, paused: bool = False, unread: bool = False,
+                asks_triage: bool = False) -> tuple[str, list[dict]]:
+    """(what the code does with a failed job if he does nothing, the end of "If you do nothing, ..."; the buttons of the
+    route that starts it again, none where no route does), by its kind (issue 2074, §5). `job` is db.failed_noticed's;
+    `again`, what tries a triage (db.triage_again) or an evidence check (`poll`) again with no click; `paused`, the poller
+    is; `unread`, the posting is a saved link whose page isn't read; `asks_triage`, that link's add asked for a triage."""
+    kind, payload, pid, app = job["kind"], job["payload"], job["posting_id"], job["application"]
+    sent = app is not None and app["sent"]
+    if kind == "poll_all":
+        return (("no check runs until you turn the nightly one on", [knob_action("Open Settings", "poller_paused")]) if paused
+                else ("the next nightly check reads the same pages again",
+                      [route_action("Check now", "POST", "/api/poll", None, "poll_all")]))
+    if kind == "check_open":
+        return "the next night's check reads the same postings again. No button starts it", []
+    if kind == "discover_company":
+        name, url = payload.get("name"), payload.get("url")
+        search = [route_action("Search again", "POST", "/api/companies", {"name": name, **({"url": url} if url else {})}, kind)] if name else []
+        if job["ats_slug"]:
+            return "its jobs are still read from the board it had", search
+        if paused or job["company_status"] not in ("active", "needs_review"):
+            return "nothing searches for it again until you ask", search
+        return "it isn't checked for new jobs until the weekly search finds its board", search
+    if kind == "ingest_url":
+        paid = "triage_posting" if asks_triage else None   # the read's own successor
+        if pid is None:
+            url = payload.get("url")
+            return "the link stays unread until you add it again", (
+                [route_action("Add it again", "POST", "/api/ingest", {"url": url}, "triage_posting")] if url else [])
+        if not unread:
+            return "nothing is lost: the posting has its description", []
+        return "the link stays unread until you ask", [route_action("Read it again", "POST", f"/api/postings/{pid}/read", None, paid)]
+    if kind == "triage_posting":
+        if job["posting_state"] != "discovered" or unread:
+            return "nothing is lost: the posting has moved on since", []
+        read = [route_action("Read it now", "POST", f"/api/postings/{pid}/triage", {}, kind)]
+        return {"poll": "the next check for new jobs tries it again, within its company's limit for the night",
+                "night": "the next night run tries it again, within its company's limit for the night"}.get(
+                    again, "the posting stays unread until you ask"), read
+    if kind == "check_evidence":
+        if again:
+            return "the next check for new jobs runs it again. No button starts it alone", []
+        return "the posting stays in your lists without this check, and it isn't tried again. If it keeps failing, Jobigent itself needs a fix", []
+    if kind in ("tailor_resume", "review_resume", "revise_resume") and sent:
+        return "nothing is lost: its application was already sent", []
+    if kind == "tailor_resume":
+        path, body = (("/api/tailor", {"posting_id": pid}) if not payload.get("skip_knockout") else
+                      (f"/api/postings/{pid}/tailor-anyway", {}))
+        ready = job["posting_state"] in ("triaged", "queued", "tailored") or (
+            job["posting_state"] == "discovered" and job["triage_verdict"] is None and not payload.get("skip_knockout"))
+        kept = "it keeps the page it had" if app is not None and app["page"] else "it has no page"
+        return f"{kept}, and nothing tailors it again until you ask", (
+            [route_action("Tailor again", "POST", path, body, kind)] if ready and pid is not None else [])
+    if kind in ("review_resume", "revise_resume"):
+        ready = job["posting_state"] == "tailored" and app is not None and app["page"]
+        if kind == "review_resume":
+            body = {"posting_id": pid, **({"fixes_only": True} if payload.get("fixes_only") else {})}
+            return "the page stays as it is, without this review, until you ask", (
+                [route_action("Review again", "POST", "/api/review", body, kind)] if ready else [])
+        # an empty `fixes` is his words alone; left out, the route would take every usable fix of the review (§5)
+        body = {"posting_id": pid, **{k: payload[k] for k in ("fixes", "change") if payload.get(k) is not None}}
+        return "the page stays as it is, without these changes, until you ask", (
+            [route_action("Revise again", "POST", "/api/revise", body, kind)] if ready else [])
+    if kind == "research_company":
+        then = payload.get("then") if isinstance(payload.get("then"), dict) else None
+        if then is not None and then.get("kind") == "tailor_answer":
+            clause, buttons = _form_next(app, then.get("payload") or {})
+            return ("the form's answers that waited for it aren't drafted until you ask" if buttons else clause), buttons
+        return "its site isn't read again until a draft needs it, or you ask", (
+            [route_action("Read its site again", "POST", f"/api/companies/{job['company_id']}/research", {})]
+            if job["company_id"] is not None else [])
+    if kind == "tailor_answer":
+        return _form_next(app, payload)
+    if kind == "fill_application":
+        if sent:
+            return "nothing is lost: its application was already sent", []
+        fill = [] if app is None or payload.get("submit") is True or job["posting_state"] != "tailored" else [
+            route_action("Fill it again", "POST", f"/api/applications/{app['id']}/fill", {}, kind)]
+        return "the form isn't sent", fill
+    return "nothing runs it again. Jobigent itself needs a fix", []
+
+
+def _form_next(app: dict | None, payload: dict) -> tuple[str, list[dict]]:
+    """failed_next of a form's job: read again for free, the whole form drafted again, or the one question it was on."""
+    if app is None:
+        return "nothing is lost: its application is gone", []
+    if app["sent"]:
+        return "nothing is lost: its application was already sent", []
+    if app["gone"]:
+        return "nothing is lost: the posting has closed", []
+    path, draft = f"/api/applications/{app['id']}/form", payload.get("draft")
+    see = page_action("Open the form", workspace(app["id"], "form"))
+    if draft in ("due", "again"):
+        return "no new answers are drafted until you ask", [route_action("Draft again", "POST", f"{path}/draft", {}, "tailor_answer"), see]
+    if draft == "one":                               # one he edited, or several at once, only from the form, which asks first
+        keys = payload.get("keys") or [payload.get("key")]
+        one = keys[0] if len(keys) == 1 and isinstance(keys[0], str) and keys[0] not in app["edited"] else None
+        note = {"note": payload["note"]} if payload.get("note") else {}
+        return "no new answer is drafted until you ask", [
+            *([route_action("Draft it again", "POST", f"{path}/redraft", {"key": one, **note}, "tailor_answer")] if one else []), see]
+    return "the form isn't read again until you ask, and nothing is drafted from it", [
+        route_action("Read the form again", "POST", f"{path}/read"), see]
+
+
+def waiting_why(kind: str, job: dict, now: str) -> str:
+    """What a job waiting for the day's budget or for the model does, and when it runs (issue 2074)."""
+    what, at = WAITS_WHAT.get(job["kind"], "This job"), job["run_after"]
+    if job["state"] == "running":
+        return f"{what} is being tried now."
+    due = f"{when_said(at, now)}" if at and at > now else None
+    if kind == "daily_ceiling":
+        return f"{what} runs when the day resets{', ' + due if due else ''}."
+    return f"{what} is tried again {due if due else 'as soon as the server is free'}."
+
+
+def alarm_count(kind: str, data: dict) -> int | None:
+    """How many things a notification of this kind is about; None for a kind that is always about one."""
+    if kind == "needs_review":
+        return len(data.get("companies") or [])
+    if kind == "open_unknown":
+        return len(data.get("postings") or [])
+    if kind == "failed_jobs":
+        return sum((data.get("by_kind") or {}).values())
+    if kind in ("daily_ceiling", "connection_errors"):
+        return data.get("jobs")
+    return data.get("count") if kind == "unsure_waiting" else None
+
+
+def alarm_words(alarm: dict, *, now: str, a_night: int) -> dict:
+    """An alarm's row on Notifications (issue 2073, §5, GET /api/notifications): {title, body, count, acts}: a title that
+    names the thing, or the count and what they are; one line, the names first; how many; and whether there is anything
+    for him to do. `now` is a §1 timestamp, `a_night` how many unsure postings a night may read (llm.unsure_per_night)."""
+    kind, data = alarm["kind"], alarm["data"] if isinstance(alarm["data"], dict) else {}
+    n = alarm_count(kind, data)
+    title, body = capital(spaced(kind)), "Open it to see what happened."   # a kind with no words here: none today
+    if kind == "needs_review":
+        names = [c.get("name") for c in data.get("companies") or [] if isinstance(c, dict)]
+        title = f"{names[0]} couldn't be found" if n == 1 else f"{n} companies couldn't be found"
+        body = "It isn't checked for new jobs." if n == 1 else f"{names_said(names)}. They aren't checked for new jobs."
+    elif kind == "failed_jobs":
+        groups = failed_groups(data)
+        if n == 1 and groups:
+            one = groups[0]
+            title = headed(one["company"], failed_what(one["kind"], one.get("draft"), one.get("cause")))
+            body = " ".join(filter(None, [f"{one['title']}." if one["title"] else "",
+                                          f"It failed {when_said(one['at'], now)}, after its last try."]))
+        else:
+            title = f"{n} jobs failed since yesterday"
+            body = f"{names_said([g['company'] for g in groups] or []) or 'None was for one company'}."
+    elif kind == "empty_board":
+        title = headed(data.get("name"), f"no jobs listed for {count(data.get('empty_streak') or 0, 'night')}")
+        body = ("Its jobs page gave an error, so its address may have changed." if data.get("error") else
+                "Either it has none, or its address changed.")
+    elif kind == "stale_poll":
+        title = "No check for new jobs in 36 hours"
+        last = when_said(data.get("last_finished_at"), now)
+        body = f"The last one finished {last}." if last else "None has ever finished."
+    elif kind == "poller_paused":
+        title, body = "The nightly check for new jobs is off", "No new postings arrive until you turn it on."
+    elif kind == "seed_error":
+        title = "One line of your company list was skipped"
+        body = f'"{data.get("text")}": {seed_why(data.get("error"))}.'
+    elif kind == "open_unknown":
+        rows = [p for p in data.get("postings") or [] if isinstance(p, dict)]
+        if n == 1:
+            title = headed(rows[0].get("company"), "a posting may have closed")
+            body = f"{rows[0].get('title') or 'Its page'}. The nightly check couldn't read it."
+        else:
+            title = f"{n} postings may have closed"
+            body = f"{names_said([p.get('company') or p.get('title') for p in rows]) or 'Their companies have no names'}."
+    elif kind == "unsure_waiting":
+        title = f"{count(n or 0, 'posting')} {'has' if n == 1 else 'have'} waited {count(data.get('oldest_days') or 0, 'day')} to be read"
+        body = f"{a_night or 'None'} {'is' if a_night == 1 else 'are'} read a night."
+    elif kind == "daily_ceiling":
+        title = f"Today's budget is used: {count(n or 0, 'job')} {'waits' if n == 1 else 'wait'}"
+        body = f"{'It runs on its own' if n == 1 else 'They run on their own'} when the day resets{reset_said(data)}."
+    elif kind == "wrong_note":
+        title, body = f"You marked {note_item(alarm['title'], data.get('item'))} as wrong", note_quoted(data.get("note"))
+    elif kind == "backup_failed":
+        title = "Last night's backup didn't leave the server"
+        body = BACKUP_WHY.get(data.get("reason"), BACKUP_WHY_ELSE)
+    elif kind == "yc_stopped":
+        title, body = "YC pages stopped answering", AGAIN_ALONE
+    elif kind == "connection_errors":
+        title, body = f"The model can't be reached: {count(n or 0, 'job')} {'waits' if n == 1 else 'wait'}", AGAIN_ALONE
+    elif kind == "ui_build_missing":
+        title = "This console isn't built on the server"
+        body = "Nothing to do: the next update builds it."
+    return {"title": title, "body": body, "count": n, "acts": kind not in NOTHING_TO_DO}
+
+
+def reset_said(data: dict) -> str:
+    """", at 4:00 PM": when the day's budget resets, in his clock."""
+    try:
+        at = dt.datetime.strptime(data.get("run_after"), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
+    except (TypeError, ValueError):
+        return ""
+    return f", at {clock_said(at.astimezone(PACIFIC))}"
+
+
+def opened(what: str, nothing: str | None, *actions: dict) -> dict:
+    return {"what_said": what, "if_nothing_said": nothing, "actions": list(actions)}
+
+
+def alarm_opened(alarm: dict, *, now: str, a_night: int, n: int | None = None, oldest: dict | None = None,
+                 nothing: str | None = None) -> dict:
+    """What an opened alarm says (issue 2073, §5, GET /api/notifications/:id): {what_said, if_nothing_said, actions}, each
+    sentence true of the code, the actions the whole notification's. `n`, how many of a group still wait; `oldest`, the
+    unsure posting that has waited longest, {title, company}; `nothing`, the failed jobs' sentence, which their items give."""
+    kind, data = alarm["kind"], alarm["data"] if isinstance(alarm["data"], dict) else {}
+    words = alarm_words(alarm, now=now, a_night=a_night)
+    n = words["count"] if n is None else n
+    one = n == 1
+    if kind == "needs_review":
+        what = "This one isn't checked for new jobs." if one else f"These {small(n)} aren't checked for new jobs."
+        return opened(what, f"If you do nothing, {'it stays' if one else 'they stay'} unchecked, unless the weekly search "
+                            f"finds {'it' if one else 'them'}.")
+    if kind == "failed_jobs":
+        what = "This job failed, and its tries are spent." if one else f"These {small(n)} jobs failed, and their tries are spent."
+        return opened(what, nothing or FAILED_EACH)
+    if kind == "empty_board":
+        nights = count(data.get("empty_streak") or 0, "night")
+        what = (f"Its jobs page gave an error, and {nights} went by with no jobs read from it." if data.get("error") else
+                f"Its jobs page has listed no jobs for {nights}. A wrong address looks the same as no openings.")
+        return opened(what, "If you do nothing, the page is read again every night, and no new job of theirs is found while "
+                            "it lists none.")
+    if kind == "stale_poll":
+        return opened(f"No check for new jobs has finished in 36 hours. {words['body']}",
+                      "If you do nothing, no new postings arrive until one runs.",
+                      route_action("Check now", "POST", "/api/poll", None, "poll_all"))
+    if kind == "poller_paused":
+        return opened("The nightly check for new jobs is turned off.", "If you do nothing, no new postings arrive.",
+                      route_action("Turn it on", "PUT", "/api/settings/poller_paused", {"value": False}))
+    if kind == "seed_error":
+        return opened(f"Line {data.get('line')} of your company list was skipped: {seed_why(data.get('error'))}.",
+                      "If you do nothing, every nightly check skips it again.")
+    if kind == "open_unknown":
+        what = ("The nightly check couldn't tell whether this posting is still open." if one else
+                f"The nightly check couldn't tell whether these {small(n)} postings are still open.")
+        return opened(what, f"If you do nothing, {'it stays' if one else 'they stay'} in your lists as open, and the check "
+                            f"reads {'it' if one else 'them'} again each night.")
+    if kind == "unsure_waiting":
+        named = f"{oldest['title'] or 'a posting'}{' at ' + oldest['company'] if oldest['company'] else ''}, has" if oldest else "has"
+        what = (f"{count(n or 0, 'posting')} {'waits' if one else 'wait'} to be read, since the title alone didn't say whether "
+                f"{'it fits' if one else 'they fit'}. The oldest{', ' if oldest else ' '}{named} waited "
+                f"{count(data.get('oldest_days') or 0, 'day')}.")
+        return opened(what, f"If you do nothing, at most {a_night} {'is' if a_night == 1 else 'are'} read a night." if a_night
+                      else "If you do nothing, none is read.", knob_action("Open Settings", ALARM_KNOBS[kind]))
+    if kind == "daily_ceiling":
+        return opened(f"The day's budget for the model is used, so {count(n or 0, 'job')} {'waits' if one else 'wait'}.",
+                      f"If you do nothing, {'it runs on its own' if one else 'they run on their own'} when the day "
+                      f"resets{reset_said(data)}.", knob_action("Raise the limit", ALARM_KNOBS[kind]))
+    if kind == "wrong_note":
+        return opened(f"{words['title']}. Fix it in {note_place_said(data.get('item'))}, then clear the note.",
+                      "If you do nothing, it stays in use as it is.")
+    if kind == "backup_failed":
+        newest = when_said(data.get("newest"), now)
+        kept = f"The newest good copy there is from {newest}." if newest else "No good copy is known to be there."
+        since = f"everything since {newest}" if newest else "everything"
+        return opened(f"The backup was made, but its copy didn't reach Google Drive. {kept}" if data.get("reason") !=
+                      "no room on the server" else f"The server had no room to make the copy for Google Drive. {kept}",
+                      f"If you do nothing and it fails again tonight, losing the server's disk would lose {since}.")
+    if kind == "yc_stopped":
+        since = when_said(data.get("at"), now)
+        return opened(f"YC refused to be read{' ' + since if since else ''}, so its companies' jobs pages are left alone for now.",
+                      "Nothing to do: the next check for new jobs tries them again.")
+    if kind == "connection_errors":
+        return opened(f"The server couldn't reach the model, so {count(n or 0, 'job')} {'waits' if one else 'wait'}.",
+                      f"Nothing to do: {'it tries' if one else 'they try'} again on {'its' if one else 'their'} own.")
+    if kind == "ui_build_missing":
+        return opened("The files of this console aren't on the server, so the classic console answers in its place. To build "
+                      "them by hand, run `npm --prefix ui ci`, then `npm --prefix ui run build`, in the server's checkout.",
+                      "Nothing to do: the next update builds it.")
+    return opened(words["body"], None)
+
+
+def knob_action(label: str, knob: str) -> dict:
+    """Settings, opened at one setting (docs/console/add.md, Arriving at one)."""
+    return page_action(label, f"{SETTINGS_PAGE}?at={knob}")
+
+
+# What an opened notification says once it no longer stands, by the alarm's kind; any other id's is GONE_SAID (issue 2073)
+GONE_SAID = "This is over: nothing here waits for you any more."
+ALARM_GONE = {
+    "needs_review": "None of these waits any more: each was found, or you stopped following it.",
+    "failed_jobs": "This is over: it ran again since, its posting was archived, or it failed over a day ago.",
+    "empty_board": "This is over: its jobs page is no longer an empty one you follow.",
+    "stale_poll": "A check for new jobs has finished since.",
+    "poller_paused": "The nightly check for new jobs is on again.",
+    "seed_error": "The last check read your company list without skipping this line.",
+    "open_unknown": "None of these is in doubt any more.",
+    "unsure_waiting": "None has waited that long any more.",
+    "daily_ceiling": "No job waits for the day's budget any more.",
+    "wrong_note": "You cleared this note.",
+    "backup_failed": "A copy of the backup has left the server since.",
+    "yc_stopped": "YC's pages are tried again since.",
+    "connection_errors": "No job waits for the model any more.",
+    "ui_build_missing": "This console is built on the server again.",
+}
+JOB_GONE = {"done": "It ran again and finished.", "queued": "It waits to run again.", "running": "It is running again.",
+            "waiting": "It is running again.", "held": "It is held, and runs later.", "dismissed": "It was dismissed.",
+            "failed": "It ran again and failed.", "needs_input": "It ran again and stopped again: the newer notification says why."}
+SENT_GONE = "It was sent."
+IF_PARKED = "If you do nothing, it waits here and on Tonight."
+IF_FILLED = "If you do nothing, it isn't sent."
+IF_WENT = "If you do nothing, it isn't marked sent."
+
+
+# One item of an opened notification
+
+FIND_IT = "Find it"
+USE_LINK = "Use this link"
+LINK_LABEL = "Careers page link"
+NEW_LINK_LABEL = "New careers page link"
+LOOKING = "Looking now"
+
+
+def notice_item(key: str, name: str, *, why: str | None = None, sub: str | None = None, state: str = "open",
+                done: str | None = None, link: str | None = None, url: str | None = None, input: dict | None = None,
+                actions=(), raw: str | None = None) -> dict:
+    """One thing an opened notification is about (contract.NoticeItem): a done one keeps its line alone."""
+    if state == "done":
+        why = sub = url = input = raw = None
+        actions = ()
+    return {"key": key, "name": name, "sub_said": sub, "why_said": why, "state": state, "done_said": done, "link": link,
+            "url": url, "input": input, "actions": list(actions), "raw": raw}
+
+
+def link_box(label: str, button: str, name: str) -> dict:
+    """A box for a company's careers link, its button adding the company again with it (POST /api/companies)."""
+    return {"label": label, "field": "url",
+            "action": route_action(button, "POST", "/api/companies", {"name": name, "url": ""}, "discover_company")}
+
+
+def drop_action(label: str, company_id: int) -> dict:
+    return route_action(label, "POST", f"/api/companies/{company_id}/drop")
 
 
 # ---------------------------------------------------------------- failures

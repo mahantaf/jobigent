@@ -1,0 +1,13 @@
+{
+  "id": "alarm:daily_ceiling:2026-11-22T06:00:00Z",
+  "what_said": "The day's budget for the model is used, so 4 jobs wait.",
+  "if_nothing_said": "If you do nothing, they run on their own when the day resets, at 4:00 PM.",
+  "items": [],
+  "actions": [
+    {
+      "label": "Raise the limit",
+      "page": "#/settings?at=daily_cost_ceiling"
+    }
+  ],
+  "more": 0
+}

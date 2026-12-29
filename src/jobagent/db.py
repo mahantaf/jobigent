@@ -49,6 +49,39 @@ BROWSER_FILLED = "json_extract(a.answers, '$.browser.filled_at')"   # a form fil
 ARCHIVED_JOB = ("EXISTS (SELECT 1 FROM posting ap WHERE ap.id = json_extract(job.payload, '$.posting_id')"
                 " AND ap.archived_at IS NOT NULL)")
 
+# A later run of a job's own work (issue 2074, §5, failed_jobs), for a query over job: `l`, of the same kind and, for
+# most kinds, the same posting. A form's texts are a job each, so a later draft of another question is not this one's
+# run again, while one of the whole form is, and any later run reads the form a read couldn't; a review of the fixes
+# alone is no whole review; and the kinds that name no posting are told apart by their company, their link or their poll.
+_NO_POSTING = "('poll_all', 'check_open', 'discover_company', 'research_company')"
+_SAME_POSTING = """json_extract(l.payload, '$.posting_id') = json_extract(job.payload, '$.posting_id')
+  AND CASE job.kind
+    WHEN 'tailor_answer' THEN json_extract(l.payload, '$.application_id') IS json_extract(job.payload, '$.application_id')
+      AND (IFNULL(json_extract(job.payload, '$.draft'), 'read') NOT IN ('due', 'again', 'one')
+           OR json_extract(l.payload, '$.draft') IN ('due', 'again')
+           OR (json_extract(job.payload, '$.draft') = 'one' AND json_extract(l.payload, '$.draft') = 'one'
+               AND json_extract(l.payload, '$.key') IS json_extract(job.payload, '$.key')
+               AND json_extract(l.payload, '$.keys') IS json_extract(job.payload, '$.keys')))
+    WHEN 'review_resume' THEN IFNULL(json_extract(l.payload, '$.fixes_only'), 0) <= IFNULL(json_extract(job.payload, '$.fixes_only'), 0)
+    ELSE 1 END"""
+_SAME_OTHER = """CASE job.kind
+    WHEN 'poll_all' THEN CASE WHEN json_extract(job.payload, '$.yc_boards') IS NULL THEN json_extract(l.payload, '$.yc_boards') IS NULL
+      ELSE json_extract(l.payload, '$.poll_job_id') > json_extract(job.payload, '$.poll_job_id') END
+    WHEN 'check_open' THEN 1
+    WHEN 'discover_company' THEN json_extract(l.payload, '$.name') = json_extract(job.payload, '$.name') COLLATE NOCASE
+    WHEN 'research_company' THEN json_extract(l.payload, '$.company_id') = json_extract(job.payload, '$.company_id')
+      AND (json_extract(job.payload, '$.then') IS NULL OR json_extract(l.payload, '$.then.payload.application_id')
+                                                          IS json_extract(job.payload, '$.then.payload.application_id'))
+    WHEN 'ingest_url' THEN json_extract(l.payload, '$.url') = json_extract(job.payload, '$.url')
+    ELSE 0 END"""
+_LATER_WITH = f"""FROM job l INDEXED BY job_posting WHERE job.kind NOT IN {_NO_POSTING} AND l.id > job.id AND l.kind = job.kind
+  AND {_SAME_POSTING}"""
+_LATER_WITHOUT = f"""FROM job l WHERE (job.kind IN {_NO_POSTING} OR json_extract(job.payload, '$.posting_id') IS NULL)
+  AND l.id > job.id AND l.kind = job.kind AND {_SAME_OTHER}"""
+# It ended, whichever way but dismissed: what stands is that run's end, not this one's failure.
+_ENDED = "(l.state = 'needs_input' OR (l.state IN ('done', 'failed') AND l.finished_at >= job.finished_at))"
+REPLACED_JOB = f"(EXISTS (SELECT 1 {_LATER_WITH} AND {_ENDED}) OR EXISTS (SELECT 1 {_LATER_WITHOUT} AND {_ENDED}))"
+
 # The morning call (#155, §1, §5): one per page, set by hand. The first three are how a sent page went out, as it was
 # tailored, after Revise with the review's fixes, or after his own changes with no review fix; dropped is a page he
 # chose not to send, with one of DROP_REASONS: the role on a closer read, the page itself, the posting closed, other.
@@ -79,6 +112,11 @@ JOB_29 = ("id, user_id, kind, payload, priority, parent_job_id, state, created_a
           "error, attempts, max_attempts, run_after, connection_deferred_at, overnight, cancel_requested_at")
 # Migration 48's: migration 29's and migration 43's claimed_by (§1).
 JOB_48 = JOB_29 + ", claimed_by"
+# Migration 70's, every column of `batch` and `batch_request` (§1, issue 2077).
+BATCH_70 = "id, user_id, api_id, night_of, size, sent_at, ended_at, state, lead, canceled_at"
+REQUEST_70 = ("id, user_id, job_id, night_of, request_key, seq, prompt, prompt_hash, model, input_hash, effort, thinking, "
+              "schema_hash, max_tokens, reserve, params, state, outcome, batch_id, llm_call_id, reply, stored_at, delivered, "
+              "block, answered_at")
 
 def _place_sql() -> str:
     """Where a posting is applied to, as posting_funnel holds it (issue 1828): the ATS its form link, else its own link,
@@ -1151,6 +1189,67 @@ MIGRATIONS = [
     # 68: the search index's triggers made again (issue 1969): a value that isn't JSON no longer refuses its write. What
     # is indexed stays as it is, so no fill is owed
     search_index.made_again(),
+    # 69: why a company's last search found no board, in words, and when (issue 2073, §1, §2.2): NULL on every row until
+    # discovery gives up on it again, or he lets it go
+    (
+        "ALTER TABLE company ADD COLUMN review_reason TEXT",
+        "ALTER TABLE company ADD COLUMN review_at TEXT",
+    ),
+    # 70: the day's batches (issue 2077, §1, §2.1): a job that is never to wait for one, `at_once`; a request and a batch
+    # of the day, which name no night, so both tables are rebuilt with `night_of` free to be NULL; and when a job's first
+    # request was stored, for the usual minutes GET /api/estimates gives, read without its reply
+    (
+        "ALTER TABLE job ADD COLUMN at_once INTEGER NOT NULL DEFAULT 0 CHECK (at_once IN (0, 1))",
+        """CREATE TABLE batch_new (
+            id                 INTEGER PRIMARY KEY,
+            user_id            INTEGER NOT NULL DEFAULT 1,
+            api_id             TEXT    NOT NULL,
+            night_of           TEXT,
+            size               INTEGER NOT NULL,
+            sent_at            TEXT    NOT NULL,
+            ended_at           TEXT,
+            state              TEXT    NOT NULL DEFAULT 'sent' CHECK (state IN ('sent', 'ended', 'canceled')),
+            lead               TEXT,
+            canceled_at        TEXT
+        ) STRICT""",
+        f"INSERT INTO batch_new ({BATCH_70}) SELECT {BATCH_70} FROM batch",
+        "DROP TABLE batch",
+        "ALTER TABLE batch_new RENAME TO batch",
+        """CREATE TABLE batch_request_new (
+            id                 INTEGER PRIMARY KEY,
+            user_id            INTEGER NOT NULL DEFAULT 1,
+            job_id             INTEGER NOT NULL REFERENCES job(id),
+            night_of           TEXT,
+            request_key        TEXT    NOT NULL,
+            seq                INTEGER NOT NULL DEFAULT 1,
+            prompt             TEXT    NOT NULL,
+            prompt_hash        TEXT    NOT NULL,
+            model              TEXT    NOT NULL,
+            input_hash         TEXT,
+            effort             TEXT,
+            thinking           TEXT,
+            schema_hash        TEXT,
+            max_tokens         INTEGER NOT NULL,
+            reserve            REAL    NOT NULL,
+            params             TEXT    NOT NULL DEFAULT '{}',
+            state              TEXT    NOT NULL DEFAULT 'pending'
+                                   CHECK (state IN ('pending', 'sent', 'done', 'standard', 'used', 'dropped')),
+            outcome            TEXT    CHECK (outcome IN ('succeeded', 'errored', 'expired', 'canceled')),
+            batch_id           INTEGER REFERENCES batch(id),
+            llm_call_id        INTEGER REFERENCES llm_call(id),
+            reply              TEXT    NOT NULL DEFAULT '{}',
+            stored_at          TEXT    NOT NULL,
+            delivered          TEXT,
+            block              TEXT,
+            answered_at        TEXT
+        ) STRICT""",
+        f"INSERT INTO batch_request_new ({REQUEST_70}) SELECT {REQUEST_70} FROM batch_request",
+        "DROP TABLE batch_request",
+        "ALTER TABLE batch_request_new RENAME TO batch_request",
+        "CREATE INDEX batch_request_job ON batch_request (job_id, state)",
+        "CREATE INDEX batch_request_call ON batch_request (llm_call_id, state, delivered)",
+        "CREATE INDEX batch_request_stored ON batch_request (job_id, stored_at)",
+    ),
 ]
 
 
@@ -2538,12 +2637,163 @@ def seed_companies(conn: sqlite3.Connection, path: str | Path = DEFAULT_SEED_PAT
     return inserted
 
 
-def follow(conn: sqlite3.Connection, name: str) -> None:
+def follow(conn: sqlite3.Connection, name: str, *, by_him: bool = False) -> None:
     """Set a company that is dormant with no ats_slug, as a pasted posting
     creates one, to active, so polling and discovery take it up; a dormant
-    company with a slug was stopped by hand and stays dormant (§1, §5)."""
+    company with a slug was stopped by hand and stays dormant (§1, §5). One he let go on Notifications (drop_company),
+    which `review_at` marks, comes back only `by_him`, his adding it again, and with its board when it has one: the
+    seed list, which still names it, never brings it back (issue 2073). Its silent nights go back to one, so its alarm
+    waits, and a link given with it is still read as a silent board's."""
     conn.execute("UPDATE company SET status = 'active' WHERE user_id = 1 AND name = ? COLLATE NOCASE"
-                 " AND status = 'dormant' AND ats_slug IS NULL", (name,))
+                 " AND status = 'dormant' AND ats_slug IS NULL AND review_at IS NULL", (name,))
+    if by_him:
+        conn.execute("UPDATE company SET status = 'active', review_reason = NULL, review_at = NULL,"
+                     " empty_streak = min(empty_streak, 1) WHERE user_id = 1 AND name = ? COLLATE NOCASE"
+                     " AND status = 'dormant' AND review_at IS NOT NULL", (name,))
+
+
+NOT_IN_REVIEW = {"review_reason": None, "review_at": None}   # a company discovery found, or no longer asks about (issue 2073)
+
+
+def note_review(conn: sqlite3.Connection, company_id: int, reason: str, **fields) -> None:
+    """Why a company's last search found no board, in words the Notifications page shows, and when (issue 2073, §1)."""
+    update(conn, "company", company_id, {"review_reason": reason, "review_at": now(conn), **fields})
+
+
+def set_review(conn: sqlite3.Connection, company_id: int, reason: str) -> None:
+    """Discovery gives up on a company: `needs_review`, with why (§2.2)."""
+    note_review(conn, company_id, reason, status="needs_review")
+
+
+def drop_company(conn: sqlite3.Connection, company_id: int) -> list[int]:
+    """POST /api/companies/:id/drop (issue 2073, §5), inside the caller's transaction: the company `dormant`, so neither
+    polled nor searched, `review_at` marking that he let it go (follow), and its searches that haven't started
+    dismissed; one that runs changes nothing once it ends (discover.discover_company). The job ids dismissed."""
+    company = get(conn, "company", company_id)
+    note_review(conn, company_id, plain.DROPPED_REASON, status="dormant")
+    ids = [r[0] for r in conn.execute(
+        """SELECT id FROM job INDEXED BY job_claim WHERE state IN ('queued', 'held') AND kind = 'discover_company'
+             AND json_extract(payload, '$.name') = ? COLLATE NOCASE ORDER BY id""", (company["name"],))]
+    for job_id in ids:
+        conn.execute(f"UPDATE job SET state = 'dismissed', finished_at = {NOW}, run_after = NULL WHERE id = ?", (job_id,))
+    return ids
+
+
+def companies_searched_now(conn: sqlite3.Connection) -> set[str]:
+    """The names, case folded, of the companies a search waits or runs for (issue 2073): read from the pending jobs alone."""
+    return {r[0].casefold() for r in conn.execute(
+        """SELECT json_extract(payload, '$.name') FROM job INDEXED BY job_claim
+           WHERE state IN ('queued', 'running') AND kind = 'discover_company'""") if isinstance(r[0], str)}
+
+
+def companies_noticed(conn: sqlite3.Connection, ids) -> dict[int, dict]:
+    """company id -> what an opened notification shows of it (issue 2073): its row's short columns, for `ids`."""
+    among, given = _ids_sql(ids)
+    return {r["id"]: {**dict(r), "searches": json.loads(r["searches"])} for r in conn.execute(
+        f"""SELECT id, name, domain, ats, ats_slug, careers_url, status, empty_streak, archived_at, searches,
+                   review_reason, review_at FROM company WHERE id IN {among}""", (given,))}
+
+
+def company_listed(conn: sqlite3.Connection, company_id: int) -> int:
+    """How many postings are stored for a company, archived ones and copies aside: read from two indexes (issue 2073)."""
+    return conn.execute("""SELECT count(*) FROM posting c INDEXED BY posting_company CROSS JOIN posting p INDEXED BY posting_by_id
+                           ON p.id = +c.id WHERE c.company_id = ? AND p.archived_at IS NULL AND p.copy_of IS NULL""",
+                        (company_id,)).fetchone()[0]
+
+
+def postings_noticed(conn: sqlite3.Connection, ids) -> dict[int, dict]:
+    """posting id -> what became of a posting an opened notification named (issue 2073), for `ids`."""
+    among, given = _ids_sql(ids)
+    return {r["id"]: dict(r) for r in conn.execute(
+        f"""SELECT p.id, p.title, p.url, p.state, p.archived_at, p.open_result, p.closed_at, c.name AS company
+            FROM posting p LEFT JOIN company c ON c.id = p.company_id WHERE p.id IN {among}""", (given,))}
+
+
+def failed_order(conn: sqlite3.Connection, ids) -> list[int]:
+    """The failed jobs among `ids`, the newest failure first (issue 2074)."""
+    among, given = _ids_sql(ids)
+    return [r[0] for r in conn.execute(f"""SELECT id FROM job WHERE id IN {among} AND state = 'failed'
+                                           ORDER BY finished_at DESC, id DESC""", (given,))]
+
+
+def failed_noticed(conn: sqlite3.Connection, ids) -> list[dict]:
+    """What an opened notification shows of the failed jobs `ids`, newest first (issue 2074): each job's row, its
+    company, its posting's short columns, its application's, what its model calls spent, and `later`, the state of its
+    newest later run that he didn't cancel, None with none. A job that isn't failed is left out."""
+    among, given = _ids_sql(ids)
+    rows = conn.execute(
+        f"""SELECT job.id, job.kind, job.payload, job.error, job.attempts, job.finished_at AS at,
+                   COALESCE((SELECT l.state {_LATER_WITH} AND l.state != 'dismissed' ORDER BY l.id DESC LIMIT 1),
+                            (SELECT l.state {_LATER_WITHOUT} AND l.state != 'dismissed' ORDER BY l.id DESC LIMIT 1)) AS later,
+                   (SELECT SUM(COALESCE(cost, timeout_cost, 0)) FROM llm_call WHERE job_id = job.id AND job_id > 0) AS spent,
+                   p.id AS posting_id, p.title, p.state AS posting_state, p.archived_at, p.source, p.jd_fetched_at,
+                   p.triage_verdict, COALESCE(c.id, n.id) AS company_id,
+                   COALESCE(c.name, n.name, json_extract(job.payload, '$.name')) AS company,
+                   COALESCE(c.status, n.status) AS company_status, COALESCE(c.ats_slug, n.ats_slug) AS ats_slug
+            FROM job LEFT JOIN posting p ON p.id = json_extract(job.payload, '$.posting_id')
+            LEFT JOIN company c ON c.id = COALESCE(p.company_id, json_extract(job.payload, '$.company_id'))
+            LEFT JOIN company n ON c.id IS NULL AND n.name = json_extract(job.payload, '$.name') COLLATE NOCASE
+            WHERE job.id IN {among} AND job.state = 'failed' ORDER BY job.finished_at DESC, job.id DESC""", (given,))
+    out = [{**dict(r), "payload": json.loads(r["payload"] or "{}")} for r in rows]
+    newest = newest_applications(conn, {j["posting_id"] for j in out} - {None})
+    for j in out:
+        then = (j["payload"].get("then") or {}).get("payload") or {}
+        asked = j["payload"].get("application_id") or then.get("application_id")
+        j["application"] = _application_noticed(conn, asked or (newest.get(j["posting_id"]) or {}).get("id"))
+    return out
+
+
+def _application_noticed(conn: sqlite3.Connection, application_id) -> dict | None:
+    """{id, sent, gone, page, edited} of an application a failed job worked on: whether it was sent, its posting's form
+    closed, it has a page, and the questions whose answers he edited."""
+    row = conn.execute("""SELECT id, submitted_at IS NOT NULL AS sent, resume_path IS NOT NULL AS page,
+                                 IFNULL(json_extract(form, '$.gone'), 0) AS gone, json_extract(answers, '$.edits') AS edits
+                          FROM application WHERE id = ?""", (application_id,)).fetchone()
+    return None if row is None else {"id": row["id"], "sent": bool(row["sent"]), "gone": bool(row["gone"]),
+                                     "page": bool(row["page"]), "edited": set(json.loads(row["edits"] or "{}"))}
+
+
+def triage_again(conn: sqlite3.Connection, pol: dict, posting_id: int) -> str | None:
+    """What triages an untriaged posting again with no click, after its triage failed (issue 2074): `poll`, the next
+    check for new jobs (untriaged: fewer than TRIAGE_FAILURES failed; never while the poller is paused or
+    policy.poll_triage is off), else `night`, the next night run while it is on (its rows, _night_sql, which count no
+    failures; the poller's marked postings only under policy.night_poller), else None. Either holds it to its company's
+    room for the night (§2.4, Spend per company), which this doesn't count."""
+    from jobagent import jobs, llm                    # both import this module: on use
+    if llm.poll_triage(pol) and not llm.poller_paused(pol) and untriaged(conn, posting_id=posting_id):
+        return "poll"
+    n = llm.tonight(conn, pol)
+    if n["on"] and n["budget"] is not None:
+        night = jobs.next_night(n["start"])          # none has tried it since a start still to come
+        which = f"p.id = {int(posting_id)}" + ("" if llm.night_poller(pol) else " AND p.poll_gate IS NULL")
+        if conn.execute(_night_sql(conn, which, "p.id", pol), (*PENDING, night, night)).fetchone():
+            return "night"
+    return None
+
+
+def waiting_noticed(conn: sqlite3.Connection, kind: str, limit: int) -> list[dict]:
+    """The first `limit` jobs an opened `daily_ceiling` or `connection_errors` names (issue 2074), the same jobs the alarm
+    counts, by company, then by what they do: {id, kind, state, run_after, company, title, posting_id}."""
+    waits = ("state = 'queued' AND json_extract(result, '$.reason') = 'daily_cost_ceiling'" if kind == "daily_ceiling" else
+             "state IN ('queued', 'running') AND connection_deferred_at IS NOT NULL")
+    return [dict(r) for r in conn.execute(
+        f"""SELECT j.id, j.kind, j.state, COALESCE(j.run_after, j.told) AS run_after, p.title, p.id AS posting_id,
+                   COALESCE(c.name, j.name) AS company
+            FROM (SELECT id, kind, state, run_after, json_extract(result, '$.run_after') AS told,
+                         json_extract(payload, '$.posting_id') AS posting_id, json_extract(payload, '$.company_id') AS company_id,
+                         json_extract(payload, '$.name') AS name FROM job WHERE {waits}) j
+            LEFT JOIN posting p INDEXED BY posting_search ON p.id = j.posting_id
+            LEFT JOIN company c ON c.id = COALESCE(p.company_id, j.company_id)
+            ORDER BY company IS NULL, company COLLATE NOCASE, j.kind, j.id LIMIT ?""", (limit,))]
+
+
+def oldest_unsure(conn: sqlite3.Connection) -> dict | None:
+    """The unsure posting that has waited longest (unsure_waiting), by title and company; None with none (issue 2073)."""
+    row = conn.execute(
+        f"""SELECT p.title, (SELECT name FROM company WHERE id = p.company_id) AS company
+            FROM posting p INDEXED BY posting_unsure WHERE {UNTRIAGED_SQL} AND {_UNSURE} IS NOT NULL
+              AND p.source IS NOT '{roles.MANUAL}' AND p.kept_at IS NULL ORDER BY p.title_read ->> '$.at' LIMIT 1""").fetchone()
+    return None if row is None else dict(row)
 
 
 def comparable(text: str | None) -> str:
@@ -4274,13 +4524,27 @@ ESTIMATE_JOBS = 20
 PAID_KINDS = ("triage_posting", "check_evidence", "tailor_resume", "review_resume", "revise_resume", "tailor_answer",
               "tailor_cover_letter", "fill_application")   # the kinds whose handlers call a model (§2.1)
 _RUN_SECONDS = "(julianday({j}.finished_at) - julianday({j}.started_at)) * 86400"
-_JOB_COST = "(SELECT SUM(COALESCE(l.cost, l.timeout_cost, 0)) FROM llm_call l WHERE l.job_id = {j}.id AND l.job_id > 0)"
+# The same calls at one price, whichever each was made at (issue 2077): in full, a batch's call at twice what its row holds;
+# and at a batch's half, a decision call's, over the gateway, as it is, since no batch takes one (§2.1, §3).
+_FULL_COST = ("(SELECT SUM(CASE WHEN l.batch_id IS NOT NULL AND l.cost IS NOT NULL THEN 2 * l.cost"
+              " ELSE COALESCE(l.cost, l.timeout_cost, 0) END) FROM llm_call l WHERE l.job_id = {j}.id AND l.job_id > 0)")
+_HALF_COST = ("(SELECT SUM(CASE WHEN l.batch_id IS NOT NULL AND l.cost IS NOT NULL OR l.gateway_cost IS NOT NULL"
+              " OR substr(l.prompt, 1, 4) = 'jev_' THEN COALESCE(l.cost, 0)"
+              " ELSE COALESCE(l.cost, l.timeout_cost, 0) / 2 END) FROM llm_call l WHERE l.job_id = {j}.id AND l.job_id > 0)")
+# When a job's first request was stored for a batch, NULL for one that never waited; and the seconds from it to its end.
+_STORED = "(SELECT MIN(b.stored_at) FROM batch_request b INDEXED BY batch_request_stored WHERE b.job_id = {j}.id)"
+_WAITED = "(julianday({j}.finished_at) - julianday(" + _STORED + ")) * 86400"
 # estimates' rows for a triage alone (issue 1826): its last jobs walked newest first in job_triaged until ESTIMATE_JOBS
 # of them made a Claude triage call, each with its own calls and the checks it led to, never every job's calls summed.
 _TRIAGE_MEDIANS = f"""
     SELECT 'triage_posting' AS kind, r.seconds + IFNULL(SUM({_RUN_SECONDS.format(j='c')}), 0) AS seconds,
-           r.cost + IFNULL(SUM({_JOB_COST.format(j='c')}), 0) AS cost
-    FROM (SELECT j.id, j.finished_at, {_RUN_SECONDS.format(j='j')} AS seconds, {_JOB_COST.format(j='j')} AS cost
+           r.cost + IFNULL(SUM({_FULL_COST.format(j='c')}), 0) AS cost,
+           r.half + IFNULL(SUM({_HALF_COST.format(j='c')}), 0) AS half,
+           CASE WHEN r.stored IS NOT NULL OR COUNT({_STORED.format(j='c')}) > 0 THEN
+                (julianday(MAX(r.finished_at, IFNULL(MAX(c.finished_at), r.finished_at)))
+                 - julianday(MIN(IFNULL(r.stored, r.started_at), r.started_at))) * 86400 END AS waited
+    FROM (SELECT j.id, j.started_at, j.finished_at, {_RUN_SECONDS.format(j='j')} AS seconds, {_FULL_COST.format(j='j')} AS cost,
+                 {_HALF_COST.format(j='j')} AS half, {_STORED.format(j='j')} AS stored
           FROM job j INDEXED BY job_triaged
           WHERE j.kind = 'triage_posting' AND j.state = 'done' AND j.started_at IS NOT NULL AND j.finished_at IS NOT NULL
             AND EXISTS (SELECT 1 FROM llm_call l WHERE l.job_id = j.id AND l.job_id > 0 AND l.prompt = 'triage')
@@ -4291,7 +4555,8 @@ _TRIAGE_MEDIANS = f"""
 # estimates' rows for another paid kind (issue 1824): its last jobs walked newest first in job_paid until ESTIMATE_JOBS of
 # them made a model call, each with its own calls. Ask for fixes is no review (#153).
 _KIND_MEDIANS = f"""
-    SELECT {_RUN_SECONDS.format(j='j')} AS seconds, {_JOB_COST.format(j='j')} AS cost FROM job j INDEXED BY job_paid
+    SELECT {_RUN_SECONDS.format(j='j')} AS seconds, {_FULL_COST.format(j='j')} AS cost, {_HALF_COST.format(j='j')} AS half,
+           {_WAITED.format(j='j')} AS waited FROM job j INDEXED BY job_paid
     WHERE j.kind = ? AND j.state = 'done' AND j.kind IN ({', '.join(f"'{k}'" for k in PAID_KINDS if k != 'triage_posting')})
       AND j.started_at IS NOT NULL AND j.finished_at IS NOT NULL AND NOT IFNULL(j.payload ->> '$.fixes_only', 0)
       AND EXISTS (SELECT 1 FROM llm_call l WHERE l.job_id = j.id AND l.job_id > 0)
@@ -4300,7 +4565,8 @@ _KIND_MEDIANS = f"""
 
 def estimates(conn: sqlite3.Connection, kinds: tuple[str, ...] = PAID_KINDS) -> dict:
     """GET /api/estimates (#32, §5): {kind: {jobs, cost, seconds}} for each of PAID_KINDS, `jobs` how many the medians
-    read (at most ESTIMATE_JOBS), `cost` in dollars and `seconds` the medians, both null with no history; a review_resume
+    read (at most ESTIMATE_JOBS), `cost` in dollars, at the full price whichever each call was made at, and `seconds` the
+    medians, both null with no history, and the two prices side by side (both_prices, issue 2077); a review_resume
     with `fixes_only` (Revise's Ask for fixes, issue #153) is no review and never read. Beside them, `review_fixes`, Ask
     for fixes' own estimate (ask_fixes_estimate). Read-only. `kinds`, some of PAID_KINDS, reads only those, by the same
     rule, and no `review_fixes` (GET /api/tonight's triage median, issue 409)."""
@@ -4311,10 +4577,33 @@ def estimates(conn: sqlite3.Connection, kinds: tuple[str, ...] = PAID_KINDS) -> 
         out[kind] = {"jobs": len(mine),
                      "cost": statistics.median(r["cost"] for r in mine) if mine else None,
                      "seconds": statistics.median(r["seconds"] for r in mine) if mine else None,
-                     **quartiles([r["cost"] for r in mine])}
+                     **quartiles([r["cost"] for r in mine]),
+                     **both_prices([(r["seconds"], r["half"], r["waited"]) for r in mine], batched=kind in BATCHED_KINDS)}
     if kinds == PAID_KINDS:
         out[ASK_FIXES] = ask_fixes_estimate(conn)
     return {kind: {**e, **dict(zip(("noun_said", "nouns_said"), plain.estimate_nouns(kind)))} for kind, e in out.items()}
+
+
+# The kinds whose calls a day's batch takes (§2.1, Batches, day and night; issue 2077): each safe to run again from its
+# start with its replies replayed. tailor_answer is not: each run asks the outside reader again, paid and never replayed,
+# and stores drafts between its calls, which the next run reads as earlier ones.
+BATCHED_KINDS = ("triage_posting", "check_evidence", "tailor_resume", "revise_resume", "review_resume")
+
+
+def both_prices(rows: list[tuple], *, batched: bool) -> dict:
+    """The rest of an estimate (issue 2077, §5): `minutes`, the median minutes of the jobs made at once, and `half`, null
+    for a kind no batch takes, else {cost, low, high, minutes}: the same jobs' cost with every Claude call at a batch's
+    price, its median and quartiles, and the median minutes from the first request stored to the end of the jobs that
+    waited for one. Minutes are null with no such job. `rows`, each job's (seconds, half cost, seconds waited or None)."""
+    def middle(seconds: list[float]) -> float | None:
+        return round(statistics.median(seconds) / 60, 1) if seconds else None
+    out = {"minutes": middle([s for s, _, waited in rows if waited is None]), "half": None}
+    if batched:
+        costs = [half for _, half, _ in rows]
+        kept = quartiles(costs)
+        out["half"] = {"cost": statistics.median(costs) if costs else None, "low": kept["low"], "high": kept["high"],
+                       "minutes": middle([waited for _, _, waited in rows if waited is not None])}
+    return out
 
 
 ASK_FIXES = "review_fixes"                           # GET /api/estimates' entry for Revise's Ask for fixes (issue #153)
@@ -4326,17 +4615,22 @@ _STANDARD_COST = "CASE WHEN cost IS NOT NULL AND batch_id IS NOT NULL THEN 2 * c
 def ask_fixes_estimate(conn: sqlite3.Connection) -> dict:
     """GET /api/estimates' `review_fixes` (issue #153, §5): `cost` the median of the last ESTIMATE_JOBS review_fixes
     calls, newest first, whichever job made them, each at the standard price; `jobs` how many calls it read; `seconds`
-    the median run time of the last ESTIMATE_JOBS done Ask jobs (review_resume with `fixes_only`). Each null with none."""
+    the median run time of the last ESTIMATE_JOBS done Ask jobs (review_resume with `fixes_only`). Each null with none.
+    Its half price is half of each call's, one Claude call an Ask (both_prices, issue 2077)."""
     costs = [r[0] for r in conn.execute(
         f"""SELECT {_STANDARD_COST} FROM llm_call INDEXED BY llm_call_asks WHERE prompt = 'review_fixes'
             ORDER BY created_at DESC, id DESC LIMIT ?""", (ESTIMATE_JOBS,))]
-    seconds = [r[0] for r in conn.execute(
-        f"""SELECT {_RUN_SECONDS.format(j='j')} FROM job j INDEXED BY job_asks
+    ran = [tuple(r) for r in conn.execute(
+        f"""SELECT {_RUN_SECONDS.format(j='j')}, {_WAITED.format(j='j')} FROM job j INDEXED BY job_asks
             WHERE j.kind = 'review_resume' AND j.state = 'done' AND j.started_at IS NOT NULL AND j.finished_at IS NOT NULL
               AND IFNULL(j.payload ->> '$.fixes_only', 0)
             ORDER BY j.finished_at DESC, j.id DESC LIMIT ?""", (ESTIMATE_JOBS,))]
+    seconds, half = [r[0] for r in ran], quartiles([c / 2 for c in costs])
+    times = both_prices([(s, 0, waited) for s, waited in ran], batched=True)
     return {"jobs": len(costs), "cost": statistics.median(costs) if costs else None,
-            "seconds": statistics.median(seconds) if seconds else None, **quartiles(costs)}
+            "seconds": statistics.median(seconds) if seconds else None, **quartiles(costs), "minutes": times["minutes"],
+            "half": {"cost": statistics.median(costs) / 2 if costs else None, "low": half["low"], "high": half["high"],
+                     "minutes": times["half"]["minutes"]}}
 
 
 def quartiles(costs: list[float]) -> dict:
@@ -5388,30 +5682,43 @@ def alarms(conn: sqlite3.Connection, pol: dict) -> list[dict]:
                           ", ".join(r["name"] for r in review) + ". Discovery could not resolve them, so they are never polled.",
                           {"companies": review}))
     since = _ago(conn, FAILED_JOBS_HOURS)
-    failed = f"state = 'failed' AND finished_at > ? AND NOT ({ARCHIVED_JOB})"   # an archived posting's never alarms (§5)
-    by_kind = {r["kind"]: r["n"] for r in conn.execute(
-        f"SELECT kind, count(*) AS n FROM job INDEXED BY job_failed WHERE {failed} GROUP BY kind ORDER BY kind", (since,))}
+    # an archived posting's never alarms, nor one a later run of the same work replaced (§5; issue 2074)
+    failed = f"state = 'failed' AND finished_at > ? AND NOT ({ARCHIVED_JOB}) AND NOT {REPLACED_JOB}"
+    # by kind and company, each with its newest job's posting and time: what its notification names (issue 2073)
+    groups = [dict(r) for r in conn.execute(
+        f"""SELECT j.kind, COALESCE(c.name, CASE WHEN j.kind = 'discover_company' THEN json_extract(j.payload, '$.name') END)
+                     AS company, p.title, max(j.finished_at) AS at, count(*) AS n, group_concat(j.id, '-') AS ids,
+                   json_extract(j.payload, '$.draft') AS draft
+            FROM (SELECT id, kind, payload, finished_at FROM job INDEXED BY job_failed WHERE {failed}) j
+            LEFT JOIN posting p INDEXED BY posting_search ON p.id = json_extract(j.payload, '$.posting_id')
+            LEFT JOIN company c ON c.id = COALESCE(p.company_id, json_extract(j.payload, '$.company_id'))
+            GROUP BY 1, 2 ORDER BY at DESC, 1, 2""", (since,))]
+    by_kind = {}
+    for g in sorted(groups, key=lambda g: g["kind"]):
+        by_kind[g["kind"]] = by_kind.get(g["kind"], 0) + g["n"]
     if by_kind:
         newest = conn.execute(f"SELECT id, error FROM job INDEXED BY job_failed WHERE {failed}"
                               " ORDER BY finished_at DESC, id DESC LIMIT 1", (since,)).fetchone()
         lines = (newest["error"] or "").strip().splitlines()
         last_line = lines[-1] if lines else None
+        if len(groups) == 1 and groups[0]["n"] == 1:   # one job alone is named by what failed of it (plain.failed_what)
+            groups[0]["cause"] = plain.failed_cause(newest["error"])
         out.append(_alarm("failed_jobs", "warn", f"{_jobs(sum(by_kind.values()))} failed in {FAILED_JOBS_HOURS} hours",
                           ", ".join(f"{JOB_NAMES.get(k, k)} {n}" for k, n in by_kind.items()) + f". Newest: {last_line}",
-                          {"by_kind": by_kind, "job_id": newest["id"], "last_error": last_line}))
+                          {"by_kind": by_kind, "job_id": newest["id"], "last_error": last_line, "failed": groups}))
     waiting, run_after = conn.execute(
         """SELECT count(*), min(json_extract(result, '$.run_after')) FROM job
            WHERE state = 'queued' AND json_extract(result, '$.reason') = 'daily_cost_ceiling'""").fetchone()
     if waiting:
         out.append(_alarm("daily_ceiling", "warn", f"Daily cost ceiling reached: {_jobs(waiting)} waiting",
                           "They run again when the day's budget resets.", {"jobs": waiting, "run_after": run_after}))
-    waiting, run_after = conn.execute(
-        """SELECT count(*), min(run_after) FROM job
+    waiting, run_after, since = conn.execute(
+        """SELECT count(*), min(run_after), min(connection_deferred_at) FROM job
            WHERE state IN ('queued', 'running') AND connection_deferred_at IS NOT NULL""").fetchone()
     if waiting:
         out.append(_alarm("connection_errors", "warn", f"Connection errors: {_jobs(waiting)} waiting",
                           "The API can't be reached. They spent no attempt and try again on their own.",
-                          {"jobs": waiting, "run_after": run_after}))
+                          {"jobs": waiting, "run_after": run_after, "since": since}))
     out += wrong_note_alarms(conn)
     return out
 
@@ -5536,7 +5843,21 @@ def job_item(conn: sqlite3.Connection, row: sqlite3.Row) -> dict:
                              " LEFT JOIN company c ON c.id = p.company_id WHERE p.id = ?", (pid,)).fetchone()
     out["posting"] = dict(found) if found else None
     out.update(plain.kind_said(out["kind"]))          # its words beside the kind (issue 407)
+    if out["state"] == "waiting":
+        out["batch"] = batch_wait(conn, out)
     return out
+
+
+def batch_wait(conn: sqlite3.Connection, job: dict) -> dict | None:
+    """What a waiting job waits for (§2.1, Batches, day and night; §5; issue 2077): {since, sent, can_go, said}, `since`
+    when its request was stored, `sent` whether a batch already holds it, `can_go` whether Now (POST /api/jobs/:id/now)
+    would change anything, false once he pressed it; None with no request out."""
+    found = conn.execute("""SELECT stored_at, state = 'sent' AS sent FROM batch_request WHERE job_id = ? AND state IN ('pending', 'sent')
+                            ORDER BY state = 'sent' DESC, id LIMIT 1""", (job["id"],)).fetchone()
+    if found is None:
+        return None
+    sent, asked = bool(found["sent"]), bool(job.get("at_once"))
+    return {"since": found["stored_at"], "sent": sent, "can_go": not asked, "said": plain.batch_wait_said(sent=sent, asked=asked)}
 
 
 def jobs_list(conn: sqlite3.Connection, *, state: str | None = None) -> list[dict]:
@@ -5761,7 +6082,7 @@ def unreached(conn: sqlite3.Connection, before: str | None = None) -> dict:
 
 
 def end_requests(conn: sqlite3.Connection, job_id: int) -> None:
-    """A job's batch requests once a run of it ends any way but waiting (§2.1, Overnight batches), inside the caller's
+    """A job's batch requests once a run of it ends any way but waiting (§2.1, Batches, day and night), inside the caller's
     transaction: a reply in hand, or one to go at the standard price, is used, never replayed by a later run, and a
     request not yet sent is dropped, never sent; either way its text, `params`, is emptied, since nothing reads a finished
     request's (issue 1777). One already in a batch is settled when its batch ends."""
@@ -5769,8 +6090,16 @@ def end_requests(conn: sqlite3.Connection, job_id: int) -> None:
                     WHERE job_id = ? AND state IN ('pending', 'done', 'standard')""", (job_id,))
 
 
+def request_out(conn: sqlite3.Connection, request_id: int | None = None, *, job_id: int | None = None) -> bool:
+    """Is a batch request, or any of a job's, still out: stored or in a batch, and not yet answered or let go (§2.1,
+    Batches, day and night; issue 2077)?"""
+    where, arg = ("id", request_id) if job_id is None else ("job_id", job_id)
+    return conn.execute(f"SELECT 1 FROM batch_request WHERE {where} = ? AND state IN ('pending', 'sent') LIMIT 1",
+                        (arg,)).fetchone() is not None
+
+
 def batch_held(conn: sqlite3.Connection, job_id: int) -> bool:
-    """Does the job hold a batch request still to be used, pending, sent or done (§2.1, Overnight batches)? A check
+    """Does the job hold a batch request still to be used, pending, sent or done (§2.1, Batches, day and night)? A check
     switched off after its request went in a batch is finished with that reply, never thrown away (§2.4, issue 150)."""
     return conn.execute("SELECT 1 FROM batch_request WHERE job_id = ? AND state IN ('pending', 'sent', 'done') LIMIT 1",
                         (job_id,)).fetchone() is not None
@@ -5786,7 +6115,7 @@ def batch_asked(conn: sqlite3.Connection, job_id: int) -> bool:
 
 def drop_pending(conn: sqlite3.Connection, job_id: int) -> int:
     """The job's batch requests stored and not yet sent, dropped, never sent, their text emptied (issue 1777), inside the
-    caller's transaction (§2.1, Overnight batches; issue 936): its next run asks again with what changed, so nothing is paid for a reply it would not
+    caller's transaction (§2.1, Batches, day and night; issue 936): its next run asks again with what changed, so nothing is paid for a reply it would not
     use. How many."""
     return conn.execute("UPDATE batch_request SET state = 'dropped', params = '{}' WHERE job_id = ? AND state = 'pending'",
                         (job_id,)).rowcount

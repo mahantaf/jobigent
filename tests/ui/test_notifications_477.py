@@ -3,7 +3,7 @@ Issue 477: notifications in the new console (docs/architecture.md §6, Proof, th
 docs/console/notifications.md), in a browser on the harness's fixtures (tests/ui/harness.py), Chromium, one browser a
 module: the bell in the rail and the top bar with its count; its menu's six newest, their dots, and its keys (focus in,
 arrows and Tab inside, Escape and a click outside back to the bell), opened by a click, N and Search; choosing a row
-opens its place and marks it read; the page's list, Open, and Mark all as read; two browser contexts agreeing on the
+opens it on the page and marks it read; the page's list, Open, and Mark all as read; two browser contexts agreeing on the
 count after one marks a row read; motion checks 17 and 18 at 1440 px light, 390 px dark and 1024 px light with reduced
 motion; nothing sideways and the page's scans in tests/ui/test_scans.py (issue 1227). Issue 1084 took the page's tabs and motion check 19 away with every kind
 but Needs you; tests/ui/test_notifications_1084.py checks its pages. Marked slow: they need the
@@ -162,7 +162,7 @@ def test_the_bell_its_count_the_menus_six_and_its_keys(harness):
     assert h.asked("POST", READ) == 0, "opening the menu or the page marked something read"
 
 
-def test_choosing_a_row_opens_its_place_and_marks_only_it_read(harness):
+def test_choosing_a_row_opens_it_on_the_page_and_marks_only_it_read(harness):
     h = make(harness)
     page = opened(h)
     data = sample()
@@ -177,8 +177,8 @@ def test_choosing_a_row_opens_its_place_and_marks_only_it_read(harness):
         page.click(f"{ROWS}[data-note={json.dumps(row['id'])}]")
     assert sent.value.post_data_json == {"ids": [row["id"]]}
     menu_gone(page)
-    page.wait_for_function("location.hash === '#/tonight'")
-    page.wait_for_function("document.querySelector('#view h1')?.textContent === 'Tonight'")
+    page.wait_for_function("a => location.hash === a", arg=f"#/notifications?at={row['id']}")
+    page.wait_for_selector(f"[data-note={json.dumps(row['id'])}] [data-opened]")
     page.wait_for_function("document.querySelector('[data-bell=rail]').textContent === 'Notifications, 3 new'")
     assert count(page) == "3"
     assert page.locator("[data-toast]").count() == 0, "reading one showed a toast"
@@ -190,7 +190,8 @@ def test_choosing_a_row_opens_its_place_and_marks_only_it_read(harness):
     read_row = next(n for n in data["notifications"][:6] if n["read"])
     page.click(f"{ROWS}[data-note={json.dumps(read_row['id'])}]")
     menu_gone(page)
-    page.wait_for_function(f"location.hash === {json.dumps(read_row['link'])}")
+    page.wait_for_function("a => location.hash === a", arg=f"#/notifications?at={read_row['id']}")
+    page.wait_for_selector(f"[data-note={json.dumps(read_row['id'])}] [data-opened]")
     assert h.asked("POST", READ) == posts, "a row already read was marked again"
 
 
@@ -248,10 +249,10 @@ def test_the_page_its_list_open_and_mark_all_as_read(harness):
     assert count(page) == ""
     page.wait_for_selector("[data-mark-all]:disabled")
 
-    target = next(n for n in listed if n["link"] == "#/you")       # Open on a row opens its place
+    target = listed[-1]                                            # Open on a row opens it there (issue 2075)
     page.click(f".notes > li[data-note={json.dumps(target['id'])}] [data-open]")
-    page.wait_for_function("location.hash === '#/you'")
-    page.wait_for_function("document.querySelector('#view h1')?.textContent === 'You'")
+    page.wait_for_function("a => location.hash === a", arg=f"#/notifications?at={target['id']}")
+    page.wait_for_selector(f".notes > li[data-note={json.dumps(target['id'])}] [data-opened]")
 
 
 def test_an_empty_page_says_so(harness):

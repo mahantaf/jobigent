@@ -1,0 +1,166 @@
+{
+  "id": "alarm:needs_review:3-5-12-14-21",
+  "what_said": "These four aren't checked for new jobs.",
+  "if_nothing_said": "If you do nothing, they stay unchecked, unless the weekly search finds them.",
+  "items": [
+    {
+      "key": "company:3",
+      "name": "Alder Metrics",
+      "sub_said": "Last searched Mon 2:30 PM",
+      "why_said": "No jobs board was found under this name, after 9 tries.",
+      "state": "open",
+      "done_said": null,
+      "link": null,
+      "url": "https://aldermetrics.example.com",
+      "input": {
+        "label": "Careers page link",
+        "field": "url",
+        "action": {
+          "label": "Find it",
+          "method": "POST",
+          "path": "/api/companies",
+          "body": {
+            "name": "Alder Metrics",
+            "url": ""
+          },
+          "paid": false,
+          "kind": null
+        }
+      },
+      "actions": [
+        {
+          "label": "Never mind this company",
+          "method": "POST",
+          "path": "/api/companies/3/drop",
+          "body": null,
+          "paid": false,
+          "kind": null
+        }
+      ],
+      "raw": null
+    },
+    {
+      "key": "company:5",
+      "name": "Brightwater AI",
+      "sub_said": "Last searched Mon 2:30 PM",
+      "why_said": "Its jobs board is already followed as Brightwater.",
+      "state": "open",
+      "done_said": null,
+      "link": null,
+      "url": null,
+      "input": {
+        "label": "Careers page link",
+        "field": "url",
+        "action": {
+          "label": "Find it",
+          "method": "POST",
+          "path": "/api/companies",
+          "body": {
+            "name": "Brightwater AI",
+            "url": ""
+          },
+          "paid": false,
+          "kind": null
+        }
+      },
+      "actions": [
+        {
+          "label": "Never mind this company",
+          "method": "POST",
+          "path": "/api/companies/5/drop",
+          "body": null,
+          "paid": false,
+          "kind": null
+        }
+      ],
+      "raw": null
+    },
+    {
+      "key": "company:12",
+      "name": "Cobble Health",
+      "sub_said": "Last searched Mon 9:12 PM",
+      "why_said": "The link you gave leads to no jobs board with jobs on it.",
+      "state": "open",
+      "done_said": null,
+      "link": null,
+      "url": "https://cobblehealth.example.com/careers",
+      "input": {
+        "label": "Careers page link",
+        "field": "url",
+        "action": {
+          "label": "Find it",
+          "method": "POST",
+          "path": "/api/companies",
+          "body": {
+            "name": "Cobble Health",
+            "url": ""
+          },
+          "paid": false,
+          "kind": null
+        }
+      },
+      "actions": [
+        {
+          "label": "Never mind this company",
+          "method": "POST",
+          "path": "/api/companies/12/drop",
+          "body": null,
+          "paid": false,
+          "kind": null
+        }
+      ],
+      "raw": null
+    },
+    {
+      "key": "company:14",
+      "name": "Dunmore Robotics",
+      "sub_said": "Looking now",
+      "why_said": "Its last search found no jobs board.",
+      "state": "working",
+      "done_said": null,
+      "link": null,
+      "url": null,
+      "input": {
+        "label": "Careers page link",
+        "field": "url",
+        "action": {
+          "label": "Find it",
+          "method": "POST",
+          "path": "/api/companies",
+          "body": {
+            "name": "Dunmore Robotics",
+            "url": ""
+          },
+          "paid": false,
+          "kind": null
+        }
+      },
+      "actions": [
+        {
+          "label": "Never mind this company",
+          "method": "POST",
+          "path": "/api/companies/14/drop",
+          "body": null,
+          "paid": false,
+          "kind": null
+        }
+      ],
+      "raw": null
+    },
+    {
+      "key": "company:21",
+      "name": "Everline",
+      "sub_said": null,
+      "why_said": null,
+      "state": "done",
+      "done_said": "Everline: found, 14 jobs",
+      "link": null,
+      "url": null,
+      "input": null,
+      "actions": [],
+      "raw": null
+    }
+  ],
+  "actions": [],
+  "more": 0
+}

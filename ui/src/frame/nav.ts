@@ -33,7 +33,7 @@ export const MORE: readonly Destination[] = [
 /** The destination an address belongs to, by its first part; a workspace (`/page/...`) marks the one it was opened
  * from when its link says so (`state.from`), else none. */
 export function currentOf(pathname: string, from?: unknown): Destination | null {
-  const first = pathname.split("/")[1] ?? "";
+  const first = pathname.split(/[/?]/)[1] ?? "";
   if (first === "page" && typeof from === "string") return currentOf(from);
   return [...DESTINATIONS, ...MORE].find((d) => d.part === first) ?? null;
 }

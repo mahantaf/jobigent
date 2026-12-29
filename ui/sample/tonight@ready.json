@@ -1321,7 +1321,7 @@
         "error": null
       },
       "next": {
-        "said": "Check the careers page, then add the company again with its link.",
+        "said": "Check the company's careers page, then add the company again with its link.",
         "actions": [
           {
             "label": "Add company",
@@ -1335,25 +1335,33 @@
           }
         ],
         "retried": null
-      }
+      },
+      "id": "alarm:empty_board:41",
+      "title_said": "Tessellate: no jobs listed for 3 nights",
+      "body_said": "Either it has none, or its address changed.",
+      "acts": true
     },
     {
       "kind": "failed_jobs",
       "sev": "warn",
-      "title": "2 jobs failed in 24 hours",
-      "detail": "link fetch 2. Newest: the board answered 503.",
+      "title": "1 job failed in 24 hours",
+      "detail": "tailor 1. Newest: the model answered 529.",
       "data": {
         "by_kind": {
-          "ingest_url": 2
+          "tailor_resume": 1
         },
-        "job_id": 4770,
-        "last_error": "the board answered 503."
+        "job_id": 4401,
+        "last_error": "the model answered 529."
       },
       "next": {
         "said": "Tonight's run tries again; a third failure shows in Needs you.",
         "actions": [],
         "retried": null
-      }
+      },
+      "id": "alarm:failed_jobs:4401",
+      "title_said": "Orchard Robotics: the resume couldn't be tailored",
+      "body_said": "Machine Learning Engineer. It failed Mon 9:10 PM, after its last try.",
+      "acts": true
     }
   ]
 }

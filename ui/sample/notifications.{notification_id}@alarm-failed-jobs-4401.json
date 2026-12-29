@@ -1,0 +1,8 @@
+{
+  "id": "alarm:failed_jobs:4401",
+  "what_said": "This job failed, and its tries are spent.",
+  "if_nothing_said": "If you do nothing, what a later run doesn't try again stays undone, and this leaves the list a day after the failure.",
+  "items": [],
+  "actions": [],
+  "more": 0
+}

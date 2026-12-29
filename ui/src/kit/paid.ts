@@ -52,6 +52,22 @@ export const PAID = {
 
 export type PaidAction = keyof typeof PAID;
 
+/** The action a button's method and address are, with its path's ids, for the Ask to send (issue 2075); null when they are
+ * none of PAID's. */
+export function paidRoute(method: string, path: string):
+  { readonly paid: PaidAction; readonly values: Record<string, number> } | null {
+  for (const [name, route] of Object.entries(PAID)) {
+    if (route.method !== method.toLowerCase()) continue;
+    const ids: string[] = [];
+    const pattern = route.path.replace(/\{([a-z_]+)\}/g, (_, id: string) => (ids.push(id), "(\\d+)"));
+    const match = new RegExp(`^${pattern}$`).exec(path);
+    if (match !== null) {
+      return { paid: name as PaidAction, values: Object.fromEntries(ids.map((id, i) => [id, Number(match[i + 1])])) };
+    }
+  }
+  return null;
+}
+
 /** Fewer past jobs than this and the quote says how many it comes from instead of "the middle half". */
 export const FEW = 4;
 

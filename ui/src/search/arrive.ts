@@ -1,8 +1,9 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Search and jump; docs/console/add.md). Arriving at one
-// setting (issue 1896): `#/settings?at=<knob>` opens Settings at it; so does `#/you?at=<item>` You at a saved answer, a profile
-// field, a project or a fact, and `#/notifications?at=<id>` Notifications at one of them (issue 1911). Once the page has drawn it, the fold that holds it
-// opens, it scrolls to the middle, its control takes focus and it flashes once. He may do something else first, a key,
-// a press or a scroll while the page still loads, and then nothing moves under him.
+// setting (issue 1896): `#/settings?at=<knob>` opens Settings at it; so does `#/you?at=<item>` You at a saved answer, a
+// profile field, a project or a fact (issue 1911); Notifications opens the one its address names by itself (issue 2075).
+// Once the page has drawn it, the fold that holds it opens, it scrolls to the middle, its control takes focus and it
+// flashes once. He may do something else first, a key, a press or a scroll while the page still loads, and then nothing
+// moves under him.
 
 import { flash } from "../frame/PageView";
 
@@ -25,17 +26,10 @@ export function itemOf(item: string, root: ParentNode = document): HTMLElement |
   return root.querySelector(`#view [data-wrong="${CSS.escape(item)}"]`)?.closest("li") ?? null;
 }
 
-/** A notification's row; the page lists the newest first and a page at a time, so while it isn't drawn Show more is pressed. */
-export function notificationOf(id: string, root: ParentNode = document): HTMLElement | null {
-  const found = root.querySelector<HTMLElement>(`#view [data-note="${CSS.escape(id)}"]`);
-  if (found === null) root.querySelector<HTMLButtonElement>("#view [data-show-more]:not([disabled], [aria-disabled=true], [aria-busy=true])")?.click();
-  return found;
-}
-
 /** What finds the place an address names, or null when it names none. */
 export function placeIn(pathname: string, search: string): (() => HTMLElement | null) | null {
   const at = new URLSearchParams(search).get(AT_PARAM);
-  const finds = { "/settings": placeOf, "/you": itemOf, "/notifications": notificationOf }[pathname];
+  const finds = { "/settings": placeOf, "/you": itemOf }[pathname];
   return at === null || finds === undefined ? null : () => finds(at);
 }
 

@@ -1,0 +1,33 @@
+{
+  "id": "job:4211:0",
+  "what_said": "One question has no answer in your profile. Answer the questions here; the fill runs again with your answers.",
+  "if_nothing_said": "If you do nothing, it waits here and on Tonight.",
+  "items": [],
+  "actions": [
+    {
+      "label": "Answer",
+      "method": "POST",
+      "path": "/api/jobs/4211/answer",
+      "body": {
+        "answers": {
+          "notice": ""
+        }
+      },
+      "paid": true,
+      "kind": "fill_application"
+    },
+    {
+      "label": "See the form",
+      "page": "#/page/306/form"
+    },
+    {
+      "label": "Dismiss",
+      "method": "POST",
+      "path": "/api/jobs/4211/dismiss",
+      "body": null,
+      "paid": false,
+      "kind": null
+    }
+  ],
+  "more": 0
+}

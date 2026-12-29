@@ -35,8 +35,8 @@ export const NO_SETTINGS = "The settings can't be searched now.";
 
 type MakeSettings = (typeof import("./settings"))["fromSettings"];
 
-/** Settings opened at one setting, You at one item or Notifications at one of them, from here or in a new tab; not by
- * Back, which returns to where he left the page. */
+/** Settings opened at one setting or You at one item, from here or in a new tab; not by Back, which returns to where he
+ * left the page. */
 function useArrival(): void {
   const { pathname, search, key } = useLocation();
   const back = useNavigationType() === "POP";

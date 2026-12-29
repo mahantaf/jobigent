@@ -10,7 +10,7 @@ describe("the queries", () => {
       "/api/applications/{application_id}", "/api/applications/{application_id}/cost",
       "/api/applications/{application_id}/fixes", "/api/applications/{application_id}/live", "/api/costs",
       "/api/estimates", "/api/funnel", "/api/gate-1", "/api/jobs/{job_id}", "/api/meta", "/api/nightly", "/api/nightly",
-      "/api/notifications", "/api/postings",
+      "/api/notifications", "/api/notifications/{notification_id}", "/api/postings",
       "/api/postings/{posting_id}", "/api/postings/{posting_id}/cost", "/api/search", "/api/settings",
       "/api/stats/daily", "/api/stats/kinds", "/api/tonight", "/api/you/facts", "/api/you/profile"]);
     // the bell's, its menu's and the Notifications page's one read, issue 477; the workspace's two, issue 468; Insights'
@@ -41,6 +41,8 @@ describe("the queries", () => {
                                             onFocus: "always", afterAction: true });   // Activity's night bar (issue 482)
     expect(QUERIES.application).toMatchObject({ everyMs: 3_000, while: "running-or-filling", waitForLast: true,
                                                 onOpen: true, onFocus: "always", afterAction: true });
+    expect(QUERIES.notification).toMatchObject({ everyMs: 3_000, while: "item-working", whileVisible: true, waitForLast: true,
+                                                 onOpen: true, onFocus: "always", afterAction: true });   // one opened (2075)
     expect("planned" in QUERIES.application || "planned" in QUERIES.job).toBe(false);   // connected by issue 489
     expect(Object.values(QUERIES).filter((q) => "planned" in q)).toEqual([]);     // nothing planned since issue 1611
     for (const q of [QUERIES.alarms, QUERIES.estimates, QUERIES.costs, QUERIES.cost, QUERIES.daily, QUERIES.job,

@@ -55,6 +55,9 @@ TRIAGE_KINDS = ("triage_posting", "check_evidence")
 PAGE_KINDS = ("tailor_resume", "revise_resume", "review_resume")
 MAIN, FETCH, TRIAGE = "main", "fetch", "triage"
 LANES = (MAIN, FETCH, TRIAGE)
+# The kinds whose Claude calls a day job stores for a batch under policy.day_batch (§2.1, Batches, day and night; issue
+# 2077): db.BATCHED_KINDS, which says why the form's answers are not among them.
+DAY_BATCH_KINDS = db.BATCHED_KINDS
 LANE: str | None = None                              # the lane this process's worker runs, set by worker.main (§2.1)
 
 RETRY_DELAYS = (60, 300)                             # seconds: after the first failure, then any later (§2.1)
@@ -98,9 +101,10 @@ class NeedsInput(Exception):
 class Defer(Exception):
     """Raised by llm.py at the day's cost ceiling or on a connection error: the job
     goes back to queued until run_after, attempts unchanged, keeping {reason,
-    run_after} as its result (§2.1 Budget, Connection errors). `held`, a night's budget held by its outstanding
-    reserves: {night, reserve}, the night and what the call would have reserved, kept in the result beside them, so the
-    worker lifts the job the same night once that much is free again (llm.lift_held, issue 1014)."""
+    run_after} as its result (§2.1 Budget, Connection errors). `held`, a budget held by its outstanding
+    reserves: {night, reserve}, or {day, reserve} for the day's (issue 2077), whose budget it is and what the call would
+    have reserved, kept in the result beside them, so the worker lifts the job the same night or day once that much is
+    free again (llm.lift_held, llm.lift_held_day; issue 1014)."""
 
     def __init__(self, reason: str, *, run_after: str, held: dict | None = None):
         super().__init__(reason)
@@ -111,7 +115,7 @@ class Defer(Exception):
 
 
 class AwaitBatch(BaseException):
-    """Raised by llm.call for an overnight call stored for the night's next batch (§2.1, Overnight batches): the job
+    """Raised by llm.call for a call stored for the night's next batch, or the day's (§2.1, Batches, day and night): the job
     waits, `waiting`, never claimed, until the batch holding its request ends, then runs again from its start and
     replays the replies it has. A BaseException, as Cancelled is, so no agent's `except Exception` goes on without it."""
 
@@ -123,7 +127,7 @@ class AwaitBatch(BaseException):
         return {"reason": BATCH, "request_id": self.request_id}
 
 
-BATCH = "batch"                                      # the reason a waiting job keeps (§2.1, Overnight batches)
+BATCH = "batch"                                      # the reason a waiting job keeps (§2.1, Batches, day and night)
 
 
 class Cancelled(BaseException):
@@ -242,7 +246,7 @@ def _end_cancelled(conn: sqlite3.Connection, job_id: int, *, was: str, kept: dic
     if error is not None:
         fields["error"] = error
     db.update(conn, "job", job_id, fields)
-    db.end_requests(conn, job_id)                    # a request not yet sent never is (§2.1, Overnight batches)
+    db.end_requests(conn, job_id)                    # a request not yet sent never is (§2.1, Batches, day and night)
     if not waited and (pick := _picked_at_end(conn, job_id)):   # a cancelled triage or check still lets its company pick (issue 235)
         db.update(conn, "job", job_id, {"result": {**result, **pick}})
     job = db.get(conn, "job", job_id)
@@ -300,11 +304,16 @@ OVERNIGHT_REVIEW = ("review_resume", "revise_resume")   # a structural Revise's 
 def enqueue(conn: sqlite3.Connection, kind: str, payload: dict | None = None, *,
             priority: int = 0, parent_job_id: int | None = None, overnight: bool = False,
             run_after: str | None = None) -> int:
-    """Insert a queued job and return its id. fill_application gets max_attempts 1 (§2.1).
+    """Insert a queued job and return its id. fill_application gets max_attempts 1 (§2.1). A successor of a job he asked
+    for at once is at once too (`at_once`, §2.1, Batches, day and night; issue 2077), whoever enqueues it, and never
+    overnight, whatever its caller read of the parent before he asked.
     Only a triage_posting may start overnight; any other kind only as the successor of an
     overnight job, so nothing but the work you added spends the night's budget (§2.1, Overnight), and a review_resume
     as the successor of the revise_resume whose structurally revised page you landed (issue #96)."""
-    parent = db.get(conn, "job", parent_job_id) if overnight and parent_job_id is not None else None
+    parent = conn.execute("SELECT * FROM job WHERE id = ?", (parent_job_id,)).fetchone() if parent_job_id is not None else None
+    at_once = parent is not None and "at_once" in parent.keys() and bool(parent["at_once"])   # an older schema has none
+    if at_once:
+        overnight, run_after = False, None
     if overnight and kind != OVERNIGHT_FIRST and not (parent is not None and (
             parent["overnight"] or (kind, parent["kind"]) == OVERNIGHT_REVIEW)):
         raise ValueError(f"a {kind} job can be overnight only as the successor of an overnight job (§2.1, Overnight)")
@@ -312,6 +321,8 @@ def enqueue(conn: sqlite3.Connection, kind: str, payload: dict | None = None, *,
            "priority": priority, "parent_job_id": parent_job_id}
     if overnight:                                    # only when set: an older schema has neither column
         row["overnight"] = 1
+    if at_once:                                      # only when set, as overnight
+        row["at_once"] = 1
     if run_after is not None:
         row["run_after"] = run_after
     if kind in NO_RETRY:
@@ -848,13 +859,15 @@ def run_job(conn: sqlite3.Connection, job: dict) -> None:
                                 parent_job_id=job["id"], overnight=bool(job["overnight"]))
                 _park(conn, job["id"], parked.result())
         return
-    except AwaitBatch as waiting:                    # its request waits for the night's next batch (§2.1, Overnight batches)
+    except AwaitBatch as waiting:                    # its request waits for the next batch (§2.1, Batches, day and night)
         _rollback_open(conn)
         if _cancelled(conn, job["id"]):
             return
         with db.transaction(conn):
             db.update(conn, "job", job["id"], {"state": "waiting", "result": waiting.result(), "finished_at": None,
                                                "run_after": None})
+            if not db.request_out(conn, waiting.request_id):   # let go, or answered, before this: nothing would wake it
+                wake(conn, job["id"])
         return
     except Defer as deferred:
         _rollback_open(conn)
@@ -898,9 +911,36 @@ def run_job(conn: sqlite3.Connection, job: dict) -> None:
 
 def wake(conn: sqlite3.Connection, job_id: int) -> bool:
     """A job waiting for a batch back to queued, claimable now, inside the caller's transaction, to run from its start
-    and replay the replies it has (§2.1, Overnight batches). Whether it was waiting."""
+    and replay the replies it has (§2.1, Batches, day and night). Whether it was waiting."""
     return conn.execute(f"UPDATE job SET state = 'queued', run_after = {db.NOW}, result = '{{}}', finished_at = NULL"
                         " WHERE id = ? AND state = 'waiting'", (job_id,)).rowcount == 1
+
+
+NOW_KINDS = (*db.PAID_KINDS, "ingest_url", "research_company")   # Now takes a job that calls a model, or leads to one that does
+NOW_STATES = ("queued", "waiting", "running")
+NOW_REFUSED = "This job isn't queued or waiting, so there is nothing to send now."
+
+
+def go_now(conn: sqlite3.Connection, job_id: int) -> bool:
+    """A job he asked for now (POST /api/jobs/:id/now, and a route's `now`; §2.1, Batches, day and night; issue 2077), in
+    one transaction, the caller's when one is open: `at_once`, so its later calls and its successors' never wait for a
+    batch; console work, off the night and claimable now, a Tonight link's triage at once too; and a request stored and not
+    yet sent goes at the standard price on the run it wakes. One already in a batch is paid for, so the job waits for it
+    and is never asked twice. A running job, between two of its waits, takes it for its next call. False, changing
+    nothing, for a job in another state or of a kind with no model call."""
+    with db.transaction(conn):
+        job = db.get(conn, "job", job_id)
+        if job["state"] not in NOW_STATES or job["kind"] not in NOW_KINDS:
+            return False
+        conn.execute(f"""UPDATE job SET at_once = 1, overnight = 0, priority = max(priority, ?),
+                             payload = CASE WHEN json_valid(payload) THEN json_remove(payload, '$.{NIGHT}') ELSE payload END,
+                             run_after = CASE WHEN state = 'queued' THEN {db.NOW} ELSE run_after END,
+                             result = CASE WHEN state = 'queued' THEN '{{}}' ELSE result END WHERE id = ?""",
+                     (CONSOLE_PRIORITY, job_id))
+        conn.execute("UPDATE batch_request SET state = 'standard' WHERE job_id = ? AND state = 'pending'", (job_id,))
+        if not db.request_out(conn, job_id=job_id):
+            wake(conn, job_id)                       # a job in any other state is left as it is
+        return True
 
 
 def claimable(conn: sqlite3.Connection, *, overnight: bool = True, lane: str | None = None, by: str | None = None) -> int:

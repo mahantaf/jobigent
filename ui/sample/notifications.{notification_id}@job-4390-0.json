@@ -1,0 +1,29 @@
+{
+  "id": "job:4390:0",
+  "what_said": "The revised page is ready. Compare the pages, then use the revised page or keep the current one.",
+  "if_nothing_said": "If you do nothing, it waits here and on Tonight.",
+  "items": [],
+  "actions": [
+    {
+      "label": "Compare the pages",
+      "page": "#/page/310/compare"
+    },
+    {
+      "label": "Use the revised page",
+      "method": "POST",
+      "path": "/api/jobs/4390/use-revised",
+      "body": null,
+      "paid": false,
+      "kind": null
+    },
+    {
+      "label": "Keep the current one",
+      "method": "POST",
+      "path": "/api/jobs/4390/keep-current",
+      "body": null,
+      "paid": false,
+      "kind": null
+    }
+  ],
+  "more": 0
+}

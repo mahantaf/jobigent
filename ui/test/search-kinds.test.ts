@@ -5,7 +5,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import kinds from "../sample/search@kinds.json";
-import { itemOf, notificationOf, placeIn } from "../src/search/arrive";
+import { itemOf, placeIn } from "../src/search/arrive";
 import { NOTHING_KEPT, withChoice } from "../src/search/kept";
 import { type Found, HEADINGS, TOP, find, keyOf } from "../src/search/results";
 
@@ -56,22 +56,9 @@ describe("arriving at an item", () => {
   it("reads the page and the item from the address", () => {
     expect(placeIn("/you", "")).toBeNull();
     expect(placeIn("/postings", "?at=x")).toBeNull();
+    expect(placeIn("/notifications", "?at=job:9:0")).toBeNull();   // the page opens it itself (issue 2075)
     document.body.innerHTML = '<div id="view"><ul><li id="it"><button data-wrong="fact:F1"></button></li></ul></div>';
     expect(placeIn("/you", "?at=fact:F1")!()!.id).toBe("it");
     expect(itemOf("fact:F2")).toBeNull();
-  });
-
-  it("presses Show more until the notification is drawn, never while it loads", () => {
-    document.body.innerHTML = '<div id="view"><ul><li data-note="job:9:0"></li></ul><button data-show-more=""></button></div>';
-    const more = document.querySelector("button")!;
-    const press = vi.fn();
-    more.addEventListener("click", press);
-    expect(notificationOf("job:9:0")).not.toBeNull();
-    expect(press).not.toHaveBeenCalled();
-    expect(notificationOf("job:1:0")).toBeNull();
-    expect(press).toHaveBeenCalledTimes(1);
-    more.setAttribute("aria-busy", "true");
-    expect(notificationOf("job:1:0")).toBeNull();
-    expect(press).toHaveBeenCalledTimes(1);
   });
 });

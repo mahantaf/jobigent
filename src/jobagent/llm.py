@@ -1,8 +1,8 @@
 """
 The model gateway: prompt files, hashing, the token budget, llm_call rows and
 replay. Implements docs/architecture.md §3, §7 and the Budget paragraph of §2.1,
-and the night's batches (§2.1, Overnight batches): an overnight call stored for the
-next batch, the rounds the worker sends and checks, and their replies replayed.
+and the batches (§2.1, Batches, day and night): an overnight call, or a day job's under
+policy.day_batch, stored for the next batch, the rounds the worker sends and checks, and their replies replayed.
 
 Every model call goes through call(), every decision call to Jev through decide() (§3, Decisions), and every call of
 the outside reader, a model of another maker that only reads a draft and reports, through outside() (§3, The outside
@@ -75,7 +75,7 @@ FENCE = re.compile(r"```json[ \t]*\n(.*?)```", re.S)
 @dataclass(frozen=True)
 class Reply:
     """A validated reply, with what the caller stamps on the rows it writes (§1, §3). `replayed`: a batch's reply this job
-    was already given in an earlier run, whose rows may already exist under its call (§2.1, Overnight batches)."""
+    was already given in an earlier run, whose rows may already exist under its call (§2.1, Batches, day and night)."""
     fields: dict
     model: str
     prompt_hash: str
@@ -539,7 +539,7 @@ ENTRIES = {"token_ceiling": int, "models": str, "max_tokens": int, "prices": dic
 # nothing runs overnight, and the poller is not paused.
 OPTIONAL = {"nightly_budget": NUMBER, "overnight_start": int, "poller_paused": bool, "thinking": dict, "review_engine": str,
             "review_reading": str, "requirement_escalation": bool, "requirement_core_votes": int, "tailor_mode": str,
-            "tailor_select": str, "answer_skip_companies": list, "batch": bool, "batch_wait": int, "batch_cutoff": int,
+            "tailor_select": str, "answer_skip_companies": list, "batch": bool, "day_batch": bool, "batch_wait": int, "batch_cutoff": int,
             "evidence_check": bool, "poll_triage": bool, "requirement_lines_mode": str, "review_votes": WORD_OR_INT,
             "add_triage": str, "brief": list, "night_poller": bool, "fixes_mode": str, "voice_threshold": NUMBER,
             "voice_reader_threshold": NUMBER, "voice_rules_threshold": NUMBER, "draft_reader_threshold": NUMBER, "by_hand_companies": list, "tailors_per_minute": int,
@@ -1571,6 +1571,7 @@ def highest_prices(pol: dict) -> dict:
     return {k: max((e[k] for e in entries), default=0) for k in ("input", "output", "cache_write")}
 
 
+CALLS_IN_FLIGHT = "calls_in_flight"                  # the reason a job waits minutes for other jobs' calls (take_room, issue 2111)
 NIGHTLY_BUDGET = "nightly_budget"                    # the reason a night's spent budget defers a job (§2.1 Budget)
 DAY, EVERY = "day", "every"                          # spent_cost's other two readings: the day's rows, or all of them
 
@@ -1638,7 +1639,7 @@ RESERVE_PERCENTILE = 95                              # and the percentile of the
 
 
 def batch_reserve(conn: sqlite3.Connection, pol: dict, prompt_name: str, model: str, max_tokens: int) -> float:
-    """The reserve a stored batch request counts while it is out (§2.1, Overnight batches; issue 1014): with
+    """The reserve a stored batch request counts while it is out (§2.1, Batches, day and night; issue 1014): with
     RESERVE_CALLS or more batch-answered calls of its prompt and model, the RESERVE_PERCENTILE-th (nearest rank) of the
     last RESERVE_CALLS of their real costs, at the batch price as their rows hold it; with fewer, max_tokens at the
     output price (reserve). Never more than that."""
@@ -1702,7 +1703,7 @@ def check_budget(conn: sqlite3.Connection, job_id: int | None, prompt_name: str,
             raise jobs.Defer(NIGHTLY_BUDGET, run_after=jobs.next_night(n["start"]),
                              held={"night": night, "reserve": reserved} if out > 0 else None)
         if not take_room(conn, job_id, night, reserved, lambda: spent_cost(conn, pol, night=night) + outstanding(conn, night),
-                         n["budget"], NIGHTLY_BUDGET):   # another job's call took it since the look above
+                         n["budget"]):   # another job's call took it since the look above
             raise jobs.Defer(NIGHTLY_BUDGET, run_after=jobs.next_night(n["start"]),
                              held={"night": night, "reserve": reserved} if outstanding(conn, night) > 0 else None)
         return night
@@ -1713,9 +1714,15 @@ def check_budget(conn: sqlite3.Connection, job_id: int | None, prompt_name: str,
         if "console_overdraft" not in pol:
             raise KeyError("policy has no console_overdraft (§7)")
         limit += pol["console_overdraft"]
-    today, midnight = budget_day(conn)
-    if not take_room(conn, job_id, None, reserved, lambda: spent_cost(conn, pol, since=today), limit, "daily_cost_ceiling"):
-        raise jobs.Defer("daily_cost_ceiling", run_after=midnight)
+    day = budget_day(conn)
+
+    def spent_today() -> float:                      # the day read at each look: a wait for room can pass 00:00 UTC
+        nonlocal day
+        day = budget_day(conn)
+        return spent_cost(conn, pol, since=day[0]) + outstanding(conn, None)   # the day's requests still out, at their reserves (issue 2077)
+    if not take_room(conn, job_id, None, reserved, spent_today, limit):   # held while requests are out: lifted the same day (lift_held_day)
+        raise jobs.Defer("daily_cost_ceiling", run_after=day[1],
+                         held={"day": day[0], "reserve": reserved} if job is not None and outstanding(conn, None) > 0 else None)
     return None
 
 
@@ -1733,13 +1740,14 @@ def in_flight(conn: sqlite3.Connection, night: str | None, besides: int) -> floa
 
 
 def take_room(conn: sqlite3.Connection, job_id: int | None, night: str | None, reserved: float, spent_: Callable[[], float],
-              limit: float, reason: str) -> bool:
+              limit: float) -> bool:
     """Room for a call under a budget's `limit` (§2.1 Budget; issue 2084): False when what is spent and its reserve pass
     it. A job's call counts the other running jobs' calls in flight too, and takes its room in one transaction, so
     several pages at once never each take the same last dollars; log_call gives it back with the call's row. While only
     the calls in flight stand in the way, it waits for them, a look every IN_FLIGHT_LOOK seconds, since most cost far
-    less than they reserve; past IN_FLIGHT_WAIT its job is deferred that long, never to the next budget. A call with no
-    job counts only what is spent, as before."""
+    less than they reserve; past IN_FLIGHT_WAIT its job is deferred that long as CALLS_IN_FLIGHT, never to the next
+    budget, unless this run has paid for a call (paid_in_run): a deferred job starts over and would pay for it again, so
+    it waits on (issue 2111). A call with no job counts only what is spent, as before."""
     waited = 0
     while True:
         with db.transaction(conn):
@@ -1755,8 +1763,8 @@ def take_room(conn: sqlite3.Connection, job_id: int | None, night: str | None, r
                              (json.dumps({"reserve": reserved, "night": night}), job_id))
                 return True
         jobs.stop_point(conn, job_id)                # a cancel is seen while it waits (§2.1, Cancelling)
-        if waited >= IN_FLIGHT_WAIT:
-            raise jobs.Defer(reason, run_after=jobs._now(conn, IN_FLIGHT_WAIT))
+        if waited >= IN_FLIGHT_WAIT and not paid_in_run(conn, job_id):
+            raise jobs.Defer(CALLS_IN_FLIGHT, run_after=jobs._now(conn, IN_FLIGHT_WAIT))
         time.sleep(IN_FLIGHT_LOOK)
         waited += IN_FLIGHT_LOOK
 
@@ -1836,7 +1844,8 @@ def budget(conn: sqlite3.Connection, pol: dict) -> dict:
     per_posting = posting_cost(conn)
     fit = None
     if per_posting is not None:
-        room = ceiling - reserve(pol, knob(pol, "models", "triage"), knob(pol, "max_tokens", "triage")) - dollars
+        room = (ceiling - reserve(pol, knob(pol, "models", "triage"), knob(pol, "max_tokens", "triage")) - dollars
+                - outstanding(conn, None))           # as the ceiling check counts it (issue 2077)
         fit = math.floor(room / per_posting) + 1 if room >= 0 else 0   # per_posting is positive: zero costs are left out
     return {"since": since, "resets_at": resets_at, "spent": dollars, "ceiling": ceiling,
             "overdraft": pol["console_overdraft"], "calls": calls,
@@ -2353,7 +2362,7 @@ def send(api, model: str, blocks: list[dict], max_tokens: int, effort: str | Non
     return reply_of(response, model, effort, ttl, thinking)
 
 
-# ------------------------------------------------------------- the night's batches (§2.1, Overnight batches)
+# ------------------------------------------------------------- the batches, the night's and the day's (§2.1, Batches, day and night)
 
 BATCH_WAIT, BATCH_CUTOFF = 60, 120                   # minutes: policy.batch_wait's and batch_cutoff's when absent (§7)
 ROUND_AFTER = 120                                    # seconds after the oldest pending request a round goes anyway
@@ -2363,7 +2372,7 @@ CANCEL_GRACE = 10                                    # minutes a canceled batch'
 LEAD_WARM = 55                                       # minutes a reply of an hour's cached block keeps it warm: no lead for it (#139)
 SHORT_WARM = 4                                       # the same for a block of the API's five minutes (issue 2054)
 # A pending request held for its block's lead: not sent, and not starting a round's clock, while a lead batch of the same
-# block is in flight and not canceled (§2.1, Overnight batches). `r` is the batch_request row.
+# block is in flight and not canceled (§2.1, Batches, day and night). `r` is the batch_request row.
 HELD = "(r.block IS NOT NULL AND EXISTS (SELECT 1 FROM batch b WHERE b.lead = r.block AND b.state = 'sent'))"
 OUTSTANDING = ("pending", "sent")                    # a request stored and not yet answered
 _RUN: dict = {"job": None, "seq": Counter(), "replayed": []}   # the job's run in this process: its requests' order
@@ -2400,6 +2409,16 @@ def batch_open(conn: sqlite3.Connection, pol: dict) -> bool:
         return False
     t = tonight(conn, pol)
     return t["open"] and jobs.clock() < jobs._parsed(t["ends"]) - dt.timedelta(minutes=cutoff)
+
+
+def day_open(conn: sqlite3.Connection, pol: dict, job_id: int | None) -> bool:
+    """May a day job's call wait for a batch now (§2.1, Batches, day and night; issue 2077): policy.day_batch on, no
+    benchmark's overlay, and a job of jobs.DAY_BATCH_KINDS neither overnight nor asked for at once (`at_once`). Never a
+    call with no job. Read again inside the transaction that stores the request, so a Now pressed meanwhile counts."""
+    if pol.get("day_batch") is not True or OVERLAY is not None or job_id is None:
+        return False
+    job = db.get(conn, "job", job_id)
+    return job["kind"] in jobs.DAY_BATCH_KINDS and not job["overnight"] and not job["at_once"]
 
 
 def block_key(model: str, effort: str | None, thinking: str | None, above: str) -> str:
@@ -2443,9 +2462,10 @@ def replayed_tokens(conn: sqlite3.Connection, job_id: int, leaving_out: tuple[st
                             AND prompt NOT IN ({', '.join('?' * len(leaving_out))})""", (*ids, *leaving_out)).fetchone()[0]
 
 
-def outstanding(conn: sqlite3.Connection, night: str) -> float:
-    """The dollars a night's requests not yet answered may cost: each one's reserve, as batch_reserve set it (§2.1 Budget)."""
-    return conn.execute(f"SELECT COALESCE(SUM(reserve), 0) FROM batch_request WHERE night_of = ? AND state IN {OUTSTANDING}",
+def outstanding(conn: sqlite3.Connection, night: str | None) -> float:
+    """The dollars a night's requests not yet answered may cost, or the day's for None: each one's reserve, as
+    batch_reserve set it (§2.1 Budget)."""
+    return conn.execute(f"SELECT COALESCE(SUM(reserve), 0) FROM batch_request WHERE night_of IS ? AND state IN {OUTSTANDING}",
                         (night,)).fetchone()[0]
 
 
@@ -2463,18 +2483,38 @@ def lift_held(conn: sqlite3.Connection, pol: dict) -> list[int]:
     if not t["open"]:
         return []
     night = t["night"]
-    held = conn.execute(f"""SELECT id, json_extract(result, '$.reserve') AS reserve, run_after <= {db.NOW} AS lifted
-                            FROM job WHERE {HELD_JOBS} ORDER BY {jobs.CLAIM_ORDER}""", (night,)).fetchall()
+    return _lift(conn, HELD_JOBS, night, lambda: t["budget"] - spent_cost(conn, pol, night=night) - outstanding(conn, night))
+
+
+HELD_DAY = """state = 'queued' AND overnight = 0 AND json_extract(result, '$.reason') = 'daily_cost_ceiling'
+              AND json_extract(result, '$.day') = ? AND json_extract(result, '$.reserve') IS NOT NULL"""
+
+
+def lift_held_day(conn: sqlite3.Connection, pol: dict) -> list[int]:
+    """lift_held for the day (§2.1 Budget; issue 2077): the jobs its ceiling held while its requests were out, claimable
+    again the same day as far as the room left allows, a console job's with the overdraft, as check_budget gives it. One
+    held on an earlier day goes at its own midnight."""
+    if "daily_cost_ceiling" not in pol or "console_overdraft" not in pol:
+        return []
+    today, _ = budget_day(conn)
+    return _lift(conn, HELD_DAY, today, lambda: pol["daily_cost_ceiling"] - spent_cost(conn, pol, since=today) - outstanding(conn, None),
+                 overdraft=pol["console_overdraft"])
+
+
+def _lift(conn: sqlite3.Connection, which: str, of: str, left: Callable[[], float], overdraft: float = 0) -> list[int]:
+    """The held jobs `which` names, of the night or day `of`, lifted in the claim's order while each fits what is `left`
+    of its budget, `overdraft` more for a console job (lift_held, lift_held_day). The ids it lifted."""
+    held = conn.execute(f"""SELECT id, json_extract(result, '$.reserve') AS reserve, run_after <= {db.NOW} AS lifted, priority
+                            FROM job WHERE {which} ORDER BY {jobs.CLAIM_ORDER}""", (of,)).fetchall()
     if not any(not r["lifted"] for r in held):
         return []
     lifted = []
     with db.transaction(conn):
-        room = (t["budget"] - spent_cost(conn, pol, night=night) - outstanding(conn, night)
-                - sum(r["reserve"] for r in held if r["lifted"]))
+        room = left() - sum(r["reserve"] for r in held if r["lifted"])
         for r in held:
             if r["lifted"]:
                 continue
-            if r["reserve"] > room:
+            if r["reserve"] > room + (overdraft if r["priority"] >= jobs.CONSOLE_PRIORITY else 0):
                 break
             conn.execute(f"UPDATE job SET run_after = {db.NOW} WHERE id = ? AND state = 'queued'", (r["id"],))
             room -= r["reserve"]
@@ -2494,38 +2534,47 @@ def _wake(conn: sqlite3.Connection, job_ids) -> None:
 
 def _release(conn: sqlite3.Connection, where: str, args: tuple) -> int:
     """Requests that will not be answered by a batch go at the standard price on their job's next run, and the jobs
-    waiting on them are queued again, in one transaction (§2.1, Overnight batches). How many."""
+    waiting on them are queued again, in one transaction (§2.1, Batches, day and night). How many."""
     with db.transaction(conn):
-        rows = conn.execute(f"SELECT id, job_id FROM batch_request WHERE {where}", args).fetchall()
+        rows = conn.execute(f"SELECT id, job_id FROM batch_request r WHERE {where}", args).fetchall()
         for r in rows:
             conn.execute("UPDATE batch_request SET state = 'standard' WHERE id = ?", (r["id"],))
         _wake(conn, [r["job_id"] for r in rows])
     return len(rows)
 
 
-def _send(conn: sqlite3.Connection, api, night: str, rows: list, lead: str | None = None) -> int | None:
-    """`rows` as one batch (messages.batches.create), its batch row written (`lead`, the block a lead batch warms) and each
-    request marked sent; the batch row's id. A refused send puts them at the standard price and gives None (§2.1)."""
+def _send(conn: sqlite3.Connection, api, night: str | None, rows: list, lead: str | None = None) -> int | None:
+    """`rows` as one batch (messages.batches.create), its batch row written (`lead`, the block a lead batch warms), the
+    batch row's id. Each request is marked sent before the batch is made, and only if it is still pending, so one let go
+    or dropped meanwhile is never paid for twice (issue 2077); a worker that dies in between leaves it with no batch, and
+    the next round lets it go (rounds). A refused send puts them at the standard price and gives None (§2.1)."""
+    ids = [r["id"] for r in rows]
+    with db.transaction(conn):
+        rows = conn.execute(f"SELECT * FROM batch_request WHERE id IN ({', '.join('?' * len(ids))}) AND state = 'pending'"
+                            " ORDER BY id", ids).fetchall()
+        conn.executemany("UPDATE batch_request SET state = 'sent' WHERE id = ?", [(r["id"],) for r in rows])
+    if not rows:
+        return None
     try:
         made = api.messages.batches.create(
             requests=[{"custom_id": f"r{r['id']}", "params": json.loads(r["params"])} for r in rows])
-    except Exception as error:                       # the night goes on at the standard price, never stalled
+    except Exception as error:                       # the work goes on at the standard price, never stalled
         print(f"batch not sent ({type(error).__name__}): {len(rows)} requests go at the standard price", flush=True)
-        _release(conn, f"id IN ({', '.join('?' * len(rows))}) AND state = 'pending'", tuple(r["id"] for r in rows))
+        _release(conn, f"id IN ({', '.join('?' * len(rows))}) AND state = 'sent'", tuple(r["id"] for r in rows))
         return None
     now = jobs.clock()
     with db.transaction(conn):
         batch_id = db.insert(conn, "batch", {"api_id": made.id, "night_of": night, "size": len(rows), "sent_at": _stamp(now),
                                              **({"lead": lead} if lead is not None else {})})
-        conn.execute(f"""UPDATE batch_request SET batch_id = ?, state = CASE WHEN state = 'pending' THEN 'sent' ELSE state END
-                         WHERE id IN ({', '.join('?' * len(rows))})""", (batch_id, *(r["id"] for r in rows)))   # one dropped meanwhile stays so
+        conn.execute(f"UPDATE batch_request SET batch_id = ? WHERE id IN ({', '.join('?' * len(rows))})",
+                     (batch_id, *(r["id"] for r in rows)))
     _CHECKED[batch_id] = now
     print(f"batch {made.id} sent: {len(rows)} requests{' (a lead)' if lead else ''}", flush=True)
     return batch_id
 
 
 def needs_lead(conn: sqlite3.Connection, block: str) -> bool:
-    """Does a block shared by two or more of a round's requests need a lead (§2.1, Overnight batches): no request of it got
+    """Does a block shared by two or more of a round's requests need a lead (§2.1, Batches, day and night): no request of it got
     its reply in the last LEAD_WARM minutes, so its entry may be cold, and no lead of it ended or was canceled in that
     time, so a lead that errored, expired or was canceled is never followed by a second for the requests it held."""
     since = _stamp(jobs.clock() - dt.timedelta(minutes=LEAD_WARM))
@@ -2535,12 +2584,20 @@ def needs_lead(conn: sqlite3.Connection, block: str) -> bool:
     return warm is None and tried is None
 
 
-def send_round(conn: sqlite3.Connection, night: str, *, api=None) -> list[int]:
-    """A round (§2.1, Overnight batches): every pending request not held for a lead goes as one batch, but where two or
+def _group(night: bool) -> str:
+    """A batch_request's group as SQL (§2.1, Batches, day and night; issue 2077): the night's requests, or the day's,
+    which name no night. Neither's cutoff, window, release or round touches the other's."""
+    return f"r.night_of IS {'NOT ' if night else ''}NULL"
+
+
+def send_round(conn: sqlite3.Connection, night: str | None, *, api=None) -> list[int]:
+    """A round (§2.1, Batches, day and night) of the night's requests, or of the day's for None: every
+    pending request of it not held for a lead goes as one batch, but where two or
     more share an hour's cached block (`block`, set only for a prompt whose policy.cache_ttl is 1h) that needs a lead, one
     of them, the oldest, goes first alone in its own batch and the rest are held until it ends. The batch rows' ids, the
     leads first; [] when nothing went. A refused send puts its requests at the standard price."""
-    rows = conn.execute(f"SELECT * FROM batch_request r WHERE state = 'pending' AND NOT {HELD} ORDER BY id").fetchall()
+    rows = conn.execute(f"SELECT * FROM batch_request r WHERE state = 'pending' AND {_group(night is not None)} AND NOT {HELD}"
+                        " ORDER BY id").fetchall()
     if not rows:
         return []
     shared = Counter(r["block"] for r in rows if r["block"] is not None)
@@ -2581,7 +2638,7 @@ def _result_row(conn: sqlite3.Connection, pol: dict, req: sqlite3.Row, batch_id:
 def settle(conn: sqlite3.Connection, batch: sqlite3.Row, results, pol: dict) -> None:
     """An ended batch's results, in one transaction: each its call's row, a succeeded reply kept for its job to replay
     (`done`, or `used`, its text emptied, when its job no longer waits), an errored, expired or canceled one at the standard price on the
-    job's next run, and every job waiting on the batch queued again (§2.1, Overnight batches)."""
+    job's next run, and every job waiting on the batch queued again (§2.1, Batches, day and night)."""
     by_id = {f"r{r['id']}": r for r in conn.execute("SELECT * FROM batch_request WHERE batch_id = ?", (batch["id"],))}
     woken = []
     with db.transaction(conn):
@@ -2649,32 +2706,41 @@ def check_round(conn: sqlite3.Connection, batch: sqlite3.Row, pol: dict, *, api=
 
 
 def rounds(conn: sqlite3.Connection, *, api=None) -> None:
-    """A free worker's look at the night's batches, on each loop, one worker at a time (worker.batch_round; §2.1,
-    Overnight batches). While a request may wait for a
-    batch (batch_open), every pending request goes as one batch (a block's lead first, send_round) once no overnight job
-    is claimable, or ROUND_AFTER seconds after the oldest not held for a lead was stored; otherwise, past the cutoff, the window or with batch off, a pending request goes
-    at the standard price. Each batch in flight is looked at every CHECK_EVERY seconds, until it ends. Then the jobs the
-    night's budget held while requests were out are lifted as far as the room left allows (lift_held, issue 1014)."""
+    """A free worker's look at the batches, on each loop, one worker at a time (worker.batch_round; §2.1, Batches, day
+    and night). The night's: while a request may wait for a batch (batch_open), every pending request of the night's goes
+    as one batch (a block's lead first, send_round) once no overnight job is claimable, or ROUND_AFTER seconds after the
+    oldest not held for a lead was stored; otherwise, past the cutoff, the window or with batch off, each goes at the
+    standard price. The day's (issue 2077), the same way, while policy.day_batch is on, once no day job that may store
+    one is claimable in any lane. Each batch in flight is looked at every CHECK_EVERY seconds, until it ends. Then the
+    jobs a budget held while requests were out are lifted as far as the room left allows (lift_held, lift_held_day)."""
     try:
         pol = policy()
     except Exception:
         pol = {}
     now = jobs.clock()
-    oldest = conn.execute(f"SELECT min(stored_at) FROM batch_request r WHERE state = 'pending' AND NOT {HELD}").fetchone()[0]
-    if conn.execute("SELECT 1 FROM batch_request WHERE state = 'pending' LIMIT 1").fetchone() is not None:
-        if not batch_open(conn, pol):
-            _release(conn, "state = 'pending'", ())
-        else:
-            where, kinds = jobs._claimable()
-            busy = conn.execute(f"SELECT count(*) FROM job WHERE {where} AND overnight = 1", kinds).fetchone()[0]
-            if oldest is not None and (not busy or now >= jobs._parsed(oldest) + dt.timedelta(seconds=ROUND_AFTER)):
-                send_round(conn, tonight(conn, pol)["night"], api=api)
+    # a worker that died between marking a request sent and recording its batch: no other sends now, under the lock
+    if n := _release(conn, "state = 'sent' AND batch_id IS NULL", ()):
+        print(f"{n} requests were being sent when a worker stopped: they go at the standard price", flush=True)
+    day_kinds = ", ".join(repr(k) for k in jobs.DAY_BATCH_KINDS)
+    for night, may_store in ((True, "overnight = 1"), (False, f"overnight = 0 AND at_once = 0 AND kind IN ({day_kinds})")):
+        pending = f"state = 'pending' AND {_group(night)}"
+        if conn.execute(f"SELECT 1 FROM batch_request r WHERE {pending} LIMIT 1").fetchone() is None:
+            continue
+        if not (batch_open(conn, pol) if night else pol.get("day_batch") is True):
+            _release(conn, pending, ())
+            continue
+        oldest = conn.execute(f"SELECT min(stored_at) FROM batch_request r WHERE {pending} AND NOT {HELD}").fetchone()[0]
+        where, kinds = jobs._claimable()
+        busy = conn.execute(f"SELECT count(*) FROM job WHERE {where} AND {may_store}", kinds).fetchone()[0]
+        if oldest is not None and (not busy or now >= jobs._parsed(oldest) + dt.timedelta(seconds=ROUND_AFTER)):
+            send_round(conn, tonight(conn, pol)["night"] if night else None, api=api)
     for batch in conn.execute("SELECT * FROM batch WHERE ended_at IS NULL ORDER BY id").fetchall():
         last = _CHECKED.get(batch["id"])
         if last is None or now >= last + dt.timedelta(seconds=CHECK_EVERY):
             check_round(conn, batch, pol, api=api)
     if pol:                                          # what an answered request or an ended batch freed (issue 1014)
         lift_held(conn, pol)
+        lift_held_day(conn, pol)
 
 
 def batch_status(conn: sqlite3.Connection) -> dict:
@@ -2801,14 +2867,18 @@ def call(prompt_name: str, *, conn: sqlite3.Connection, job_id: int | None, repl
         row = {"job_id": job_id, "prompt": prompt_name, "prompt_hash": phash, "model": model,
                "input_hash": input_hash(filled), "effort": effort, "night_of": night, "thinking": thinking,
                "schema_hash": schema_hash(hashed)}
-        if stored is None and night is not None and job_id is not None and batch_open(conn, pol):
-            with db.transaction(conn):               # the request waits for the night's next batch (§2.1, Overnight batches)
-                request_id = db.insert(conn, "batch_request", {
-                    **{k: v for k, v in row.items() if k != "job_id"}, "job_id": job_id, "request_key": key, "seq": seq,
-                    "max_tokens": max_tokens, "reserve": batch_reserve(conn, pol, prompt_name, model, max_tokens), "stored_at": _stamp(jobs.clock()),
-                    **({"block": block_key(model, effort, thinking, parts[0])} if ttl == "1h" and len(parts) == 2 else {}),
-                    "params": request_params(model, content(parts, ttl), max_tokens, effort, thinking, schema)})
-            raise jobs.AwaitBatch(request_id)
+        waits = (lambda: batch_open(conn, pol)) if night is not None else (lambda: daily_ceiling and day_open(conn, pol, job_id))
+        if stored is None and job_id is not None and waits():
+            request_id = None
+            with db.transaction(conn):               # the request waits for the next batch (§2.1, Batches, day and night)
+                if waits():                          # a Now pressed since the look above: it goes at once (issue 2077)
+                    request_id = db.insert(conn, "batch_request", {
+                        **{k: v for k, v in row.items() if k != "job_id"}, "job_id": job_id, "request_key": key, "seq": seq,
+                        "max_tokens": max_tokens, "reserve": batch_reserve(conn, pol, prompt_name, model, max_tokens), "stored_at": _stamp(jobs.clock()),
+                        **({"block": block_key(model, effort, thinking, parts[0])} if ttl == "1h" and len(parts) == 2 else {}),
+                        "params": request_params(model, content(parts, ttl), max_tokens, effort, thinking, schema)})
+            if request_id is not None:
+                raise jobs.AwaitBatch(request_id)
         if held is not None:                         # held for the bench's next batch, its most at the batch price
             held["pending"][held_key] = {"row": row, "max_tokens": max_tokens, "filled": filled,
                                     "most": reserve(pol, model, max_tokens) * BATCH_PRICE_FACTOR,

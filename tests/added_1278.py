@@ -16,6 +16,8 @@ def unadded_1278(path: str, value):
     route = path.split("?")[0]
     if route == "/api/activity":
         return {k: v for k, v in value.items() if k not in ("closed_overnight", "unsure_waiting")}
+    if route == "/api/alarms":                        # and what issue 2073's notification names of the failed jobs
+        return [{**a, "data": {k: v for k, v in a["data"].items() if k != "failed"}} for a in value]
     if isinstance(value, list):
         return [{**_posting(r), **({"posting": _posting(r["posting"])} if isinstance(r.get("posting"), dict) else {})}
                 if isinstance(r, dict) else r for r in value]

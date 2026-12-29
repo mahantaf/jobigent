@@ -1,0 +1,29 @@
+{
+  "id": "job:4406:0",
+  "what_said": "The review found a fault it would not send. Open the review, then accept the page anyway or run the tailor again.",
+  "if_nothing_said": "If you do nothing, it waits here and on Tonight.",
+  "items": [],
+  "actions": [
+    {
+      "label": "Open the review",
+      "page": "#/page/303/review"
+    },
+    {
+      "label": "Accept anyway",
+      "method": "POST",
+      "path": "/api/jobs/4406/accept",
+      "body": null,
+      "paid": false,
+      "kind": null
+    },
+    {
+      "label": "Run again",
+      "method": "POST",
+      "path": "/api/jobs/4406/answer",
+      "body": {},
+      "paid": true,
+      "kind": "review_resume"
+    }
+  ],
+  "more": 0
+}

@@ -1,0 +1,29 @@
+{
+  "id": "job:4330:1",
+  "what_said": "The form asked for a file it couldn't attach. Run it again, or dismiss it.",
+  "if_nothing_said": "If you do nothing, it waits here and on Tonight.",
+  "items": [],
+  "actions": [
+    {
+      "label": "Run again",
+      "method": "POST",
+      "path": "/api/jobs/4330/answer",
+      "body": {},
+      "paid": true,
+      "kind": "fill_application"
+    },
+    {
+      "label": "Dismiss",
+      "method": "POST",
+      "path": "/api/jobs/4330/dismiss",
+      "body": null,
+      "paid": false,
+      "kind": null
+    },
+    {
+      "label": "Open the form",
+      "page": "#/page/311/form"
+    }
+  ],
+  "more": 0
+}

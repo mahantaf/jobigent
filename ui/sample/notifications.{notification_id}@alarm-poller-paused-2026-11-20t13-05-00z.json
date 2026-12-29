@@ -1,0 +1,19 @@
+{
+  "id": "alarm:poller_paused:2026-11-20T13:05:00Z",
+  "what_said": "The nightly check for new jobs is turned off.",
+  "if_nothing_said": "If you do nothing, no new postings arrive.",
+  "items": [],
+  "actions": [
+    {
+      "label": "Turn it on",
+      "method": "PUT",
+      "path": "/api/settings/poller_paused",
+      "body": {
+        "value": false
+      },
+      "paid": false,
+      "kind": null
+    }
+  ],
+  "more": 0
+}

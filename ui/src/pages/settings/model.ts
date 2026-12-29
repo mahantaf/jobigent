@@ -31,6 +31,7 @@ export const NAMES: Readonly<Record<string, string>> = {
   review_in_tailor: "Review inside the tailor loop",
   fixes_mode: "Write a review's fixes",
   batch: "Overnight calls wait for the batch",
+  day_batch: "Half price: calls wait a few minutes for a batch",
   daily_cost_ceiling: "Most to spend in a day",
   console_overdraft: "Most the console may spend past it",
   nightly_budget: "Most to spend in a night",

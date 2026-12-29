@@ -1,7 +1,7 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Notifications; docs/console/notifications.md). The
 // notifications' words and arithmetic, with no React (the plan's §4.14, issue 477): the one kind, what needs him (issue
 // 1084), and its glyph, the bell's name, the six the menu holds, the page's size and what
-// Show more asks for, a time in his own clock, the address a notification opens, and a read marked in a reply before
+// Show more asks for, a time in his own clock, the address that opens a notification, and a read marked in a reply before
 // the server says so. Every title and detail is the API's own (GET /api/notifications, issue 456); nothing here writes
 // a sentence about a notification.
 
@@ -53,6 +53,8 @@ export const EMPTY_LINE = "Nothing needs you in the last 30 days. What waits for
 export const ACTIVITY_LINK = "See what finished on Activity";
 export const NEW = "New";
 export const OPEN = "Open";
+export const CLOSE = "Close";
+export const NOTHING_TO_DO = "Nothing to do";
 export const KEY_WORDS = "Notifications: the newest, from the bell";
 
 /** The bell's name, read out: "Notifications", or "Notifications, 3 new". */
@@ -88,8 +90,14 @@ export function fullTime(at: string): string {
   return localTime(at, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) ?? at;
 }
 
-/** The router's address of a notification's link: "#/page/12/review" is "/page/12/review"; one that isn't a hash
- * address of Proof's opens Tonight. */
+/** The Notifications page, and the address that opens one in place on it (issue 2075), as the API writes it for Search. */
+export const PAGE = "/notifications";
+export function noteAddress(id: string): string {
+  return `${PAGE}?at=${encodeURIComponent(id).replace(/%3A/g, ":")}`;
+}
+
+/** The router's address of a link the API gives: "#/page/12/review" is "/page/12/review"; one that isn't a hash address
+ * of Proof's opens Tonight. */
 export function placeOf(link: string): string {
   if (link.startsWith("#/")) return link.slice(1);
   if (link.startsWith("/")) return link;
@@ -100,12 +108,12 @@ export function placeOf(link: string): string {
  * server's answer, which the read after it then confirms. */
 export function markedRead(reply: Notifications, ids: readonly string[] | "all"): Notifications {
   const marking = (n: Notification) => !n.read && (ids === "all" || ids.includes(n.id));
-  const marked = reply.notifications.filter(marking).length;
-  if (marked === 0 && (ids !== "all" || reply.unread === 0)) return reply;
+  const marked = reply.notifications.filter(marking);
+  if (marked.length === 0 && (ids !== "all" || reply.unread === 0)) return reply;
   return {
     ...reply,
     notifications: reply.notifications.map((n) => (marking(n) ? { ...n, read: true } : n)),
-    unread: ids === "all" ? 0 : Math.max(0, reply.unread - marked),
+    unread: ids === "all" ? 0 : Math.max(0, reply.unread - marked.filter((n) => n.acts).length),   // one with nothing to do never counted (issue 2073)
   };
 }
 

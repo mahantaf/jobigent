@@ -1,0 +1,8 @@
+{
+  "id": "alarm:ui_build_missing",
+  "what_said": "The files of this console aren't on the server, so the classic console answers in its place. To build them by hand, run `npm --prefix ui ci`, then `npm --prefix ui run build`, in the server's checkout.",
+  "if_nothing_said": "Nothing to do: the next update builds it.",
+  "items": [],
+  "actions": [],
+  "more": 0
+}

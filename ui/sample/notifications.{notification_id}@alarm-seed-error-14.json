@@ -1,0 +1,22 @@
+{
+  "id": "alarm:seed_error:14",
+  "what_said": "Line 14 of your company list was skipped: it has a link and no company name before it.",
+  "if_nothing_said": "If you do nothing, every nightly check skips it again.",
+  "items": [
+    {
+      "key": "line:14",
+      "name": "Line 14",
+      "sub_said": "https://harrowgate.example.com/careers",
+      "why_said": "It has a link and no company name before it. A line is the company's name, then its careers page's link if you have one, as in \"Acme https://acme.com/careers\". A group starts with a line like \"[wave 2]\". The list is data/companies.txt, on the server.",
+      "state": "open",
+      "done_said": null,
+      "link": null,
+      "url": null,
+      "input": null,
+      "actions": [],
+      "raw": null
+    }
+  ],
+  "actions": [],
+  "more": 0
+}

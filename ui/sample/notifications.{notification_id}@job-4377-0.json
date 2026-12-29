@@ -1,0 +1,33 @@
+{
+  "id": "job:4377:0",
+  "what_said": "Its submit ended with no confirmation, so it isn't marked sent. Say whether it went through: it is marked sent only when you say so.",
+  "if_nothing_said": "If you do nothing, it isn't marked sent.",
+  "items": [],
+  "actions": [
+    {
+      "label": "It was sent",
+      "method": "POST",
+      "path": "/api/applications/308/submitted",
+      "body": {
+        "sent": true
+      },
+      "paid": false,
+      "kind": null
+    },
+    {
+      "label": "It wasn't",
+      "method": "POST",
+      "path": "/api/applications/308/submitted",
+      "body": {
+        "sent": false
+      },
+      "paid": false,
+      "kind": null
+    },
+    {
+      "label": "Open the form",
+      "page": "#/page/308/form"
+    }
+  ],
+  "more": 0
+}

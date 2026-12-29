@@ -79,8 +79,9 @@ export const BACK_TO_PAGE = "Back to the page you came from";
 
 /** Where Back goes and its name: the page it came from ("Back to Tonight"), another workspace among them, else Tonight. */
 export function backOf(from: unknown): { to: string; label: string } {
-  const names: Record<string, string> = { tonight: "Tonight", postings: "Postings", applications: "Applications" };
-  const part = typeof from === "string" ? from.split("/")[1] ?? "" : "";
+  const names: Record<string, string> = { tonight: "Tonight", postings: "Postings", applications: "Applications",
+                                          notifications: "Notifications" };
+  const part = typeof from === "string" ? from.split(/[/?]/)[1] ?? "" : "";
   if (part === "page") return { to: from as string, label: BACK_TO_PAGE };
   const name = names[part];
   return name !== undefined ? { to: from as string, label: `Back to ${name}` } : { to: "/tonight", label: "Back to Tonight" };

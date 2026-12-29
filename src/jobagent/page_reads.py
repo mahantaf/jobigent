@@ -49,7 +49,7 @@ class Read(NamedTuple):
         """The path and query a page asks, an id in it SAMPLE_ID."""
         return self.url_with({})
 
-    def url_with(self, ids: dict[str, int]) -> str:
+    def url_with(self, ids: dict[str, int | str]) -> str:
         """The same with the ids given by their names in the template, any other SAMPLE_ID."""
         path = _ID.sub(lambda m: str(ids.get(m[0][1:-1]) or SAMPLE_ID), self.route)
         return path + (f"?{self.query}" if self.query else "")
@@ -86,6 +86,7 @@ PAGES: dict[str, tuple[Read, ...]] = {
     "Proof Insights, By kind of role": (*FRAME, KINDS),
     "Proof Activity": (*FRAME, NIGHTLY, COSTS, DAILY),
     "Proof Notifications": FRAME,
+    "Proof Notifications, one opened": (*FRAME, Read("/api/notifications/{notification_id}")),   # its row, or `?at=<id>` (issues 2073 and 2075)
     "Proof You": (*FRAME, Read("/api/you/profile"), Read("/api/answers"), Read("/api/you/facts")),
     "Proof Settings": (*FRAME, SETTINGS),
     "Proof Search": (TONIGHT, SETTINGS, Read("/api/search", "q=engineer")),
@@ -208,7 +209,8 @@ def try_all(base: str, get=fetch, clock=time.monotonic) -> dict:
     postings = first(replies.get("/api/postings"), "rows")
     applications = replies.get("/api/applications/page") or {}
     ids = {"posting_id": first(postings, "id"), "job_id": first(list(replies.values()), "job_id"),
-           "application_id": first([applications.get("sent"), applications.get("filled")], "id")}
+           "application_id": first([applications.get("sent"), applications.get("filled")], "id"),
+           "notification_id": first(replies.get("/api/notifications"), "id")}
     company = first(postings, "company")             # none in an empty database: then the words that match nothing alone
     searches = [next((read for read in plain if read.route == route), Read(route)).searching(words)
                 for route in WITH_WORDS for words in (NO_MATCH, company) if words]

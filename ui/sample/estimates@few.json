@@ -6,6 +6,13 @@
     "low": 0.017,
     "high": 0.027,
     "n": 30,
+    "minutes": 0.7,
+    "half": {
+      "cost": 0.0105,
+      "low": 0.0085,
+      "high": 0.0135,
+      "minutes": 15.0
+    },
     "noun_said": "triage",
     "nouns_said": "triages"
   },
@@ -16,6 +23,13 @@
     "low": 0.01,
     "high": 0.016,
     "n": 30,
+    "minutes": 0.7,
+    "half": {
+      "cost": 0.006,
+      "low": 0.005,
+      "high": 0.008,
+      "minutes": 15.0
+    },
     "noun_said": "evidence check",
     "nouns_said": "evidence checks"
   },
@@ -26,6 +40,13 @@
     "low": 0.22,
     "high": 0.27,
     "n": 3,
+    "minutes": 3.0,
+    "half": {
+      "cost": 0.12,
+      "low": 0.11,
+      "high": 0.135,
+      "minutes": 15.0
+    },
     "noun_said": "tailor",
     "nouns_said": "tailors"
   },
@@ -36,6 +57,13 @@
     "low": 0.09,
     "high": 0.09,
     "n": 1,
+    "minutes": 0.8,
+    "half": {
+      "cost": 0.045,
+      "low": 0.045,
+      "high": 0.045,
+      "minutes": 15.0
+    },
     "noun_said": "review",
     "nouns_said": "reviews"
   },
@@ -46,6 +74,13 @@
     "low": null,
     "high": null,
     "n": 0,
+    "minutes": null,
+    "half": {
+      "cost": null,
+      "low": null,
+      "high": null,
+      "minutes": null
+    },
     "noun_said": "revision",
     "nouns_said": "revisions"
   },
@@ -56,6 +91,8 @@
     "low": 0.032,
     "high": 0.052,
     "n": 30,
+    "minutes": 0.7,
+    "half": null,
     "noun_said": "answer",
     "nouns_said": "answers"
   },
@@ -66,6 +103,8 @@
     "low": 0.072,
     "high": 0.117,
     "n": 30,
+    "minutes": 0.7,
+    "half": null,
     "noun_said": "cover letter",
     "nouns_said": "cover letters"
   },
@@ -76,6 +115,8 @@
     "low": 0.0,
     "high": 0.0,
     "n": 30,
+    "minutes": 0.7,
+    "half": null,
     "noun_said": "form fill",
     "nouns_said": "form fills"
   },
@@ -86,6 +127,13 @@
     "low": 0.088,
     "high": 0.143,
     "n": 30,
+    "minutes": 0.7,
+    "half": {
+      "cost": 0.055,
+      "low": 0.044,
+      "high": 0.0715,
+      "minutes": 15.0
+    },
     "noun_said": "fixes call",
     "nouns_said": "fixes calls"
   }

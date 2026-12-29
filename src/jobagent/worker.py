@@ -7,8 +7,8 @@ make no model call; `--lane triage --slot <n>` claims jobs.TRIAGE_KINDS, the tri
 several slots at once (TRIAGE_SLOTS), and in every slot but the first makes a page too, jobs.PAGE_KINDS, when none of
 those is claimable (issue 2084); with no flag the main lane claims every other kind. Each worker, a lane's one or a
 triage slot, has its own lock, heartbeat and pause file beside the database and recovers only its own jobs at start;
-llm.call refuses inside the fetch lane, which needs no API key and never sends or checks the night's batches. Only the
-main lane queues the night; its batches are sent and checked by whichever of the main lane and the slots is free, one
+llm.call refuses inside the fetch lane, which needs no API key and never sends or checks a batch. Only the
+main lane queues the night; the night's batches and the day's are sent and checked by whichever of the main lane and the slots is free, one
 at a time (batch_round).
 
 On start it checks the policy (§7) and the API key, and exits non-zero naming
@@ -24,8 +24,8 @@ It claims and runs jobs one at a time, pausing after five connection errors in a
 row (§2.1, Connection errors). While the Nightly switch is on and its window open it
 queues the night's run once, and claims overnight jobs only then (#67, §2.1, Overnight); once a minute it dismisses a
 night job the night run didn't take (jobs.dismiss_untaken, issue 945). On each loop it looks at the
-night's batches: sends a round of the overnight calls waiting for one, and checks each batch in flight (§2.1, Overnight
-batches). Its connection is patient: a locked database
+batches, the night's and the day's: sends a round of the calls waiting for one, and checks each batch in flight (§2.1,
+Batches, day and night). Its connection is patient: a locked database
 delays a transaction, with a log line, and never ends the worker (§1). It does not catch Ctrl-C or SIGTERM: an interrupted
 job is recovered at the next start.
 """
@@ -181,7 +181,7 @@ def pause(path: str | Path | None, stop: Callable[[], bool], *, sleep: Callable[
 
 def rounds_path(path: str | Path) -> Path:
     """The batch rounds' own lock beside the database, data/pipeline.db.rounds.lock, holding when each batch in flight
-    was last looked at (§2.1, Overnight batches; issue 2084)."""
+    was last looked at (§2.1, Batches, day and night; issue 2084)."""
     return Path(f"{path}.rounds.lock")
 
 
@@ -189,7 +189,7 @@ def batch_round(conn, path: str | Path | None) -> None:
     """One look at the batches (llm.rounds) by a free worker, the main lane's or a triage slot's: under the rounds' lock,
     so two never send or settle at once, and nothing while another holds it. The lock file carries llm's last look at
     each batch from one worker to the next, so a batch is still read once a minute, not once a minute by each (§2.1,
-    Overnight batches; issue 2084). With no path, as tests call run, the look alone."""
+    Batches, day and night; issue 2084). With no path, as tests call run, the look alone."""
     if path is None:
         llm.rounds(conn)
         return

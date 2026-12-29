@@ -20,4 +20,4 @@ def test_the_count_and_the_oldests_age_in_words():
 def test_the_alarm_says_what_to_do_and_opens_settings():
     got = plain.alarm_next("unsure_waiting", waiting(12, 6))
     assert got["said"] == "Raise jev_unsure_per_night in Settings, or archive the ones you don't want."
-    assert [a["page"] for a in got["actions"]] == [plain.SETTINGS_PAGE] == [plain.ALARM_PAGES["unsure_waiting"]]
+    assert [a["page"] for a in got["actions"]] == ["#/settings?at=jev_unsure_per_night"]

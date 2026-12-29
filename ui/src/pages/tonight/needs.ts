@@ -1,4 +1,4 @@
-// Implements docs/architecture.md §6 (Proof, the new interface: Tonight, Needs you's cards and Watch's buttons;
+// Implements docs/architecture.md §6 (Proof, the new interface: Tonight, Needs you's cards;
 // docs/console/tonight.md). The cards' rules as plain functions, no React (the plan's §4.1 and §17.2): what happened and
 // what it cost; how often a second run worked; what each of `next.actions` does when clicked (a page opens, Add opens
 // through its address, a paid route asks first through the Ask, Dismiss asks first, the answers card's Answer opens
@@ -67,7 +67,7 @@ export type Plan =
   | { readonly does: "ask"; readonly paid: PaidAction; readonly kind?: PaidKind; readonly values?: Record<string, number>;
       readonly body?: object; readonly title: string; readonly go: string; readonly done: string }
   | { readonly does: "dismiss"; readonly action: RouteAction; readonly done: string }
-  | { readonly does: "send"; readonly action: RouteAction; readonly done: string; readonly leaves: boolean }
+  | { readonly does: "send"; readonly action: RouteAction; readonly done: string }
   | { readonly does: "toast"; readonly said: string }
   /** The answers card's Answer: the questions open in the card (the plan's E9, issue 473). */
   | { readonly does: "answer" };
@@ -115,9 +115,9 @@ function doneWords(action: RouteAction): string {
 }
 
 /** The Ask's question for a paid action of a card: the job it runs again, and for whom. */
-function askFor(action: RouteAction, need: Need | null): Plan {
+function askFor(action: RouteAction, need: Need): Plan {
   const kind = action.kind as PaidKind | null;
-  const whom = need?.company ? ` for ${need.company}` : "";
+  const whom = need.company ? ` for ${need.company}` : "";
   const body = bodyOf(action);
   if (kind === "tailor_resume" && typeof body.posting_id === "number" && last(action.path) === "tailor") {
     return { does: "ask", paid: "tailor", body, title: `Tailor a new page${whom}?`, go: "Tailor", done: QUEUED_AGAIN };
@@ -125,7 +125,7 @@ function askFor(action: RouteAction, need: Need | null): Plan {
   if (kind === "review_resume" && last(action.path) === "review") {
     return { does: "ask", paid: "review", body, title: `Review the page${whom}?`, go: "Review", done: "Queued." };
   }
-  if (last(action.path) === "answer" && need?.job_id != null && kind !== null) {
+  if (last(action.path) === "answer" && need.job_id != null && kind !== null) {
     const noun = need.kind_said ?? "job";
     return { does: "ask", paid: "send-to-model", kind, values: { job_id: need.job_id }, body,
              title: `Run the ${noun} again${whom}?`, go: action.label, done: QUEUED_AGAIN };
@@ -133,15 +133,15 @@ function askFor(action: RouteAction, need: Need | null): Plan {
   return { does: "toast", said: NOT_BUILT };
 }
 
-/** What a button of a card (`need`) or an alarm (`need` null) does. */
-export function planOf(action: Action, need: Need | null): Plan {
+/** What a button of a card does. */
+export function planOf(action: Action, need: Need): Plan {
   if (isPage(action)) return { does: "open", to: action.page.replace(/^#/, "") };
   const add = addAddress(action);
   if (add !== null) return { does: "add", to: add };
-  if (need?.stop === "answers" && last(action.path) === "answer" && need.job_id != null) return { does: "answer" };
+  if (need.stop === "answers" && last(action.path) === "answer" && need.job_id != null) return { does: "answer" };
   if (action.paid) return askFor(action, need);
   if (last(action.path) === "dismiss") return { does: "dismiss", action, done: DISMISSED };
-  return { does: "send", action, done: doneWords(action), leaves: need !== null };
+  return { does: "send", action, done: doneWords(action) };
 }
 
 // --------------------------------------------------------------- each button's kind
@@ -156,12 +156,4 @@ export function kindOf(action: Action, index: number, filled: boolean): ButtonKi
   if (paid) return "outlined";
   if (!isPage(action) && last(action.path) === "dismiss") return "quiet";
   return "outlined";
-}
-
-/** A button's words: its label, and on an alarm with several buttons of one label, the company each adds. */
-export function labelOf(action: Action, all: readonly Action[]): string {
-  if (isPage(action)) return action.label;
-  const same = all.filter((a) => a.label === action.label).length;
-  const name = bodyOf(action).name;
-  return same > 1 && typeof name === "string" ? `${action.label}: ${name}` : action.label;
 }

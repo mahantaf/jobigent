@@ -1,0 +1,13 @@
+{
+  "id": "alarm:unsure_waiting:2026-11-15T09:00:00Z",
+  "what_said": "12 postings wait to be read, since the title alone didn't say whether they fit. The oldest, Platform Engineer at Ivybridge, has waited 6 days.",
+  "if_nothing_said": "If you do nothing, at most 25 are read a night.",
+  "items": [],
+  "actions": [
+    {
+      "label": "Open Settings",
+      "page": "#/settings?at=jev_unsure_per_night"
+    }
+  ],
+  "more": 0
+}

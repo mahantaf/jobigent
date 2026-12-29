@@ -17,7 +17,7 @@ from jobagent.agents import apply, tailor
 RULE_8_CAPS = ("discover_iterations", "apply_actions", "tailor_passes", "max_tailor_escalations")   # CLAUDE.md rule 8
 READ_ONLY = (*RULE_8_CAPS, "prices")                 # shown, never changed from the console (§6)
 AUTO = ("poller_paused", "poll_triage", "night_poller", "add_triage", "jev_before_triage", "title_read", "evidence_check",
-        "review_in_tailor", "fixes_mode", "batch")
+        "review_in_tailor", "fixes_mode", "batch", "day_batch")
 PER_PROMPT = ("models", "effort", "thinking", "max_tokens")   # a Models row's cells, one prompt each
 SPENDING = ("daily_cost_ceiling", "console_overdraft", "nightly_budget", "tailors_per_minute", "credit_amount",
             "credit_since")   # and token_ceiling, one row per job kind
@@ -58,7 +58,7 @@ WHERE_RUN_ERRORS = (apply.yc_interest_words_errors, tailor.letter_writer_errors,
 # What an absent optional knob means (§7): the value in force when neither the file nor the console sets it.
 DEFAULTS = {"nightly_budget": None, "overnight_start": None, "poller_paused": False, "thinking": {}, "review_engine": "v1",
             "review_reading": "plain", "requirement_escalation": True, "requirement_core_votes": 1, "tailor_mode": "bank",
-            "tailor_select": "variant", "answer_skip_companies": [], "batch": False, "batch_wait": llm.BATCH_WAIT,
+            "tailor_select": "variant", "answer_skip_companies": [], "batch": False, "day_batch": False, "batch_wait": llm.BATCH_WAIT,
             "batch_cutoff": llm.BATCH_CUTOFF, "evidence_check": True, "poll_triage": True,
             "requirement_lines_mode": "full", "review_votes": 3, "add_triage": "tonight", "brief": [],
             "night_poller": False, "fixes_mode": "ask", "voice_threshold": llm.VOICE_THRESHOLD,
@@ -135,7 +135,8 @@ LINES = {
     "by_hand_companies": ("Companies you apply to yourself, in priority order: triaged, picked, tailored, reviewed and "
                           "their form questions drafted like any company, their queue rows colored with their place on "
                           "the list, their forms never filled by the pipeline (§2.1, §6)."),
-    "batch": "An overnight call waits for the night's next batch, at half price (§2.1, Overnight batches).",
+    "batch": "An overnight call waits for the night's next batch, at half price (§2.1, Batches, day and night).",
+    "day_batch": "A day job's call waits a few minutes for a batch, at half price; Now sends it at once (§2.1, Batches, day and night).",
     "batch_wait": "Minutes a batch may run before it is canceled (§2.1).",
     "batch_cutoff": "Minutes before the night ends from which overnight calls go at the standard price (§2.1).",
     "jev_before_triage": ("Ask Jev about each posting gate 1 passed, before its triage, and skip what a category of "

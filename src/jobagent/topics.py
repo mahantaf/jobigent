@@ -185,17 +185,23 @@ def _standards(backers: list, ledger: dict) -> set:
             if any(x.startswith(f"{s} ") for x in tech)}
 
 
-def _options(prompt: str, ids: list[str], which: str, known: list[str] | None = None) -> list[str]:
-    """The prompt's options are the ids, as the prompt names them, in the file's order (design 5.1). An option that
-    names no id of the file at all, `known` (on or off), is a line he removed: it stays until Fable rewrites the prompt
-    and is no refusal (his review of Dec 14); an option of a line the file holds but has off still is."""
+# The options of the prompts that name a line he removed from the file (his review of Dec 14; ai-tools-verified, Dec 21),
+# let through until Fable rewrites the prompt; the build that removes another line adds it here (issue 2116).
+REMOVED = {INTEREST_PROMPT: frozenset({"ai_layer", "whole_system", "planning", "ai_tools_verified", "messy_integrations",
+                                       "near_product", "research_tooling", "model_serving", "customer_and_build",
+                                       "agent_harness", "data_first"})}
+
+
+def _options(prompt: str, ids: list[str], which: str) -> list[str]:
+    """The prompt's options are the ids, as the prompt names them, in the file's order (design 5.1). An option of a line
+    he removed (REMOVED) is no refusal; any other that is not one of `ids` is, a misspelled one and one of a line the
+    file holds but has off among them."""
     try:
         got = list(llm.decision_parts(prompt)[2])
     except (OSError, ValueError) as e:
         return [f"{prompt}.md can't be read for its options ({e})"]
     want = [option(i) for i in ids]
-    removed = {g for g in got if g not in {option(i) for i in (known if known is not None else ids)}}
-    got = [g for g in got if g not in removed]
+    got = [g for g in got if g in want or g not in REMOVED.get(prompt, ())]
     if got == want:
         return []
     missing, extra = [w for w in want if w not in got], [g for g in got if g not in want]
@@ -289,8 +295,7 @@ def problems(data: dict, *, ledger: dict, docs: dict, inventory: list, waivable:
         topic_ids = [t["id"] for t in lists["topics"] if isinstance(t, dict) and isinstance(t.get("id"), str)]
         interests = [i for i in lists["interests"] if isinstance(i, dict) and isinstance(i.get("id"), str)]
         out += _options(TOPIC_PROMPT, topic_ids, "every topic")
-        out += _options(INTEREST_PROMPT, [i["id"] for i in interests if on(i)], "every interest that is on",
-                        known=[i["id"] for i in interests])
+        out += _options(INTEREST_PROMPT, [i["id"] for i in interests if on(i)], "every interest that is on")
     return out
 
 

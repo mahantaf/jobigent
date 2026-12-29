@@ -161,6 +161,12 @@ class Quoted(Body):
     quoted: QuoteIn | None = None
 
 
+class Paid(Quoted):
+    """The body of a route whose job's calls may wait for a batch (§2.1, Batches, day and night; §5; issue 2077): `now`,
+    optional, true for at once at the full price, that job and what it leads to; else policy.day_batch decides."""
+    now: StrictBool | None = None
+
+
 class ResearchIn(Body):
     """POST /api/companies/:id/research (issue 710, §5): `site`, optional, the company's site when none is known, an
     http:// or https:// link whose host becomes company.domain."""
@@ -200,7 +206,7 @@ class CompanyIn(Body):
         return self
 
 
-class IngestIn(Quoted):
+class IngestIn(Paid):
     url: str | None = None
     jd_text: str | None = None
     company_name: str | None = None
@@ -230,13 +236,13 @@ class PostingIn(Body):
     posting_id: StrictInt
 
 
-class ReviewIn(PostingIn, Quoted):
+class ReviewIn(PostingIn, Paid):
     """{posting_id, fixes_only?}: POST /api/review reviews that posting's unsent application (§5); `fixes_only` asks only
     the fixes of a review that skipped them, Revise's Ask for fixes (issue #153)."""
     fixes_only: StrictBool = False
 
 
-class ReviseIn(PostingIn, Quoted):
+class ReviseIn(PostingIn, Paid):
     """{posting_id, fixes?, change?, replace_waiting?}: the fixes you ticked, as GET /api/applications/:id/fixes gave
     them, your own change in words (issue #37), and the id of the waiting revise job whose page you confirmed
     replacing (§2.6, §5)."""
@@ -317,7 +323,7 @@ class CallIn(Body):
         return self
 
 
-class TailorIn(Quoted):
+class TailorIn(Paid):
     """{posting_id, variant?} or a paste, {jd_text, company_name, title, location?, variant?} (§5)."""
     posting_id: StrictInt | None = None
     variant: Literal["A", "B", "C", "D", "E"] | None = None
@@ -420,6 +426,7 @@ class FormPasteIn(Body):
     a cover letter field (§5; Robin, Nov 12)."""
     questions: StrictStr
     cover_letter: StrictBool = False
+    now: StrictBool | None = None                    # as Paid's (issue 2077)
 
 
 class FormAddIn(Body):
@@ -427,12 +434,13 @@ class FormAddIn(Body):
     whether they are required (§5; issue 741)."""
     questions: StrictStr
     required: StrictBool = False
+    now: StrictBool | None = None                    # as Paid's (issue 2077)
 
 
 REDRAFT_NOTE = 500                                   # tailor.NOTE_CHARS: its import stays out of every other route (#142)
 
 
-class FormRedraftIn(Quoted):
+class FormRedraftIn(Paid):
     """POST /api/applications/:id/form/redraft: the question's key, and his note for its answer, optional, trimmed, at most
     REDRAFT_NOTE characters (§5, #142); `replace_edit` true when he was asked and said the redraft replaces his edit of
     that answer (issue 452)."""
@@ -783,12 +791,14 @@ def tonight_read(conn, pol: dict, workers: list[tuple[str, dict]], sort: str = "
 # GET /api/notifications and POST /api/notifications/read (§5; §6, Proof: notifications; the plan's §4.14, B20 and B21):
 # derived on read from the job log and the alarms, never stored; only what he read is. Since issue 1084 only what needs
 # him: a parked job, a filled form waiting for Submit or asking whether it went through, and a standing alarm. What
-# finished, what failed (its alarm stays) and what the night did are on Activity.
+# finished, what failed (its alarm stays) and what the night did are on Activity. GET /api/notifications/:id is one of
+# them opened (issue 2073): what happened, what happens if he does nothing, its items and their buttons.
 
 # The alarm data key that tells one alarm of a kind from another, in its id; a kind with none is one alarm at a time.
 ALARM_KEYS = {"empty_board": "company_id", "seed_error": "line", "failed_jobs": "job_id", "wrong_note": "note_id",
               "stale_poll": "last_finished_at", "yc_stopped": "at", "daily_ceiling": "run_after",
-              "connection_errors": "run_after", "poller_paused": "last_finished_at",   # a pause after a poll is new (#634)
+              "connection_errors": "since",   # never its next try, which moves every few minutes (issue 2143)
+              "poller_paused": "last_finished_at",   # a pause after a poll is new (#634)
               "backup_failed": "at",   # each failed run of the backup's copy off the server is new (issue 942)
               "unsure_waiting": "oldest_at"}   # another posting the oldest is new (issue 1787)
 TIMESTAMP = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")   # §1's timestamps, which `before` compares with
@@ -796,8 +806,13 @@ NOTIFICATION_PAGE = 20                               # GET /api/notifications' `
 NOTIFICATION_LIMIT = 200                             # the most one read lists
 
 
-def notice(id_: str, kind: str, title: str, body: str, at: str, link: str) -> dict:
-    return {"id": id_, "kind": kind, "title_said": title, "body_said": body, "at": at, "link": link}
+NOTICE_ITEMS = 20                                    # the most items an opened notification lists (issue 2073)
+
+
+def notice(id_: str, kind: str, title: str, body: str, at: str, link: str, *, count: int | None = None,
+           acts: bool = True) -> dict:
+    return {"id": id_, "kind": kind, "title_said": title, "body_said": body, "at": at, "link": link, "count": count,
+            "acts": acts}
 
 
 def job_notice(j: dict, application) -> dict | None:
@@ -827,8 +842,9 @@ def job_notice(j: dict, application) -> dict | None:
     return notice(nid, "needs_you", plain.need_title_said("went_through", company, kind), plain.WENT_SAID, at, form)
 
 
-def alarm_notice(conn, alarm: dict, now: str, polled: str | None) -> dict:
-    """A standing alarm as a notification that needs him (§5, GET /api/notifications): its title and detail; its id, its
+def alarm_notice(conn, alarm: dict, now: str, polled: str | None, a_night: int = llm.UNSURE_PER_NIGHT) -> dict:
+    """A standing alarm as a notification that needs him (§5, GET /api/notifications): its words, count and whether
+    there is anything to do (plain.alarm_words, issue 2073), never the alarm's own title and detail; its id, its
     kind and what tells it from another of its kind (ALARM_KEYS); dated when it rose where the rows say so: a board's or
     a seed line's by the poll that found it, a stale poll's by when the last poll went stale, YC's by its stop, failed
     jobs' by the newest, a note's by when he wrote it; any other, which no row dates, by now, since it stands now."""
@@ -839,6 +855,9 @@ def alarm_notice(conn, alarm: dict, now: str, polled: str | None) -> dict:
         key = "-".join(sorted((str(c["id"]) for c in data.get("companies") or [] if isinstance(c, dict)), key=int)) or None
     if kind == "open_unknown":                       # by its postings, so a posting joining is new (issue 1278)
         key = "-".join(str(p["id"]) for p in data.get("postings") or [] if isinstance(p, dict)) or None
+    groups = plain.failed_groups(data) if kind == "failed_jobs" else []
+    if groups:                                       # by its jobs, so one leaving is never new again (issue 2073)
+        key = "-".join(sorted("-".join(g["ids"] for g in groups).split("-"), key=int))
     at = None
     if kind in ("empty_board", "seed_error"):
         at = polled
@@ -847,12 +866,42 @@ def alarm_notice(conn, alarm: dict, now: str, polled: str | None) -> dict:
               + dt.timedelta(hours=db.STALE_POLL_HOURS)).strftime(jobs.TIME_FORMAT)
     elif kind in ("yc_stopped", "backup_failed"):
         at = data.get("at")
-    elif kind == "failed_jobs" and type(key) is int:
-        at = conn.execute("SELECT finished_at FROM job WHERE id = ?", (key,)).fetchone()[0]
+    elif groups:
+        at = max(g["at"] for g in groups)
     elif kind == "wrong_note":
         at = data.get("created_at")
-    return notice(f"alarm:{kind}" + (f":{key}" if key is not None else ""), "needs_you", alarm["title"], alarm["detail"],
-                  at or now, plain.ALARM_PAGES.get(kind, plain.TONIGHT_PAGE))
+    said = plain.alarm_words(alarm, now=now, a_night=a_night)
+    return notice(f"alarm:{kind}" + (f":{key}" if key is not None else ""), "needs_you", said["title"], said["body"],
+                  at or now, plain.ALARM_PAGES.get(kind, plain.TONIGHT_PAGE), count=said["count"], acts=said["acts"])
+
+
+def watched(conn, pol: dict, standing: list[dict]) -> list[dict]:
+    """GET /api/tonight's `watch` (issue 2076, §5): each alarm as GET /api/alarms gives it, with its notification's id,
+    words and `acts`, so Tonight draws and opens it as Notifications does, however many notifications there are."""
+    now, polled, a_night = jobs.clock().strftime(jobs.TIME_FORMAT), db.polled_at(conn), llm.unsure_per_night(pol)
+    return [{**a, **{k: n[k] for k in ("id", "title_said", "body_said", "acts")}}
+            for a in standing for n in (alarm_notice(conn, a, now, polled, a_night),)]
+
+
+def group_of(id_: str) -> tuple[str, frozenset[int]] | None:
+    """(kind, its items' ids) of a group's notification id, "alarm:needs_review:3-12"; None for any other id."""
+    kind, _, key = id_.removeprefix("alarm:").partition(":")
+    items = key.split("-")
+    if not id_.startswith("alarm:") or kind not in plain.GROUPS or not all(re.fullmatch(r"[0-9]{1,18}", i) for i in items):
+        return None
+    return kind, frozenset(map(int, items))
+
+
+def covering(ids, listed) -> set[str]:
+    """The ids of `ids` that name a group holding every item of a group in `listed` (issue 2073, §5): what he read of
+    five companies covers the four that are left, so fixing one never makes the notification new."""
+    now = [g for i in listed if (g := group_of(i))]
+    return {i for i in ids if (g := group_of(i)) and any(kind == g[0] and items <= g[1] for kind, items in now)}
+
+
+def is_read(id_: str, read: set[str]) -> bool:
+    """He read this notification, or a group that held all of it (covering)."""
+    return id_ in read or bool(group_of(id_) and covering(read, [id_]))
 
 
 def notifications(conn, pol: dict, ui_dist: Path, backups: Path | None = None) -> list[dict]:
@@ -867,11 +916,286 @@ def notifications(conn, pol: dict, ui_dist: Path, backups: Path | None = None) -
            is not None]
     standing = db.alarms(conn, pol) + checkout_alarms(ui_dist, backups)
     polled = db.polled_at(conn)
-    out += [alarm_notice(conn, a, now, polled) for a in standing]
+    a_night = llm.unsure_per_night(pol)
+    out += [alarm_notice(conn, a, now, polled, a_night) for a in standing]
     read = db.notifications_read(conn)
-    out = [{**n, "read": n["id"] in read} for n in out if n["at"] >= since]
+    out = [{**n, "read": is_read(n["id"], read)} for n in out if n["at"] >= since]
     out.sort(key=lambda n: (n["at"], n["id"]), reverse=True)
     return out
+
+
+def unread_count(listed: list[dict]) -> int:
+    """The bell's count: the unread ones with something for him to do (issue 2073)."""
+    return sum(n["acts"] and not n["read"] for n in listed)
+
+
+# One notification opened (issue 2073, §5, GET /api/notifications/:id): asked only when he opens it. Its items come from
+# the ids a group's id names, so one he has fixed since is still there, done, on the page he left open.
+
+def notification_opened(conn, pol: dict, id_: str, ui_dist: Path, backups: Path | None = None) -> dict:
+    """The reply of GET /api/notifications/:id. One that no longer stands says what became of it, `if_nothing_said` null."""
+    if m := re.fullmatch(r"job:([0-9]{1,18}):([0-9]{1,9})", id_):
+        return job_opened(conn, id_, int(m[1]), int(m[2]))
+    kind = id_.removeprefix("alarm:").partition(":")[0] if id_.startswith("alarm:") else ""
+    if kind not in plain.ALARM_GONE:
+        return opened_reply(id_, plain.opened(plain.GONE_SAID, None))
+    now, a_night, polled = jobs.clock().strftime(jobs.TIME_FORMAT), llm.unsure_per_night(pol), db.polled_at(conn)
+    standing = [a for a in db.alarms(conn, pol) + checkout_alarms(ui_dist, backups) if a["kind"] == kind]
+    group = group_of(id_)
+    if group is None and kind in ("empty_board", "seed_error", "wrong_note"):   # one notification a thing: its own alone
+        standing = [a for a in standing if alarm_notice(conn, a, now, polled, a_night)["id"] == id_]
+    alarm = standing[0] if standing else None
+    items, more, waits, *nothing = NOTICE_ITEM_READS.get(kind, no_items)(conn, id_, group[1] if group else frozenset(), alarm, now)
+    if alarm is None or waits == 0:
+        return opened_reply(id_, plain.opened(plain.ALARM_GONE[kind], None), items, more)
+    oldest = db.oldest_unsure(conn) if kind == "unsure_waiting" else None
+    return opened_reply(id_, plain.alarm_opened(alarm, now=now, a_night=a_night, n=waits, oldest=oldest,
+                                                nothing=nothing[0] if nothing else None), items, more)
+
+
+def opened_reply(id_: str, said: dict, items=(), more: int = 0) -> dict:
+    return {"id": id_, "what_said": said["what_said"], "if_nothing_said": said["if_nothing_said"], "items": list(items),
+            "actions": said["actions"], "more": more}
+
+
+# Each reads (the items, how many more there are, how many still wait: None for a kind that counts none) of one kind, and
+# the failed jobs' a fourth, what happens if he does nothing, which differs by job.
+
+def no_items(conn, id_, asked, alarm, now):
+    return [], 0, None
+
+
+def failed_items(conn, id_, asked, alarm, now):
+    """Each failed job (issue 2074): what failed and why, when, its tries and its cost; the button of the route that runs
+    it again; and the error whole, in `raw` alone. What happens if he does nothing is the notification's own sentence
+    while it is the same for every one, else each item ends with its own."""
+    held = {int(i) for g in plain.failed_groups(alarm["data"]) for i in g["ids"].split("-")} if alarm else set()
+    found = sorted(db.failed_order(conn, asked), key=lambda i: i not in held)   # the ones that wait first, newest first
+    pol, waits, out = llm.policy(), asked & held, []
+    rows = {j["id"]: j for j in db.failed_noticed(conn, found[:NOTICE_ITEMS])}
+    for j in (rows[i] for i in found[:NOTICE_ITEMS] if i in rows):
+        clause, actions = failed_next(conn, pol, j)
+        later = j["later"]
+        if later is None and j["kind"] == "tailor_answer" and j["application"] and j["payload"].get("draft") in ("due", "again") \
+                and db.pending_form_research(conn, j["application"]["id"], "again"):
+            later = "queued"                         # Draft again reads the company's site first (form_job)
+        working = j["id"] in held and later in ("queued", "held", "running", "waiting")
+        name = plain.failed_name(j)
+        done = plain.FAILED_DONE.get(later) or ("its posting was archived" if j["archived_at"] else plain.FAILED_OLD)
+        out.append((None if working or j["id"] not in held else clause, plain.notice_item(
+            f"job:{j['id']}", name, sub=plain.LOOKING if working else j["title"] if j["title"] != name else None,
+            why=plain.failed_why(j, now), state="working" if working else "open" if j["id"] in held else "done",
+            done=None if j["id"] in held else f"{name}: {done}", link=failed_link(j), raw=j["error"],
+            actions=() if working else actions)))
+    clauses = {clause for clause, _ in out if clause}
+    more = max(0, len(found) - NOTICE_ITEMS)
+    if len(clauses) == 1 and not more:
+        nothing = f"If you do nothing, {clauses.pop()}."
+    else:
+        nothing = plain.FAILED_EACH if clauses else "If you do nothing, what runs now goes on."
+        for clause, item in out:
+            if clause:
+                item["why_said"] += f" If you do nothing, {clause}."
+    return [item for _, item in out], more, len(waits), nothing
+
+
+def failed_next(conn, pol: dict, j: dict) -> tuple[str, list[dict]]:
+    """plain.failed_next of one failed job, with what the code would do read from the rows it reads itself."""
+    kind, pid, paused, again, unread = j["kind"], j["posting_id"], llm.poller_paused(pol), None, False
+    if kind in ("triage_posting", "ingest_url") and pid is not None:
+        unread = db.unfilled(conn, {"id": pid, "source": j["source"], "jd_fetched_at": j["jd_fetched_at"]})
+    if kind == "triage_posting" and pid is not None:
+        again = db.triage_again(conn, pol, pid)
+    elif kind == "check_evidence" and pid is not None and llm.poll_triage(pol) and not paused and db.unchecked(conn, posting_id=pid):
+        again = "poll"
+    return plain.failed_next(j, again=again, paused=paused, unread=unread,
+                             asks_triage=kind == "ingest_url" and discover.wants_triage(j["payload"]))
+
+
+def failed_link(j: dict) -> str:
+    """The page a failed job belongs to: its application's tab, else its posting, else Activity."""
+    tab = {"tailor_answer": "form", "research_company": "form", "fill_application": "form", "review_resume": "review"}.get(j["kind"], "history")
+    app = j["application"] if j["kind"] not in ("triage_posting", "check_evidence", "ingest_url") else None
+    return plain.workspace(app["id"] if app else None, tab, j["posting_id"])
+
+
+def waiting_items(conn, id_, asked, alarm, now):
+    """The jobs that wait for the day's budget or for the model, by company, with when each runs (issue 2074)."""
+    if alarm is None:
+        return [], 0, None
+    rows = db.waiting_noticed(conn, alarm["kind"], NOTICE_ITEMS)
+    out = []
+    for j in rows:
+        name = plain.failed_name(j)
+        out.append(plain.notice_item(
+            f"job:{j['id']}", name, sub=j["title"] if j["title"] != name else None, why=plain.waiting_why(alarm["kind"], j, now),
+            state="working" if j["state"] == "running" else "open", link=plain.workspace(None, "history", j["posting_id"])))
+    return out, max(0, alarm["data"]["jobs"] - len(rows)), None
+
+
+def review_items(conn, id_, asked, alarm, now):
+    """Each company discovery gave up on: why, its site, a box for its careers link, and letting it go."""
+    held = [c["id"] for c in alarm["data"]["companies"]] if alarm else []   # by name
+    waits = [i for i in held if i in asked]
+    listed = [*waits, *sorted(asked - set(held))]
+    rows, searched, out = db.companies_noticed(conn, listed[:NOTICE_ITEMS]), db.companies_searched_now(conn), []
+    for c in (rows[i] for i in listed[:NOTICE_ITEMS] if i in rows):
+        looking = c["name"].casefold() in searched
+        waiting = c["status"] == "needs_review"
+        last = plain.when_said(c["review_at"], now)
+        out.append(plain.notice_item(
+            f"company:{c['id']}", c["name"], state="working" if looking and c["status"] != "dormant" else "open" if waiting else "done",
+            why=c["review_reason"] or plain.NO_REVIEW_REASON, done=company_done(conn, c),
+            sub=plain.LOOKING if looking else f"Last searched {last}" if last else None,
+            url=c["careers_url"] or (f"https://{c['domain']}" if c["domain"] else None),
+            input=plain.link_box(plain.LINK_LABEL, plain.FIND_IT, c["name"]),
+            actions=[plain.drop_action("Never mind this company", c["id"])]))
+    return out, max(0, len(listed) - NOTICE_ITEMS), len(waits)
+
+
+def company_done(conn, c: dict) -> str | None:
+    """What became of a company a notification asked about, in one line; None while it still waits."""
+    if c["status"] == "dormant":
+        return f"{c['name']}: you stopped following it"
+    if c["status"] == "needs_review":
+        return None
+    return f"{c['name']}: found, {plain.count(db.company_listed(conn, c['id']), 'job')}" if c["ats_slug"] else f"{c['name']}: followed again"
+
+
+def board_url(c: dict) -> str | None:
+    """A company's board as he can open it: its own search link, else its job pages' address with no job in it."""
+    if c["searches"]:
+        return c["searches"][0]
+    if not c["ats_slug"] or c["ats"] not in ats.ADAPTERS and c["ats"] != "ycombinator":
+        return c["careers_url"]
+    page = ats.posting_url(c["ats"], c["ats_slug"], "")
+    return page.removesuffix("/jobs/") if c["ats"] == "greenhouse" else page.rstrip("/")
+
+
+def board_items(conn, id_, asked, alarm, now):
+    """The one company whose board lists nothing: its board, a box for a new link, and no longer following it."""
+    key = id_.rpartition(":")[2]
+    c = db.companies_noticed(conn, [int(key)]).get(int(key)) if re.fullmatch(r"[0-9]{1,18}", key) else None
+    if c is None:
+        return [], 0, None
+    error = alarm["data"].get("error") if alarm else None
+    why = "Its jobs page gave an error." if error else "Its jobs page opens and lists no jobs."
+    # a link he gave since the board went quiet, and what came of it; an older one's words belong to another time
+    quiet = (dt.datetime.strptime(now, jobs.TIME_FORMAT) - dt.timedelta(days=c["empty_streak"] + 1)).strftime(jobs.TIME_FORMAT)
+    if c["review_reason"] and (c["review_at"] or "") >= quiet:
+        why = f"{why} {c['review_reason']}"
+    looking = alarm is not None and c["name"].casefold() in db.companies_searched_now(conn)
+    done = (f"{c['name']}: you stopped following it" if c["status"] == "dormant" else
+            f"{c['name']}: its jobs page is no longer empty" if c["empty_streak"] == 0 else f"{c['name']}: no longer asked about")
+    return [plain.notice_item(
+        f"company:{c['id']}", c["name"], state="done" if alarm is None else "working" if looking else "open", why=why,
+        sub=plain.LOOKING if looking else None, done=done if alarm is None else None, url=board_url(c), raw=error,
+        input=plain.link_box(plain.NEW_LINK_LABEL, plain.USE_LINK, c["name"]),
+        actions=[plain.drop_action("Stop following", c["id"])])], 0, None
+
+
+def unknown_items(conn, id_, asked, alarm, now):
+    """Each posting the open check couldn't read: how many nights, its page, Archive and Open posting."""
+    held = {p["id"]: p for p in alarm["data"]["postings"]} if alarm else {}
+    waits = [i for i in held if i in asked]
+    listed = [*waits, *sorted(asked - set(held))]
+    shown = listed[:NOTICE_ITEMS]
+    gone, out = db.postings_noticed(conn, [i for i in shown if i not in held]), []
+    for i in shown:
+        p = held.get(i) or gone.get(i)
+        if p is None:
+            continue
+        name = p["company"] or p["title"] or "A posting"
+        out.append(plain.notice_item(
+            f"posting:{i}", name, sub=p["title"], state="open" if i in held else "done", link=f"#/postings/{i}", url=p["url"],
+            why=f"Its page couldn't be read for {plain.count(p['unknowns'], 'night')}." if i in held else None,
+            done=None if i in held else f"{name}: {posting_done(p)}",
+            actions=[plain.route_action("Archive", "POST", f"/api/postings/{i}/archive"),
+                     plain.page_action("Open posting", f"#/postings/{i}")]))
+    return out, max(0, len(listed) - NOTICE_ITEMS), len(waits)
+
+
+def posting_done(p: dict) -> str:
+    if p["archived_at"] is not None:
+        return "archived"
+    if p["state"] == "applied":
+        return "applied"
+    if p["closed_at"] is not None or p["open_result"] == "closed" or p["state"] == "expired":
+        return "closed"
+    return "still open" if p["open_result"] == "open" else "no longer asked about"
+
+
+def note_items(conn, id_, asked, alarm, now):
+    """His own note, with Clear the note; one he cleared is done."""
+    key = id_.rpartition(":")[2]
+    row = (conn.execute("SELECT id, item, note FROM wrong_note WHERE id = ?", (int(key),)).fetchone()
+           if re.fullmatch(r"[0-9]{1,18}", key) else None)
+    if row is None:
+        return [], 0, None
+    named = plain.capital(plain.note_item(db.note_item_said(conn, row["item"]), row["item"]))
+    return [plain.notice_item(
+        f"note:{row['id']}", named, why=plain.note_quoted(row["note"]), state="open" if alarm else "done",
+        done=None if alarm else f"{named}: note cleared", link=f"{plain.YOU_PAGE}?at={quote(row['item'], safe=':')}",
+        actions=[plain.route_action(db.NOTE_CLEAR, "POST", f"/api/you/notes/{row['id']}/clear", {})])], 0, None
+
+
+def seed_items(conn, id_, asked, alarm, now):
+    """The skipped line of his company list, as he wrote it, and how to write it."""
+    if alarm is None:
+        return [], 0, None
+    line = alarm["data"]
+    return [plain.notice_item(f"line:{line.get('line')}", f"Line {line.get('line')}", sub=str(line.get("text") or ""),
+                              why=f"{plain.capital(plain.seed_why(line.get('error')))}. {plain.SEED_HOW} "
+                                  f"The list is {plain.SEED_FILE}, on the server.")], 0, None
+
+
+def backup_items(conn, id_, asked, alarm, now):
+    """Why the copy failed and what to run, with the tool's own words in the fold."""
+    if alarm is None:
+        return [], 0, None
+    reason = alarm["data"]["reason"]
+    why = f"{plain.BACKUP_WHY.get(reason, plain.BACKUP_WHY_ELSE)} {plain.BACKUP_SAID.get(reason) or plain.ALARM_SAID['backup_failed']}"
+    return [plain.notice_item("backup:drive", "Google Drive", why=why, raw=reason)], 0, None
+
+
+NOTICE_ITEM_READS = {"needs_review": review_items, "empty_board": board_items, "open_unknown": unknown_items,
+                     "wrong_note": note_items, "seed_error": seed_items, "backup_failed": backup_items,
+                     "failed_jobs": failed_items, "daily_ceiling": waiting_items, "connection_errors": waiting_items}
+
+
+def job_opened(conn, id_: str, job_id: int, stops: int) -> dict:
+    """A parked job or a filled form, opened: its reason in plain words and the buttons Tonight's card has (parked_next),
+    with Open the form for one that has a form."""
+    row = conn.execute("SELECT * FROM job WHERE id = ?", (job_id,)).fetchone()
+    if row is None:
+        return opened_reply(id_, plain.opened(plain.GONE_SAID, None))
+    job = with_reason(db.job_item(conn, row))
+    payload = job["payload"] if isinstance(job["payload"], dict) else {}
+    result = job["result"] if isinstance(job["result"], dict) else {}
+    ran = len(payload["stops"]) if isinstance(payload.get("stops"), list) else 0
+    pid = (job["posting"] or {}).get("id")
+    application = parked_application(job, db.newest_applications(conn, {pid} - {None}))
+    form = plain.workspace(application, "form", pid)
+    open_form = [plain.page_action("Open the form", form)] if application is not None else []
+    if job["state"] == "needs_input" and ran == stops:
+        stop = plain.need_stop(job["kind"], result)
+        nxt = parked_next(job, stop, application, parked_retried(conn, [job]))
+        actions = nxt["actions"]
+        if job["kind"] in ("fill_application", "tailor_answer") and not any(a.get("page") == form for a in actions):
+            actions = [*actions, *open_form]
+        return opened_reply(id_, plain.opened(f"{job['reason_said'] or plain.UNKNOWN_REASON} {nxt['said']}", plain.IF_PARKED,
+                                              *actions))
+    if job["state"] == "done" and job["kind"] == "fill_application":
+        sent = conn.execute("SELECT submitted_at FROM application WHERE id = ?", (application,)).fetchone()
+        if result.get("submitted") or sent is not None and sent["submitted_at"]:
+            return opened_reply(id_, plain.opened(plain.SENT_GONE, None))
+        if payload.get("submit") is not True:
+            return opened_reply(id_, plain.opened(f"The form is filled and waits for Submit. {plain.FILLED_SAID}", plain.IF_FILLED,
+                                                  *open_form))
+        nxt = plain.need_next("went_through", application_id=application, posting_id=pid)
+        return opened_reply(id_, plain.opened(f"{plain.WENT_SAID} {nxt['said']}", plain.IF_WENT,
+                                              *(nxt["actions"] if application is not None else []), *open_form))
+    return opened_reply(id_, plain.opened(plain.JOB_GONE.get(job["state"], plain.GONE_SAID), None))
 
 
 class ReadIn(Body):
@@ -1307,6 +1631,7 @@ class ArchiveManyIn(Body):
 
 class TriageAllIn(Body):
     posting_ids: list[StrictInt]                     # the ones GET /api/triage-all listed (#32, §5)
+    now: StrictBool | None = None                    # as Paid's, for every triage it queues (issue 2077)
 
     @model_validator(mode="after")
     def some(self):
@@ -2006,6 +2331,16 @@ def keep_quote(conn, job_id, quoted: "QuoteIn | None", *, replace: bool = False)
                      (json.dumps({"low": quoted.low, "high": quoted.high}), job_id, *db.PAID_KINDS))
 
 
+NOW_OR_LATER = "Now sends it at once, so it can't be added for tonight or left untriaged."
+
+
+def at_once(conn, job_id, now: bool | None) -> None:
+    """A route's `now` (issue 2077, §2.1, Batches, day and night; §5): the job it queued, or found pending, goes at once
+    (jobs.go_now), and so does all it leads to. Nothing without it, or for a job already over or parked."""
+    if now and type(job_id) is int:
+        jobs.go_now(conn, job_id)
+
+
 def keep_stop(conn, job_id: int, reason) -> None:
     """A parked job Run again or an answer requeued keeps the stop it was parked on in its payload, `stops`, each
     {reason, at}, the job log db.retried reads (issue 410, §5). One UPDATE, appended to what the payload holds."""
@@ -2291,12 +2626,13 @@ def triage_all_forecast(conn, filters: dict, *, kind: str | None = None, group: 
             "groups": [{"key": t, "label": roles.ORDER_LABELS[t], "postings": tiers.count(t)} for t in roles.TRIAGE_ORDER]}
 
 
-def triage_all(conn, posting_ids: list[int]) -> dict:
+def triage_all(conn, posting_ids: list[int], now: bool | None = None) -> dict:
     """POST /api/triage-all (#32, §5): one triage_posting per posting, at console priority, as the row's Triage queues
     it (an override kept), in one transaction. A posting no longer untriaged, archived, unknown or with a triage
     already pending is passed over and counted in `skipped`, never lifted. The jobs are enqueued in the order triage
     runs (issue 193, §2.4: roles.in_order, yours first, then other, research, testing and QA, senior, oldest first
-    within each), whatever order the ids came in, so the claim takes them in it. {queued, job_ids, skipped}."""
+    within each), whatever order the ids came in, so the claim takes them in it. With `now` each goes at once
+    (at_once, issue 2077). {queued, job_ids, skipped}."""
     job_ids, skipped = [], 0
     overridden = db.overridden_ids(conn)
     with db.transaction(conn):
@@ -2311,6 +2647,7 @@ def triage_all(conn, posting_ids: list[int]) -> dict:
         for posting in roles.in_order(found):
             payload = {"posting_id": posting["id"], **({"skip_gate_1": True} if posting["id"] in overridden else {})}
             job_ids.append(jobs.enqueue(conn, "triage_posting", payload, priority=CONSOLE_PRIORITY))
+            at_once(conn, job_ids[-1], now)
     return {"queued": len(job_ids), "job_ids": job_ids, "skipped": skipped}
 
 
@@ -4364,8 +4701,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
                 for _, lane in workers:              # Activity's running jobs: a listed company's (issue 375)
                     db.with_priority(lane["running"], pol, db.job_company)
                 out = tonight_read(conn, pol, workers, sort, q)
-            out["watch"] = db.alarms(conn, pol)
-        out["watch"] += checkout_alarms(ui_dist, backup_folder())   # as GET /api/alarms gives them (§5)
+            out["watch"] = watched(conn, pol, db.alarms(conn, pol) + checkout_alarms(ui_dist, backup_folder()))
         return JSONResponse(out)                     # JSON's own types only: no pass of FastAPI's encoder over every row
 
     @app.get("/api/by-hand")
@@ -4457,17 +4793,23 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
             listed = notifications(conn, llm.policy(), ui_dist, backup_folder())
         kept = [n for n in listed if (kind is None or n["kind"] == kind) and (before is None or n["at"] < before)]
         return JSONResponse({"notifications": kept[:limit], "total": len(kept),
-                             "unread": sum(not n["read"] for n in listed)})   # JSON's own types: no encoder pass
+                             "unread": unread_count(listed)})   # JSON's own types: no encoder pass
+
+    @app.get("/api/notifications/{notification_id}", responses=contract.responses("/api/notifications/{notification_id}"))
+    def notification_get(notification_id: str):   # one of them, asked only as he opens it (issue 2073, §5)
+        with connect() as conn:
+            return JSONResponse(notification_opened(conn, llm.policy(), notification_id, ui_dist, backup_folder()))
 
     @app.post("/api/notifications/read", responses=contract.responses("/api/notifications/read"))
     def notifications_read(body: ReadIn):
         with connect() as conn:                   # issue 456, §5: what was read, kept so every device agrees
-            current = [n["id"] for n in notifications(conn, llm.policy(), ui_dist, backup_folder())]
-            listed = set(current)
+            shown = notifications(conn, llm.policy(), ui_dist, backup_folder())
+            current = [n["id"] for n in shown]
+            listed = set(current) | covering(body.ids or (), current)   # a group he opened before one of it was fixed
             marked = current if body.all else [i for i in dict.fromkeys(body.ids) if i in listed]
-            db.mark_read(conn, marked, current)
+            db.mark_read(conn, marked, {*current, *covering(db.notifications_read(conn), current)})
             read = db.notifications_read(conn)
-        return {"read": marked, "unread": sum(i not in read for i in current)}
+        return {"read": marked, "unread": unread_count([{**n, "read": is_read(n["id"], read)} for n in shown])}
 
     @app.get("/api/stats/kinds", responses=contract.responses("/api/stats/kinds"))   # Insights reads it (issue 484)
     def role_stats(source: Literal[db.STATS_SOURCES] = "all"):
@@ -4483,7 +4825,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
     @app.post("/api/triage-all")
     def triage_all_route(body: TriageAllIn):
         with connect() as conn:
-            return triage_all(conn, body.posting_ids)
+            return triage_all(conn, body.posting_ids, body.now)
 
     @app.get("/api/estimates", responses=contract.responses("/api/estimates"))
     def estimates():
@@ -4617,9 +4959,11 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
             return {"job_id": override(conn, posting_id)}
 
     @app.post("/api/postings/{posting_id}/triage")
-    def triage_posting_route(posting_id: int, body: Quoted | None = None):
+    def triage_posting_route(posting_id: int, body: Paid | None = None):
         with connect() as conn:
-            reply = triage_now(conn, posting_id)
+            with db.transaction(conn):
+                reply = triage_now(conn, posting_id)
+                at_once(conn, reply["job_id"], body and body.now)
             keep_quote(conn, reply["job_id"], body and body.quoted)   # the range he was shown (issue 410)
             return reply
 
@@ -4693,6 +5037,18 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
                 raise HTTPException(409, str(e)) from None
             return db.job(conn, job_id)
 
+    @app.post("/api/jobs/{job_id}/now", responses=contract.responses("/api/jobs/{job_id}/now"))
+    def job_now(job_id: int):
+        """A queued or waiting job goes on at the full price from here (issue 2077; §2.1, Batches, day and night; §5):
+        {job_id, state, said}, `said` what it does, a request already in a batch waited for and never paid twice."""
+        with connect() as conn, db.transaction(conn):
+            if not jobs.go_now(conn, job_id):
+                raise HTTPException(409, jobs.NOW_REFUSED)
+            job = db.get(conn, "job", job_id)
+            wait = db.batch_wait(conn, job) if job["state"] == "waiting" else None
+            return {"job_id": job_id, "state": job["state"],
+                    "said": wait["said"] if wait else plain.batch_wait_said(sent=False, asked=True)}
+
     @app.post("/api/tailor")
     def tailor(body: TailorIn, request: Request):
         name_ids(request, posting_id=body.posting_id)   # the change log's (issue 538)
@@ -4701,6 +5057,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
                 with db.transaction(conn):
                     posting = db.get(conn, "posting", body.posting_id)
                     job_id = select(conn, posting, body.variant, states=tailorable(conn, posting))
+                    at_once(conn, job_id, body.now)
                 keep_quote(conn, job_id, body.quoted)
             name_ids(request, job_id=job_id)
             return {"job_id": job_id}
@@ -4711,15 +5068,17 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
             raise HTTPException(422, str(e)) from None
         with connect() as conn:
             reply = tailor_paste(conn, pasted, body.variant)
+            at_once(conn, reply.get("job_id"), body.now)
             keep_quote(conn, reply.get("job_id"), body.quoted)
         name_ids(request, posting_id=reply["posting_id"], job_id=reply["job_id"])
         return reply
 
     @app.post("/api/postings/{posting_id}/tailor-anyway")
-    def tailor_anyway_route(posting_id: int, request: Request, body: Quoted | None = None):
+    def tailor_anyway_route(posting_id: int, request: Request, body: Paid | None = None):
         with connect() as conn:
             with db.transaction(conn):
                 job_id = tailor_anyway(conn, db.get(conn, "posting", posting_id))
+                at_once(conn, job_id, body and body.now)
             keep_quote(conn, job_id, body and body.quoted)
         name_ids(request, job_id=job_id)
         return {"job_id": job_id}
@@ -4730,6 +5089,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
         with connect() as conn:
             with db.transaction(conn):
                 reply = review_job(conn, body)
+                at_once(conn, reply["job_id"], body.now)
             keep_quote(conn, reply["job_id"], body.quoted)   # the range he was shown (issue 410)
             return reply
 
@@ -4766,6 +5126,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
         name_ids(request, posting_id=body.posting_id)   # the change log's (issue 538)
         reply = revise_job(body)
         with connect() as conn:
+            at_once(conn, reply["job_id"], body.now)
             keep_quote(conn, reply["job_id"], body.quoted)   # the range he was shown (issue 410)
         return reply
 
@@ -4799,7 +5160,12 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
                 payload = {"posting_id": posting["id"], **({} if body.fixes is None else {"fixes": body.fixes}),
                            **({"change": change} if change else {})}
                 if pending and not waiting:
-                    if pending["state"] == "queued":     # your latest ticks; a running job keeps the ones it read
+                    if pending["state"] == "waiting":    # mid-run, its call stored for a batch or in one (§2.1, issue 2077)
+                        db.drop_pending(conn, pending["id"])
+                        if db.request_out(conn, job_id=pending["id"]):   # in a batch, paid for: it can't take these words
+                            raise HTTPException(409, plain.refusal("This page can't be revised", "revise_running"))
+                        jobs.wake(conn, pending["id"])   # not sent yet: it runs again from these ticks and words
+                    if pending["state"] in ("queued", "waiting"):   # your latest ticks; a running job keeps the ones it read
                         db.update(conn, "job", pending["id"], {"payload": payload})
                     raise_priority(conn, pending["id"])
                     return {"job_id": pending["id"]}
@@ -5008,9 +5374,10 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
             return form_job(conn, application_id, "read")
 
     @app.post("/api/applications/{application_id}/form/draft")
-    def form_draft_route(application_id: int, body: Quoted | None = None):
+    def form_draft_route(application_id: int, body: Paid | None = None):
         with connect() as conn:
             reply = form_job(conn, application_id, "again", body and body.quoted)
+            at_once(conn, reply.get("job_id"), body and body.now)
             keep_quote(conn, reply.get("job_id"), body and body.quoted)   # a pending job's, when it has none (issue 410)
             return reply
 
@@ -5018,6 +5385,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
     def form_redraft_route(application_id: int, body: FormRedraftIn):
         with connect() as conn:
             reply = redraft_form(conn, application_id, body.key, body.note, body.replace_edit)
+            at_once(conn, reply.get("job_id"), body.now)
             keep_quote(conn, reply.get("job_id"), body.quoted)   # the range he was shown (issue 410)
             return reply
 
@@ -5041,13 +5409,17 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
     @app.post("/api/applications/{application_id}/form/paste")
     def form_paste_route(application_id: int, body: FormPasteIn):
         with connect() as conn:
-            return paste_form(conn, application_id, body.questions, body.cover_letter)
+            reply = paste_form(conn, application_id, body.questions, body.cover_letter)
+            at_once(conn, reply.get("job_id"), body.now)
+            return reply
 
     @app.post("/api/applications/{application_id}/form/add",
               responses=contract.responses("/api/applications/{application_id}/form/add"))
     def form_add_route(application_id: int, body: FormAddIn):
         with connect() as conn:
-            return add_form_questions(conn, application_id, body.questions, body.required)
+            reply = add_form_questions(conn, application_id, body.questions, body.required)
+            at_once(conn, reply.get("job_id"), body.now)
+            return reply
 
     @app.delete("/api/applications/{application_id}/form/fields/{key}",
                 responses=contract.responses("/api/applications/{application_id}/form/fields/{key}"))
@@ -5174,8 +5546,16 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
     def companies(body: CompanyIn):
         payload = {"name": body.name.strip(), **({"url": body.url.strip()} if body.url and body.url.strip() else {})}
         with connect() as conn, db.transaction(conn):
-            db.follow(conn, payload["name"])          # Add company follows a company a paste left dormant (§5)
+            db.follow(conn, payload["name"], by_him=True)   # Add company follows a company a paste left dormant (§5)
             return {"job_id": jobs.enqueue(conn, "discover_company", payload, priority=CONSOLE_PRIORITY)}
+
+    @app.post("/api/companies/{company_id}/drop", responses=contract.responses("/api/companies/{company_id}/drop"))
+    def company_drop(company_id: int):
+        with connect() as conn, db.transaction(conn):   # neither polled nor searched until he adds it again (issue 2073, §5)
+            if db.companies_noticed(conn, [company_id]).get(company_id) is None:
+                raise HTTPException(404, NO_COMPANY)
+            dismissed = db.drop_company(conn, company_id)
+            return {"company_id": company_id, "status": "dormant", "dismissed": dismissed}
 
     @app.get("/api/companies/{company_id}/research")
     def company_research(company_id: int):
@@ -5224,6 +5604,8 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
             kind, payload = route_ingest(body)
         except ValueError as e:
             raise HTTPException(422, str(e)) from None
+        if body.now and body.when in ("tonight", "untriaged"):
+            raise HTTPException(422, NOW_OR_LATER)
         night, nightly = None, None
         auto = llm.add_triage() if body.when == "auto" else None   # what a one-click Add does, policy.add_triage (issue 178)
         if body.when in ("tonight", "auto"):         # Tonight: the chain starts at the next night start (§2.1, Overnight)
@@ -5250,6 +5632,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
                                           untriaged=untriaged))
             if now:
                 reply = add_triaged_now(conn, reply)
+            at_once(conn, reply.get("job_id"), body.now)
             keep_quote(conn, reply.get("job_id"), body.quoted)   # a paste's triage: the range he was shown (issue 410)
             said = {**reply, **discover.skip_said(conn, reply), **add_outcome(conn, reply.get("job_id")),
                     **({"pending_said": plain.waiting_said(reply["pending"])} if "pending" in reply else {}),   # issue 407

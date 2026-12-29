@@ -3931,14 +3931,15 @@ def review_outdated(stored: dict | None) -> bool:
 
 def revise_busy(conn: sqlite3.Connection, posting_id: int) -> str | None:
     """Why no Revise can start while another job of this posting is unfinished, as POST /api/revise's refusals
-    stand: a tailor job, a parked revise, or a running one, whose ticks are already read (§5). A queued revise is
-    no refusal, since it takes your newer ticks, and nor is a page waiting, which a confirmed Revise replaces (§2.6)."""
+    stand: a tailor job, a parked revise, or a running one, whose ticks are already read (§5), one waiting for its batch
+    included, since it is mid-run (§2.1, Batches, day and night; issue 2077). A queued revise is no refusal, since it takes
+    your newer ticks, and nor is a page waiting, which a confirmed Revise replaces (§2.6)."""
     pending = db.pending_revise(conn, posting_id)
     if pending and db.revise_is_waiting(db.get(conn, "job", pending["id"])):
         pending = None
     if db.pending_tailor(conn, posting_id):
         return "tailor_pending"
-    return {"needs_input": "revise_parked", "running": "revise_running"}.get(pending["state"]) if pending else None
+    return {"needs_input": "revise_parked", "running": "revise_running", "waiting": "revise_running"}.get(pending["state"]) if pending else None
 
 
 def shown_with(corpus: Corpus, reply: dict | None = None):
@@ -4088,10 +4089,10 @@ def projected_score(corpus: Corpus, posting: dict, reply: dict, earlier: review.
 
 
 def revise_running(conn: sqlite3.Connection, posting_id: int) -> dict | None:
-    """{job_id, state} of the posting's revise job while it is queued or running, else None: the Revise modal then says a
-    revise for this page is running, with Cancel, never the review (§6, issue #65)."""
+    """{job_id, state} of the posting's revise job while it is queued, running or waiting for its batch, else None: the Revise
+    modal then says a revise for this page is running, with Cancel, never the review (§6, issue #65)."""
     pending = db.pending_revise(conn, posting_id)
-    return {"job_id": pending["id"], "state": pending["state"]} if pending and pending["state"] in ("queued", "running") else None
+    return {"job_id": pending["id"], "state": pending["state"]} if pending and pending["state"] in ("queued", "running", "waiting") else None
 
 
 def remembered_revise(conn: sqlite3.Connection, posting_id: int, application: dict, usable: list[dict]) -> dict | None:

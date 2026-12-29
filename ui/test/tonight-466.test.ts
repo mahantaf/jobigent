@@ -2,7 +2,7 @@
 // card for every kind of stop, its words (what happened, what it cost, how often a second run worked, what to do) and
 // its buttons in their order; what each button does; each free action's request and its toast; Dismiss asks first;
 // a paid one asks through the Ask; a card that leaves moves the count and the filled button and hands focus to the
-// next card's first button; Watch's buttons; and no code, id or job kind in any card's or alarm's text.
+// next card's first button; and no code, id or job kind in any card's or alarm's text.
 
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, createElement as h, type ReactElement } from "react";
@@ -12,11 +12,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeQueryClient } from "../src/api/queries";
 import { currentToast } from "../src/kit/Toast";
 import { Needs, type Shown } from "../src/pages/tonight/Cards";
-import { Watch } from "../src/pages/tonight/Side";
 import { type Need, type TonightRead, needKey } from "../src/pages/tonight/model";
 import {
   DISMISS_LINE, DISMISSED, QUEUED_AGAIN, addAddress, changesWords, costWords, kindOf, planOf, retriedWords,
 } from "../src/pages/tonight/needs";
+import { Watch } from "../src/pages/tonight/Watch";
 import full from "../sample/tonight.json";
 import almost from "../sample/tonight@almost.json";
 import cards from "../sample/tonight@cards.json";
@@ -170,7 +170,7 @@ describe("what a button does", () => {
     expect(planOf(run.action, run.need)).toMatchObject({ does: "ask", paid: "send-to-model", kind: "review_resume",
                                                           values: { job_id: 4821 }, title: "Run the review again for Quarry Labs?", done: QUEUED_AGAIN });
     const free = action("stopped", "Run again", 1);          // a company search: no model, so no question
-    expect(planOf(free.action, free.need)).toMatchObject({ does: "send", done: QUEUED_AGAIN, leaves: true });
+    expect(planOf(free.action, free.need)).toMatchObject({ does: "send", done: QUEUED_AGAIN });
     const dismiss = action("fill_stopped", "Dismiss");
     expect(planOf(dismiss.action, dismiss.need)).toMatchObject({ does: "dismiss", done: DISMISSED });
     const answer = action("answers", "Answer");
@@ -181,14 +181,11 @@ describe("what a button does", () => {
     expect(kindOf(tailor.next.actions[0]!, 0, true)).toBe("filled");
   });
 
-  it("Watch's Add company opens Add with the company named, Open Settings opens Settings", () => {
-    const board = CARDS.watch.find((a) => a.kind === "empty_board")!;
-    const add = board.next.actions[0]!;
-    expect(planOf(add, null)).toEqual({ does: "add", to: "?add=company&name=Tessellate" });
+  it("a company to add opens Add with the company named", () => {
+    expect(addAddress({ label: "Add company", method: "POST", path: "/api/companies", body: { name: "Tessellate" },
+                        paid: false, kind: null })).toBe("?add=company&name=Tessellate");
     expect(addAddress({ label: "Add company", method: "POST", path: "/api/companies", body: { name: "A", url: "https://a.example/jobs" },
                         paid: false, kind: null })).toBe("?add=company&url=https%3A%2F%2Fa.example%2Fjobs&name=A");
-    const ceiling = CARDS.watch.find((a) => a.kind === "daily_ceiling")!;
-    expect(planOf(ceiling.next.actions[0]!, null)).toEqual({ does: "open", to: "/settings" });
   });
 });
 
@@ -325,7 +322,6 @@ describe("no internal names", () => {
       box!.append(watch);
       const wroot = createRoot(watch);
       act(() => wroot.render(h(QueryClientProvider, { client: makeQueryClient() }, h(MemoryRouter, null, h(Watch, { watch: read.watch })))));
-      watch.querySelectorAll("details").forEach((d) => { d.open = true; });
       const text = box!.textContent!;
       expect(text).not.toMatch(CODES);
       for (const need of read.needs as Need[]) {
