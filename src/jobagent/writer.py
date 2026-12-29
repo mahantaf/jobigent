@@ -2159,7 +2159,8 @@ def run_text(conn, field: dict, *, application_id: int, form: list[dict], materi
     """One text of a form, end to end (DESIGN.md §2, §7.3; issues 1167 and 1273): pass 1 (`write`), stored; a drafted
     text read by the reviewer on the outside model (`read`), its record stored under `read`; when the reviewer gives
     `redo`, the writer drafts the text once more told it (one more writer call at most, `write` with one try), the
-    redraft read once more and kept when it drafted, the first draft and its review kept under `read.redo`, a second
+    redraft read once more and kept when it drafted, the first draft, its review and the ids dropped from its plan
+    (`first_dropped_ids`) kept under `read.redo`, a second
     `redo` recorded and not acted on; then the checks of §7.1 with the notes beside them and at most two mends (`mend`);
     stored a last time. A text pass 1 left to him is not reviewed. A cover letter while policy.letter_review is off,
     absent included (issue 1324), is the writer's first draft: pass 1 alone, then the checks, its flags as
@@ -2224,6 +2225,7 @@ def run_text(conn, field: dict, *, application_id: int, form: list[dict], materi
         if not again.get("failure") and (again.get("reply") or {}).get("outcome") != "his":
             if first_division := rec.get("division"):
                 again = {**again, "division": again.get("division") or first_division}
+            redone["first_dropped_ids"] = list(rec.get("dropped_ids") or [])   # the draft's own are the redraft's now
             second = review(again)
             rec = calls({**again, "calls": [*rec["calls"], *(again.get("calls") or [])]}, second)
             reading, view = second, review_view(second)

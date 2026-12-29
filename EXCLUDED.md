@@ -74,6 +74,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/... (a name holding his details, 160)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 161)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 162)`: named after his work or a company he applied to
+- `tests/... (a name holding his details, 163)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 17)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 18)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 19)`: named after his work or a company he applied to
@@ -539,11 +540,15 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_bench_review_plan_flag.py`: fails on the example data (tests/test_bench_review_plan_flag.py)
 - `tests/test_bench_review_typed.py`: fails on the example data (tests/test_bench_review_typed.py)
 - `tests/test_bench_select.py`: holds his own text
+- `tests/test_bench_triage.py`: fails on the example data (tests/test_bench_triage.py)
+- `tests/test_bench_triage_2088.py`: fails on the example data (tests/test_bench_triage_2088.py)
 - `tests/test_bench_whole.py`: holds his own text
 - `tests/test_bench_whole_answers.py`: holds his own text
 - `tests/test_bench_whole_breaks.py`: holds his own text
 - `tests/test_bench_whole_findings_2061.py`: fails on the example data (tests/test_bench_whole_findings_2061.py)
+- `tests/test_bench_whole_findings_2088.py`: holds his own text
 - `tests/test_bench_whole_lost.py`: holds his own text
+- `tests/test_bench_whole_pages_rebuilt.py`: fails on the example data (tests/test_bench_whole_pages_rebuilt.py)
 - `tests/test_bench_whole_prompts.py`: fails on the example data (tests/test_bench_whole_prompts.py)
 - `tests/test_bench_whole_rehearse.py`: holds his own text
 - `tests/test_bench_whole_rehearse_cap.py`: fails on the example data (tests/test_bench_whole_rehearse_cap.py)
@@ -554,6 +559,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_bench_whole_round5e.py`: holds his own text
 - `tests/test_bench_whole_round5f.py`: holds his own text
 - `tests/test_bench_whole_round5f_batch.py`: fails on the example data (tests/test_bench_whole_round5f_batch.py)
+- `tests/test_bench_whole_round5f_resume.py`: fails on the example data (tests/test_bench_whole_round5f_resume.py)
 - `tests/test_bench_write_run.py`: fails on the example data (tests/test_bench_write_run.py)
 - `tests/test_brief.py`: fails on the example data (tests/test_brief.py)
 - `tests/test_browser.py`: fails on the example data (tests/test_browser.py)
@@ -741,6 +747,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_open_check_wait_named.py`: fails on the example data (tests/test_open_check_wait_named.py)
 - `tests/test_open_check_waits.py`: fails on the example data (tests/test_open_check_waits.py)
 - `tests/test_ops_runner.py`: holds his own text
+- `tests/test_ops_runner_bench_triage.py`: holds his own text
 - `tests/test_ops_runner_faults.py`: holds his own text
 - `tests/test_ops_runner_measures.py`: holds his own text
 - `tests/test_ops_runner_notes.py`: fails on the example data (tests/test_ops_runner_notes.py)
@@ -1073,7 +1080,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tools/replay_selection.py`: replays the runner's merges into dev
 - `tools/selection_report.py`: reports the runner's merges into dev
 - `tools/test_times.py`: reads the server's test times
-- `ui/... (a name holding his details, 163)`: named after his work or a company he applied to
+- `ui/... (a name holding his details, 164)`: named after his work or a company he applied to
 - `ui/sample/activity.json`: holds his own text
 - `ui/sample/activity@off.json`: holds his own text
 - `ui/sample/activity@paused.json`: holds his own text

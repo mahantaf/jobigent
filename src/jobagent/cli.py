@@ -1207,7 +1207,8 @@ def _ids(text: str | None) -> list[int] | None:
 # What each check's --brief sends brief for its run (#133, §2.6): the prompts it calls that have a brief wording.
 BRIEF_CHECKS = {"bench-tailor": ("tailor_plan",), "eval-requirements": ("requirement_lines", "requirement_lines_check"),
                "calibrate-review": ("review_requirements", "review_traits", "review_consistency", "item_outcome", "item_clear",
-                                    "item_ownership", "item_doubt")}
+                                    "item_ownership", "item_doubt"),
+               "bench-triage": calibrate.BRIEF_PROMPTS}
 
 
 def brief_refusal(args: argparse.Namespace) -> str | None:
@@ -1266,6 +1267,10 @@ def _bench_cmd(args: argparse.Namespace, *, confirm: Callable[[str], str], out: 
                                           from_label=args.from_label, beside=args.beside, lists=args.lists, cap=args.cap,
                                           core_from=args.core_from, model=args.model, fallback=args.fallback,
                                           first_run_all=getattr(args, "first_run_all", False))
+    if args.command == "bench-triage":
+        return bench.bench_triage(path=args.db, label=args.label, postings=_ids(args.postings), sample=args.sample,
+                                  brief=args.brief, effort=args.effort, batch=args.batch, cap=args.cap, resume=args.resume,
+                                  estimate=args.estimate, first_run_all=args.first_run_all, ask=ask, out=out)
     if args.command == "bench-select":
         return bench_select_cmd(args, out=out)
     if args.command == "bench-answers":
@@ -6154,6 +6159,23 @@ def main(argv: list[str] | None = None) -> int:
                          "until Dec 15, or current, Fable's of Dec 15 (the default for 0b); a round with none writes a "
                          "column of dec15 and of current, blind; the reviewer is always the live one (issues 1213, 1233 "
                          "and 1273)")
+    btr = commands.add_parser("bench-triage", help="stored triages asked again, in the brief wording or on another effort, "
+                                                   "beside their stored results, which cost nothing; estimated first (§2.4)")
+    btr.add_argument("--db", required=True, help="a copy made with sqlite3 .backup, never either checkout's own; opened read-only")
+    btr.add_argument("--label", required=True, help="the run's folder, out/bench/<label>/")
+    which = btr.add_mutually_exclusive_group()
+    which.add_argument("--postings", help="posting ids, comma-separated, each with a stored triage")
+    which.add_argument("--sample", type=int, help="this many postings triaged on today's prompt and model, spread over apply, "
+                                                  "consider and skip, newest first, and every labelled posting the copy holds")
+    btr.add_argument("--brief", action="store_true", help="triage and the check in their brief wording, for this run alone (#133)")
+    btr.add_argument("--effort", help="the effort of triage and of the check (default the policy's)")
+    btr.add_argument("--batch", action="store_true", help="send the calls through the bench's own batches, at the Batches API's "
+                                                          "price; the run waits for each to end")
+    btr.add_argument("--cap", type=float, help="dollars: send without asking, refused when more is expected, and start no call "
+                                               "or batch that could take the run past it; without it the run asks first")
+    btr.add_argument("--resume", action="store_true", help="go on with --label's run in its own folder, with its own settings and "
+                                                           "postings, paying only for what is missing")
+    btr.add_argument("--estimate", action="store_true", help="print the estimate and send nothing")
     bk = commands.add_parser("bench-mindset-key", help="his marks for one column of a bench-mindset run made the answer key, "
                                                        "key-approved.json; no model call (§2.6, The mindset writer)")
     bk.add_argument("--label", required=True, help="the bench-mindset run marked, out/bench/<label>/")
@@ -6253,7 +6275,7 @@ def main(argv: list[str] | None = None) -> int:
     rp = commands.add_parser("bench-report", help="line up bench runs side by side, or copy their pages blind (§2.6)")
     rp.add_argument("runs", nargs="+", help="run.json files")
     rp.add_argument("--blind", metavar="DIR", help="copy each posting's landed PDFs into DIR under shuffled names, the key in DIR/key.json")
-    for paid in (bt, ba, bm, br, brd, bw, bo, rs, cr, ev, bs_):  # every paid bench command (issue 890; §2.6, The first paid run of a new prompt)
+    for paid in (bt, ba, bm, br, brd, bw, bo, rs, cr, ev, bs_, btr):  # every paid bench command (issue 890; §2.6, The first paid run of a new prompt)
         paid.add_argument("--first-run-all", action="store_true",
                           help="send every posting at once even when a prompt has never answered; without it such a run goes "
                                "to its first posting alone")

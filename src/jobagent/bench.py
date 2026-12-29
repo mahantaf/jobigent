@@ -1,6 +1,7 @@
 """
 The benchmark: the tailor loop and the recruiter review on chosen models and
-efforts, side by side. Implements docs/architecture.md §2.6 (The benchmark).
+efforts, side by side; and triage run again beside its stored results (bench-triage, issue
+2072). Implements docs/architecture.md §2.6 (The benchmark) and §2.4 (Calibration).
 
 In the spirit of cli compare (§2.4): the database it reads, named by --db and never
 either checkout's own file, is opened read-only, read in one pass and closed before the
@@ -29,7 +30,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Callable, TextIO
 
-from jobagent import db, jobs, llm, mindset, roles, worker, writer
+from jobagent import calibrate, db, jobs, llm, mindset, roles, worker, writer
 from jobagent.agents import extract, review, tailor, triage
 from jobagent.verify import ledger, requirement_eval, review_calibration, review_checks, review_inputs, review_score, review_suite
 from jobagent.verify import pdf, review_typed
@@ -5345,12 +5346,14 @@ ITEMS_DIR = "items"                                  # each item's record, out/b
 STEP_NAMES = {"write": "the draft", "read": "its review", "redo": "the redraft", "redo_read": "the redraft's review",
               **{f"mend_{n}": f"mend pass {n}" for n in range(1, writer.MENDS + 1)}, "last_read": "the last review",
               "choice": "the choice", "letter_read": "the reader's read", "revise": "the revise",   # these three: 5d
-              "facts_read": "the fact check", "style_read": "the reading note"}   # these two: 5e (issue 1342)
+              "facts_read": "the fact check", "style_read": "the reading note",   # these two: 5e (issue 1342)
+              "checks_before": "the checks of the first draft"}   # round 5a's, code alone: no call, no output kept
 STEP_CALLS = {"write": "the writer's call", "read": "the reviewer's call", "redo": "the redraft's call",
               "redo_read": "the reviewer's call on the redraft", "last_read": "the last review's call",
               **{f"mend_{n}": f"mend pass {n}'s call" for n in range(1, writer.MENDS + 1)},
               "choice": "the choice's call", "letter_read": "the reader's call", "revise": "the revise call",
-              "facts_read": "the fact check's call", "style_read": "the reading note's call"}
+              "facts_read": "the fact check's call", "style_read": "the reading note's call",
+              "checks_before": "the checks of the first draft"}
 
 
 def _slug(column: str) -> str:
@@ -5724,8 +5727,8 @@ def _round_form(scratch, group: list[dict], material: dict, topics: dict, corpus
 def _step_of(stage: str, steps: Steps, column: str, item: str) -> str:
     """The step a raised failure broke: the first of the stage's steps not kept."""
     order = {"pass 1": ["write"], writer.READ_PROMPT: ["read"], "the redraft": ["redo"],
-             "the redraft's review": ["redo_read"]}.get(stage) or [*(f"mend_{n}" for n in range(1, writer.MENDS + 1)),
-                                                                  "last_read"]
+             "the redraft's review": ["redo_read"], "the checks of before": ["checks_before"]}.get(stage) \
+        or [*(f"mend_{n}" for n in range(1, writer.MENDS + 1)), "last_read"]
     kept = ((steps.records.get((column, item)) or {}).get("steps") or {})
     return next((k for k in order if k not in kept), order[-1])
 
@@ -6330,6 +6333,19 @@ def answers_page(test: str, items: list[dict], by_column: dict, finals: dict, pl
 
 # ---- the command
 
+@contextlib.contextmanager
+def _whole_writers(named: dict | None):
+    """WHOLE_WRITERS held to `named` for one run, as it stands when None or empty, and put back after."""
+    kept = dict(WHOLE_WRITERS)
+    WHOLE_WRITERS.clear()
+    WHOLE_WRITERS.update(named or kept)
+    try:
+        yield
+    finally:
+        WHOLE_WRITERS.clear()
+        WHOLE_WRITERS.update(kept)
+
+
 def _set_hashes(name: str, prompts) -> dict:
     """Each prompt's hash as the set sends it (§3): the kept file's for Dec 12, the live one's for the current."""
     with llm.prompt_files(prompt_set_files(name)):
@@ -6380,16 +6396,12 @@ def _bench_whole(*, path: str | Path, test: str | None, label: str | None = None
             return _bench_5f(path=path, label=resume, go=go, cap=cap, chosen={**(run_.get("chosen") or {}),
                                                                               **(chosen or {})},
                              root=Path(root), out=out, first_run_all=True, seed=seed, only=only,
-                             topics_path=(run_.get("topics") or {}).get("given"), from_5d=run_.get("from_5d"),
-                             from_5e=run_.get("from_5e"), baseline=bool(run_.get("baseline") or baseline),
+                             topics_path=(run_.get("topics") or {}).get("given"), from_5d=run_.get("from_5d") or from_5d,
+                             from_5e=run_.get("from_5e") or from_5e, baseline=bool(run_.get("baseline") or baseline),
                              batch=bool(batch or run_.get("batch")), api=api, sleep=sleep,   # in batch (issue 1385)
                              _resumed=got, _gate=_gate)
-        kept = dict(WHOLE_WRITERS)
-        if run_["test"] == "5b":
-            WHOLE_WRITERS.clear()
-            WHOLE_WRITERS.update(run_.get("writers") or kept)
         sets_ = tuple(run_.get("prompt_sets") or ("current",))
-        try:
+        with _whole_writers(run_.get("writers") if run_["test"] == "5b" else None):
             return _bench_whole(path=path, test=run_["test"], label=resume, go=go, cap=cap, batch=batch,
                                chosen={**(run_.get("chosen") or {}), **(chosen or {})}, root=root, out=out,
                                first_run_all=True, seed=seed, api=api, sleep=sleep,
@@ -6397,10 +6409,11 @@ def _bench_whole(*, path: str | Path, test: str | None, label: str | None = None
                                only=tuple(run_.get("items") or ()), choice_only=bool(run_.get("choice_only")),
                                answers=got["answers"], saved=run_.get("from") if run_["test"] == "5e" else None,
                                _plan=got["plan"], _resumed=got, _gate=_gate)
-        finally:
-            WHOLE_WRITERS.clear()
-            WHOLE_WRITERS.update(kept)
     if answers is not None and _plan is None:        # --answers (issue 1275): the saved round's test, sets and writers
+        if given := [flag for flag, value in (("--writers", writers), ("--only", only)) if value]:
+            print(f"--answers reruns the letters its file answers, by the saved round's writers: leave out "
+                  f"{' and '.join(given)}; nothing read or sent", file=out)
+            return 1
         plan, refused = answers_plan(answers, saved, Path(root))
         if refused:
             print(f"{refused}; nothing read or sent", file=out)
@@ -6417,19 +6430,12 @@ def _bench_whole(*, path: str | Path, test: str | None, label: str | None = None
         if not (len(sets) == 1 and sets[0] in WHOLE_PROMPT_SETS) and sets != whole_sets(run_["test"], None):
             print(f"the saved run's prompt sets, {', '.join(sets)}, are not this code's; nothing read or sent", file=out)
             return 1
-        kept = dict(WHOLE_WRITERS)
-        if run_["test"] == "5b":
-            WHOLE_WRITERS.clear()
-            WHOLE_WRITERS.update(run_.get("writers") or kept)
-        try:
+        with _whole_writers(run_.get("writers") if run_["test"] == "5b" else None):
             return _bench_whole(path=path, test=run_["test"], label=label, go=go, cap=cap, batch=batch, chosen=chosen,
                                root=root, out=out, first_run_all=first_run_all, seed=seed, api=api, sleep=sleep,
                                prompts=sets[0] if len(sets) == 1 else None,
                                only=tuple(dict.fromkeys(i for _, i in plan["reruns"])), answers=answers, _plan=plan,
                                _gate=_gate)
-        finally:
-            WHOLE_WRITERS.clear()
-            WHOLE_WRITERS.update(kept)
     if test is None:
         print("--test names the test to run, unless --answers reruns a saved round or --resume continues a run", file=out)
         return 1
@@ -6472,16 +6478,10 @@ def _bench_whole(*, path: str | Path, test: str | None, label: str | None = None
         if test != "5b" or (bad := sorted(set(writers) - set(WHOLE_WRITERS))):
             print(f"--writers takes {', '.join(WHOLE_WRITERS)} with --test 5b; nothing read or sent", file=out)
             return 1
-        kept = dict(WHOLE_WRITERS)
-        WHOLE_WRITERS.clear()
-        WHOLE_WRITERS.update({k: kept[k] for k in kept if k in writers})
-        try:
+        with _whole_writers({k: m for k, m in WHOLE_WRITERS.items() if k in writers}):
             return _bench_whole(path=path, test=test, label=label, go=go, cap=cap, batch=batch, chosen=chosen, root=root,
                                out=out, first_run_all=first_run_all, seed=seed, api=api, sleep=sleep, prompts=prompts,
                                only=only, _gate=_gate)
-        finally:
-            WHOLE_WRITERS.clear()
-            WHOLE_WRITERS.update(kept)
     from jobagent import refresh
     from jobagent import topics as topics_file
     from jobagent.agents import tailor
@@ -6553,8 +6553,7 @@ def _bench_whole(*, path: str | Path, test: str | None, label: str | None = None
         kept_steps = None
         if _resumed is not None:                     # only the steps not kept are estimated, and run (issue 1297)
             units, kept_steps = resume_units(_resumed["records"], units, len(_columns(test, sets)) > 1, out)
-            if not units:
-                print(f"bench-whole --resume {label}: every item is clean; nothing to run, nothing sent", file=out)
+            if not units and _nothing_left(label, root / label, out):
                 return 0
         guess = estimate_whole(test, items, pol, material, seen, batch=batch, sets=sets, units=units, kept=kept_steps)
         no_room = refresh.budget_refusal(src, guess["expected"]["dollars"], "the run expects to spend", bound="about")
@@ -7169,8 +7168,7 @@ def _bench_5d(*, path, label, go, cap, chosen, root, out, first_run_all, seed, c
             kept_steps = None
             if _resumed is not None:
                 units, kept_steps = resume_units(_resumed["records"], units, True, out, STEP_ORDER_5D)
-                if not units:
-                    print(f"bench-whole --resume {label}: every item is clean; nothing to run, nothing sent", file=out)
+                if not units and _nothing_left(label, root / label, out, CHOICE_FILE if choice_only else "whole.json"):
                     return 0
             guess = estimate_5d(items, pol, material, seen, units=units, kept=kept_steps, choice_only=choice_only)
             no_room = refresh.budget_refusal(src, guess["expected"]["dollars"], "the run expects to spend", bound="about")
@@ -7672,8 +7670,7 @@ def _bench_5e(*, path, label, go, cap, chosen, root, out, first_run_all, seed, s
             kept_steps = {k: set(v) for k, v in old.items()}
             if _resumed is not None:
                 units, resumed_steps = resume_units(_resumed["records"], units, True, out, STEP_ORDER_5E)
-                if not units:
-                    print(f"bench-whole --resume {label}: every item is clean; nothing to run, nothing sent", file=out)
+                if not units and _nothing_left(label, root / label, out):
                     return 0
                 kept_steps = {k: kept_steps.get(k, set()) | v for k, v in resumed_steps.items()}
             guess = estimate_5e(items, pol, material, seen, units=units, kept=kept_steps)
@@ -7859,15 +7856,16 @@ def topics_5f(given: str | Path | None) -> tuple[Path | None, str | None]:
 def resume_differs_5f(label: str, run: dict, topics_path: str | Path | None, from_5d: str | None,
                       from_5e: str | None) -> str | None:
     """Why a --resume of a 5f run refuses the --topics, --from-5d or --from-5e it is given: one that is not the run's
-    own, which the resume takes from run.json (issue 2061). None when each is left out or names the run's."""
+    own, which the resume takes from run.json (issue 2061). None when each is left out or names the run's, or is a
+    --from-5d or --from-5e the run was started without, which the resume takes and keeps (issue 2088)."""
     from jobagent import topics as topics_file
     place = lambda given: (CHECKOUT / (given or topics_file.TOPICS)).resolve()   # noqa: E731
     own = (run.get("topics") or {}).get("given")
     differs = [f"--topics {topics_path}, and its run has {own or 'config/topics.yaml'}"] \
         if topics_path is not None and place(topics_path) != place(own) else []
-    differs += [f"--{name} {given}, and its run has {run.get(key) or 'none'}"
+    differs += [f"--{name} {given}, and its run has {run[key]}"
                 for name, key, given in (("from-5d", "from_5d", from_5d), ("from-5e", "from_5e", from_5e))
-                if given is not None and given != run.get(key)]
+                if given is not None and run.get(key) and given != run[key]]
     return f"--resume {label} is given {'; '.join(differs)}: leave it out, or start a new run" if differs else None
 
 
@@ -8328,8 +8326,7 @@ def _bench_5f(*, path, label, go, cap, chosen, root, out, first_run_all, seed, o
             kept_steps = {(BASE_COLUMN, i): {"write"} for i in old}
             if _resumed is not None:
                 units, resumed_steps = resume_units(_resumed["records"], units, True, out, STEP_ORDER_5F)
-                if not units:
-                    print(f"bench-whole --resume {label}: every item is clean; nothing to run, nothing sent", file=out)
+                if not units and _nothing_left(label, root / label, out):
                     return 0
                 kept_steps = {k: kept_steps.get(k, set()) | v for k, v in resumed_steps.items()}
             guess = estimate_5f(items, pol, materials, seen, units=units, kept=kept_steps, batch=batch)
@@ -8390,6 +8387,7 @@ def _bench_5f(*, path, label, go, cap, chosen, root, out, first_run_all, seed, o
             run["items"] = list(dict.fromkeys([*run.get("items", []), *(it["item"] for it in items)]))
             run["chosen"] = {**(run.get("chosen") or {}), **chosen}
             run["baseline"] = bool(run.get("baseline") or baseline)
+            run.update(from_5d=from_5d, from_5e=from_5e)   # one the run was started without is its own now (issue 2088)
             run.setdefault("resumes", []).append({
                 "at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "batch": batch,
                 "estimate": {"expected": round(e["dollars"], 4), "at_most": at_most(guess), "cap": cap},
@@ -8723,19 +8721,31 @@ def _rehearsals(root: Path) -> list[dict]:
 def rehearsal_refusal(root: Path, command: dict, items: str) -> str | None:
     """Why a paid --go can't start (issue 1300): no rehearsal of the same command passed on this commit, on a copy that
     gives the same items (`items`, the fingerprint of what the run reads of them), within the last REHEARSAL_HOURS.
-    None when one did. The copy is matched by its items, not its bytes: the ops runner makes a new .backup for each run."""
+    None when one did. The copy is matched by its items, not its bytes: the ops runner makes a new .backup for each run.
+    The refusal says what differs in the rehearsal nearest to passing: the choices of its command, --cap among them, or
+    its commit, its items or its age (issue 2088)."""
     commit = commit_now()
     since = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=REHEARSAL_HOURS)
+    nearest = None
     for r in reversed(_rehearsals(root)):
         try:
             at = dt.datetime.strptime(r["at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
         except (KeyError, ValueError):
             continue
-        if r.get("command") == command and r.get("commit") == commit and r.get("items") == items and at >= since:
+        was = r.get("command") or {}
+        other = [f"its {k} was {was.get(k)}, this one's is {command.get(k)}" for k in sorted({*was, *command})
+                 if was.get(k) != command.get(k)]
+        stale = [why for differs, why in (
+            (r.get("commit") != commit, f"it passed on commit {(r.get('commit') or 'none')[:12]}"),
+            (r.get("items") != items, "the copy's items differ from those it read"),
+            (at < since, f"it is over {REHEARSAL_HOURS} hours old")) if differs]
+        if not other and not stale:
             return None
+        if nearest is None or (len(other), len(stale)) < nearest[0]:   # the newest of the equally near
+            nearest = (len(other), len(stale)), f"the nearest, of {r['at']}: {'; '.join(other + stale)}"
     return (f"refused: no rehearsal of this command passed on this commit ({(commit or 'no commit')[:12]}) and a copy "
-            f"with these items in the last {REHEARSAL_HOURS} hours; run the same command with --rehearse in place of "
-            "--go first. Nothing sent.")
+            f"with these items in the last {REHEARSAL_HOURS} hours ({nearest[1] if nearest else 'none is kept'}); run "
+            "the same command with --rehearse in place of --go first. Nothing sent.")
 
 
 def rehearse_whole(**kw) -> int:
@@ -8834,6 +8844,9 @@ def resume_plan(label: str, root: Path, *, test: str | None, label_given: str | 
         return None, f"--label {label_given} with --resume {label}: a resume runs in the run's own folder"
     if not (folder / "scratch.db").is_file():
         return None, f"{folder} holds no scratch.db: nothing to resume"
+    if "chosen" not in run and not (folder / ITEMS_DIR).is_dir():   # `chosen` came with the kept steps (issue 1297)
+        return None, (f"{folder} is from before a run kept its steps (issue 1297) and holds no {ITEMS_DIR}/: a resume "
+                      "would pay for every text again, so start a new run")
     records = Steps.load(folder)
     seed = run.get("seed")
     if seed is None and (key := folder / f"round-{run.get('test')}-key.json").is_file():
@@ -8851,6 +8864,27 @@ def resume_plan(label: str, root: Path, *, test: str | None, label_given: str | 
     elif answers is not None:
         return None, f"--answers with --resume {label}, which is no --answers run"
     return {"run": run, "records": records, "seed": seed, "plan": plan, "answers": file, "dropped": dropped}, None
+
+
+def pages_built(folder: Path, page: str = "whole.json") -> bool:
+    """Whether a run's pages stand over its items as they are: `page`, the last one written, is there and no record or
+    finals under items/ is newer. A run that died after its last item left none, or an earlier stage's (issue 2088)."""
+    try:
+        built = (folder / page).stat().st_mtime_ns
+    except FileNotFoundError:
+        return False
+    return all(f.stat().st_mtime_ns <= built for f in (folder / ITEMS_DIR).glob("*/*.json"))
+
+
+def _nothing_left(label: str, folder: Path, out: TextIO, page: str = "whole.json") -> bool:
+    """A resume whose every item is clean: True when its pages are built too, so it ends there; else it goes on, to
+    build them from the kept records and finals, only a final that was not kept asking Jev again."""
+    if pages_built(folder, page):
+        print(f"bench-whole --resume {label}: every item is clean; nothing to run, nothing sent", file=out)
+        return True
+    print(f"bench-whole --resume {label}: every item is clean, but the run ended before its pages were built: they are "
+          "built from the kept records", file=out)
+    return False
 
 
 def _drop_records(folder: Path, dropped: list[tuple[str, str]]) -> None:
@@ -9332,3 +9366,351 @@ def _yaml_marks(label: str, others: list[dict]) -> str:
             "# right and new (right, and new to you), then run: python -m jobagent.cli bench-outside --marks <this file>\n")
     return head + yaml.safe_dump({"run": label, "comments": [{**o, "mark": ""} for o in others]}, sort_keys=False,
                                  allow_unicode=True, width=120)
+
+
+# ---------------------------------------------------------------- bench-triage (§2.4, Calibration; issue 2072)
+
+TRIAGE_PROMPTS = ("triage", "evidence_check")
+
+
+def triage_cases(src: sqlite3.Connection, ids: list[int], labels: dict[int, str], threshold: int) -> list[dict]:
+    """Each posting as bench-triage asks it again, with his label and its stored arm (calibrate.stored_arm). `check`:
+    whether a new reply worth checking is checked, as live does it now (policy.evidence_check), or because the stored
+    result was, so the two arms are read alike."""
+    out = []
+    for pid in ids:
+        posting, _ = calibrate.bench_posting(src, pid)
+        case = {"posting_id": pid, "company": posting["company"], "title": posting["title"] or "",
+                "location": posting["location"] or "", "jd": posting["jd_text"] or "", "label": labels.get(pid),
+                "check": llm.evidence_check() or posting["evidence_at"] is not None}
+        out.append({**case, "stored": calibrate.stored_arm(src, posting, case, threshold)})
+    return out
+
+
+def estimate_triage(cases: list[dict], replies: dict, pol: dict, block: str, history: dict, *, brief: bool,
+                    batch: bool) -> dict:
+    """What is left to send, as cli compare estimates it (calibrate.estimate): a triage for each posting with no reply
+    kept, and a check, expected where the stored verdict was worth one and at most wherever one may be made; at the
+    batch price with `batch`."""
+    asked = lambda c: {k: c[k] for k in ("company", "title", "location", "jd")} | {"candidate_block": block}   # noqa: E731
+    kept = lambda c, prompt: (replies.get(str(c["posting_id"]), {}).get(prompt) or {}).get("fields")   # noqa: E731
+    may = [c for c in cases if c["check"] and not kept(c, "evidence_check")
+           and (not kept(c, "triage") or calibrate.check_rows(c, kept(c, "triage"), block) is not None)]
+    likely = [c for c in may if kept(c, "triage") or c["stored"] is None
+              or c["stored"]["verdict"] in triage.CHECKED_VERDICTS]
+    tm, cm = (llm.knob(pol, "models", p) for p in TRIAGE_PROMPTS)
+    first = calibrate.estimate([asked(c) for c in cases if not kept(c, "triage")], [tm], [], pol, history, brief)
+
+    def checks(some: list[dict]) -> tuple[dict, dict]:   # the check's part of an estimate of both
+        given = [asked(c) for c in some]
+        return (calibrate.estimate(given, [tm], [cm], pol, history, brief),
+                calibrate.estimate(given, [tm], [], pol, history, brief))
+
+    factor, out = llm.BATCH_PRICE_FACTOR if batch else 1, {}
+    for name, some, output in (("expected", likely, "expected_output"), ("worst", may, "worst_output")):
+        both, alone = checks(some)
+        out[name] = {"calls": first["calls"] + both["check_calls"], "output": first[output] + both[output] - alone[output],
+                     "dollars": (first[name] + both[name] - alone[name]) * factor}
+    return out
+
+
+def _batch_room(cases: list[dict], pol: dict, block: str, *, brief: bool) -> float:
+    """The most the cap's checks count for one request of a batched run, before it goes: its reserve at the full price
+    (llm.check_budget), or its input at a token a byte and its reserve at the batch price (_batch_ready). A check's rows,
+    not known yet, are taken as a whole triage reply and the block's facts."""
+    knob = lambda name, p: llm.knob(pol, name, p)   # noqa: E731
+    rows, most = 4 * knob("max_tokens", "triage") + len(block.encode()), 0.0
+    for prompt in TRIAGE_PROMPTS:
+        rates = llm.price(pol, knob("models", prompt))
+        reserve = llm.reserve(pol, knob("models", prompt), knob("max_tokens", prompt))
+        body = llm.load(prompt, brief and prompt == "triage")[1]
+        for c in cases:
+            filled = llm.fill(body, {**{k: c[k] for k in ("company", "title", "location", "jd")}, "candidate_block": block,
+                                     **({"rows": ""} if prompt == "evidence_check" else {})})
+            size = sum(len(part.encode()) for part in filled) + (rows if prompt == "evidence_check" else 0)
+            most = max(most, reserve, llm.BATCH_PRICE_FACTOR
+                       * (size * max(rates["input"], rates["cache_write"]) / 1_000_000 + reserve))
+    return most
+
+
+def _ask_again(scratch: sqlite3.Connection, send: Callable[[], llm.Reply], before: dict | None) -> dict:
+    """One call of bench-triage, `send`: {fields, error, reason, calls}, `calls` the ids of every row it wrote, those of an
+    earlier try that failed (`before`) included. A request held for the batch raises llm.BenchPending."""
+    last, mark = _last_call(scratch), _replay_mark()
+    got, error, reason = None, None, None
+    try:
+        got = send().fields
+    except Exception as e:                           # recorded, and the run goes on unless its reason stops it
+        error, reason = error_said(scratch, e), getattr(e, "reason", None)
+    wrote = [r[0] for r in scratch.execute("SELECT id FROM llm_call WHERE id > ? ORDER BY id", (last,))]
+    return {"fields": got, "error": error, "reason": reason,
+            "calls": _with_replayed([*(before or {}).get("calls", []), *wrote], mark)}
+
+
+def _triage_again(scratch: sqlite3.Connection, case: dict, kept: dict, block: str, save: Callable[[], None]) -> str | None:
+    """One posting triaged and its evidence checked again, as triage_posting and check_evidence do past gate 1, into
+    `kept` ({prompt: _ask_again's record}), saved after each reply; a reply `kept` already holds is never asked again.
+    The reason of the call that failed, or None."""
+    def triaged():
+        return llm.call("triage", conn=scratch, job_id=None, reply=triage.TriageReply, candidate_block=block,
+                        company=case["company"], title=case["title"], location=case["location"], jd=case["jd"])
+
+    def checked():
+        return llm.call("evidence_check", conn=scratch, job_id=None, reply=triage.CheckReply, candidate_block=block,
+                        company=case["company"], title=case["title"], location=case["location"], jd=case["jd"], rows=rows)
+
+    for prompt, send in (("triage", triaged), ("evidence_check", checked)):
+        if (kept.get(prompt) or {}).get("fields") is not None:
+            continue
+        if prompt == "evidence_check" and (rows := calibrate.check_rows(case, kept["triage"]["fields"], block)) is None:
+            return None                              # nothing to check
+        kept[prompt] = _ask_again(scratch, send, kept.get(prompt))
+        save()
+        if kept[prompt]["error"] is not None:
+            return kept[prompt]["reason"] or "failed"
+    return None
+
+
+def _fits(scratch: sqlite3.Connection, pol: dict, cap: float, held: dict) -> str | None:
+    """The held requests cut, the last ones first, to what the cap can pay at most; the ones cut are asked again in the
+    next batch, once this one's real cost is known. Why not even one fits, or None."""
+    while refused := _batch_ready(scratch, pol, cap, held):
+        if len(held["pending"]) == 1:
+            return refused
+        held["pending"].popitem()
+    return None
+
+
+def _run_triage(cases: list[dict], replies: dict, scratch: sqlite3.Connection, pol: dict, block: str,
+                save: Callable[[], None], *, cap: float, batch: bool, resumed: bool, api, sleep, out: TextIO) -> str | None:
+    """Every posting of a bench-triage run, one after another, or with `batch` in rounds through the bench's own batches
+    (llm.bench_batched): each round asks every unfinished posting until it waits on a request, then sends what waits as
+    one batch. A resume reads a batch the stopped run left open before it sends another (_finish_in_flight), and asks the
+    postings whose call failed last, so one the model refuses again never keeps the rest from running. Why the run stopped,
+    or None."""
+    done: set[int] = set()
+    cases = sorted(cases, key=lambda c: any(r["error"] for r in replies.get(str(c["posting_id"]), {}).values()))
+
+    def round_() -> str | None:
+        stop = None
+        for case in cases:
+            if case["posting_id"] in done:
+                continue
+            try:
+                failed = _triage_again(scratch, case, replies.setdefault(str(case["posting_id"]), {}), block, save)
+            except llm.BenchPending:
+                continue
+            done.add(case["posting_id"])
+            stop = stop or _job_stop(failed)
+            if stop and not batch:                   # a batch's round sends nothing: it ends, so every reply paid is kept
+                return stop
+        return stop
+
+    if not batch:
+        return round_()
+    looked = not resumed
+    with llm.bench_batched(TRIAGE_PROMPTS) as held:
+        while True:
+            held["pending"] = {}
+            if (stop := round_()) or not held["pending"]:
+                return stop
+            if not looked:
+                looked = True
+                if _finish_in_flight(scratch, pol, held, api=api or llm.client(), sleep=sleep, out=out):
+                    continue
+            if refused := (_fits(scratch, pol, cap, held)
+                           or _send_batch(scratch, pol, held, api=api or llm.client(), sleep=sleep, out=out)):
+                return refused
+
+
+def _triage_entries(run: dict, replies: dict, scratch: sqlite3.Connection, block: str) -> list[dict]:
+    """triage.json's postings: both arms of each, what moved, and what failed."""
+    out = []
+    for case in run["cases"]:
+        kept = replies.get(str(case["posting_id"]), {})
+        ids = [i for p in TRIAGE_PROMPTS for i in (kept.get(p) or {}).get("calls", [])]
+        rows = scratch.execute(f"SELECT tokens_in, cache_read_tokens, cache_write_tokens, tokens_out, cost, batch_id"
+                               f" FROM llm_call WHERE id IN ({', '.join('?' * len(ids)) or 'NULL'})", ids).fetchall()
+        again = calibrate.again_arm(case, kept, [dict(r) for r in rows], block, run["threshold"])
+        stored = case["stored"]
+        out.append({**{k: case[k] for k in ("posting_id", "company", "title", "label", "stored")}, "again": again,
+                    "changes": calibrate.compared_arms(stored, again, case["label"]) if stored and again else None,
+                    "errors": {p: r["error"] for p, r in kept.items() if r["error"] is not None}})
+    return out
+
+
+def _triage_picked(src: sqlite3.Connection, postings: list[int] | None, sample: int | None, live: dict,
+                   labels: str | Path, out: TextIO) -> tuple[list[int], dict[int, str]] | None:
+    """The run's postings in order, and his label for each he labelled: the ids given, or the sample and every labelled
+    posting. None, once said why, when a posting given can't be taken."""
+    match = calibrate.bench_labels(src, calibrate.load_labels(labels))
+    labelled = {x["posting_id"]: x["verdict"] for x in match["matched"]}
+    if postings:
+        bad = []
+        for pid in postings:
+            found = calibrate.bench_posting(src, pid)
+            why = "not in the database" if found is None else calibrate.bench_stopped(*found) or (
+                None if found[0]["triage_model"] else "no stored triage to compare with")
+            bad += [f"  posting {pid}: {why}"] if why else []
+        if bad:
+            print("refused, nothing sent:", *bad, sep="\n", file=out)
+            return None
+        return list(dict.fromkeys(postings)), labelled
+    ids = calibrate.bench_sample(src, sample, **live)
+    if len(ids) < sample:
+        print(f"only {len(ids)} postings hold a stored triage on today's prompt and model, of the {sample} asked", file=out)
+    for line in calibrate.unmatched(match, "the copy"):
+        print(f"labelled, left out: {line}", file=out)
+    for pid in labelled:
+        if pid in ids:
+            continue
+        if why := calibrate.bench_stopped(*calibrate.bench_posting(src, pid)):
+            print(f"labelled, left out: posting {pid}: {why}", file=out)
+        else:
+            ids.append(pid)
+    return ids, labelled
+
+
+def _triage_resumed(folder: Path, postings: list[int] | None, sample: int | None, now: dict) -> tuple[dict, dict] | str:
+    """A run's run.json and the replies its triage.json kept, or why it can't go on: another run's folder, or a setting
+    given now that isn't its own, since its postings would be asked two ways."""
+    try:
+        run = json.loads((folder / "run.json").read_text(encoding="utf-8"))
+        file = folder / "triage.json"
+        replies = json.loads(file.read_text(encoding="utf-8"))["replies"] if file.is_file() else {}
+    except (OSError, ValueError, KeyError) as e:
+        return f"{folder} can't be read back: {type(e).__name__}: {e}"
+    if run.get("kind") != "triage":
+        return f"{folder} is not a bench-triage run"
+    given = {**now, **({"postings": postings} if postings else {}), **({"sample": sample} if sample else {})}
+    differ = [k for k, v in given.items() if run.get(k) != v]
+    return f"the run's {', '.join(differ)} differed: resume it with its own, or start a new --label" if differ else (run, replies)
+
+
+@keeps_replies
+def bench_triage(*, path: str | Path, label: str, postings: list[int] | None = None, sample: int | None = None,
+                 brief: bool = False, effort: str | None = None, batch: bool = False, cap: float | None = None,
+                 resume: bool = False, estimate: bool = False, first_run_all: bool = False,
+                 ask: Callable[[], bool] = lambda: False, root: str | Path = BENCH_DIR,
+                 labels: str | Path = calibrate.LABELS_PATH, api=None, sleep=time.sleep, out: TextIO) -> int:
+    """cli bench-triage (issue 2072; §2.4, Calibration): the postings given, or a sample of the stored ones and every
+    posting he labelled, triaged and evidence checked again under this run's settings, the stored result the other arm
+    and never paid for again. `brief` is the run's --brief, which cli.py enters. The estimate prints first; `estimate`
+    stops there; with `cap` the run sends without asking, else it asks. Each reply is saved as it lands, so `resume`
+    pays only for what is missing."""
+    root = Path(root)
+    folder = root / label
+    wrong = (("--postings and --sample are not given together" if postings and sample
+              else None)
+             or ("give --postings or --sample" if not (postings or sample or resume) else None)
+             or ("--sample must be above 0" if sample is not None and sample < 1 else None)
+             or ("--cap must be above 0" if cap is not None and cap <= 0 else None))
+    if wrong:
+        print(wrong, file=out)
+        return 1
+    with llm.overlaid({"effort": dict.fromkeys(TRIAGE_PROMPTS, effort)} if effort else {}):
+        pol = llm.policy()
+        models = {p: llm.knob(pol, "models", p) for p in TRIAGE_PROMPTS}
+        if refused := (_refusal(pol, label, root, [(m, effort) for m in models.values()], path, existing=resume)
+                       or next((r for p in TRIAGE_PROMPTS if (r := thinking_refusal(pol, p, None, effort))), None)):
+            print(refused, file=out)
+            return 1
+        block, threshold = triage.candidate_block(), triage.yoe_threshold()
+        # live's own wording: policy.brief's, whatever this run sends
+        live = {"model": models["triage"],
+                "prompt_hash": llm.variant_hash(llm.load("triage")[0], None, brief="triage" in (pol.get("brief") or []))}
+        now = {"brief_run": brief, "effort": effort, "models": models, "prompt_hashes": _prompt_hashes(*TRIAGE_PROMPTS),
+               "block_hash": triage.block_hash(block)}
+        run, replies = None, {}
+        if resume:
+            back = _triage_resumed(folder, postings, sample, now)
+            if isinstance(back, str):
+                print(f"--resume {label}: {back}; nothing sent", file=out)
+                return 1
+            run, replies = back
+            batch = batch or run["batch"]            # a batch it left open is read back only by a batched run
+        if (src := _source(path, out)) is None:
+            return 1
+        try:
+            version = src.execute("PRAGMA user_version").fetchone()[0]
+            history = {p: [r[0] for r in src.execute(
+                "SELECT tokens_out FROM llm_call WHERE prompt = ? AND job_id IS NOT NULL AND tokens_out IS NOT NULL"
+                " ORDER BY id DESC LIMIT ?", (p, HISTORY_ROWS))] for p in TRIAGE_PROMPTS}
+            if run is None:
+                if (picked := _triage_picked(src, postings, sample, live, labels, out)) is None:
+                    return 1
+                ids, first = first_run(picked[0], ["triage"], path=path, root=root, everything=first_run_all, out=out,
+                                       name=lambda pid: f"posting {pid}")
+                cases = triage_cases(src, ids, picked[1], threshold)
+        finally:
+            src.close()
+        if run is None:
+            run = {"kind": "triage", "label": label, "source": str(path), "source_user_version": version, **now,
+                   "live_model": live["model"], "live_hash": live["prompt_hash"], "batch": batch, "threshold": threshold,
+                   "postings": postings, "sample": sample, "first_run": first, "cases": cases}
+        cases = run["cases"]
+        if not cases:
+            print("no posting to run: nothing sent", file=out)
+            return 1
+        guess = estimate_triage(cases, replies, pol, block, history, brief=llm.brief_wanted("triage"), batch=batch)
+        e, w = guess["expected"], guess["worst"]
+        print(f"bench-triage {label}: {len(cases)} postings, {sum(c['label'] is not None for c in cases)} he labelled;"
+              f" triage on {models['triage']}, the check on {models['evidence_check']}"
+              + ("; the brief wording" if brief else "") + (f"; effort {effort}" if effort else "")
+              + ("; resumed, only what is missing" if resume else ""), file=out)
+        print(f"  about {e['calls']} calls, {e['output']:,.0f} output tokens, ${e['dollars']:.2f}; at most {w['calls']} calls,"
+              f" {w['output']:,.0f} output, ${w['dollars']:.2f}; no cache counted"
+              + (", at the batch price" if batch else ""), file=out)
+        print_first(run["first_run"], out)
+        limit = cap if cap is not None else w["dollars"]
+        if cap is None and batch and not estimate:   # else a lone request never fits under its own estimate (issue 2088)
+            limit += _batch_room(cases, pol, block, brief=llm.brief_wanted("triage"))
+            print(f"  no --cap: the run stops at ${limit:.2f}, the most above and room for its largest request, which a "
+                  "batch counts at a token a byte before it goes", file=out)
+        if estimate:
+            print("nothing sent: run it without --estimate, with --cap <dollars>, to send them", file=out)
+            return 0
+        if cap is not None and e["dollars"] > cap:
+            print(f"refused: about ${e['dollars']:.2f} expected is above --cap ${cap:.2f}; nothing sent", file=out)
+            return 1
+        if cap is None and not ask():
+            print("nothing sent", file=out)
+            return 0
+        folder.mkdir(parents=True, exist_ok=resume)
+        scratch = scratch_db(folder)
+        llm.connection_failures, llm.rate_limited = 0, False
+
+        def save(more: dict | None = None) -> None:
+            partial = folder / "triage.json.partial"
+            partial.write_text(json.dumps({"label": label, **(more or {}), "replies": replies}, ensure_ascii=False,
+                                          indent=1 if more else None) + "\n", encoding="utf-8")
+            partial.replace(folder / "triage.json")
+
+        try:
+            db.migrate(scratch)
+            before = _run_spent(scratch)
+            run_cap = before + limit
+            run.setdefault("created_at", db.now(scratch))
+            run["batch"] = batch
+            run.setdefault("estimates", []).append({"expected": round(e["dollars"], 4), "at_most": round(w["dollars"], 4),
+                                                    "cap": cap, "spent_before": round(before, 6)})
+            _write_run(folder, run)
+            with llm.overlaid({llm.SPEND_CAP: run_cap}):
+                stop = _run_triage(cases, replies, scratch, pol, block, save, cap=run_cap, batch=batch, resumed=resume,
+                                   api=api, sleep=sleep, out=out)
+            entries = _triage_entries(run, replies, scratch, block)
+            totals = calibrate.bench_totals(entries)
+            run.update(stopped=stop, spent=_run_spent(scratch), totals=totals)
+        finally:
+            scratch.close()
+        save({"totals": totals, "postings": entries})
+        _write_run(folder, run, final=True)
+        text = calibrate.bench_triage_report(run, entries, totals)
+        _report_md(folder, text, run)
+        print(text.split("\n## Postings", 1)[0].rstrip("\n"), file=out)
+        if missing := sum(p["again"] is None or bool(p["errors"]) for p in entries):
+            print(f"{missing} of {len(entries)} postings not finished: --resume pays for those alone", file=out)
+        if stop:
+            print(f"stopped: {stop}", file=out)
+        print(f"spent ${run['spent'] - before:.2f}; {folder / 'triage.json'} and report.md", file=out)
+        return 1 if stop else 0

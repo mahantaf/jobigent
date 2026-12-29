@@ -1,7 +1,8 @@
 """
 Triage calibration: Robin's labels, scores recomputed with no model call, the
 postings an older prompt or candidate block judged, and cli compare's and
-cli recheck's estimates and reports; and cli jev-replay's postings, what the new
+cli recheck's estimates and reports; cli bench-triage's sample, its two arms and its report (issue 2072; the
+run itself is bench.py's); and cli jev-replay's postings, what the new
 title and description reads make of each, and the lists by name (issue 1701).
 Implements docs/architecture.md §2.4 (Calibration; The replay by name).
 
@@ -14,6 +15,7 @@ import math
 import re
 import sqlite3
 import unicodedata
+from collections import Counter
 from pathlib import Path
 
 from jobagent import db, gate, jobs, llm, posting_read
@@ -451,6 +453,273 @@ def report(run: dict, labels: list[dict], threshold: int) -> str:
                      f" {errored} check")
         lines += [f"  {line}" for line in disagreements(marked, results)]
     return "\n".join(lines)
+
+
+# ------------------------------------------------------------- cli bench-triage (§2.4, issue 2072)
+
+STORED_VERDICT = "COALESCE(json_extract(p.triage_scoring, '$.verdict.verdict'), p.triage_verdict)"
+# ^ Python's own verdict of the stored result: a queued posting keeps its column when the check lowers it (§2.4)
+STORED_CALLS = {"triage": ("triage_posting", "triage_prompt_hash"),
+                "evidence_check": ("check_evidence", "evidence_prompt_hash")}   # prompt: its job's kind, its hash's column
+
+
+def bench_stopped(posting: dict, overridden: bool) -> str | None:
+    """Why cli bench-triage can't take a posting, or None: gate 1 decided it, Python's rules or Jev's (a verdict and no
+    model), or would today; or it has no company or no text, which live never sends either."""
+    if posting["company"] is None:
+        return "no company"
+    if posting["triage_verdict"] is not None and posting["triage_model"] is None:
+        return "gate 1 stopped it"
+    if (decided := gate_1(posting, overridden)) is not None:
+        return f"gate 1 would stop it today: {decided['gate_1']}"
+    return None if (posting["jd_text"] or "").strip() else "no posting text"
+
+
+def bench_sample(conn: sqlite3.Connection, n: int, *, model: str, prompt_hash: str) -> list[int]:
+    """`--sample N`: the ids of N postings whose stored triage used this model and prompt, the newest triage first, taken
+    from apply, consider and skip in turn, so in equal parts while each has one left and then from those that have."""
+    queues = {v: iter([r[0] for r in conn.execute(
+        f"""SELECT p.id FROM posting p WHERE p.triage_model = ? AND p.triage_prompt_hash = ? AND {STORED_VERDICT} = ?
+            ORDER BY p.triage_at DESC, p.id DESC""", (model, prompt_hash, v))]) for v in VERDICTS}
+    taken: list[int] = []
+    while queues and len(taken) < n:
+        for verdict in list(queues):
+            if len(taken) == n:
+                break
+            found = next((pid for pid in queues[verdict] if not bench_stopped(*bench_posting(conn, pid))), None)
+            if found is None:
+                del queues[verdict]
+            else:
+                taken.append(found)
+    return taken
+
+
+def bench_posting(conn: sqlite3.Connection, posting_id: int) -> tuple[dict, bool] | None:
+    """A posting with its company's name, and whether its latest triage overrode gate 1; None when there is none."""
+    row = conn.execute("SELECT p.*, c.name AS company FROM posting p LEFT JOIN company c ON c.id = p.company_id"
+                       " WHERE p.id = ?", (posting_id,)).fetchone()
+    return None if row is None else (db.decode("posting", row), db.overridden(conn, posting_id))
+
+
+def bench_labels(conn: sqlite3.Connection, labels: list[dict]) -> dict:
+    """match_labels over every posting of the database, as cli compare reads them."""
+    return match_labels(labels, [dict(r) for r in conn.execute(
+        "SELECT p.id, p.title, c.name AS company, p.triage_model IS NOT NULL AS replied"
+        " FROM posting p JOIN company c ON c.id = p.company_id")])
+
+
+def at_standard(call: dict) -> float:
+    """A call's dollars at the standard price: a batch's row holds its at BATCH_PRICE_FACTOR."""
+    return (call["cost"] or 0) / (llm.BATCH_PRICE_FACTOR if call["batch_id"] is not None else 1)
+
+
+def arm_cost(calls: list[dict]) -> dict:
+    """What an arm's calls used: the four token counts, the dollars paid and the same at the standard price."""
+    return {**_tokens(calls), "standard": sum(at_standard(c) for c in calls), "calls": len(calls)}
+
+
+def _reading(fields: dict, rulings: list[dict] | None, case: dict, facts: dict, projects: dict | None,
+             threshold: int) -> dict:
+    """A triage reply and its check's rulings (None with no check) read as triage_posting and check_evidence read them:
+    {verdict, fit, flags, rows}, the verdict only lowered by the check, each row {text, section, credit}."""
+    title, jd = case["title"], case["jd"]
+    scored = triage.judged(fields, triage.scoring(fields, title=title, jd=jd, facts=facts, projects=projects))
+    verdict = scored["verdict"]["verdict"]
+    flags = list(dict.fromkeys(fields["flags"] + triage.python_flags(fields, title, jd, threshold, scored)))
+    if rulings is not None:
+        scored = triage.judged(fields, triage.scoring(fields, title=title, jd=jd, facts=facts, rulings=rulings,
+                                                      projects=projects))
+        verdict = triage.lowest(verdict, scored["verdict"]["verdict"])
+        flags = triage.rechecked_flags(flags, fields, scored, verdict)
+    return {"verdict": verdict, "fit": scored["score"], "flags": flags, "rows": _arm_rows(fields, scored)}
+
+
+def _arm_rows(fields: dict, scored: dict) -> list[dict]:
+    credits = {r["n"]: r.get("credit") for r in scored.get("rows") or []}
+    return [{"text": row["text"], "section": row.get("section"), "credit": credits.get(n)}
+            for n, row in enumerate(fields.get("requirements") or [], 1)]
+
+
+def stored_arm(conn: sqlite3.Connection, posting: dict, case: dict, threshold: int) -> dict | None:
+    """The stored result, the arm never paid for again: Python's verdict, the fit, the flags (without
+    check_lowered_verdict, which says only that the posting was queued), the rows, whether its check landed, and the
+    tokens and dollars of every priced call its two jobs made, a refused or failed try's too, as the new arm counts its
+    own, None where their rows are gone. `drifted` when today's Python reads the same stored
+    replies to another verdict or fit, so a rule changed since is not taken for the new arm's doing. None for a posting
+    no model triaged."""
+    if posting["triage_model"] is None:
+        return None
+    fields, scored = posting["triage_fields"] or {}, posting["triage_scoring"] or {}
+    checked = posting["evidence_at"] is not None
+    calls = []
+    for prompt, (kind, column) in STORED_CALLS.items():
+        if prompt == "evidence_check" and not checked:
+            continue
+        calls.append([dict(r) for r in conn.execute(
+            """WITH paid AS (SELECT l.* FROM llm_call l JOIN job j ON j.id = l.job_id
+                             WHERE l.prompt = ? AND l.prompt_hash = ? AND l.cost IS NOT NULL AND j.kind = ?
+                               AND json_extract(j.payload, '$.posting_id') = ?)
+               SELECT tokens_in, cache_read_tokens, cache_write_tokens, tokens_out, cost, batch_id FROM paid
+               WHERE job_id = (SELECT job_id FROM paid ORDER BY id DESC LIMIT 1) ORDER BY id""",
+            (prompt, posting[column], kind, posting["id"]))])
+    arm = {"verdict": (scored.get("verdict") or {}).get("verdict") or posting["triage_verdict"],
+           "fit": posting["triage_score"], "rows": _arm_rows(fields, scored), "checked": checked,
+           "flags": [f for f in posting["triage_flags"] or [] if f != triage.CHECK_LOWERED_FLAG],
+           "model": posting["triage_model"], "prompt_hash": posting["triage_prompt_hash"],
+           "block_hash": posting["triage_block_hash"], "triage_at": posting["triage_at"],
+           "cost": arm_cost([c for tries in calls for c in tries]) if all(calls) else None}
+    if "requirements" in fields:                     # a reply from before step 5d has no rows to read again
+        rulings = (posting["evidence_fields"] or {}).get("rulings", []) if checked else None
+        now = _reading(fields, rulings, case, triage.kept_facts(scored), triage.kept_projects(scored), threshold)
+        arm["drifted"] = (now["verdict"], now["fit"]) != (arm["verdict"], arm["fit"])
+    return arm
+
+
+def check_rows(case: dict, fields: dict, block: str) -> str | None:
+    """evidence_check.md's rows for a new triage reply, or None where live makes no check: a skip, no row, no part to
+    ask, or `check` false on the case."""
+    scored = triage.judged(fields, triage.scoring(fields, title=case["title"], jd=case["jd"],
+                                                  facts=triage.printed_facts(block), projects=triage.project_ids(block)))
+    if (not case["check"] or scored["verdict"]["verdict"] not in triage.CHECKED_VERDICTS or not fields["requirements"]
+            or not triage.asked(scored)):
+        return None
+    return triage.rows_text(fields, scored, block)
+
+
+def again_arm(case: dict, replies: dict, calls: list[dict], block: str, threshold: int) -> dict | None:
+    """The new arm from its two saved replies; None with no triage reply. A check that failed leaves triage's reading,
+    as live leaves it."""
+    fields = (replies.get("triage") or {}).get("fields")
+    if fields is None:
+        return None
+    check = (replies.get("evidence_check") or {}).get("fields")
+    return {**_reading(fields, check["rulings"] if check else None, case, triage.printed_facts(block),
+                       triage.project_ids(block), threshold),
+            "checked": check is not None, "cost": arm_cost(calls)}
+
+
+def compared_arms(stored: dict, again: dict, label: str | None) -> dict:
+    """What moved between the two arms: the verdict, and against his label toward it, away from it or neither; the fit's
+    difference, None where either has none; the flags and the rows only one arm has, rows matched by text as labels are
+    (`normalized`), a text given twice matched twice."""
+    old, new = Counter(normalized(r["text"]) for r in stored["rows"]), Counter(normalized(r["text"]) for r in again["rows"])
+
+    def only(rows: list[dict], left: Counter) -> list[str]:
+        out = []
+        for r in rows:
+            if left[key := normalized(r["text"])] > 0:
+                left[key] -= 1
+                out.append(r["text"])
+        return out
+
+    moved = stored["verdict"] != again["verdict"]
+    was, now = (agrees(a["verdict"], label) for a in (stored, again)) if label else (None, None)
+    return {"verdict_changed": moved,
+            "against_label": (("toward" if now else "away" if was else "neither") if moved and label else None),
+            "fit_difference": None if None in (stored["fit"], again["fit"]) else again["fit"] - stored["fit"],
+            "flags_gained": [f for f in again["flags"] if f not in stored["flags"]],
+            "flags_lost": [f for f in stored["flags"] if f not in again["flags"]],
+            "rows_gained": only(again["rows"], new - old), "rows_lost": only(stored["rows"], old - new)}
+
+
+def bench_totals(postings: list[dict]) -> dict:
+    """The report's counts over the postings with both arms (`changes` set); the labels' over those of them he labelled,
+    those with a new arm only counted apart (`labelled_alone`), and the prices over those whose stored calls are still
+    there, so both arms count the same postings."""
+    both = [p for p in postings if p.get("changes")]
+    labelled = [p for p in both if p["label"]]
+    priced = [p for p in both if p["stored"]["cost"]]
+    alone = [p for p in postings if p["label"] and p["again"] and not p["stored"]]   # no model had triaged them
+    fits = [d for p in both if (d := p["changes"]["fit_difference"]) is not None]
+    mean = lambda values: sum(values) / len(values) if values else None   # noqa: E731
+    ways = Counter(f"{p['stored']['verdict']} to {p['again']['verdict']}" for p in both if p["changes"]["verdict_changed"])
+    cost = {arm: {k: sum(p[arm]["cost"][k] for p in priced)
+                  for k in ("tokens_in", "cache_read_tokens", "cache_write_tokens", "tokens_out", "cost", "standard")}
+            for arm in ("stored", "again")}
+    return {"postings": len(postings), "compared": len(both), "verdicts_changed": sum(ways.values()), "ways": dict(ways),
+            "labelled": len(labelled),
+            "agree": {arm: sum(agrees(p[arm]["verdict"], p["label"]) for p in labelled) for arm in ("stored", "again")},
+            "labelled_alone": {"postings": len(alone), "agree": sum(agrees(p["again"]["verdict"], p["label"]) for p in alone)},
+            "against_label": dict(Counter(w for p in labelled if (w := p["changes"]["against_label"]))),
+            "fits": len(fits), "fit_difference": mean(fits), "fit_moved": mean([abs(d) for d in fits]),
+            "flags_changed": sum(bool(p["changes"]["flags_gained"] or p["changes"]["flags_lost"]) for p in both),
+            "rows_gained": mean([len(p["changes"]["rows_gained"]) for p in both]),
+            "rows_lost": mean([len(p["changes"]["rows_lost"]) for p in both]),
+            "priced": len(priced), "cost": cost,
+            "checked_apart": sum(p["stored"]["checked"] != p["again"]["checked"] for p in both),
+            "drifted": sum(bool(p["stored"].get("drifted")) for p in both)}
+
+
+def _arm_line(name: str, arm: dict) -> str:
+    fit = "none" if arm["fit"] is None else arm["fit"]
+    paid = ("its calls are not in the copy" if arm["cost"] is None else
+            f"{arm['cost']['tokens_in'] + arm['cost']['cache_read_tokens'] + arm['cost']['cache_write_tokens']:,} tokens in,"
+            f" {arm['cost']['tokens_out']:,} out, ${arm['cost']['cost']:.4f} (${arm['cost']['standard']:.4f} standard)")
+    return (f"  - {name}: {arm['verdict']}, fit {fit}, {len(arm['rows'])} rows, {'checked' if arm['checked'] else 'no check'};"
+            f" flags {', '.join(arm['flags']) or 'none'}; {paid}")
+
+
+def bench_triage_report(run: dict, postings: list[dict], totals: dict) -> str:
+    """bench-triage's report.md (§2.4): the counts, then each posting with both arms, those whose verdict changed first."""
+    t, n = totals, totals["compared"]
+    count = lambda k, one: f"{k} {one}{'' if k == 1 else 's'}"   # noqa: E731
+    how = [("the brief wording" if run["brief_run"] else "live's wording"), f"effort {run['effort'] or 'as live'}",
+           "in batches" if run["batch"] else "at once"]
+    out = [f"# bench-triage {run['label']}", "",
+           f"{count(t['postings'], 'posting')}, {n} with both arms; again: {', '.join(how)}, triage on"
+           f" {run['models']['triage']}, the check on {run['models']['evidence_check']}. Stored: the copy's own result, not"
+           " paid for again.", ""]
+    if n:
+        ways = "".join(f"; {k} {v}" for k, v in sorted(t["ways"].items()))
+        out.append(f"- Verdicts changed: {t['verdicts_changed']} of {n}{ways}")
+        if t["labelled"]:
+            moved = t["against_label"]
+            out.append(f"- Against his label, {count(t['labelled'], 'posting')}: stored agrees on {t['agree']['stored']}, again on"
+                       f" {t['agree']['again']}; changed toward it {moved.get('toward', 0)}, away from it {moved.get('away', 0)},"
+                       f" neither {moved.get('neither', 0)}")
+        else:
+            out.append("- Against his label: no labelled posting has both arms")
+        out.append("- Fit, again less stored: " + (f"{t['fit_difference']:+.1f} on average, {t['fit_moved']:.1f} either way,"
+                                                   f" over {count(t['fits'], 'posting')}" if t["fits"] else "no fit in both arms"))
+        out.append(f"- Flags changed on {t['flags_changed']} of {n}")
+        out.append(f"- Requirement rows a posting: {t['rows_gained']:.1f} gained, {t['rows_lost']:.1f} lost")
+        for arm in ("stored", "again") if t["priced"] else ():
+            c = t["cost"][arm]
+            out.append(f"- Price, {arm}, over {count(t['priced'], 'posting')}: ${c['cost']:.2f} paid, ${c['standard']:.2f} at the"
+                       f" standard price, ${c['standard'] / t['priced']:.4f} a posting; {c['tokens_in']:,} input,"
+                       f" {c['cache_read_tokens']:,} cache read, {c['cache_write_tokens']:,} cache write,"
+                       f" {c['tokens_out']:,} output tokens")
+        if not t["priced"]:
+            out.append("- Price: no posting's stored calls are in the copy")
+    if alone := t["labelled_alone"]["postings"]:
+        out.append(f"- Against his label, {count(alone, 'posting')} with no stored triage: again agrees on"
+                   f" {t['labelled_alone']['agree']}")
+    notes = [(t["checked_apart"], "had the evidence check in one arm only"),
+             (t["drifted"], "stored under Python rules changed since: today's read the same stored reply otherwise"),
+             (sum(p["stored"]["block_hash"] != run["block_hash"] for p in postings if p["stored"]),
+              "stored with another candidate block than today's"),
+             (sum(p["stored"]["prompt_hash"] != run["live_hash"] or p["stored"]["model"] != run["live_model"]
+                  for p in postings if p["stored"]), "stored with another prompt or model than live's today")]
+    out += [f"- Read with care: {count(k, 'posting')} {what}" for k, what in notes if k]
+    if t["postings"]:
+        out += ["", "## Postings"]
+    for p in sorted(postings, key=lambda p: not (p.get("changes") or {}).get("verdict_changed")):
+        c = p.get("changes")
+        head = f"{p['posting_id']} {p['company']}, {' '.join(p['title'].split())}"
+        if c and c["verdict_changed"]:
+            head += f": {p['stored']['verdict']} to {p['again']['verdict']}"
+            head += {"toward": ", toward his label", "away": ", away from his label",
+                     "neither": ", neither agrees with his label"}.get(c["against_label"], "")
+        out += ["", f"### {head}", "", *([f"  - his label: {p['label']}"] if p["label"] else [])]
+        out += [_arm_line(name, p[name]) for name in ("stored", "again") if p[name]]
+        out += [f"  - {prompt} failed: {e}" for prompt, e in p["errors"].items()]
+        if p["again"] is None and not p["errors"]:
+            out.append("  - again: not run")
+        if p["stored"] is None:
+            out.append("  - stored: no model triaged it")
+        for key, said in (("rows_gained", "only again"), ("rows_lost", "only stored")) if c else ():
+            out += [f"  - row {said}: {' '.join(text.split())}" for text in c[key]]
+    return "\n".join(out) + "\n"
 
 
 # ------------------------------------------------------------- cli recheck (§2.4)
