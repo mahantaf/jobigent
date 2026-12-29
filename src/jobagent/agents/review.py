@@ -864,8 +864,8 @@ def review_resume(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> di
         db.waiting_page_rescored(conn, posting_id, review.score, review.stored)
     result = {"posting_id": posting_id, "application_id": application["id"], "review_score": review.score,
               "review_verdict": review.verdict, "review": review.stored,
-              "models": {"review_v2" if review.stored.get("engine") == "v2" else "recruiter_review":
-                         {"model": review.columns["review_model"], "prompt_hash": review.columns["review_prompt_hash"]}}}
+              "models": {"recruiter_review": {"model": review.columns["review_model"],
+                                              "prompt_hash": review.columns["review_prompt_hash"]}}}
     return {**result, **version_revise(conn, posting_id)} if version else result
 
 

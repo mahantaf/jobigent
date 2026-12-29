@@ -505,6 +505,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_applications_page.py`: holds his own text
 - `tests/test_apply.py`: holds his own text
 - `tests/test_apply_decide.py`: holds his own text
+- `tests/test_apply_decide_written.py`: fails on the example data (tests/test_apply_decide_written.py)
 - `tests/test_apply_suggest.py`: fails on the example data (tests/test_apply_suggest.py)
 - `tests/test_architecture.py`: holds his own text
 - `tests/test_archive.py`: fails on the example data (tests/test_archive.py)
@@ -520,6 +521,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_backup_one_copy_702.py`: fails on the example data (tests/test_backup_one_copy_702.py)
 - `tests/test_backup_portable_770.py`: fails on the example data (tests/test_backup_portable_770.py)
 - `tests/test_backup_room.py`: holds his own text
+- `tests/test_backup_unfinished_copy.py`: fails on the example data (tests/test_backup_unfinished_copy.py)
 - `tests/test_bank_pass.py`: holds his own text
 - `tests/test_bank_revision.py`: holds his own text
 - `tests/test_batch_text.py`: fails on the example data (tests/test_batch_text.py)
@@ -540,6 +542,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_bench_whole.py`: holds his own text
 - `tests/test_bench_whole_answers.py`: holds his own text
 - `tests/test_bench_whole_breaks.py`: holds his own text
+- `tests/test_bench_whole_findings_2061.py`: fails on the example data (tests/test_bench_whole_findings_2061.py)
 - `tests/test_bench_whole_lost.py`: holds his own text
 - `tests/test_bench_whole_prompts.py`: fails on the example data (tests/test_bench_whole_prompts.py)
 - `tests/test_bench_whole_rehearse.py`: holds his own text
@@ -547,6 +550,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_bench_whole_resume.py`: holds his own text
 - `tests/test_bench_whole_round5c.py`: holds his own text
 - `tests/test_bench_whole_round5d.py`: holds his own text
+- `tests/test_bench_whole_round5d_blind.py`: holds his own text
 - `tests/test_bench_whole_round5e.py`: holds his own text
 - `tests/test_bench_whole_round5f.py`: holds his own text
 - `tests/test_bench_whole_round5f_batch.py`: fails on the example data (tests/test_bench_whole_round5f_batch.py)
@@ -634,6 +638,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_form_batch_936.py`: fails on the example data (tests/test_form_batch_936.py)
 - `tests/test_form_built_1169.py`: holds his own text
 - `tests/test_form_decide.py`: holds his own text
+- `tests/test_form_decide_unreached.py`: fails on the example data (tests/test_form_decide_unreached.py)
 - `tests/test_form_finish.py`: holds his own text
 - `tests/test_form_join_893.py`: fails on the example data (tests/test_form_join_893.py)
 - `tests/test_form_link.py`: holds his own text
@@ -692,6 +697,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_llm.py`: holds his own text
 - `tests/test_llm_breaks.py`: holds his own text
 - `tests/test_llm_cache.py`: fails on the example data (tests/test_llm_cache.py)
+- `tests/test_llm_cache_warm.py`: fails on the example data (tests/test_llm_cache_warm.py)
 - `tests/test_llm_night_held.py`: fails on the example data (tests/test_llm_night_held.py)
 - `tests/test_llm_outside.py`: holds his own text
 - `tests/test_llm_outside_zdr.py`: holds his own text

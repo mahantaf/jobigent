@@ -102,8 +102,8 @@ CORRECTED_ENGINES = ("v2", "typed")                 # engines whose `reply` hold
 
 def model_reply(review: dict | None) -> dict:
     """The reply a stored review's fixes and bullets are read from: a v1 review's own `reply`; a v2 or typed review's
-    `corrected`, which holds them in v1's shape (`as_v1_shape`, `review_typed.as_v1`), its `reply` holding the votes
-    (build 7.3; a typed review's, Robin, Nov 12)."""
+    `corrected`, which holds them in v1's shape already (a typed one's from `review_typed.as_v1`), its `reply` holding
+    the votes (build 7.3; a typed review's, Robin, Nov 12)."""
     review = review or {}
     return (review.get("corrected") if review.get("engine") in CORRECTED_ENGINES else review.get("reply")) or {}
 

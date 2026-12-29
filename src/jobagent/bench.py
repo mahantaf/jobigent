@@ -5285,8 +5285,9 @@ def estimate_whole(test: str, items: list[dict], pol: dict, material: dict, seen
         most_write = llm.knob(pol, "max_tokens", writer.WRITE_PROMPT)
         out_write = min(expected_out(writer.WRITE_PROMPT), most_write)
         sentences = LETTER_SENTENCES if wording == writer.LETTER else ANSWER_SENTENCES
-        versions = 1 if test == "0b" else 2
-        if test != "0b" and writer.path_of(it["text"], pol) == writer.REVIEWED:   # the reviewer on the outside model,
+        reviewed = test != "0b" and writer.path_of(it["text"], pol) == writer.REVIEWED
+        versions = 2 if reviewed else 1              # a first draft is its one version (issue 1324)
+        if reviewed:   # the reviewer on the outside model,
             #                                         no cache control (issue 1273); a letter's first draft none (1324):
             size = sum(_tokens(part) for part in llm.fill(read_body, writer.read_fields(   # once, and once more with a
                 {**it["text"], "text": ""}, material=material, company=it["company"], title=it["title"],   # redo
@@ -6373,6 +6374,9 @@ def _bench_whole(*, path: str | Path, test: str | None, label: str | None = None
             return 1
         run_ = got["run"]
         if run_["test"] == "5f":                     # round 5f (issue 1350): --only and --item add what stage 1 left
+            if refused := resume_differs_5f(resume, run_, topics_path, from_5d, from_5e):
+                print(f"{refused}; nothing read or sent", file=out)
+                return 1
             return _bench_5f(path=path, label=resume, go=go, cap=cap, chosen={**(run_.get("chosen") or {}),
                                                                               **(chosen or {})},
                              root=Path(root), out=out, first_run_all=True, seed=seed, only=only,
@@ -6976,8 +6980,9 @@ def lead_said(choice: dict | None) -> str:
     return f"{', '.join(lead.get('work') or []) or 'none'}: {' '.join(str(lead.get('why') or '').split()) or 'no reason'}"
 
 
-def _letter_view(v: dict) -> dict:
-    return {k: v[k] for k in ("text", "words", "his", "sentences", "flags", "long", "share") if k in v}
+def _unflagged_view(v: dict) -> dict:
+    """A letter as the pages of rounds 5d, 5e and 5f show it: nothing of what the checks found (issues 2054 and 2061)."""
+    return {k: v[k] for k in ("text", "words", "his", "sentences", "share") if k in v}
 
 
 def blind_5d(items: list[dict], results: dict, finals: dict, rng: random.Random) -> tuple[dict, dict]:
@@ -6985,11 +6990,14 @@ def blind_5d(items: list[dict], results: dict, finals: dict, rng: random.Random)
     posting and its three first drafts in a random order under X, Y and Z, nothing of the plan, the choice or the
     column; then each letter the review changed beside its draft as a pair, the pairs in a random order and the two
     sides drawn; then the comments, each letter's under its role and label with whether the writer took each and why.
-    The key, apart: which label is which column, which side of a pair is the draft, and each B letter's choice and
-    whether its writer left it (`changed`)."""
+    A lost letter says only "not written" there, since where it was lost can name its column, and no letter carries what
+    the checks found (issue 2054). The key, apart: which label is which column, which side of a pair is the draft, each B
+    letter's choice and whether its writer left it (`changed`), each letter's `flags`, by label and by side, and why a
+    letter is `lost`."""
     page = {"round": "5d", "items": [], "pairs": [], "comments": []}
     key = {"round": "5d", "columns": {c: f"{p}.md" + (" after select_text.md" if c == "B" else "")
-                                      for c, p in COLUMNS_5D.items()}, "items": {}, "pairs": {}, "choices": {}}
+                                      for c, p in COLUMNS_5D.items()}, "items": {}, "pairs": {}, "choices": {},
+           "flags": {}, "lost": {}}
     labels: dict = {}
     for it in items:
         columns = []
@@ -6998,8 +7006,7 @@ def blind_5d(items: list[dict], results: dict, finals: dict, rng: random.Random)
             if entry is None:
                 continue
             v = finals.get((column, it["item"], "draft"))
-            view = _letter_view(v) if v else {"text": None, "lost": lost_said(entry["failure"]) if entry.get("failure")
-                                              else "not written"}
+            view = _unflagged_view(v) if v else {"text": None, "lost": "not written"}
             columns.append((column, view))
         rng.shuffle(columns)
         page["items"].append({"item": it["item"], "company": it["company"], "title": it["title"],
@@ -7008,6 +7015,12 @@ def blind_5d(items: list[dict], results: dict, finals: dict, rng: random.Random)
                               "columns": [{"column": n, **c} for n, (_, c) in zip(LABELS_5D, columns)]})
         key["items"][it["item"]] = {n: column for n, (column, _) in zip(LABELS_5D, columns)}
         labels.update({(column, it["item"]): n for n, (column, _) in zip(LABELS_5D, columns)})
+        flags, lost = key["flags"].setdefault(it["item"], {}), key["lost"].setdefault(it["item"], {})
+        for n, (column, _) in zip(LABELS_5D, columns):
+            if (v := finals.get((column, it["item"], "draft"))) is not None:
+                flags[n] = v["flags"]
+            elif failure := results[(column, it["item"])].get("failure"):
+                lost[n] = lost_said(failure)
         if (b := results.get(("B", it["item"]))) is not None:
             key["choices"][it["item"]] = {"choice": (b.get("choice") or {}).get("choice"),
                                           "changed": ((b.get("write") or {}).get("reply") or {}).get("changed") or ""}
@@ -7021,9 +7034,10 @@ def blind_5d(items: list[dict], results: dict, finals: dict, rng: random.Random)
         pid = f"p{n}"
         names[(column, it["item"])] = pid
         page["pairs"].append({"pair": pid, "item": it["item"], "company": it["company"], "title": it["title"],
-                              **{side: _letter_view(finals[(column, it["item"], version)])
+                              **{side: _unflagged_view(finals[(column, it["item"], version)])
                                  for side, version in zip(SIDES, sides)}})
         key["pairs"][pid] = {"item": it["item"], "column": column, **dict(zip(SIDES, sides))}
+        key["flags"][pid] = {side: finals[(column, it["item"], version)]["flags"] for side, version in zip(SIDES, sides)}
     for it in items:
         for column in COLUMNS_5D:
             entry = results.get((column, it["item"])) or {}
@@ -7244,8 +7258,8 @@ def _bench_5d(*, path, label, go, cap, chosen, root, out, first_run_all, seed, c
                 for (column, item), rec in steps.records.items():   # a resume's clean letters, from their records
                     if rec.get("clean") and (column, item) not in results:
                         results[(column, item)] = rec["entry"]
-                stop = refused or next((s for s in (_stop_reason((r.get("failure") or {}).get("reason"))
-                                                    for r in results.values()) if s), None) \
+                stop = next((s for s in (_stop_reason((r.get("failure") or {}).get("reason"))
+                                         for r in results.values()) if s), None) \
                     or (steps.broken[0] if steps.broken else None)
                 if choice_only:
                     choices = {}
@@ -7473,11 +7487,14 @@ def blind_5e(items: list[dict], results: dict, finals: dict, rng: random.Random)
     """Round 5e's page and its key (issue 1342, item 4). The page: each role, its posting and its two final letters, the
     revised one where the revise was kept, in a random order under X and Y; then each revised letter beside its draft as
     a blind pair, the pairs in a random order and the two sides drawn; then each letter's findings and notes under its
-    role and label, with whether the revise took each and why, and whether the draft stands. The key, apart: which label
-    is which column, which side of a pair is the draft, and where each letter's draft was read back from."""
+    role and label, with whether the revise took each and why, and whether the draft stands. A lost letter says only "not
+    written" and no letter carries what the checks found (issue 2061). The key, apart: which label is which column, which
+    side of a pair is the draft, where each letter's draft was read back from, each letter's `flags`, by label and by
+    side, and why a letter is `lost`."""
     page = {"round": "5e", "items": [], "pairs": [], "findings": []}
     key = {"round": "5e", "columns": {c: f"{p}.md" + (" after select_text.md" if c == "B" else "")
-                                      for c, p in COLUMNS_5E.items()}, "items": {}, "pairs": {}, "kept_from": {}}
+                                      for c, p in COLUMNS_5E.items()}, "items": {}, "pairs": {}, "kept_from": {},
+           "flags": {}, "lost": {}}
     labels: dict = {}
     for it in items:
         columns = []
@@ -7486,8 +7503,7 @@ def blind_5e(items: list[dict], results: dict, finals: dict, rng: random.Random)
             if entry is None:
                 continue
             v = finals.get((column, it["item"], "reviewed")) or finals.get((column, it["item"], "draft"))
-            view = _letter_view(v) if v else {"text": None, "lost": lost_said(entry["failure"]) if entry.get("failure")
-                                              else "not written"}
+            view = _unflagged_view(v) if v else {"text": None, "lost": "not written"}
             columns.append((column, view))
             if entry.get("kept_from"):
                 key["kept_from"][f"{column}/{it['item']}"] = entry["kept_from"]
@@ -7498,6 +7514,12 @@ def blind_5e(items: list[dict], results: dict, finals: dict, rng: random.Random)
                               "columns": [{"column": n, **c} for n, (_, c) in zip(LABELS_5E, columns)]})
         key["items"][it["item"]] = {n: column for n, (column, _) in zip(LABELS_5E, columns)}
         labels.update({(column, it["item"]): n for n, (column, _) in zip(LABELS_5E, columns)})
+        flags, lost = key["flags"].setdefault(it["item"], {}), key["lost"].setdefault(it["item"], {})
+        for n, (column, _) in zip(LABELS_5E, columns):
+            if v := finals.get((column, it["item"], "reviewed")) or finals.get((column, it["item"], "draft")):
+                flags[n] = v["flags"]
+            elif failure := results[(column, it["item"])].get("failure"):
+                lost[n] = lost_said(failure)
     pairs = [(column, it) for it in items for column in COLUMNS_5E
              if (column, it["item"], "reviewed") in finals and (column, it["item"], "draft") in finals]
     rng.shuffle(pairs)
@@ -7508,9 +7530,10 @@ def blind_5e(items: list[dict], results: dict, finals: dict, rng: random.Random)
         pid = f"p{n}"
         names[(column, it["item"])] = pid
         page["pairs"].append({"pair": pid, "item": it["item"], "company": it["company"], "title": it["title"],
-                              **{side: _letter_view(finals[(column, it["item"], version)])
+                              **{side: _unflagged_view(finals[(column, it["item"], version)])
                                  for side, version in zip(SIDES, sides)}})
         key["pairs"][pid] = {"item": it["item"], "column": column, **dict(zip(SIDES, sides))}
+        key["flags"][pid] = {side: finals[(column, it["item"], version)]["flags"] for side, version in zip(SIDES, sides)}
     for it in items:
         for column in COLUMNS_5E:
             entry = results.get((column, it["item"])) or {}
@@ -7744,8 +7767,8 @@ def _bench_5e(*, path, label, go, cap, chosen, root, out, first_run_all, seed, s
                 for (column, item), rec in steps.records.items():   # a resume's clean letters, from their records
                     if rec.get("clean") and (column, item) not in results:
                         results[(column, item)] = rec["entry"]
-                stop = refused or next((s for s in (_stop_reason((r.get("failure") or {}).get("reason"))
-                                                    for r in results.values()) if s), None) \
+                stop = next((s for s in (_stop_reason((r.get("failure") or {}).get("reason"))
+                                         for r in results.values()) if s), None) \
                     or (steps.broken[0] if steps.broken else None)
                 finals = {}
                 for (column, item), entry in results.items():
@@ -7831,6 +7854,21 @@ def topics_5f(given: str | Path | None) -> tuple[Path | None, str | None]:
     if not path.is_file():
         return None, f"--topics {given}: no file at {path}"
     return path, None
+
+
+def resume_differs_5f(label: str, run: dict, topics_path: str | Path | None, from_5d: str | None,
+                      from_5e: str | None) -> str | None:
+    """Why a --resume of a 5f run refuses the --topics, --from-5d or --from-5e it is given: one that is not the run's
+    own, which the resume takes from run.json (issue 2061). None when each is left out or names the run's."""
+    from jobagent import topics as topics_file
+    place = lambda given: (CHECKOUT / (given or topics_file.TOPICS)).resolve()   # noqa: E731
+    own = (run.get("topics") or {}).get("given")
+    differs = [f"--topics {topics_path}, and its run has {own or 'config/topics.yaml'}"] \
+        if topics_path is not None and place(topics_path) != place(own) else []
+    differs += [f"--{name} {given}, and its run has {run.get(key) or 'none'}"
+                for name, key, given in (("from-5d", "from_5d", from_5d), ("from-5e", "from_5e", from_5e))
+                if given is not None and given != run.get(key)]
+    return f"--resume {label} is given {'; '.join(differs)}: leave it out, or start a new run" if differs else None
 
 
 def research_rows_5f(src: sqlite3.Connection, chosen: dict) -> tuple[list[tuple], list[str]]:
@@ -8055,9 +8093,10 @@ def evenness_5f(items: list[dict], results: dict, finals: dict, ids: dict) -> di
 
 def blind_5f(items: list[dict], results: dict, finals: dict, rng: random.Random) -> tuple[dict, dict]:
     """Round 5f's page and its key (issue 1350, item 6). The page: one role at a time, its posting on top, then its
-    baseline and F letters, the first drafts, in a random order under X and Y, nothing of the plan, the material or the
-    column. The key, apart: which label is which column, and each letter's lead and `weighed` where its reply holds
-    them, its prompt hash and where a baseline was read back from."""
+    baseline and F letters, the first drafts, in a random order under X and Y, nothing of the plan, the material, the
+    column or what the checks found, a lost letter only "not written" (issue 2061). The key, apart: which label is which
+    column, and each letter's lead and `weighed` where its reply holds them, its prompt hash, where a baseline was read
+    back from, its `flags`, and why it was `lost`."""
     page = {"round": "5f", "items": []}
     key = {"round": "5f", "columns": {BASE_COLUMN: "write_text_onecall.md on config/topics.yaml",
                                       F_COLUMN: "write_text_onecall.md on the --topics file"}, "items": {}}
@@ -8068,19 +8107,19 @@ def blind_5f(items: list[dict], results: dict, finals: dict, rng: random.Random)
             if entry is None:
                 continue
             v = finals.get((column, it["item"], "draft"))
-            view = _letter_view(v) if v else {"text": None, "lost": lost_said(entry["failure"]) if entry.get("failure")
-                                              else "not written"}
-            columns.append((column, view, entry))
+            view = _unflagged_view(v) if v else {"text": None, "lost": "not written"}
+            found = {"flags": v["flags"]} if v else {"lost": lost_said(entry["failure"])} if entry.get("failure") else {}
+            columns.append((column, view, entry, found))
         rng.shuffle(columns)
         page["items"].append({"item": it["item"], "company": it["company"], "title": it["title"],
                               "posting": mindset.posting_text(it["jd"])["text"],
                               "question": it["text"]["label"], "limit": writer.limit_said(it["text"]["limit"]),
-                              "letters": [{"letter": n, **view} for n, (_, view, _) in zip(LABELS_5F, columns)]})
+                              "letters": [{"letter": n, **view} for n, (_, view, _, _) in zip(LABELS_5F, columns)]})
         key["items"][it["item"]] = {
             n: {"column": column, "lead": _reply_5f(entry).get("lead"), "weighed": _reply_5f(entry).get("weighed"),
                 "prompt_hash": entry.get("prompt_hash"), **({"kept_from": entry["kept_from"]}
-                                                            if entry.get("kept_from") else {})}
-            for n, (column, _, entry) in zip(LABELS_5F, columns)}
+                                                            if entry.get("kept_from") else {}), **found}
+            for n, (column, _, entry, found) in zip(LABELS_5F, columns)}
     return page, key
 
 

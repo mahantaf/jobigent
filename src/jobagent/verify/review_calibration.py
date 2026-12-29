@@ -5,8 +5,7 @@ whose measures the typed review's reads; "The review, typed": Calibration).
 Pure functions over what a calibration run stored, the answers on the 38 frozen pages, and his labels in
 config/review-labels. Nothing here calls a model, reads the database or changes a knob:
 
-  kappa, weighted_kappa, auc, best_line, bootstrap     the measures, intervals from seeded resamples
-  standing                                             a kappa and its interval in a word
+  kappa, weighted_kappa, auc, best_line                the measures
   check_bank_texts                                     his bank labels were made on bank.json's texts: refuse any other
   check_requirements                                   his page labels were made on each page's own list: refuse any other
   typed_build, typed_report_md                         the typed review's (build 7.6, "The review, typed": Calibration):
@@ -17,12 +16,8 @@ config/review-labels. Nothing here calls a model, reads the database or changes 
                                                        fallback's on the same items, the cascade, and the cost
 """
 
-import random
-
 from jobagent.verify import review_score
 
-SEED, RESAMPLES = 0, 2000                            # every interval: 2,000 seeded bootstrap resamples, 95% percentile
-GOOD, WEAK_FLOOR, LOWER_BOUND = 0.6, 0.4, 0.4        # agrees: kappa >= 0.6 with its lower bound >= 0.4; weak: 0.4 to 0.6
 STATUS_ORDER = ("missing", "named", "shown")          # his three answers, in order for the weighted kappa
 VERDICTS = ("send", "revise", "park")
 
@@ -77,29 +72,6 @@ def best_line(scores: list[float], parked: list[bool]) -> dict | None:
         if best is None or balanced > best["balanced"]:
             best = {"line": round(line, 2), "balanced": round(balanced, 3), "parks_caught": round(caught, 3), "rest_kept": round(kept, 3)}
     return best
-
-
-def bootstrap(units: list, stat, resamples: int = RESAMPLES, seed: int = SEED) -> tuple | None:
-    """The 95% percentile interval of stat(sample), each sample `units` drawn with replacement: a unit is one bullet for a
-    bullet question, one whole page for a page question, so a page's items move together. None when stat never has a
-    value."""
-    if not units:
-        return None
-    rng = random.Random(seed)
-    values = sorted(v for v in (stat([units[rng.randrange(len(units))] for _ in units]) for _ in range(resamples)) if v is not None)
-    if not values:
-        return None
-    pick = lambda q: values[min(len(values) - 1, max(0, int(round(q * (len(values) - 1)))))]
-    return round(pick(0.025), 3), round(pick(0.975), 3)
-
-
-def standing(value: float | None, interval: tuple | None) -> str:
-    """agrees, weak or fails, for a kappa and its interval (§2.6, Calibration of v2)."""
-    if value is None:
-        return "no data"
-    if value >= GOOD and interval and interval[0] >= LOWER_BOUND:
-        return "agrees"
-    return "weak" if value >= WEAK_FLOOR else "fails"
 
 
 # ---------------------------------------------------------------- the labels and their texts

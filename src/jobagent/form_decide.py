@@ -4,9 +4,9 @@ answers a field).
 
 The order, the legal rule and the tests a suggestion must pass are Fable's, as given (Dec 26). `answer` takes the
 field, Jev's read of it (fields.rule's), what its options mean (field_options.read's) and his own material, and gives
-one source: no word of a label is matched here. It never guesses, calls no model, queues nothing and starts no draft:
-a written question takes only his answer, a saved one, or a draft he already asked for. The extension's
-fill calls it, through apply.page_answer (issue 1802)."""
+one source: no word of a label fills anything here; apply.ai_aimed and, with no read, apply.is_legal only withhold. It
+never guesses, calls no model, queues nothing and starts no draft: a written question takes only his answer, a saved
+one, or a draft he already asked for. The extension's fill calls it, through apply.page_answer (issue 1802)."""
 
 import re
 
@@ -171,7 +171,7 @@ def _from_key(field: dict, prof: dict, option: str, key: str, meanings: dict | N
             return {"source": source, "options": apply.country_options(field, value, field["options"])}
     except apply.Park as p:
         return _his(p.why)
-    if option == "city" and field["kind"] != "location":   # a location box takes the whole line: Form.choose cuts it
+    if option == "city":
         value = city_of(prof)
         if value is None:
             return _his(NO_COMMA)
@@ -222,7 +222,8 @@ def answer(field: dict, read: dict | None, meanings: dict | None, prof: dict, po
     """One field's answer (§2.7), {source} with `value` (a text, or a multi's list), `options` (exact option texts),
     `file` "resume" or `suggest` ({type, accept}); `review` true on a draft; `yours` true with `why` on what is his. In
     order: a hidden field is skipped; his own answer; a consent or a choice of one option is his at submit; the form's own
-    field id; Jev's read, and for what it leaves his, his saved answer, never on a legal question.
+    field id; Jev's read, and for what it leaves his, his saved answer, never on a legal question,
+    and with no read never on one apply.is_legal matches (issue 2067).
 
     `read` is fields.rule's for this field, None when Jev couldn't be reached; `meanings` field_options.read's, or None;
     `posting` the row with its `triage_fields`; `mine` and `drafts` his answers and drafts by the field's name, as
@@ -240,7 +241,8 @@ def answer(field: dict, read: dict | None, meanings: dict | None, prof: dict, po
         key = apply.STANDARD[field["dom"]]
         return _beside(_from_key(field, prof, OPTION_OF[key], key, meanings), read, OPTION_OF[key])
     if read is None:
-        return _saved(field, saved) or _his(UNREACHED)
+        got = None if apply.is_legal(field) else _saved(field, saved)   # the pattern only withholds (issue 2067)
+        return got or _his(UNREACHED)
     if line := legal(field, read, posting):
         return _his(line)
     option = read["option"]

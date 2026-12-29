@@ -2283,6 +2283,7 @@ CHECK_EVERY = 60                                     # seconds between two looks
 GIVE_UP_HOURS = 24                                   # a canceled batch not ended this long after its send is no longer read
 CANCEL_GRACE = 10                                    # minutes a canceled batch's requests may still end before they go at the standard price
 LEAD_WARM = 55                                       # minutes a reply of an hour's cached block keeps it warm: no lead for it (#139)
+SHORT_WARM = 4                                       # the same for a block of the API's five minutes (issue 2054)
 # A pending request held for its block's lead: not sent, and not starting a round's clock, while a lead batch of the same
 # block is in flight and not canceled (§2.1, Overnight batches). `r` is the batch_request row.
 HELD = "(r.block IS NOT NULL AND EXISTS (SELECT 1 FROM batch b WHERE b.lead = r.block AND b.state = 'sent'))"
@@ -2604,14 +2605,26 @@ def night_batches(conn: sqlite3.Connection, start: str) -> dict:
             "unused": unused, "unused_cost": round(unused_cost, 4)}
 
 
-def lone_triage(conn: sqlite3.Connection, prompt_name: str, job_id: int | None) -> bool:
-    """Is this a triage job's triage call with no other triage job queued or running (§3, Caching; issue 2024)? Nothing
-    would read the block it writes, so it is sent with no cache mark. A held triage never runs by itself and doesn't
-    count; a call with no job, a check's or a bench's, is never lone."""
-    if prompt_name != "triage" or job_id is None:
+def lone_triage(conn: sqlite3.Connection, job_id: int | None, row: dict, ttl: str | None) -> bool:
+    """Is this a triage job's triage call with no other triage job queued or running and no warm block to read (§3,
+    Caching; issues 2024 and 2054)? Nothing would read the block it writes, so it is sent with no cache mark. A held
+    triage never runs by itself and doesn't count; a call with no job, a check's or a bench's, is never lone. `row` is
+    the call's llm_call row so far, `ttl` its block's lifetime."""
+    if row["prompt"] != "triage" or job_id is None:
         return False
-    return conn.execute("SELECT 1 FROM job WHERE kind = 'triage_posting' AND state IN ('queued', 'running') AND id != ? LIMIT 1",
-                        (job_id,)).fetchone() is None
+    company = conn.execute("SELECT 1 FROM job WHERE kind = 'triage_posting' AND state IN ('queued', 'running') AND id != ? LIMIT 1",
+                           (job_id,)).fetchone()
+    return company is None and not block_warm(conn, row, ttl)
+
+
+def block_warm(conn: sqlite3.Connection, row: dict, ttl: str | None) -> bool:
+    """Did a call of `row`'s prompt, prompt_hash, model, effort and thinking write or read the cache recently enough that
+    its block is still there (issue 2054): LEAD_WARM minutes for an hour's block, SHORT_WARM for five minutes'?"""
+    since = _stamp(jobs.clock() - dt.timedelta(minutes=LEAD_WARM if ttl == "1h" else SHORT_WARM))
+    return conn.execute(
+        """SELECT 1 FROM llm_call WHERE created_at > ? AND prompt = ? AND prompt_hash = ? AND model = ? AND effort IS ?
+             AND thinking IS ? AND (cache_read_tokens > 0 OR cache_write_tokens > 0) LIMIT 1""",
+        (since, *(row[k] for k in ("prompt", "prompt_hash", "model", "effort", "thinking")))).fetchone() is not None
 
 
 def call(prompt_name: str, *, conn: sqlite3.Connection, job_id: int | None, reply: "type[BaseModel]",
@@ -2698,7 +2711,7 @@ def call(prompt_name: str, *, conn: sqlite3.Connection, job_id: int | None, repl
                 held["pending"][key]["rehearsed"] = REHEARSAL.claude(prompt_name, model=model, reply=reply,
                                                                      fields=fields, filled=filled, max_tokens=max_tokens)
             raise BenchPending(key)
-        marked = not lone_triage(conn, prompt_name, job_id)   # past the batch's return above: a batch keeps its mark (issue 2024)
+        marked = not lone_triage(conn, job_id, row, ttl)   # past the batch's return above: a batch keeps its mark (issue 2024)
         got, api = None, None
         if REHEARSAL is not None:                    # a rehearsal: the reply built, nothing sent (issue 1300)
             got = REHEARSAL.claude(prompt_name, model=model, reply=reply, fields=fields, filled=filled,

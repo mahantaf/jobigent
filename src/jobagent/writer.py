@@ -2188,7 +2188,7 @@ def run_text(conn, field: dict, *, application_id: int, form: list[dict], materi
     if rec.get("failure") or reply1.get("outcome") == "his":   # his: not reviewed, nothing to mend
         return keep(draft(field, rec)), rec
 
-    def checks(body: str, plan: dict) -> dict:
+    def checks(body: str, plan: dict) -> tuple[dict, dict]:
         c = context(material=material, topics=topics, corpus=corpus,
                     posting={"company": posting.get("company"), "title": posting.get("title"),
                              "text": posting_jd(posting)}, others=others, plan=plan, reader=reader)
