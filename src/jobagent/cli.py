@@ -4193,7 +4193,7 @@ def _fields_dry(*, folder: str | Path | None, labels: str | Path | None, path: s
         print(f"  {found['unread']} choices have no option read, so only an option's exact text is matched: run "
               f"`python -m jobagent.cli jev-options --stored --yes`", file=out)
     if found["by_id"]:
-        print(f"  {found['by_id']} choices are answered by the form's own field id where Jev read no such line, so their options "
+        print(f"  {found['by_id']} choices are answered by the form's own field id where Jev's read fills no such line, so their options "
               "are never read and only an option's exact text is matched", file=out)
     if found["optionless"]:
         print(f"  {found['optionless']} choices kept no options, so no option read can ask about them", file=out)

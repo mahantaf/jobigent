@@ -627,6 +627,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_failed_read_567.py`: fails on the example data (tests/test_failed_read_567.py)
 - `tests/test_field_day.py`: holds his own text
 - `tests/test_field_measure.py`: holds his own text
+- `tests/test_field_measure_own_id.py`: fails on the example data (tests/test_field_measure_own_id.py)
 - `tests/test_field_options.py`: holds his own text
 - `tests/test_field_replay.py`: holds his own text
 - `tests/test_fields.py`: fails on the example data (tests/test_fields.py)

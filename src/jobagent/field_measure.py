@@ -535,8 +535,9 @@ def dry(replay: dict, conn: sqlite3.Connection, prof: dict, marks: dict | None =
     saved answers and the drafts he asked for, and no call: {rows, fields, options, differs, unread, by_id, optionless,
     unmarked, uncompared}. `rows` are false_acts', one a repeat; `fields` {what it does: how many}, by the first repeat; `options` and `differs` the
     lines of the two lists that hold his values; `unread` the choices on the seven lines with two options or more and no
-    read of them, matched on their exact text only; `by_id` such choices that only the form's own id puts on a line, whose
-    options neither a fill nor option_questions asks about; `optionless` those whose options were not kept, which no option read can ask;
+    read of them, matched on their exact text only; `by_id` such choices that the form's own id answers where Jev's
+    read fills none of the seven lines: a fill never reads their options, so an option read the replay holds is not used;
+    `optionless` those whose options were not kept, which no option read can ask;
     `unmarked` the options picked, each once a field, with no mark of his to be held against; `uncompared` the choices he
     answered whose options were not kept.
 
@@ -563,7 +564,9 @@ def dry(replay: dict, conn: sqlite3.Connection, prof: dict, marks: dict | None =
         posting, seen, unmarked = {"triage_fields": {"location_fit": form["fit"]}}, [], set()
         for n in range(max(len(f["reads"]), len(meant))):         # every repeat of either read
             read, answer = f["reads"][n % len(f["reads"])]
-            meanings = meant[n % len(meant)]
+            # a fill reads a choice's options only on a sure read of its line, even where the form's own id answers it
+            unasked = bool(own) and not field_options.asks(f, read)
+            meanings = None if unasked else meant[n % len(meant)]
             got = fd.answer(asked, read, meanings, prof, posting, {}, conn, {name: draft} if draft else {})
             filled = got["source"].startswith("profile:")
             option = own or read["option"]
@@ -584,7 +587,7 @@ def dry(replay: dict, conn: sqlite3.Connection, prof: dict, marks: dict | None =
                     "left empty" if got["source"] == apply.EMPTY else "a saved answer, a draft or the resume"
                 out["fields"][did] = out["fields"].get(did, 0) + 1
                 if serves and meanings is None and len(f["options"]) != 1:   # one option is his at submit, read or not
-                    out["optionless" if not f["options"] else "unread" if _asked_line(f) else "by_id"] += 1
+                    out["optionless" if not f["options"] else "by_id" if unasked else "unread"] += 1
             if got in seen:                          # a repeat that comes out the same is one line
                 continue
             seen.append(got)
