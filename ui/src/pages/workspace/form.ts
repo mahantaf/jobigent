@@ -38,6 +38,8 @@ export const REDRAFT_NOTE_MAX = 500;                  // his note, at most (tail
 export const NOTE_LONG = `Your note is at most ${REDRAFT_NOTE_MAX} characters.`;
 export const NOTE_LABEL = "Your note for this answer (optional)";
 export const DRAFT_CONFIRM = "This makes one model call, on Opus, and replaces the drafts.";
+// The company's notes come before the draft, a call of their own, inside the price shown (issue 2187).
+export const NOTES_FIRST = "The notes on the company may be made first: one more call, counted in the price.";
 export const REDRAFT_CONFIRM =
   "This makes one model call, on Opus, and replaces this draft; the one it replaces stays as the earlier draft.";
 export const ADD_HELP = "A question the form asks that isn't listed here, or one you want answered anyway: one per line. " +
@@ -143,6 +145,28 @@ export function open(read: Pick<Read, "form">): boolean {
 /** A form job still to finish: every button that starts one, and Redraft and Use the earlier draft, wait for it. */
 export function busy(read: Pick<Read, "form">): boolean {
   return read.form.pending !== null && read.form.pending !== undefined;
+}
+
+/** Draft again's lines: what it does, and that the company's notes may come first while the read prices them. */
+export function draftLines(read: Pick<Read, "draft_estimate">): string[] {
+  return read.draft_estimate ? [DRAFT_CONFIRM, NOTES_FIRST] : [DRAFT_CONFIRM];
+}
+
+/** What a change of one answer waits for (Redraft, Use the earlier draft, Remove): a form job still to finish, or a text
+ * of the form parked in Needs you, which the API refuses them for. Draft again, Read the form and the paste wait only
+ * for `busy` (issue 2187). */
+export function held(read: Pick<Read, "form">): boolean {
+  return busy(read) || Boolean(read.form.parked);
+}
+
+/** Add and draft waits as they do, but joins a form job that hasn't started. */
+export function addHeld(read: Pick<Read, "form">): boolean {
+  return Boolean(read.form.parked) || (busy(read) && !joins(read));
+}
+
+/** The parked text's line, as the API words it; null with none. */
+export function parkedLine(read: Pick<Read, "form">): string | null {
+  return read.form.parked?.said ?? null;
 }
 
 /** A form job that hasn't started (queued, held, or waiting for its batch): Add and draft joins it (issue 893). */

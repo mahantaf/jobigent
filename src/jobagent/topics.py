@@ -38,6 +38,7 @@ BLOCKS = ("answer", "jobigent", "form_answers")
 WITHDRAWN = "withdrawn"                               # what his review of Dec 14 deleted, its facts held back (issue 1271)
 WITHDRAWN_KEYS = {"telling", "facts"}
 WITHDRAWN_OPTIONAL = {"projects", "still_told"}
+RECORD_ONLY = "the record only:"                      # a still_told place saying no telling tells the fact, then why it is kept
 OPENING_FOR = ("research", "backend", "applied-ai", "applied-ai-research", "research-engineering", "llm-research",
                "startup")
 FORM_ANSWERS = ("failure", "learned_fast", "feedback", "team", "strength_weakness")
@@ -312,8 +313,13 @@ left out of the public code: the working candidate's own material
     out, seen = [], set()
     facts = {f.get("id") for p in ledger.get("projects") or [] for f in p.get("facts") or []}
     projects = {p.get("id") for p in ledger.get("projects") or []}
-    told = {pid for t in data.get("topics") or [] if isinstance(t, dict) and t.get("enabled", True) is not False
-            for pid in t.get("projects") or []}   # a topic that is off tells nothing (hot 6, Dec 21)
+    telling = [t for t in data.get("topics") or [] if isinstance(t, dict) and on(t)]   # off tells nothing (hot 6, Dec 21)
+    told = {pid for t in telling for pid in t.get("projects") or []}
+    try:
+        own = own_texts(data)
+    except (AttributeError, KeyError, TypeError):    # a block outside its shape: material_problems names it
+        own = None
+    said = {pid: tid for tid, e in (own or {}).items() for pid in e["projects"]}
     for e in entries:
         if not isinstance(e, dict) or not set(e) >= WITHDRAWN_KEYS or set(e) - WITHDRAWN_KEYS - WITHDRAWN_OPTIONAL \
                 or not isinstance(e["telling"], str) or not isinstance(e["facts"], list) \
@@ -335,7 +341,27 @@ left out of the public code: the working candidate's own material
                 out.append(f"{where}: names a project the ledger doesn't have: {pid}")
             elif pid in told:
                 out.append(f"{where}: holds back {pid}, which a topic still tells")
+            elif pid in said:
+                out.append(f"{where}: holds back {pid}, which his text {said[pid]} rests on")
+        if own is not None:
+            out += [f"{where}: {fid} is still told by {place!r}, which is no telling of the file"
+                    for fid, place in kept.items() if _untold(place, telling, own)]
     return out
+
+
+def _untold(place, telling: list, own: dict) -> bool:
+    """Whether a `still_told` place names no telling still in the file. A place is a topic that is on, with the beats
+    that tell the fact ("jobigent-calibration, challenge and how"), an id of `own_texts` ("form:failure"), or
+    RECORD_ONLY and why the fact is kept though nothing tells it."""
+    if type(place) is not str:
+        return True
+    if place.startswith(RECORD_ONLY):
+        return not place[len(RECORD_ONLY):].strip()
+    tid, _, beats = (x.strip() for x in place.partition(","))
+    if tid in own:
+        return False
+    topic = next((t for t in telling if t.get("id") == tid), None)
+    return topic is None or bool(beats) and not set(beats.split(" and ")) <= set(topic.get("beats") or {})
 
 
 def withdrawn(data: dict) -> dict:

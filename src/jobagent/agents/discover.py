@@ -118,6 +118,13 @@ def held_said(holder: dict) -> str:
     return plain.held_said(holder["name"])
 
 
+def let_go_since(conn: sqlite3.Connection, company: dict) -> bool:
+    """Did he let the company go since this try read it, as `company`: one stopped by hand was `dormant` already, so for
+    it only the reason his letting it go writes tells (§2.2; #2134, #2142)."""
+    now = db.get(conn, "company", company["id"])
+    return now["status"] == "dormant" and (company["status"] != "dormant" or now["review_reason"] == plain.DROPPED_REASON)
+
+
 def discover_company(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> dict:
     name = payload["name"]
     company = db.company_by_name(conn, name)
@@ -167,8 +174,8 @@ def discover_company(payload: dict, *, conn: sqlite3.Connection, job_id: int) ->
                                 deadline=ycombinator.clock() + poll.YC_SECONDS)
     if hit is None and not answered:
         raise RuntimeError(f"discovery of {name!r}: no request got an answer, so the attempt is not counted (§2.2)")
-    if company["status"] != "dormant" and db.get(conn, "company", company["id"])["status"] == "dormant":
-        return {"company_id": company["id"], "resolved": False, "stages": stages, "reason": "dropped"}   # he let it go meanwhile
+    if let_go_since(conn, company):
+        return {"company_id": company["id"], "resolved": False, "stages": stages, "reason": "dropped"}
     if hit is None and moving:                       # its board stays, and so does its alarm (issue 2073)
         if not unread:
             db.note_review(conn, company["id"], plain.NO_BOARD_AT_LINK)
@@ -251,9 +258,8 @@ def add_search(conn: sqlite3.Connection, company: dict, link: str) -> dict:
         there = {**company, "ats": kind, "ats_slug": host, "searches": [link]}
         with ats.client() as client:
             got = poll.guarded(there, poll.known_urls(conn, there), client=client, described=poll.described_today(conn, there))
-        after = db.get(conn, "company", company["id"])   # one stopped by hand already was dormant: his letting it go tells (#2134)
-        if after["status"] == "dormant" and (company["status"] != "dormant" or after["review_reason"] == plain.DROPPED_REASON):
-            return {"company_id": company["id"], "resolved": False, "stages": stages, "reason": "dropped"}   # he let it go meanwhile
+        if let_go_since(conn, company):
+            return {"company_id": company["id"], "resolved": False, "stages": stages, "reason": "dropped"}
         if not got["listed"]:
             unread = got["stop"] or got["failed"]    # refused or an error: it says nothing about the link (#2090)
             db.note_review(conn, company["id"], LINK_UNREAD if unread else plain.NO_BOARD_AT_LINK)

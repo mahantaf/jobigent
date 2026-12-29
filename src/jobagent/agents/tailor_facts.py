@@ -160,7 +160,7 @@ def printed_text(corpus: Corpus, bullet: dict) -> str:
 
 
 def page_ids(corpus: Corpus, reply: dict) -> list[str]:
-    """An ID for each bullet on the page, in print order, so the page reads as the review and the page read expect:
+    """An ID for each bullet on the page, in print order, so the page reads as the review expects:
     a reused bullet's own, a written one an unused bank ID of its project, else of its header, else any (§2.6)."""
     used = {b["bank"] for _, _, b in all_bullets(reply) if b.get("bank")}
     out = []

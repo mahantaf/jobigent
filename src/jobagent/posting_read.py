@@ -152,9 +152,12 @@ NUMBER = re.compile(rf"(?<![\w.])(?P<digits>\d+(?:\.\d+)?)(?!\d)|(?<!\w)(?P<over
                     rf"|(?<!\w)(?P<word>{'|'.join(sorted(WORDS, key=len, reverse=True))})(?!\w)", re.I)
 YEAR = re.compile(r"(?<![^\W\d_])(?:years?|yrs?)(?![^\W_])", re.I)          # `6yrs` says it, `yearly` doesn't
 # What stands between a range's two ends: `5 to 8`, `4-6`, `5 ~ 8`, `five (5) to eight (8)`, `5 years' to 8 years'`,
-# `5 yrs. to 8 yrs.`; and `and` or `&` only after `between`, one word such as `about` allowed after it.
+# `5 yrs. to 8 yrs.`, `4 or 6`, `4/6`, `4 years or up to 6 years`, `4 years, or 6 years`, `4 and/or 6`; and `and` or `&`
+# only after `between`, one word such as `about` allowed after it.
 _AFTER = r"\s*\)?\s*\+?\s*(?:(?:years?|yrs?)[.'\u2019]?\s*)?"
-RANGE = re.compile(rf"{_AFTER}(?:[-\s]*(?:and\s+)?(?:up\s+)?to[-\s]*|through\s*|[-~\u2010-\u2014\u2212]\s*)", re.I)
+_OR = r"(?:,\s*)?(?:and\s*/\s*)?or\s+"
+RANGE = re.compile(rf"{_AFTER}(?:[-\s]*(?:and\s+|{_OR})?(?:up\s+)?to[-\s]*|through\s*|{_OR}"
+                   r"|[-~/\u2010-\u2014\u2212]\s*)", re.I)
 RANGE_AND = re.compile(rf"{_AFTER}(?:and|&)\s*", re.I)
 BETWEEN = re.compile(r"(?<!\w)between\s+(?:\w+\s+)?(?:\w+\s*\()?\s*$", re.I)
 AGAIN = re.compile(r"\s*\(\s*\d+\s*\)")                      # a range's upper end said again: the `(8)` of `eight (8)`

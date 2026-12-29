@@ -212,6 +212,7 @@ class Night(Closed):
 
 class Batch(Closed):
     waiting: int
+    day: int                                         # of `waiting`, those that wait for the day's batch (issue 2173)
     in_flight: int
     sent_at: str | None
 
@@ -1217,6 +1218,7 @@ class PostingRow(ListedPosting):
     page_application_id: int | None                   # its newest application with a page: CV and Questions (#1092)
     review_score: float | None                        # that page's review score, null with none (issue 1092)
     review_verdict: str | None
+    review_parked: bool = sometimes()                 # only a row whose review is parked, so Review is refused (issue 2146)
 
 
 class PostingCounts(Closed):
@@ -1316,6 +1318,13 @@ class FormPending(Closed):
     said: str
 
 
+class FormParked(Closed):
+    """A text of the form parked by its own job, the application's newest form job (tailor.form_view, issue 2187): Draft
+    again, Read the form and the paste still run, and a change of one answer is refused until it is run or dismissed."""
+    job_id: int
+    said: str
+
+
 class FormView(Closed):
     """GET /api/applications/:id/form's reply: the form section. Its questions and their drafts are the answers, open
     (§6)."""
@@ -1337,6 +1346,7 @@ class FormView(Closed):
     has_drafts: bool
     can_paste: bool
     pending: FormPending | None
+    parked: FormParked = sometimes()                  # only while a text of the form waits in Needs you (issue 2187)
     sent: bool
     link: FormLink | None
     suggestions: list[Open]
@@ -1345,7 +1355,7 @@ class FormView(Closed):
 # ------------------------------------------------------------- how a text was built (issue 1169)
 #
 # The `whole` key api.whole_view puts on a drafted question the whole-text writer wrote (docs/writer/DESIGN.md §18).
-# `form.drafted` stays open (§6), so no route's model holds these; tests/test_form_built_1169.py validates every
+# `form.drafted` stays open (§6), so no route's model holds these; tests/test_api_whole.py validates every
 # `whole` the form view sends, and ui/sample/'s fixture, against `WholeText`, extra fields forbidden, and planned.ts
 # types it key for key.
 
@@ -1621,6 +1631,7 @@ class Workspace(Closed):
     next: Neighbour | None
     built: Built | None                               # issue 654: the job History opens, null with neither
     by_hand_priority: int = sometimes()               # only a listed company's page: no server fill (issue 932)
+    draft_estimate: Estimate = sometimes()            # only while Draft again would make the company's notes (issue 2187)
 
 
 # ------------------------------------------------------------- GET /api/jobs/:id (issue 654)
@@ -2359,9 +2370,11 @@ class Queued(Closed):
 
 
 class Lifted(Closed):
-    """POST /api/postings/:id/lift: the posting's pending triage, moved to the front, as it stands now."""
+    """POST /api/postings/:id/lift: the posting's pending triage, moved to the front, as it stands now, and its
+    line, naming the batch a waiting one waits for (issue 2185)."""
     job_id: int
     pending: JobState
+    pending_said: str
 
 
 class Unarchived(Closed):

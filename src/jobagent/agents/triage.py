@@ -116,8 +116,8 @@ NON_US_PLACE = (_whole(NON_US_NAMES, re.I), _whole(NON_US_ABBREVIATIONS), _after
 # the list, and the word "contract" never counts as the second word of "smart
 # contract"; "contractor" and "contract-to-hire" after "smart" still do.
 SHORT_TERM = ("intern", "internship", "internships", "co-op", "fellow", "fellows", "fellowship", "fellowships",
-              "residency", "apprentice", "apprenticeship", "contract", "contractor", "contract-to-hire", "temporary", "temp", "seasonal",
-              "freelance")
+              "residency", "apprentice", "apprenticeship", "contract", "contractor", "contract-to-hire",
+              "temporary", "temp", "seasonal", "freelance")
 _HYPHEN = "[-\u2010\u2011\u2013]"
 SHORT_TERM_TITLE = re.compile(
     r"(?<!\w)(?:" + "|".join(re.escape(w).replace(r"\-", _HYPHEN) for w in sorted(SHORT_TERM, key=len, reverse=True))

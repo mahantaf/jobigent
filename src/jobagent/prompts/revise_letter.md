@@ -3,7 +3,7 @@ revise_letter.md, proposed Dec 17: the writer's one look at the reader's comment
 Claude, the writer's model and effort. It opens with the same material block and job as write_text.md, the same bytes,
 so the call reads the cache. Fields after them: {draft}, the letter with its brackets; {comments}, each with its
 sentence; {must}, empty, or the one line Python writes when the letter is over the form's stated limit. One call a
-letter, no second (rule 8). Python keeps the draft when the reply fails a check. Built by issue 1329 for cli bench-whole round 5d alone; nothing live sends it. Its material block is the dec17 prompts' (select_text.md's), byte for byte, and the job below the cache mark is the split writer's, as its first line asks.
+letter, no second (rule 8). Python keeps the draft when the reply fails a check. Built by issue 1329 for cli bench-whole round 5d alone; nothing live sends it. Its material block is the dec17 prompts' (select_text.md's), byte for byte, and the job below the cache mark is the split writer's, as its first line asks. Each entry of the reply names its comment by number since issue 2156.
 -->
 The pages below hold everything one engineer may say about himself and his work. Your task comes after them.
 
@@ -85,6 +85,6 @@ If a comment is right, make the smallest change that answers it:
 
 {comments}
 
-Return ONLY this JSON. One entry in `comments` for each comment, in order. `body` is the whole letter with its brackets, and is empty when you keep the draft.
+Return ONLY this JSON. One entry in `comments` for each comment, `n` its number above. `body` is the whole letter with its brackets, and is empty when you keep the draft.
 
-{{"comments": [{{"took": true, "why": "<one line>"}}], "keep": true, "body": ""}}
+{{"comments": [{{"n": 1, "took": true, "why": "<one line>"}}], "keep": true, "body": ""}}

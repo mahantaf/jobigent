@@ -542,7 +542,7 @@ Examples: "Software Engineer", "Backend Engineer".
 Does `title` name frontend or web interface work, as the job or as the team or area the job works in?
 ## true
 Frontend, front end, UI, web or design engineer.
-[left out of the public code: the working candidate's own material]
+Examples: "Frontend Engineer", "Software Engineer, Web", "Design Engineer", "Software Engineer - Next.js".
 ## false
 A title that names none of them.
 Examples: "Backend Engineer", "Software Engineer".

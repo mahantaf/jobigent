@@ -871,6 +871,8 @@ export interface components {
     Batch: {
       /** Waiting */
       waiting: number;
+      /** Day */
+      day: number;
       /** In Flight */
       in_flight: number;
       /** Sent At */
@@ -1591,6 +1593,17 @@ export interface components {
       site: "ashby" | "greenhouse" | "other";
     };
     /**
+     * FormParked
+     * @description A text of the form parked by its own job, the application's newest form job (tailor.form_view, issue 2187): Draft
+     * again, Read the form and the paste still run, and a change of one answer is refused until it is run or dismissed.
+     */
+    FormParked: {
+      /** Job Id */
+      job_id: number;
+      /** Said */
+      said: string;
+    };
+    /**
      * FormPasteIn
      * @description POST /api/applications/:id/form/paste: the questions of a form that wasn't read, one per line, and whether it has
      * a cover letter field (§5; Robin, Nov 12).
@@ -1702,6 +1715,7 @@ export interface components {
       /** Can Paste */
       can_paste: boolean;
       pending: components["schemas"]["FormPending"] | null;
+      parked?: components["schemas"]["FormParked"];
       /** Sent */
       sent: boolean;
       link: components["schemas"]["FormLink"] | null;
@@ -2275,7 +2289,8 @@ export interface components {
     };
     /**
      * Lifted
-     * @description POST /api/postings/:id/lift: the posting's pending triage, moved to the front, as it stands now.
+     * @description POST /api/postings/:id/lift: the posting's pending triage, moved to the front, as it stands now, and its
+     * line, naming the batch a waiting one waits for (issue 2185).
      */
     Lifted: {
       /** Job Id */
@@ -2285,6 +2300,8 @@ export interface components {
        * @enum {string}
        */
       pending: "queued" | "running" | "done" | "failed" | "needs_input" | "dismissed" | "held" | "waiting";
+      /** Pending Said */
+      pending_said: string;
     };
     /**
      * LineEvidence
@@ -3400,6 +3417,8 @@ export interface components {
       review_score: number | null;
       /** Review Verdict */
       review_verdict: string | null;
+      /** Review Parked */
+      review_parked?: boolean;
       /** Jd Text */
       jd_text: string | null;
       /** Jd Html */
@@ -3665,6 +3684,8 @@ export interface components {
       review_score: number | null;
       /** Review Verdict */
       review_verdict: string | null;
+      /** Review Parked */
+      review_parked?: boolean;
     };
     /**
      * PostingSections
@@ -5291,6 +5312,7 @@ export interface components {
       built: components["schemas"]["Built"] | null;
       /** By Hand Priority */
       by_hand_priority?: number;
+      draft_estimate?: components["schemas"]["Estimate"];
     };
     /**
      * WorkspacePosting

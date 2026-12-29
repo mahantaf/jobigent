@@ -236,8 +236,14 @@ def refused_said(code: str) -> str | None:
 JOB_STATES = {"needs_input": "parked in Needs you", "held": "held overnight", "waiting": "waiting for the night's batch"}   # a job's state as a refusal says it
 
 
-def job_state(state: str) -> str:
-    return JOB_STATES.get(state, state)
+def batch_named(said: str, night: bool) -> str:
+    """A waiting job's words with the batch it waits for: the night's, or for a day job the next one, minutes away
+    (§2.1, Batches, day and night; issue 2156)."""
+    return said if night else said.replace("the night's batch", "the next batch")
+
+
+def job_state(state: str, *, night: bool = True) -> str:
+    return batch_named(JOB_STATES.get(state, state), night)
 
 
 def refusal(lead: str, code: str) -> str:
@@ -355,8 +361,12 @@ BATCH_WAIT_SAID = {
     (True, True): "Its answer is already in a batch, paid for once, so it waits for that. The rest goes at once, at the full price."}
 
 
-def batch_wait_said(*, sent: bool, asked: bool) -> str:
-    """A waiting job's line: whether a batch already holds its request, and whether he asked for it now."""
+def batch_wait_said(*, sent: bool, asked: bool, held_for: str | None = None) -> str:
+    """A waiting job's line: whether a batch already holds its request, and whether he asked for it now. `held_for`, "page"
+    or "posting", when its request is held for the first one's batch, whose cached block it reads (issue 2175)."""
+    if held_for and not sent and not asked:
+        return (f"Waiting for the first {held_for}'s batch, so this one costs less, at half price."
+                " Now sends it at once, at the full price.")
     return BATCH_WAIT_SAID[sent, asked]
 
 
@@ -467,8 +477,8 @@ PENDING_TRIAGE_LINES = {"queued": "Triage queued: it runs when the worker reache
                         "waiting": "Being triaged: it waits for the night's batch."}
 
 
-def pending_triage_said(pending) -> str | None:
-    return None if not pending else PENDING_TRIAGE_LINES.get(pending) or f"Triage {spaced(pending)}."
+def pending_triage_said(pending, *, night: bool = True) -> str | None:
+    return None if not pending else batch_named(PENDING_TRIAGE_LINES.get(pending) or f"Triage {spaced(pending)}.", night)
 
 
 # Where the fit lost points, as score_account gives it (§5, §6): a loss's or a part's reason, some worded from the row.
@@ -612,8 +622,8 @@ WAITING_LINES = {"queued": "Already in line. It has moved to the front.",
                  "waiting": "Already being triaged: it waits for the night's batch."}
 
 
-def waiting_said(pending) -> str | None:
-    return None if not pending else WAITING_LINES.get(pending) or spaced(pending)
+def waiting_said(pending, *, night: bool = True) -> str | None:
+    return None if not pending else batch_named(WAITING_LINES.get(pending) or spaced(pending), night)
 
 
 # A place a rule refused, a short tag and a sentence; the API keeps the rule's key (§2.5, §6).
@@ -1065,7 +1075,7 @@ _BLOCKED = re.compile(r"attempting \w+ action|\bwaiting \d+ms")        # Playwri
 _NO_NET = re.compile(r"ERR_(?:INTERNET|NAME|CONNECTION|ADDRESS|NETWORK|TIMED_OUT|PROXY)|got (?:an HTTP response|an answer)|"
                      r"no reply from the gateway|Connection (?:refused|reset)|Name or service not known")
 _STATUS = re.compile(r"(?:Client|Server) error '(\d{3})|\bHTTP (\d{3})\b")
-_MISSING = re.compile(r"\bis not set \(|\bis missing\b|not found on PATH|Executable doesn't exist|^policy (?:lacks|knobs missing)")
+_MISSING = re.compile(r"\bis not set \(|\bis missing\b|not found on PATH|Executable doesn't exist|\bhas no entry for\b|^policy (?:lacks|knobs missing)")
 WAITS_WHAT = {"poll_all": "The check for new jobs", "discover_company": "The search for its jobs board",
               "ingest_url": "Reading the link", "research_company": "Reading its site",
               "check_open": "The check for closed postings", "triage_posting": "Reading the posting",
@@ -1172,6 +1182,8 @@ def failed_cause(error) -> str | None:
     named = re.match(r"([A-Za-z_][\w.]*)(?::\s*|\s*$)", whole)
     path = named[1] if named else ""
     kind, said = path.rpartition(".")[2], whole[named.end():] if named else whole
+    if kind in ("ValidationError", "InvalidReply"):    # by its type, before any search: its message quotes the model (issue 2146)
+        return "reply"
     if "intercepts pointer events" in said:
         return "covered"
     if _BLOCKED.search(said):
@@ -1189,8 +1201,6 @@ def failed_cause(error) -> str | None:
         return "page"
     if path.startswith("playwright.") and kind == "TimeoutError":
         return "page_slow"
-    if kind in ("ValidationError", "InvalidReply"):
-        return "reply"
     if status := _STATUS.search(said):
         code = int(status[1] or status[2])
         return ("refused" if code in (401, 403, 407, 429, 451) else "gone" if code in (404, 410) else "site_error")
@@ -1288,8 +1298,17 @@ def failed_next(job: dict, *, again: str | None = None, paused: bool = False, un
                 [route_action("Review again", "POST", "/api/review", body, kind)] if ready else [])
         # an empty `fixes` is his words alone; left out, the route would take every usable fix of the review (§5)
         body = {"posting_id": pid, **{k: payload[k] for k in ("fixes", "change") if payload.get(k) is not None}}
-        return "the page stays as it is, without these changes, until you ask", (
-            [route_action("Revise again", "POST", "/api/revise", body, kind)] if ready else [])
+        if payload.get("auto"):                      # the one a version page's review starts lands by itself (tailor.AUTO)
+            clause = "the page stays as it is, without its review's fixes, until you ask" + (
+                ". Revise again uses every fix the review offers, its rewording too, and the new page waits for you to accept it"
+                if ready else "")
+        else:
+            clause = "the page stays as it is, without these changes, until you ask"
+        if not ready:
+            return clause, []
+        from jobagent.agents import tailor           # its PDF imports stay out of every other read
+        free = tailor.structural(payload.get("fixes") or [], payload.get("change"))   # code builds it, as the Revise tab says
+        return clause, [route_action("Revise again", "POST", "/api/revise", body, None if free else kind)]
     if kind == "research_company":
         then = payload.get("then") if isinstance(payload.get("then"), dict) else None
         if then is not None and then.get("kind") == "tailor_answer":
@@ -1338,8 +1357,20 @@ def waiting_why(kind: str, job: dict, now: str) -> str:
         return f"{what} is being tried now."
     due = f"{when_said(at, now)}" if at and at > now else None
     if kind == "daily_ceiling":
+        if at and not due:                           # its time has come, or a batch's answer made room (llm.lift_held_day)
+            return f"{what} runs as soon as the server is free."
+        if job.get("sooner") and due:                # held only while batch requests are out, and one still is
+            return f"{what} runs once a batch is answered, or when the day resets, {due}."
         return f"{what} runs when the day resets{', ' + due if due else ''}."
     return f"{what} is tried again {due if due else 'as soon as the server is free'}."
+
+
+def sooner_said(jobs: int, sooner: int | None) -> str:
+    """What the budget's sentence adds for the jobs held only while the day's batch requests are out, which may go on the
+    same day (llm.lift_held_day; issue 2156): "" with none, how many when they aren't all."""
+    if not sooner:
+        return ""
+    return ", or sooner, once a batch is answered" if sooner >= jobs else f", {sooner} of them maybe sooner, once a batch is answered"
 
 
 def alarm_count(kind: str, data: dict) -> int | None:
@@ -1402,7 +1433,7 @@ def alarm_words(alarm: dict, *, now: str, a_night: int) -> dict:
         body = f"{a_night or 'None'} {'is' if a_night == 1 else 'are'} read a night."
     elif kind == "daily_ceiling":
         title = f"Today's budget is used: {count(n or 0, 'job')} {'waits' if n == 1 else 'wait'}"
-        body = f"{'It runs on its own' if n == 1 else 'They run on their own'} when the day resets{reset_said(data)}."
+        body = f"{'It runs on its own' if n == 1 else 'They run on their own'} when the day resets{reset_said(data)}{sooner_said(n or 0, data.get('sooner'))}."
     elif kind == "wrong_note":
         title, body = f"You marked {note_item(alarm['title'], data.get('item'))} as wrong", note_quoted(data.get("note"))
     elif kind == "backup_failed":
@@ -1478,7 +1509,7 @@ def alarm_opened(alarm: dict, *, now: str, a_night: int, n: int | None = None, o
     if kind == "daily_ceiling":
         return opened(f"The day's budget for the model is used, so {count(n or 0, 'job')} {'waits' if one else 'wait'}.",
                       f"If you do nothing, {'it runs on its own' if one else 'they run on their own'} when the day "
-                      f"resets{reset_said(data)}.", knob_action("Raise the limit", ALARM_KNOBS[kind]))
+                      f"resets{reset_said(data)}{sooner_said(n or 0, data.get('sooner'))}.", knob_action("Raise the limit", ALARM_KNOBS[kind]))
     if kind == "wrong_note":
         return opened(f"{words['title']}. Fix it in {note_place_said(data.get('item'))}, then clear the note.",
                       "If you do nothing, it stays in use as it is.")

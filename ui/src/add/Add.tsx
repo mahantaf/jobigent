@@ -287,10 +287,10 @@ export function AddHost() {
     try {
       const reply = await mutation.mutateAsync(() => send("post", "/api/postings/{posting_id}/lift",
                                                            { path: { posting_id: match.id } }));
-      const pending = readReply(reply).pending;
+      const { pending, pending_said: line } = readReply(reply);
       setMatches(null);
       setError(null);
-      setWaiting({ line: (pending && WAITING_LINES[pending]) ?? WAITING_LINES.queued!, postingId: match.id });
+      setWaiting({ line: line ?? (pending && WAITING_LINES[pending]) ?? WAITING_LINES.queued!, postingId: match.id });
     } catch (e) {
       failed(e);
     }

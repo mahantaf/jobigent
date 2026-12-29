@@ -316,8 +316,9 @@ def present(pol: dict, knob: str) -> bool:
 
 def checked(pol: dict) -> list[str]:
     """The start check's words for a policy: `llm.knob_errors`, and Jev's price while jev_before_triage is on
-    (`llm.jev_price_errors`, issue 528), and the lines title_read report or decide needs (`worker.title_read_line_errors`,
-    issue 1748), so switching either on here without them is refused as the triage lane's start would be; then the words of each knob checked where it runs (WHERE_RUN_ERRORS)."""
+    (`llm.jev_price_errors`, issue 528), and the lines title_read report or decide needs
+    (`worker.title_read_line_errors`, issue 1748), so switching either on here without them is refused as the triage
+    lane's start would be; then the words of each knob checked where it runs (WHERE_RUN_ERRORS)."""
     found = (llm.knob_errors(pol) + llm.jev_price_errors(pol) + worker.title_read_line_errors(pol)
              + [e for check in WHERE_RUN_ERRORS for e in check(pol)])
     return list(dict.fromkeys(found))                # letter_writer whole's refusal is both kinds' (issue 1167)

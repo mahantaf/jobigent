@@ -414,7 +414,15 @@ def _cost_line(label: str, t: dict) -> str:
 
 
 BRIEF_PROMPTS = ("triage", "evidence_check")         # what cli compare --brief sends brief (#133, §2.4)
-BRIEF_LINE = "brief wording: triage and the check replied without the explanations written after their answers (#133)"
+BRIEF_SAID = {"triage": "triage", "evidence_check": "the check"}   # each as brief_line names it
+
+
+def brief_line(sent: list[str] | bool) -> str:
+    """The line a compare file whose `sent` prompts were brief starts with, naming those alone (#133; issue 2199). A
+    file from before issue 1135 holds true, both."""
+    sent = BRIEF_PROMPTS if sent is True else sent
+    return (f"brief wording: {' and '.join(BRIEF_SAID[p] for p in BRIEF_PROMPTS if p in sent)} replied without the "
+            "explanations written after the answers (#133)")
 
 
 def report(run: dict, labels: list[dict], threshold: int) -> str:
@@ -422,7 +430,7 @@ def report(run: dict, labels: list[dict], threshold: int) -> str:
     included, and how many gate 1 decided with no call; what the check
     changed; the triage and check tokens, cache reads and writes apart, and
     their cost at standard and batch prices; then each disagreement."""
-    lines = [BRIEF_LINE] if run.get("brief") else []   # a --brief run says so first (#133)
+    lines = [brief_line(run["brief"])] if run.get("brief") else []   # a --brief run says so first (#133)
     marked = [x for x in labels if x["posting_id"] in {p["posting_id"] for p in run["postings"]}]
     for (tm, cm), results in pairing_results(run, threshold).items():
         pairing = next(p for p in run["pairings"] if (p["triage_model"], p["check_model"]) == (tm, cm))
@@ -882,9 +890,6 @@ def recheck_report(run: dict) -> str:
 # ------------------------------------------------------------- the replay by name (§2.4, issue 1701)
 
 REPLAY_RULES = ("short_term", "off_target", "not_engineering", "off_field")   # gate 1's title rules, Python's
-# The field families whose list Python stops reading when policy.title_read is decide (Fable, BUILD.md, The switch): what
-# they skipped comes back then, and what another list skipped only once that list is retired.
-REPLAY_LEAVING = ("platform", "associate", "ml", "mts", "cloud", "infrastructure")
 REPLAY_LISTS = {"would-come-back": "Python's title rules skipped it, and the new read does not",
                 "newly-skipped": "Python passed it and triage read it, and the new read would skip it",
                 "wrong-skips": "the new read would skip it, and triage judged it apply or consider, you tailored or "
@@ -896,7 +901,8 @@ def replay_postings(conn: sqlite3.Connection, days: int) -> list[dict]:
     """The postings a replay asks about (§2.4, The replay by name), newest first, no copy among them: each one a Python
     title rule skipped in the last `days` days, and each one Python passed that triage then read in the same days, by
     triage_at. Each with its facts as they stand now: {id, company, title, location, url, date, own (added or brought back
-    by him), described, open, verdict, tailored, sent, then: {skipped, group, leaving, words}}. A skip of Jev's or of
+    by him), described, open, verdict, tailored, sent, then: {skipped, group, leaving, words}}, `leaving` when a family of
+    triage.JEV_FAMILIES skipped it, whose list Python stops reading under policy.title_read `decide`. A skip of Jev's or of
     another rule is in neither set."""
     families = {spec["label"]: f for f, spec in triage.OFF_FIELD.items()}
     out = []
@@ -923,7 +929,7 @@ def replay_postings(conn: sqlite3.Connection, days: int) -> list[dict]:
             group = db.GATE_1_SKIP_LABELS[rule]
             if rule == "off_field":
                 group = words[len(db.GATE_1_RATIONALES[rule]):].split(": ", 1)[0]
-            then = {"skipped": True, "group": group, "leaving": families.get(group) in REPLAY_LEAVING, "words": words}
+            then = {"skipped": True, "group": group, "leaving": families.get(group) in triage.JEV_FAMILIES, "words": words}
         checked = f" at the check of {r['open_checked_at'][:10]}" if r["open_checked_at"] else ""
         out.append({"id": r["id"], **{k: gate.clean(r[k]) for k in ("company", "title", "location")}, "url": r["url"],
                     "date": r["first_seen"][:10], "own": r["source"] == "manual" or r["kept_at"] is not None,
@@ -940,10 +946,11 @@ def replay_now(p: dict, answers: dict, blocks: list[dict], *, jev: dict | None =
     first Jev call's, `jev` the description call's where the years run asked it, `haiku` one kept reply of the
     description read (its `broken`, `skip` and `figure`). {skip, group (the block's label), words, unsure (its block, or
     None), asks (the parts of the description read it would be asked for), would}. While both arms of the years are
-    measured, either one's skip is a skip and the words give both. His own posting is never skipped: `would` says
-    that a read would have."""
+    measured, either one's skip is a skip and the words give both. His own posting is skipped only by a block that skips
+    his in the triage job (gate.read's `own`: the location's), and `would` says that another read would have (issue 2224)."""
     state = gate.state(p, p["company"])
-    found = gate.read(answers, state, blocks=blocks)
+    his = gate.read(answers, state, blocks=blocks, own=True) if p["own"] else None   # what skips his own too
+    found = his or gate.read(answers, state, blocks=blocks)
     if found is not None:
         group, words, unsure, asks = found["label"], gate.reason(found, state), None, []
     else:
@@ -966,8 +973,8 @@ def replay_now(p: dict, answers: dict, blocks: list[dict], *, jev: dict | None =
             said.append("description not read: " + ("Haiku would read it" if p["described"] else "none is stored"))
         words = "; ".join(said[1:] if group else said)
     skip = group is not None
-    if skip and p["own"]:
-        return {"skip": False, "group": group, "words": f"his own, which no read skips; for another's: {words}",
+    if skip and p["own"] and his is None:
+        return {"skip": False, "group": group, "words": f"his own, which this read never skips; for another's: {words}",
                 "unsure": unsure, "asks": asks, "would": True}
     return {"skip": skip, "group": group, "words": words, "unsure": unsure, "asks": asks, "would": False}
 

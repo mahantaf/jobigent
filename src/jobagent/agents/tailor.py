@@ -716,7 +716,7 @@ def check_tells(corpus: Corpus, reply: dict) -> tuple[list[dict], dict]:
 
 
 def check_clarity(corpus: Corpus, reply: dict, *, domain: str, core: list[str] | None = None, themes: tuple = ()) -> list[dict]:
-    """Layer 3's deterministic half. A summary sentence gets the jargon rule only:
+    """Layer 3, clarity. Of the bullet rules a summary sentence gets the jargon rule only:
     the word and verb limits are for a bullet (§2.6); and the summary rule: no bullet's
     metrics, and, where the posting's list says which items are core (`core`, their
     texts), no ledger technology that no core item names (Robin, Nov 8)."""
@@ -803,10 +803,17 @@ MUST_HAVE_SKIPPED = ("not run: the plan read triage's requirement rows (policy.p
 def triage_list(posting: dict, used: set = frozenset()) -> list[dict]:
     """The posting's stored triage rows as the plan's requirement list (issue 2071): `triage.requirement_items`'s, in
     their stored order, each with its section and an ID. A row whose words are an item's of the posting's stored list
-    keeps that item's ID, and any other takes the next number the posting never used (`used`, extract.ids_ever's), so an
-    ID never names two requirements of one posting (`sections.assign_ids`). Empty where triage stored no rows."""
+    keeps that item's ID, a row that repeats an earlier one's words is left out (issue 2199), the earlier one required
+    when any of its repeats is (issue 2205), and any other takes the next number the posting never used (`used`,
+    extract.ids_ever's), so an ID never names two requirements of one posting (`sections.assign_ids`). Empty where triage
+    stored no rows."""
     rows = [r for r in triage.requirement_items(posting.get("triage_fields") or {}) if (r["text"] or "").strip()]
-    return sections.assign_ids(rows, review.extract.with_ids(posting.get("requirement_list") or []), used)
+    first: dict[str, dict] = {}                      # a repeat would match no stored item, and take a new ID each run
+    for r in rows:
+        kept = first.setdefault(review_score.strict(r["text"]), r)
+        if r["section"] == "required":               # listed as preferred and as required, it is a must-have
+            kept["section"] = "required"
+    return sections.assign_ids(list(first.values()), review.extract.with_ids(posting.get("requirement_list") or []), used)
 
 
 def plans_from_triage(posting: dict) -> bool:
@@ -814,11 +821,12 @@ def plans_from_triage(posting: dict) -> bool:
     return llm.plan_from() == "triage" and llm.tailor_select() == "plan" and bool(triage_list(posting))
 
 
-def with_triage_list(conn: sqlite3.Connection, posting: dict) -> dict:
+def with_triage_list(conn: sqlite3.Connection, posting: dict, job_id: int | None = None) -> dict:
     """The posting as this run's passes read it, its list triage's rows (issue 2071). A stored list that is triage's own,
     or none, is stored again with the IDs, so a Revise and the plan's citations find them; an extractor's or a prompt's
-    stays as it is."""
-    items = triage_list(posting, review.extract.ids_ever(conn, posting))
+    stays as it is. `job_id`, the tailor's own job: the IDs its earlier run cited are not counted as used, so run again
+    it asks the same request and a paid reply replays (issue 2199)."""
+    items = triage_list(posting, review.extract.ids_ever(conn, posting, but_job=job_id))
     if posting.get("requirement_list_source") in (None, "triage") and items != posting.get("requirement_list"):
         with db.transaction(conn):
             db.update(conn, "posting", posting["id"], {"requirement_list": items, "requirement_list_source": "triage"})
@@ -2783,7 +2791,7 @@ def tailor_loop(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> dict
         return {"posting_id": posting_id, "skipped": "knockout", "knockout": found}
     posting = db.get(conn, "posting", posting_id)    # as the check left it: a list it extracted is the one every pass reads (issue #65)
     if from_triage:
-        posting = with_triage_list(conn, posting)
+        posting = with_triage_list(conn, posting, job_id)
     listed_by = {"plan_from": "triage", "must_have_check": MUST_HAVE_SKIPPED} if from_triage else {}   # on the job's record
     tectonic()                                       # before anything is paid for
     passes = llm.policy()["tailor_passes"]
@@ -4012,10 +4020,10 @@ def asking_fixes(conn: sqlite3.Connection, posting_id: int, application: dict | 
     """Revise's Ask for fixes (issue #153, §5): {fixes_unasked, review_verdict, asking_fixes}. `fixes_unasked` is true
     when the page's review skipped review_fixes, since they couldn't change its verdict or since policy.fixes_mode was
     ask (issue 300), so Revise offers to ask them; `review_verdict` is the page's, so a page not at send says so;
-    `asking_fixes` is {job_id, state} while that ask (a review_resume job with `fixes_only`) is queued or running, else
-    None."""
+    `asking_fixes` is {job_id, state} while that ask (a review_resume job with `fixes_only`) is queued, running or
+    waiting for its batch, else None."""
     pending = db.pending_review(conn, posting_id)
-    job = db.get(conn, "job", pending["id"]) if pending and pending["state"] in ("queued", "running") else None
+    job = db.get(conn, "job", pending["id"]) if pending and pending["state"] in ("queued", "running", "waiting") else None
     asking = job is not None and bool((job["payload"] or {}).get(review.FIXES_ONLY))
     return {"fixes_unasked": application is not None and review.fixes_unasked(application["review"]),
             "review_verdict": application["review_verdict"] if application is not None else None,
@@ -6115,7 +6123,8 @@ def form_view(conn: sqlite3.Connection, application: dict, pending: dict | None 
     """What the form section shows (§6), built on read with no call: where the form was read from and when, its counts,
     why it wasn't read, the flags, each drafted question with its draft, words and characters, whether it passed and why
     not, whether the drafts were written for an earlier page, his questions with their options and the consents at submit,
-    and the form job still to finish."""
+    and the form job still to finish, a parked text of the form aside (`standing_form_job`); `parked`, that text's job
+    and its line, only when it is the application's newest form job, which every change of one answer is refused for."""
     from jobagent.agents import apply
     form, stored = application.get("form") or {}, application.get("form_drafts") or {}
     every = form.get("fields") or []
@@ -6127,7 +6136,8 @@ def form_view(conn: sqlite3.Connection, application: dict, pending: dict | None 
     counts = apply.form_counts(fields) if changed else form.get("counts") or apply.form_counts(fields)
     if pending is None:                               # a list passes db.pending_form_jobs, one query for every row
         pending = db.pending_form_jobs(conn)
-    pending = pending.get(application.get("id"))
+    found = pending.get(application.get("id")) or {}
+    pending, text = found.get("standing"), found.get("parked")   # a parked text never closes Draft again (issue 2179)
     drafted = []
     for f in fields:
         if f["group"] not in DRAFTED:                     # a stored AI question moved to yours above (fix round 2)
@@ -6166,6 +6176,7 @@ def form_view(conn: sqlite3.Connection, application: dict, pending: dict | None 
             "pending": {"job_id": pending["id"], "state": pending["state"], "joins": pending["state"] in FORM_JOINS,
                         "asked": pending["state"] in FORM_JOINS and bool(pending.get("asked")),   # issue 936
                         "said": pending_said(pending)} if pending else None,
+            **({"parked": {"job_id": text, "said": PENDING_LINES["needs_input"]}} if text else {}),
             "sent": application.get("submitted_at") is not None}
 
 
@@ -9261,6 +9272,29 @@ def queued_texts(conn: sqlite3.Connection, job_id: int) -> bool:
                         "AND json_extract(payload, '$.of_form') = ?", (job_id, job_id)).fetchone() is not None
 
 
+def parked_texts(conn: sqlite3.Connection, application_id: int) -> list[int]:
+    """The application's queued texts (`of_form`) parked in Needs you, oldest first: each its own job, so one form can
+    leave several, and none keeps the form from being drafted again (issue 2179)."""
+    return [r[0] for r in conn.execute(
+        "SELECT id FROM job WHERE kind = 'tailor_answer' AND state = 'needs_input' "
+        "AND json_extract(payload, '$.application_id') = ? AND json_extract(payload, '$.of_form') IS NOT NULL ORDER BY id",
+        (application_id,))]
+
+
+def standing_form_job(conn: sqlite3.Connection, application_id: int) -> dict | None:
+    """The application's newest form job still to finish, its parked texts (`parked_texts`) aside, or None: what keeps
+    the form from being read or drafted again (issue 2179)."""
+    newest = db.pending_form_job(conn, application_id)
+    if newest is None or newest["state"] != "needs_input" or (newest["payload"] or {}).get("of_form") is None:
+        return newest
+    texts = parked_texts(conn, application_id)
+    found = conn.execute(f"""SELECT id FROM job WHERE kind = 'tailor_answer' AND state IN ({', '.join('?' * len(db.PENDING))})
+                             AND json_extract(payload, '$.application_id') = ?
+                             AND id NOT IN ({', '.join('?' * len(texts))}) ORDER BY id DESC LIMIT 1""",
+                         (*db.PENDING, application_id, *texts)).fetchone()
+    return db.get(conn, "job", found["id"]) if found else None
+
+
 def whole_notes(conn: sqlite3.Connection, job_id: int, posting: dict) -> tuple[list[dict], dict]:
     """The company's notes from its own site, as the writer reads them (DESIGN.md §3, `{notes}`): the research's notes
     when its state is ok, made here when they aren't current, as the topics writer makes them; none without research.
@@ -9293,7 +9327,8 @@ def whole_route(conn: sqlite3.Connection, job_id: int, application: dict, postin
     letters = [f for f in asked if f["group"] == COVER] if lw != WHOLE else []
     texts = sorted([f for f in asked if f not in letters], key=lambda f: f["group"] != COVER)   # the letter first (§4)
     sibling = payload.get("of_form") is not None
-    rerun = not sibling and (finishing or queued_texts(conn, job_id))   # Run again of a job that parked: its own text
+    rerun = not sibling and queued_texts(conn, job_id)   # Run again of a job that parked: its own text. One that stopped
+    # before it queued the form's other texts starts the form again, its own stored draft or not (issue 2179)
     first_of_form = mode in ("due", "again") and not rerun and not sibling   # writes the division, queues the rest
     fresh = first_of_form and not letters            # the form's earlier drafts go as its first text is stored
     if texts and (missing := llm.writer_entry_errors(pol)):   # checked right before anything is paid (§7)

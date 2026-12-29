@@ -612,7 +612,7 @@ SENT_WORDS = ("sent", "submitted", "applied")         # "applied" only as `_appl
 VERDICT_WORDS = {"skipped": "skip", "blocked": "blocked"}
 # a job's state -> the words it is found by and shown with
 JOB_SAID = {"failed": "failed", "needs_input": "waiting for you, parked", "queued": "waiting, queued", "held": "waiting, held",
-            "waiting": "waiting for the night's batch"}
+            "waiting": "waiting for the night's batch"}   # a day job's is the next batch (plain.batch_named)
 JOB_WORDS = {"failed": ("failed",), "waiting": ("needs_input", "queued", "held", "waiting"), "parked": ("needs_input",),
              "queued": ("queued",), "held": ("held",)}
 FILLER = ("in", "on", "the", "was", "were")          # left out beside a state: "sent on Dec 12"
@@ -992,7 +992,8 @@ def job_entries(conn: sqlite3.Connection, state: State | None, asked: list[Word]
     start, end = _stamps(state.period if state else None)
     out = []
     for r in conn.execute(
-            """SELECT j.id, j.kind, j.state, COALESCE(j.finished_at, j.started_at, j.created_at) AS at, p.id AS posting_id, p.title,
+            f"""SELECT j.id, j.kind, j.state, CASE WHEN j.state = 'waiting' THEN {db.waits_for_night_sql('j')} END AS night,
+                      COALESCE(j.finished_at, j.started_at, j.created_at) AS at, p.id AS posting_id, p.title,
                       COALESCE(CASE WHEN j.kind = 'discover_company' THEN j.payload ->> '$.name' END, c.name) AS company,
                       COALESCE(j.payload ->> '$.application_id', (SELECT max(a.id) FROM application a INDEXED BY application_posting
                                                                   WHERE a.posting_id = p.id)) AS application_id
@@ -1001,6 +1002,6 @@ def job_entries(conn: sqlite3.Connection, state: State | None, asked: list[Word]
                WHERE j.id IN (SELECT value FROM json_each(?)) ORDER BY j.id DESC""", (json.dumps(ids),)):
         if start <= r["at"] < end:
             what = plain.job_title(r["kind"])
-            out.append(Entry("job", r["id"], r["title"] or (None if r["company"] else what), f"{what}: {JOB_SAID[r['state']]}",
+            out.append(Entry("job", r["id"], r["title"] or (None if r["company"] else what), f"{what}: {plain.batch_named(JOB_SAID[r['state']], bool(r['night']))}",
                              plain.workspace(r["application_id"], "history", r["posting_id"]).lstrip("#"), r["company"], r["at"]))
     return out

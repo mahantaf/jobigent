@@ -106,6 +106,12 @@ function unreviewed(row: PostingRow): boolean {
   return row.page_application_id !== null && !row.sent && row.review_score === null;
 }
 
+/** Whether Review would be taken: POST /api/review refuses a page whose posting isn't tailored any more, as one that left
+ * its board, and one whose review is parked on Tonight (issue 2146). */
+function takesReview(row: PostingRow): boolean {
+  return unreviewed(row) && row.state === "tailored" && row.archived_at === null && row.pending_job === null && !row.review_parked;
+}
+
 function Actions({ row, filters, name }: { row: PostingRow; filters: Filters; name: string }) {
   const { search } = useLocation();
   let buttons: ReactNode = null;
@@ -120,7 +126,7 @@ function Actions({ row, filters, name }: { row: PostingRow; filters: Filters; na
     <>
       <div className="ps-act-row">
         {buttons}
-        {unreviewed(row) && row.archived_at === null && row.pending_job === null
+        {takesReview(row)
           ? <NotReviewed posting={row.id} company={row.company} said={false} /> : null}
         <RowMenu row={row} />
       </div>

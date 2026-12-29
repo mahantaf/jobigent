@@ -20,7 +20,7 @@ import { Field } from "../../kit/Field";
 import { toast } from "../../kit/Toast";
 import {
   ANSWER_FIRST, DRAFT_ONE, KEPT_WORDING, PARKED_LINE, PARKED_LOADING, REDRAFT_CONFIRM, REDRAFTING, REFERS, SAVE_ANSWERS,
-  USE_IT, type ParkedField, answeredWords, answersOf, busy, draftOf, isWritten, liveCount, open, parkedFields, suggestionOf,
+  USE_IT, type ParkedField, answeredWords, answersOf, draftOf, held, isWritten, liveCount, open, parkedFields, suggestionOf,
 } from "./form";
 import { type Read, runningOrFilling } from "./model";
 import "./workspace.css";                             // its card on Tonight draws with the workspace's rules
@@ -101,7 +101,7 @@ function Control({ field, read, value, onChange, onDraft }: {
       <div className="ws-row xs soft">
         <span data-count="" data-over={count.over ? "" : undefined} aria-live="polite">{count.said}</span>
         {draft && read && open(read) ? (
-          <Button kind="outlined" paid size="sm" onClick={() => onDraft(field)} disabled={busy(read)}
+          <Button kind="outlined" paid size="sm" onClick={() => onDraft(field)} disabled={held(read)}
                   data-draft-one="">{DRAFT_ONE}</Button>
         ) : null}
       </div>

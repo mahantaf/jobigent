@@ -624,6 +624,15 @@ def notes_current(research: dict | None) -> bool:
         research.get("notes_prompt_hash") == llm.prompt_hash(llm.load(NOTES_PROMPT)[0])
 
 
+def notes_due(company: dict | None) -> bool:
+    """Whether a draft written for this company now would make its notes (§2.6): its site is read again first, or the
+    read it has holds text and no current notes. A read that finds no text makes none, which nothing says before it."""
+    if company is None:
+        return False
+    found = company.get("research") or {}
+    return not fresh(company) or (found.get("state") == "ok" and not notes_current(found))
+
+
 NO_NOTES = "none: the company's site could not be read. Say about the company only what the job description says."
 
 

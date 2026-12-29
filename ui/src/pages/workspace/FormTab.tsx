@@ -2,7 +2,7 @@
 // profile, his saved answers or his own words) and §6 (Proof, the new interface: The workspace, Form;
 // docs/console/workspace.md). The Form tab in the plan's order (§4.3, §17.3; issues 713 and 473): YC's standard
 // question first, above the form's line, its draft with Copy and no box; the form's line, where it was read from and
-// when, the form job's line by its state while one is to finish ("Waiting for tonight's batch.", issue 893), the
+// when, the form job's line by its state while one is to finish ("Waiting for tonight's batch.", issue 893) or a text of it waits in Needs you (issue 2187), the
 // form's note and "Written for an earlier page.";
 // **Yours to do**, every question with no answer: what the form asks about, each question the writer left to him
 // ("Yours to answer", issue 713) and each not drafted, with a box saved as his own text, the questions a parked fill
@@ -28,15 +28,15 @@ import { copied } from "../../kit/copy";
 import { Field } from "../../kit/Field";
 import { Fold } from "../../kit/Fold";
 import { Pill } from "../../kit/Marks";
-import type { PaidAction } from "../../kit/paid";
+import { type PaidAction, quoteOf } from "../../kit/paid";
 import { toast } from "../../kit/Toast";
 import {
   ADD_HELP, ADD_JOINS_FREE, ADD_TITLE, ADDED_BY_YOU, ASKS_ABOUT, AT_SUBMIT, AT_SUBMIT_LINE, COVER_TICK, DIDNT_PASS,
   DRAFT_CONFIRM, DRAFTING, EARLIER, EDIT_SAVED, EARLIER_BACK, EARLIER_PAGE, EDIT_LINE, FILLED, FLAGGED_LINE, FOR_YOU, FOR_YOU_LINE,
   FROM_SAID, NO_ADDED, NO_QUESTIONS, NOT_DRAFTED, NOTE_LABEL, NOTE_LONG, NOTHING_TO_DO, PASTE_LABEL,
   READING, REDRAFT_CONFIRM, REDRAFT_NOTE_MAX, REDRAFTING, REMOVED, REQUIRED_TICK, SAVE_EDIT, USE_EARLIER, WRITTEN,
-  YOURS_TO_DO, type Asked, type Draft, addLines, asked, boxText, busy, bySection, drafts, filledList, fromSaid, headLine,
-  joins, joinsAfter, liveCount, open, parkedFields, parkedFill, pendingLine, redoes, suggestionOf, withoutParked,
+  YOURS_TO_DO, type Asked, type Draft, addHeld, addLines, asked, boxText, busy, bySection, draftLines, drafts, filledList, fromSaid, headLine,
+  held, joins, joinsAfter, liveCount, open, parkedFields, parkedFill, parkedLine, pendingLine, redoes, suggestionOf, withoutParked,
 } from "./form";
 import {
   BLANK, COPIED, COPY_FAILED, LINK_LINE, WITHDRAWN, WITHDRAWN_LINE, YC_LINE, YC_TITLE, YOURS_TITLE, YOUR_ANSWER,
@@ -250,7 +250,7 @@ function Remove({ read, name, label }: { readonly read: Read; readonly name: str
       toast(e);
     });
   return (
-    <Button kind="quiet" size="sm" onClick={remove} disabled={busy(read)} aria-label={`Remove ${label}`}
+    <Button kind="quiet" size="sm" onClick={remove} disabled={held(read)} aria-label={`Remove ${label}`}
             data-remove={name} title={error ?? undefined}>Remove</Button>
   );
 }
@@ -411,7 +411,7 @@ function RedraftBox({ read, q, ask }: { readonly read: Read; readonly q: Draft; 
       <Field as="textarea" label={NOTE_LABEL} value={note} onChange={setNote} rows={2} error={error}
              hint={`Up to ${REDRAFT_NOTE_MAX} characters.`} />
       <div className="ws-row">
-        <Button kind="outlined" paid size="sm" onClick={go} disabled={busy(read)} data-redraft-go="">Redraft this answer</Button>
+        <Button kind="outlined" paid size="sm" onClick={go} disabled={held(read)} data-redraft-go="">Redraft this answer</Button>
       </div>
     </div>
   );
@@ -452,7 +452,7 @@ function WrittenCard({ read, q, ask }: { readonly read: Read; readonly q: Draft;
         <Button kind="outlined" size="sm" onClick={() => copyOut(editing ? text : boxText(q))} data-copy="">Copy</Button>
         {redo ? (
           <Button kind="outlined" size="sm" onClick={() => setNoting(!noting)} aria-expanded={noting}
-                  disabled={busy(read)} data-redraft="">Redraft</Button>
+                  disabled={held(read)} data-redraft="">Redraft</Button>
         ) : null}
       </div>
       {redo && noting ? <RedraftBox read={read} q={q} ask={ask} /> : null}
@@ -475,7 +475,7 @@ function WrittenCard({ read, q, ask }: { readonly read: Read; readonly q: Draft;
             <div className="ws-answer">{q.earlier}</div>
             {redo ? (
               <div className="ws-row">
-                <Button kind="outlined" size="sm" onClick={earlier} disabled={busy(read)} data-use-earlier="">{USE_EARLIER}</Button>
+                <Button kind="outlined" size="sm" onClick={earlier} disabled={held(read)} data-use-earlier="">{USE_EARLIER}</Button>
               </div>
             ) : null}
           </Fold>
@@ -534,7 +534,7 @@ function Acts({ read, ask }: { readonly read: Read; readonly ask: AskFor }) {
       setError(NO_QUESTIONS);
       return;
     }
-    ask({ action: "draft", body: {}, title, go: draftLabel, lines: [DRAFT_CONFIRM], done: () => DRAFTING });
+    ask({ action: "draft", body: {}, title, go: draftLabel, lines: draftLines(read), done: () => DRAFTING });
   };
   return (
     <div className="ws-block" data-form-acts="">
@@ -583,7 +583,7 @@ function AddOwn({ read, ask }: { readonly read: Read; readonly ask: AskFor }) {
              placeholder="One question per line" />
       <div className="ws-row">
         <Tick label={REQUIRED_TICK} on={required} set={setRequired} name="required" />
-        <Button kind="outlined" paid size="sm" onClick={add} disabled={busy(read) && !joins(read)} data-add-go="">
+        <Button kind="outlined" paid size="sm" onClick={add} disabled={addHeld(read)} data-add-go="">
           Add and draft</Button>
       </div>
     </section>
@@ -638,6 +638,7 @@ export function FormTab({ read }: { readonly read: Read }) {
       {yc.map((q) => <YcCard key={q.name} read={read} q={q} />)}
       <p data-form-line="">{headLine(f)}</p>
       {busy(read) ? <p className="ws-said" role="status" data-pending="">{pendingLine(read)}</p> : null}
+      {parkedLine(read) ? <p className="ws-said" role="status" data-parked-text="">{parkedLine(read)}</p> : null}
       {f.note ? <p className="ws-said" data-note-line="">{f.note}</p> : null}
       {drafts(read).length && f.earlier_page ? <p className="ws-said stop" data-earlier-page="">{EARLIER_PAGE}</p> : null}
       <YoursToDo read={read} yours={yours} />
@@ -650,6 +651,7 @@ export function FormTab({ read }: { readonly read: Read }) {
         <Ask open={askOpen} onClose={() => setAskOpen(false)} action={asking.action}
              values={{ application_id: read.id }} body={asking.body} title={asking.title} go={asking.go}
              lines={asking.lines} {...(asking.free !== undefined ? { free: asking.free } : {})} data-k="ask"
+             {...(asking.action === "draft" && read.draft_estimate ? { price: () => quoteOf(read.draft_estimate) } : {})}
              onDone={(reply) => {
                toast(asking.done(reply));
                asking.after?.();

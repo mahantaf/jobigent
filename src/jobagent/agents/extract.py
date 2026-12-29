@@ -690,14 +690,19 @@ def extract_posting(conn: sqlite3.Connection, posting_id: int, job_id: int | Non
 
 
 REQUIREMENT_ID = re.compile(r'"(R\d+)"')
+CITED_ID = re.compile(r'"requirement":\s*"(R\d+)"')   # a plan item's, in a stored tailor job's result
 
 
-def ids_ever(conn: sqlite3.Connection, posting: dict) -> set:
-    """Every requirement ID the posting has ever held: its current list's, its replaced list's, and every ID its stored
-    reviews name, so no new item ever takes one (build 7.5)."""
+def ids_ever(conn: sqlite3.Connection, posting: dict, but_job: int | None = None) -> set:
+    """Every requirement ID the posting has ever held: its current list's, its replaced list's, every ID its stored
+    reviews name, and every ID its stored tailor plans cite, since a plan read from triage's rows numbers rows no list
+    keeps (issue 2199), so no new item ever takes one (build 7.5). `but_job`, a job whose own plan is not counted."""
     used = {it["id"] for it in with_ids(posting["requirement_list"])} | {it["id"] for it in with_ids(posting["requirement_list_previous"])}
     for (review_,) in conn.execute("SELECT review FROM application WHERE posting_id = ?", (posting["id"],)):
         used |= set(REQUIREMENT_ID.findall(review_ or ""))
+    for (result,) in conn.execute("SELECT result FROM job WHERE json_extract(payload, '$.posting_id') = ?"
+                                  " AND kind IN ('tailor_resume', 'revise_resume') AND id IS NOT ?", (posting["id"], but_job)):
+        used |= set(CITED_ID.findall(result or ""))
     return used
 
 

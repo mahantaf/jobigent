@@ -185,13 +185,16 @@ export function cancelTitle(j: Pick<RunningJob, "kind_said" | "company" | "posti
   return `Cancel the ${j.kind_said} job${company ? ` for ${company}` : ""}?`;
 }
 
-/** The main lane's line for jobs waiting on the night's batch (§17.2), or null with none. */
+/** The main lane's line for jobs waiting on a batch (§17.2), the night's, the next one for day jobs, or how many of them
+ * the night's when both wait (issue 2173); null with none. */
 export function batchLine(b: Batch | null | undefined, timeZone?: string): string | null {
   if (!b || !b.waiting) return null;
   const flying = b.in_flight
     ? `: ${count(b.in_flight, "batch", "batches")} in flight, the oldest sent ${short(b.sent_at, timeZone)}`
     : ": its round goes out shortly";
-  return `${grouped(b.waiting)} ${b.waiting === 1 ? "job waits" : "jobs wait"} for the night's batch${flying}.`;
+  const night = b.waiting - b.day;
+  const which = b.day === 0 ? "the night's batch" : night === 0 ? "the next batch" : `a batch, ${grouped(night)} of them for the night's`;
+  return `${grouped(b.waiting)} ${b.waiting === 1 ? "job waits" : "jobs wait"} for ${which}${flying}.`;
 }
 
 // --------------------------------------------------------------- last night

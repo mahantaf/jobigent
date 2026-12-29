@@ -853,11 +853,12 @@ def run_job(conn: sqlite3.Connection, job: dict) -> None:
             if broken:
                 _record_failure(conn, job["id"], f"broken contract: {broken}", reason="failed", retry=False)
             else:
-                with db.transaction(conn):           # NeedsInput's enqueue: successors as a done job's (issue 1167)
+                with db.transaction(conn):           # NeedsInput's enqueue: successors as a done job's (issue 1167),
+                    # and the park with them, so a crash never leaves them queued by a job still running (issue 2179)
                     for item in parked.enqueue:
                         enqueue(conn, item["kind"], item["payload"], priority=item.get("priority", job["priority"]),
                                 parent_job_id=job["id"], overnight=bool(job["overnight"]))
-                _park(conn, job["id"], parked.result())
+                    _park(conn, job["id"], parked.result())
         return
     except AwaitBatch as waiting:                    # its request waits for the next batch (§2.1, Batches, day and night)
         _rollback_open(conn)
@@ -875,8 +876,9 @@ def run_job(conn: sqlite3.Connection, job: dict) -> None:
             return
         with db.transaction(conn):                   # not a failure: attempts stays; the one result kept while queued
             fields = {"state": "queued", "result": deferred.result(), "finished_at": None, "run_after": deferred.run_after}
-            if deferred.reason == CONNECTION_ERROR:      # the first one's time stays: the alarm is on from then (§2.1, §5)
-                fields["connection_deferred_at"] = db.get(conn, "job", job["id"])["connection_deferred_at"] or _now(conn)
+            if deferred.reason == CONNECTION_ERROR:      # the outage's start, kept until no job waits: the alarm is on from
+                fields["connection_deferred_at"] = (db.get(conn, "job", job["id"])["connection_deferred_at"]   # then (§2.1, §5)
+                                                    or db.outage_since(conn) or _now(conn))
             db.update(conn, "job", job["id"], fields)
         return
     except Exception:

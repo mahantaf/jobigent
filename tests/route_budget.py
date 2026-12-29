@@ -61,11 +61,12 @@ def said(rounds: list[float]) -> str:
 
 def held(rounds: list[float], budget: float, what: str) -> None:
     """The best round under `budget`; else, on a busy machine, a note (`load_retry.note`: the test skips at the end of
-    its `readings` block, or at once with none open), and on a machine no busier than its cores, a failure."""
+    its `readings` block, or at once with none open), and on a machine no busier than its cores, a failure.
+    Either gives the load."""
     if min(rounds) < budget:
         return
     said_ = f"{what}: {said(rounds)}, every round over {budget * 1000:.0f} ms"
     if busy():
         load_retry.note(said_)
     else:
-        raise AssertionError(said_)
+        raise AssertionError(load_retry.loaded(said_))

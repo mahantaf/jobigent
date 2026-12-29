@@ -77,6 +77,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/... (a name holding his details, 163)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 164)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 165)`: named after his work or a company he applied to
+- `tests/... (a name holding his details, 166)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 17)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 18)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 19)`: named after his work or a company he applied to
@@ -168,7 +169,6 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/... (a name holding his details, 97)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 98)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 99)`: named after his work or a company he applied to
-- `tests/conftest.py`: holds his own text
 - `tests/fixtures/add_posting/remote.html`: holds his own text
 - `tests/fixtures/answerable_regression.yaml`: holds his own text
 - `tests/fixtures/ats/ashby/modal.json`: holds his own text
@@ -503,6 +503,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_api_speed_search.py`: fails on the example data (tests/test_api_speed_search.py)
 - `tests/test_api_speed_tonight.py`: fails on the example data (tests/test_api_speed_tonight.py)
 - `tests/test_api_tailor_rejected.py`: holds his own text
+- `tests/test_api_whole.py`: holds his own text
 - `tests/test_applications_budget_880.py`: fails on the example data (tests/test_applications_budget_880.py)
 - `tests/test_applications_contract_480.py`: fails on the example data (tests/test_applications_contract_480.py)
 - `tests/test_applications_page.py`: holds his own text
@@ -528,15 +529,18 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_backup_unfinished_copy.py`: fails on the example data (tests/test_backup_unfinished_copy.py)
 - `tests/test_bank_pass.py`: holds his own text
 - `tests/test_bank_revision.py`: holds his own text
+- `tests/test_batch_late_lead.py`: fails on the example data (tests/test_batch_late_lead.py)
 - `tests/test_batch_text.py`: fails on the example data (tests/test_batch_text.py)
+- `tests/test_batch_wait_words.py`: fails on the example data (tests/test_batch_wait_words.py)
+- `tests/test_batch_warm_lead.py`: fails on the example data (tests/test_batch_warm_lead.py)
 - `tests/test_batches.py`: fails on the example data (tests/test_batches.py)
 - `tests/test_bench.py`: fails on the example data (tests/test_bench.py)
 - `tests/test_bench_answers_715.py`: fails on the example data (tests/test_bench_answers_715.py)
 - `tests/test_bench_answers_round3_746.py`: holds his own text
 - `tests/test_bench_history.py`: fails on the example data (tests/test_bench_history.py)
+- `tests/test_bench_kept_and_refused.py`: fails on the example data (tests/test_bench_kept_and_refused.py)
 - `tests/test_bench_mindset.py`: holds his own text
 - `tests/test_bench_mindset_stages.py`: holds his own text
-- `tests/test_bench_once.py`: fails on the example data (tests/test_bench_once.py::test_an_empty_database_ends_as_the_migrations_leave_it)
 - `tests/test_bench_outside.py`: holds his own text
 - `tests/test_bench_rate_stop_936.py`: holds his own text
 - `tests/test_bench_read.py`: holds his own text
@@ -556,6 +560,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_bench_whole_findings_2088.py`: holds his own text
 - `tests/test_bench_whole_findings_2100.py`: fails on the example data (tests/test_bench_whole_findings_2100.py)
 - `tests/test_bench_whole_lost.py`: holds his own text
+- `tests/test_bench_whole_lost_calls.py`: fails on the example data (tests/test_bench_whole_lost_calls.py)
 - `tests/test_bench_whole_pages_rebuilt.py`: fails on the example data (tests/test_bench_whole_pages_rebuilt.py)
 - `tests/test_bench_whole_prompts.py`: fails on the example data (tests/test_bench_whole_prompts.py)
 - `tests/test_bench_whole_rehearse.py`: holds his own text
@@ -572,9 +577,9 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_bench_write_run.py`: fails on the example data (tests/test_bench_write_run.py)
 - `tests/test_brief.py`: fails on the example data (tests/test_brief.py)
 - `tests/test_browser.py`: fails on the example data (tests/test_browser.py)
+- `tests/test_browser_forbidden.py`: fails on the example data (tests/test_browser_forbidden.py)
 - `tests/test_budget_midnight.py`: fails on the example data (tests/test_budget_midnight.py)
 - `tests/test_bullet_review.py`: holds his own text
-- `tests/test_busy.py`: fails on the example data (tests/test_busy.py::test_the_worker_waits_on_a_write_held_across_its_claim_and_then_claims)
 - `tests/test_by_hand.py`: holds his own text
 - `tests/test_by_hand_drafts_549.py`: fails on the example data (tests/test_by_hand_drafts_549.py)
 - `tests/test_by_hand_table_gone_496.py`: fails on the example data (tests/test_by_hand_table_gone_496.py)
@@ -592,6 +597,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_citizenship_counted_598.py`: fails on the example data (tests/test_citizenship_counted_598.py)
 - `tests/test_citizenship_default_612.py`: fails on the example data (tests/test_citizenship_default_612.py)
 - `tests/test_cli.py`: holds his own text
+- `tests/test_cli_review_findings_2227.py`: fails on the example data (tests/test_cli_review_findings_2227.py)
 - `tests/test_code_links.py`: holds his own text
 - `tests/test_company_full_983.py`: holds his own text
 - `tests/test_company_names_1002.py`: holds his own text
@@ -599,7 +605,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_compare_451.py`: holds his own text
 - `tests/test_compare_testmon.py`: holds his own text
 - `tests/test_compare_testmon_reads.py`: fails on the example data (tests/test_compare_testmon_reads.py)
-- `tests/test_conftest.py`: fails on the example data (tests/test_conftest.py)
+- `tests/test_conftest.py`: fails on the example data (tests/test_conftest.py::test_the_browser_launchers_are_patched_in_every_test_process)
 - `tests/test_connection_notice_2143.py`: fails on the example data (tests/test_connection_notice_2143.py)
 - `tests/test_console_night_bar.py`: fails on the example data (tests/test_console_night_bar.py)
 - `tests/test_console_reads_309.py`: holds his own text
@@ -619,7 +625,6 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_daily_stats_455.py`: fails on the example data (tests/test_daily_stats_455.py)
 - `tests/test_day_batches.py`: fails on the example data (tests/test_day_batches.py)
 - `tests/test_db.py`: holds his own text
-- `tests/test_db_postings_like.py`: fails on the example data (tests/test_db_postings_like.py::test_each_match_names_the_posting_it_copies)
 - `tests/test_deadline.py`: holds his own text
 - `tests/test_decide_off_ceiling_734.py`: holds his own text
 - `tests/test_description_read.py`: holds his own text
@@ -630,6 +635,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_draft_again_quote.py`: fails on the example data (tests/test_draft_again_quote.py)
 - `tests/test_draft_blocks_744.py`: fails on the example data (tests/test_draft_blocks_744.py)
 - `tests/test_draft_on_land.py`: holds his own text
+- `tests/test_draft_price_notes.py`: fails on the example data (tests/test_draft_price_notes.py)
 - `tests/test_education_page_one.py`: holds his own text
 - `tests/test_eightfold_373.py`: holds his own text
 - `tests/test_eightfold_373_fix1.py`: holds his own text
@@ -638,6 +644,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_extension.py`: fails on the example data (tests/test_extension.py)
 - `tests/test_extract.py`: holds his own text
 - `tests/test_extract_lean.py`: holds his own text
+- `tests/test_failed_job_causes_and_runs.py`: fails on the example data (tests/test_failed_job_causes_and_runs.py)
 - `tests/test_failed_job_notices.py`: fails on the example data (tests/test_failed_job_notices.py)
 - `tests/test_failed_read_567.py`: fails on the example data (tests/test_failed_read_567.py)
 - `tests/test_field_day.py`: holds his own text
@@ -661,7 +668,6 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_flags_in_detail_501.py`: fails on the example data (tests/test_flags_in_detail_501.py)
 - `tests/test_form_add_741.py`: holds his own text
 - `tests/test_form_batch_936.py`: fails on the example data (tests/test_form_batch_936.py)
-- `tests/test_form_built_1169.py`: holds his own text
 - `tests/test_form_decide.py`: holds his own text
 - `tests/test_form_decide_unreached.py`: fails on the example data (tests/test_form_decide_unreached.py)
 - `tests/test_form_finish.py`: holds his own text
@@ -669,6 +675,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_form_link.py`: holds his own text
 - `tests/test_form_link_edit_452.py`: holds his own text
 - `tests/test_form_only_added_1060.py`: holds his own text
+- `tests/test_form_parked_text.py`: fails on the example data (tests/test_form_parked_text.py)
 - `tests/test_form_questions.py`: holds his own text
 - `tests/test_form_read_971.py`: holds his own text
 - `tests/test_form_reader.py`: holds his own text
@@ -677,6 +684,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_framed_greenhouse_confirmation.py`: fails on the example data (tests/test_framed_greenhouse_confirmation.py)
 - `tests/test_funnel.py`: fails on the example data (tests/test_funnel.py)
 - `tests/test_gate.py`: holds his own text
+- `tests/test_gate_leans.py`: fails on the example data (tests/test_gate_leans.py)
 - `tests/test_hand_added.py`: fails on the example data (tests/test_hand_added.py)
 - `tests/test_held_link_race.py`: holds his own text
 - `tests/test_history_654.py`: holds his own text
@@ -684,7 +692,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_insights_contract_484.py`: fails on the example data (tests/test_insights_contract_484.py)
 - `tests/test_insights_reads.py`: holds his own text
 - `tests/test_issue_211.py`: fails on the example data (tests/test_issue_211.py)
-- `tests/test_issue_268.py`: fails on the example data (tests/test_issue_268.py)
+- `tests/test_issue_268.py`: fails on the example data (tests/test_issue_268.py::test_a_changed_claims_yaml_is_read_fresh_through_the_memo)
 - `tests/test_issue_275.py`: holds his own text
 - `tests/test_issue_357_refresh_checks.py`: holds his own text
 - `tests/test_jev.py`: holds his own text
@@ -705,7 +713,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_jobs.py`: holds his own text
 - `tests/test_jobs_fetch_overnight.py`: fails on the example data (tests/test_jobs_fetch_overnight.py)
 - `tests/test_join.py`: holds his own text
-- `tests/test_keeper.py`: fails on the example data (tests/test_keeper.py)
+- `tests/test_keeper.py`: fails on the example data (tests/test_keeper.py::test_the_api_starts_it_and_stops_it)
 - `tests/test_kept_at.py`: fails on the example data (tests/test_kept_at.py)
 - `tests/test_kind_rule.py`: holds his own text
 - `tests/test_knockouts.py`: holds his own text
@@ -717,6 +725,9 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_ledger.py`: holds his own text
 - `tests/test_ledger_705.py`: holds his own text
 - `tests/test_ledger_owned.py`: holds his own text
+- `tests/test_lift_names_batch.py`: holds his own text
+- `tests/test_lift_words.py`: fails on the example data (tests/test_lift_words.py)
+- `tests/test_lifted_batch_reads.py`: fails on the example data (tests/test_lifted_batch_reads.py)
 - `tests/test_link_replies.py`: fails on the example data (tests/test_link_replies.py)
 - `tests/test_live_view.py`: holds his own text
 - `tests/test_llm.py`: holds his own text
@@ -737,7 +748,6 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_mcp_server_sent.py`: fails on the example data (tests/test_mcp_server_sent.py)
 - `tests/test_mcp_server_signin.py`: fails on the example data (tests/test_mcp_server_signin.py)
 - `tests/test_measured.py`: holds his own text
-- `tests/test_migrate_wait.py`: fails on the example data (tests/test_migrate_wait.py::test_a_database_at_its_version_starts_while_another_connection_holds_the_lock[api])
 - `tests/test_migration_21.py`: holds his own text
 - `tests/test_mindset.py`: holds his own text
 - `tests/test_mindset_prompts_881.py`: holds his own text
@@ -774,10 +784,13 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_ops_runner_postings.py`: holds his own text
 - `tests/test_ops_runner_resumed_batch.py`: fails on the example data (tests/test_ops_runner_resumed_batch.py)
 - `tests/test_ops_runner_slow.py`: holds his own text
+- `tests/test_ops_runner_start.py`: holds his own text
+- `tests/test_ops_runner_start_midnight.py`: holds his own text
+- `tests/test_ops_runner_start_off.py`: fails on the example data (tests/test_ops_runner_start_off.py)
+- `tests/test_ops_runner_start_waits.py`: holds his own text
 - `tests/test_ops_runner_tailor.py`: holds his own text
 - `tests/test_ops_slow_cause.py`: fails on the example data (tests/test_ops_slow_cause.py)
 - `tests/test_oraclecloud_415.py`: holds his own text
-- `tests/test_overload_695.py`: fails on the example data (tests/test_overload_695.py::test_conftest_loads_the_hook)
 - `tests/test_overnight.py`: holds his own text
 - `tests/test_own_words.py`: holds his own text
 - `tests/test_page_answers.py`: holds his own text
@@ -786,7 +799,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_page_one_fill.py`: holds his own text
 - `tests/test_page_read.py`: holds his details where they can't be swapped
 - `tests/test_page_reads.py`: fails on the example data (tests/test_page_reads.py)
-- `tests/test_page_reads_tried.py`: fails on the example data (tests/test_page_reads_tried.py::test_every_route_that_takes_words_is_named)
+- `tests/test_page_reads_traced.py`: fails on the example data (tests/test_page_reads_traced.py)
 - `tests/test_page_reads_tries.py`: fails on the example data (tests/test_page_reads_tries.py)
 - `tests/test_pages_at_once_2084.py`: holds his own text
 - `tests/test_pairs.py`: holds his own text
@@ -817,13 +830,18 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_postings_pages_1092.py`: holds his own text
 - `tests/test_postings_places.py`: holds his own text
 - `tests/test_postings_reads_478.py`: fails on the example data (tests/test_postings_reads_478.py)
+- `tests/test_postings_review_parked.py`: fails on the example data (tests/test_postings_review_parked.py)
 - `tests/test_priority_rows.py`: fails on the example data (tests/test_priority_rows.py)
 - `tests/test_profile_sql.py`: fails on the example data (tests/test_profile_sql.py)
 - `tests/test_progress_457.py`: fails on the example data (tests/test_progress_457.py)
 - `tests/test_projection.py`: holds his own text
 - `tests/test_public_export.py`: holds his own text
+- `tests/test_public_export_conftest.py`: fails on the example data (tests/test_public_export_conftest.py)
+- `tests/test_public_export_cut_summary.py`: fails on the example data (tests/test_public_export_cut_summary.py)
 - `tests/test_public_export_demo.py`: fails on the example data (tests/test_public_export_demo.py)
+- `tests/test_public_export_errors.py`: fails on the example data (tests/test_public_export_errors.py)
 - `tests/test_public_export_limits.py`: fails on the example data (tests/test_public_export_limits.py)
+- `tests/test_public_export_workers.py`: fails on the example data (tests/test_public_export_workers.py)
 - `tests/test_public_port_747.py`: holds his own text
 - `tests/test_publications_research_558.py`: holds his own text
 - `tests/test_questions_709.py`: holds his own text
@@ -835,7 +853,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_recheck.py`: fails on the example data (tests/test_recheck.py)
 - `tests/test_record_forms.py`: holds his own text
 - `tests/test_redraft_estimate_821.py`: fails on the example data (tests/test_redraft_estimate_821.py)
-- `tests/test_refresh.py`: fails on the example data (tests/test_refresh.py::test_an_old_page_rebuilds_with_today_s_bullet_and_summary_and_lands_only_with_apply)
+- `tests/test_refresh.py`: fails on the example data (tests/test_refresh.py::test_the_estimate_is_the_mean_of_the_last_twenty_answer_calls)
 - `tests/test_refresh_answer_hash_730.py`: fails on the example data (tests/test_refresh_answer_hash_730.py::test_the_hash_refresh_asks_for_is_the_one_the_call_logs[stories])
 - `tests/test_refresh_budget_558.py`: fails on the example data (tests/test_refresh_budget_558.py)
 - `tests/test_refresh_education.py`: holds his own text
@@ -845,6 +863,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_refusal_said_872.py`: fails on the example data (tests/test_refusal_said_872.py)
 - `tests/test_rejudge_floor.py`: fails on the example data (tests/test_rejudge_floor.py)
 - `tests/test_rename_companies_unread.py`: fails on the example data (tests/test_rename_companies_unread.py)
+- `tests/test_replay_his_own.py`: fails on the example data (tests/test_replay_his_own.py)
 - `tests/test_replay_selection.py`: holds his own text
 - `tests/test_reply_fixture.py`: fails on the example data (tests/test_reply_fixture.py)
 - `tests/test_requirement_eval.py`: holds his own text
@@ -855,6 +874,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_review_checks.py`: holds his own text
 - `tests/test_review_findings_2048.py`: fails on the example data (tests/test_review_findings_2048.py)
 - `tests/test_review_findings_2066.py`: fails on the example data (tests/test_review_findings_2066.py)
+- `tests/test_review_findings_2156.py`: fails on the example data (tests/test_review_findings_2156.py)
 - `tests/test_review_fixes_ask_300.py`: fails on the example data (tests/test_review_fixes_ask_300.py)
 - `tests/test_review_fixes_on_request.py`: fails on the example data (tests/test_review_fixes_on_request.py)
 - `tests/test_review_held_1003.py`: holds his own text
@@ -881,12 +901,13 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_runner_build_order.py`: fails on the example data (tests/test_runner_build_order.py)
 - `tests/test_runner_connector.py`: fails on the example data (tests/test_runner_connector.py)
 - `tests/test_runner_console_reads.py`: fails on the example data (tests/test_runner_console_reads.py)
-- `tests/test_runner_console_window_1108.py`: fails on the example data (tests/test_runner_console_window_1108.py)
+- `tests/test_runner_console_window.py`: fails on the example data (tests/test_runner_console_window.py)
 - `tests/test_runner_cut_short.py`: holds his own text
 - `tests/test_runner_deploy_580.py`: holds his own text
 - `tests/test_runner_dev_moves_api.py`: holds his own text
 - `tests/test_runner_disk_683.py`: holds his own text
 - `tests/test_runner_failed_tests.py`: holds his own text
+- `tests/test_runner_fallback_head.py`: fails on the example data (tests/test_runner_fallback_head.py)
 - `tests/test_runner_gathered_fixes.py`: fails on the example data (tests/test_runner_gathered_fixes.py)
 - `tests/test_runner_gathers_findings.py`: fails on the example data (tests/test_runner_gathers_findings.py)
 - `tests/test_runner_gathers_gave_up.py`: fails on the example data (tests/test_runner_gathers_gave_up.py)
@@ -945,16 +966,14 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_runner_two_builders_399.py`: holds his own text
 - `tests/test_runner_ui_build_405.py`: fails on the example data (tests/test_runner_ui_build_405.py)
 - `tests/test_runner_waits_for_robin.py`: holds his own text
-- `tests/test_schedule.py`: fails on the example data (tests/test_schedule.py::test_the_macos_plists_are_byte_for_byte_what_they_were)
+- `tests/test_schedule.py`: fails on the example data (tests/test_schedule.py::test_a_poll_that_finished_37_hours_ago_shows_as_a_skipped_night)
 - `tests/test_scorecard.py`: holds his own text
-- `tests/test_scratch.py`: fails on the example data (tests/test_scratch.py)
 - `tests/test_scratch_sweep_992.py`: fails on the example data (tests/test_scratch_sweep_992.py)
 - `tests/test_search_999.py`: holds his own text
 - `tests/test_search_company_jobs.py`: fails on the example data (tests/test_search_company_jobs.py)
 - `tests/test_search_index.py`: holds his own text
 - `tests/test_search_link_query_445.py`: holds his own text
 - `tests/test_search_platforms_390.py`: holds his own text
-- `tests/test_search_ranking.py`: fails on the example data (tests/test_search_ranking.py::test_a_search_counts_its_words_once_in_each_table)
 - `tests/test_search_shelf.py`: holds his own text
 - `tests/test_select_tests.py`: fails on the example data (tests/test_select_tests.py::test_json_keeps_its_meaning)
 - `tests/test_select_tests_in_place.py`: fails on the example data (tests/test_select_tests_in_place.py)
@@ -978,12 +997,11 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_skills_rows.py`: holds his own text
 - `tests/test_skip_blocked_nowhere.py`: fails on the example data (tests/test_skip_blocked_nowhere.py)
 - `tests/test_skipped_count_931.py`: fails on the example data (tests/test_skipped_count_931.py)
-- `tests/test_slowest_first.py`: fails on the example data (tests/test_slowest_first.py)
+- `tests/test_slowest_first.py`: fails on the example data (tests/test_slowest_first.py::test_every_listed_test_is_still_there)
 - `tests/test_slug_names.py`: holds his own text
 - `tests/test_small_fixes_599.py`: holds his own text
 - `tests/test_small_fixes_611.py`: fails on the example data (tests/test_small_fixes_611.py)
 - `tests/test_split_swap.py`: holds his own text
-- `tests/test_start_stop.py`: fails on the example data (tests/test_start_stop.py::test_a_stop_ends_the_wait_with_no_transaction_open_and_nothing_changed)
 - `tests/test_stored_reviews_1636.py`: fails on the example data (tests/test_stored_reviews_1636.py)
 - `tests/test_stories.py`: holds his own text
 - `tests/test_successfactors_418.py`: holds his own text
@@ -1006,14 +1024,13 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_tonight_add_1017.py`: holds his own text
 - `tests/test_tonight_open_check.py`: fails on the example data (tests/test_tonight_open_check.py)
 - `tests/test_tonight_reads.py`: fails on the example data (tests/test_tonight_reads.py)
-- `tests/test_tonight_sort_1081.py`: holds his own text
+- `tests/test_tonight_sort.py`: holds his own text
 - `tests/test_tonight_watch.py`: fails on the example data (tests/test_tonight_watch.py)
 - `tests/test_topics.py`: holds his own text
 - `tests/test_topics_706.py`: holds his own text
 - `tests/test_topics_once.py`: fails on the example data (tests/test_topics_once.py::test_the_file_is_the_loaded_one_and_each_caller_gets_its_own_copy)
 - `tests/test_topics_withdrawn.py`: holds his own text
 - `tests/test_travis_setup_889.py`: fails on the example data (tests/test_travis_setup_889.py::test_the_script_parses_and_is_executable)
-- `tests/test_travis_skip_889.py`: fails on the example data (tests/test_travis_skip_889.py)
 - `tests/test_triage.py`: holds his own text
 - `tests/test_triage_his_own.py`: holds his own text
 - `tests/test_triage_lane_376.py`: holds his own text
@@ -1034,10 +1051,12 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_voice_reader.py`: holds his own text
 - `tests/test_voice_rules.py`: holds his own text
 - `tests/test_waited.py`: holds his own text
+- `tests/test_waiting_batch_said.py`: fails on the example data (tests/test_waiting_batch_said.py)
+- `tests/test_whole_form_jobs.py`: holds his own text
 - `tests/test_word_copies.py`: fails on the example data (tests/test_word_copies.py)
 - `tests/test_work_lines_742.py`: holds his own text
 - `tests/test_work_reads_742.py`: holds his own text
-- `tests/test_work_regression_970.py`: holds his own text
+- `tests/test_work_regression_970.py`: fails on the example data (tests/test_work_regression_970.py)
 - `tests/test_work_rules_806.py`: holds his own text
 - `tests/test_workday_394.py`: holds his own text
 - `tests/test_worker.py`: holds his own text
@@ -1051,26 +1070,24 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_you_454.py`: holds his own text
 - `tests/typed_page.py`: holds his own text
 - `tests/ui/test_activity.py`: fails on the example data (tests/ui/test_activity.py)
-- `tests/ui/test_app_486.py`: fails on the example data (tests/ui/test_app_486.py)
 - `tests/ui/test_applications.py`: holds his own text
 - `tests/ui/test_applications_paging.py`: fails on the example data (tests/ui/test_applications_paging.py)
 - `tests/ui/test_ask_fits.py`: fails on the example data (tests/ui/test_ask_fits.py)
-- `tests/ui/test_build_id_405.py`: fails on the example data (tests/ui/test_build_id_405.py)
+- `tests/ui/test_built.py`: fails on the example data (tests/ui/test_built.py)
 - `tests/ui/test_compare_form_live_489.py`: fails on the example data (tests/ui/test_compare_form_live_489.py)
 - `tests/ui/test_empty_lines.py`: fails on the example data (tests/ui/test_empty_lines.py)
 - `tests/ui/test_extension_on_proof.py`: fails on the example data (tests/ui/test_extension_on_proof.py)
 - `tests/ui/test_fill_words_472.py`: fails on the example data (tests/ui/test_fill_words_472.py::test_the_bridge_expects_the_manifest_s_exact_version_and_the_console_s_limit)
 - `tests/ui/test_fixtures_460.py`: fails on the example data (tests/ui/test_fixtures_460.py::test_every_route_a_query_reads_has_a_fixture)
-- `tests/ui/test_form_built_1169.py`: fails on the example data (tests/ui/test_form_built_1169.py)
 - `tests/ui/test_form_fixtures_473.py`: fails on the example data (tests/ui/test_form_fixtures_473.py::test_tonight_s_answers_card_names_the_job_s_fields)
 - `tests/ui/test_form_marks_713.py`: holds his own text
 - `tests/ui/test_form_marks_fixtures_713.py`: fails on the example data (tests/ui/test_form_marks_fixtures_713.py::test_the_cards_sentences_are_the_design_s_word_for_word)
-- `tests/ui/test_frame.py`: fails on the example data (tests/ui/test_frame.py)
 - `tests/ui/test_harness.py`: fails on the example data (tests/ui/test_harness.py::test_another_folders_fixture_is_read_again_and_ui_samples_once)
 - `tests/ui/test_link_read.py`: fails on the example data (tests/ui/test_link_read.py)
 - `tests/ui/test_live_490.py`: fails on the example data (tests/ui/test_live_490.py)
 - `tests/ui/test_live_491.py`: fails on the example data (tests/ui/test_live_491.py)
 - `tests/ui/test_live_492.py`: fails on the example data (tests/ui/test_live_492.py)
+- `tests/ui/test_live_writes.py`: fails on the example data (tests/ui/test_live_writes.py)
 - `tests/ui/test_local_time.py`: fails on the example data (tests/ui/test_local_time.py)
 - `tests/ui/test_menu_place.py`: fails on the example data (tests/ui/test_menu_place.py)
 - `tests/ui/test_night_wait_945.py`: fails on the example data (tests/ui/test_night_wait_945.py)
@@ -1089,7 +1106,6 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/ui/test_settings_483.py`: fails on the example data (tests/ui/test_settings_483.py)
 - `tests/ui/test_settings_night_1502.py`: fails on the example data (tests/ui/test_settings_night_1502.py)
 - `tests/ui/test_side_panel_998.py`: holds his own text
-- `tests/ui/test_tables_1081.py`: fails on the example data (tests/ui/test_tables_1081.py)
 - `tests/ui/test_tonight.py`: fails on the example data (tests/ui/test_tonight.py)
 - `tests/ui/test_tonight_465.py`: holds his own text
 - `tests/ui/test_tonight_466.py`: holds his own text
@@ -1100,6 +1116,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/ui/test_tonight_watch.py`: fails on the example data (tests/ui/test_tonight_watch.py)
 - `tests/ui/test_workspace_live_488.py`: fails on the example data (tests/ui/test_workspace_live_488.py)
 - `tests/ui/test_you_485.py`: holds his own text
+- `tests/work_regression_rows.py`: holds his own text
 - `tools/append_pair_items.py`: brings his labelled pairs to his answer key
 - `tools/build_eval_cases.py`: builds the calibration sets from his bank and pages
 - `tools/build_requirement_gold.py`: builds requirement extraction's answer key from his marks
@@ -1109,7 +1126,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tools/replay_selection.py`: replays the runner's merges into dev
 - `tools/selection_report.py`: reports the runner's merges into dev
 - `tools/test_times.py`: reads the server's test times
-- `ui/... (a name holding his details, 166)`: named after his work or a company he applied to
+- `ui/... (a name holding his details, 167)`: named after his work or a company he applied to
 - `ui/sample/activity.json`: holds his own text
 - `ui/sample/activity@off.json`: holds his own text
 - `ui/sample/activity@paused.json`: holds his own text
@@ -1166,6 +1183,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `ui/test/highlight-475.test.ts`: holds his own text
 - `ui/test/notifications-open.test.ts`: holds his own text
 - `ui/test/postings-counts.test.ts`: holds his own text
+- `ui/test/postings-leaving.test.ts`: holds his own text
 - `ui/test/postings-places.test.ts`: holds his own text
 - `ui/test/postings-search.test.ts`: holds his own text
 - `ui/test/workers-2084.test.ts`: holds his own text
@@ -1198,7 +1216,7 @@ saying "left out of the public code: the working candidate's own material".
 - `src/jobagent/prompts/jev_draft.md`: 24 passages
 - `src/jobagent/prompts/jev_evidence.md`: 9 passages
 - `src/jobagent/prompts/jev_fields.md`: 3 passages
-- `src/jobagent/prompts/jev_gate.md`: 7 passages
+- `src/jobagent/prompts/jev_gate.md`: 6 passages
 - `src/jobagent/prompts/jev_interest.md`: 11 passages
 - `src/jobagent/prompts/jev_level.md`: 2 passages
 - `src/jobagent/prompts/jev_options.md`: 1 passage
@@ -1243,7 +1261,7 @@ saying "left out of the public code: the working candidate's own material".
 - `src/jobagent/verify/ai_tells.py`: 2 passages
 - `src/jobagent/verify/clarity.py`: 11 passages
 - `src/jobagent/verify/eval_cases.py`: 282 passages
-- `src/jobagent/verify/ledger.py`: 17 passages
+- `src/jobagent/verify/ledger.py`: 16 passages
 - `src/jobagent/verify/page_read.py`: 1 passage
 - `src/jobagent/verify/pdf.py`: 5 passages
 - `src/jobagent/verify/plain.py`: 7 passages
@@ -1252,5 +1270,6 @@ saying "left out of the public code: the working candidate's own material".
 - `src/jobagent/verify/review_inputs.py`: 2 passages
 - `src/jobagent/verify/review_score.py`: 3 passages
 - `src/jobagent/verify/scorecard.py`: 3 passages
+- `tests/conftest.py`: 6 passages
 - `tools/select_tests.py`: 2 passages
 - `tools/validate.py`: 1 passage

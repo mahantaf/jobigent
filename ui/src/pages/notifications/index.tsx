@@ -159,14 +159,16 @@ function List({ data, looking, onMore }: { readonly data: Notifications; readonl
     if (further && !looking) onMore();
   }, [further, looking, onMore]);
 
-  // Closed by Back with focus in what it held: focus goes to its row's button.
-  const before = useRef(at);
+  // Closed with focus in what it held: focus goes to its row's button, by the id the row is listed by now, which isn't
+  // the address's once an item of its group is fixed (issue 2146).
+  const listedAs = opened?.row.id ?? at;
+  const before = useRef(listedAs);
   useEffect(() => {
     const was = before.current;
-    before.current = at;
+    before.current = listedAs;
     if (was === null || at !== null || (document.activeElement !== null && document.activeElement !== document.body)) return;
     list.current?.querySelector<HTMLElement>(`[data-note="${CSS.escape(was)}"] [data-open]`)?.focus({ preventScroll: true });
-  }, [at]);
+  }, [at, listedAs]);
 
   const entry = state as Entry | null;
   const close = () => {

@@ -378,9 +378,8 @@ NO_PLURAL = {"tool use"}
 
 def term_pattern(term, *, any_case=True, plural=True):
     """A named term as whole words: whitespace or hyphens between its words, its
-
-left out of the public code: the working candidate's own material
-"""
+    dots optional (Next.js is nextjs), singular and plural the same unless
+    `plural` is False (§2.6)."""
     words = re.split(r"[\s-]+", term.removesuffix("s") if plural and len(term) > 3 else term)
     body = r"[\s-]+".join(re.escape(w).replace(r"\.", r"\.?") for w in words)
     return re.compile(rf"(?<![\w.]){body}{'s?' if plural else ''}(?![\w+#])", re.I if any_case else 0)
@@ -921,14 +920,17 @@ def superseded(ledger):
 
 
 def supersede_problems(ledger):
-    """A `supersedes` naming a fact its own project doesn't hold, or the fact itself (issue 705)."""
+    """A `supersedes` naming a fact its own project doesn't hold, or the fact itself (issue 705), or one not marked
+    `superseded`: the mark is what in_force reads, so without it the fact would still back a page (issue 2173)."""
     out = []
     for p in ledger.get("projects") or []:
-        ids = {f.get("id") for f in p.get("facts") or []}
+        ids = {f.get("id"): f for f in p.get("facts") or []}
         for f in p.get("facts") or []:
             for old in f.get("supersedes") or []:
                 if old == f.get("id") or old not in ids:
                     out.append(f"{p.get('id')}: fact {f.get('id')} supersedes {old}, which isn't another fact of {p.get('id')}")
+                elif in_force(ids[old]):
+                    out.append(f"{p.get('id')}: fact {f.get('id')} supersedes {old}, which isn't marked superseded")
     return out
 
 

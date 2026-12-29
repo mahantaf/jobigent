@@ -1405,7 +1405,21 @@ def workspace(conn, application_id: int, pol: dict) -> dict:
             "live": live_said(apply_agent.live_view(conn, application_id)), "revised": revised,
             "page": page_view(page_tex(row["resume_path"]), corpus), "jobs": mine, **step,
             "previous": previous, "next": following, "built": workspace_built(conn, posting),
-            **by_hand_mark(row, pol)}
+            **by_hand_mark(row, pol), **draft_price(conn, row)}
+
+
+def draft_price(conn, row: dict) -> dict:
+    """The workspace's `draft_estimate` (§5, A quote kept with its job; issue 2187): what Draft again costs with the
+    company's notes call in it, only while its job would make one, under a writer that reads the notes; else {}, and the
+    Ask quotes tailor_answer's own estimate."""
+    from jobagent import research
+    from jobagent.agents import tailor as tailor_agent
+    if row["submitted_at"] is not None or tailor_agent.answer_writer() not in ("topics", tailor_agent.WHOLE):
+        return {}
+    company_id = db.get(conn, "posting", row["posting_id"]).get("company_id")
+    if company_id is None or not research.notes_due(db.get(conn, "company", company_id)):
+        return {}
+    return {"draft_estimate": db.draft_with_notes_estimate(conn)}
 
 
 def by_hand_mark(row: dict, pol: dict) -> dict:
@@ -1852,7 +1866,7 @@ def select(conn, posting: dict, variant: str | None, *, states: tuple = TAILORAB
         raise HTTPException(409, "This posting has a sent application; its resume can't change.")
     if revising := db.pending_revise(conn, posting_id):  # its landing would cancel this one (§2.6, §5)
         refuse_while_waiting(conn, revising, posting_id)
-        raise HTTPException(409, f"This posting's revise job is {plain.job_state(revising['state'])}; let it finish or dismiss it.")
+        raise HTTPException(409, f"This posting's revise job is {job_state_said(conn, revising)}; let it finish or dismiss it.")
     pending = db.pending_tailor(conn, posting_id)
     if pending and pending["state"] == "needs_input":
         raise HTTPException(409, "This posting's tailor job is parked; run it again.")
@@ -1972,10 +1986,15 @@ def refuse_settling_a_waiting_page(conn, job_id: int) -> None:
         raise HTTPException(409, "This job has a revised page waiting: use it or keep the current page.")
 
 
+def job_state_said(conn, job: dict) -> str:
+    """A pending job's state as a refusal says it, a waiting one's batch the night's or the day's (plain.job_state)."""
+    return plain.job_state(job["state"], night=waits_for_night(conn, job["id"]))
+
+
 def refuse_while_tailoring(conn, posting_id: int) -> None:
     """POST /api/revise's 409 while a tailor job of the posting is still to finish, naming it (§2.6, §5)."""
     if tailoring := db.pending_tailor(conn, posting_id):
-        raise HTTPException(409, f"This posting's tailor job is {plain.job_state(tailoring['state'])}; let it finish or dismiss it.")
+        raise HTTPException(409, f"This posting's tailor job is {job_state_said(conn, tailoring)}; let it finish or dismiss it.")
 
 
 def tailor_paste(conn, pasted: dict, variant: str | None) -> dict:
@@ -2253,6 +2272,18 @@ NOT_STARTED = {"copy": "A copy of posting {copy_of}, never triaged. Nothing was 
                "hand_skip": "You skipped it by hand; Undo skip restores it. Nothing was queued.",
                "past_triage": "It is {state}, past triage. Nothing was queued.",
                "blocked": "A hard stop blocks it. Nothing was queued."}
+
+
+def waits_for_night(conn, job_id: int) -> bool:
+    """Is the batch a job waits for the night's (§2.1, Batches, day and night)? db.waits_for_night_sql, which the
+    posting's own line reads too, so a lift's reply, a refusal and that line agree (issues 2204, 2214)."""
+    return bool(conn.execute(f"SELECT {db.waits_for_night_sql('job')} FROM job WHERE id = ?", (job_id,)).fetchone()[0])
+
+
+def pending_said(conn, reply: dict) -> str | None:
+    """An add's line for a triage already pending (plain.waiting_said), a day job's batch never called the night's."""
+    job_id = reply.get("job_id") if reply["pending"] else None
+    return plain.waiting_said(reply["pending"], night=job_id is None or waits_for_night(conn, job_id))
 
 
 def not_started(conn, posting_id: int, reason: str) -> dict:
@@ -2652,14 +2683,18 @@ def triage_all(conn, posting_ids: list[int], now: bool | None = None) -> dict:
 
 
 def lift(conn, posting_id: int) -> dict:
-    """Move to front (§5): {job_id, pending} for the posting's pending triage job,
-    lifted, or 409 when it has none."""
+    """Move to front (§5): {job_id, pending, pending_said} for the posting's pending triage job,
+    lifted, or 409 when it has none. The batch a waiting one is said to wait for is the one that holds its request
+    (waits_for_night), whatever an earlier lift did (issues 2185, 2204)."""
     with db.transaction(conn):
         refuse_archived(db.get(conn, "posting", posting_id))
-        pending = lifted(conn, posting_id)
-        if pending is None:
+        found = db.pending_triage(conn, posting_id)
+        if found is None:
             raise HTTPException(409, "This posting has no triage waiting.")
-        return {"job_id": pending["id"], "pending": pending["state"]}
+        night = waits_for_night(conn, found["id"])
+        pending = lifted(conn, posting_id)
+        return {"job_id": pending["id"], "pending": pending["state"],
+                "pending_said": plain.waiting_said(pending["state"], night=night)}
 
 
 def override(conn, posting_id: int) -> int:
@@ -2834,6 +2869,14 @@ def with_pages(conn, rows: list[dict]) -> list[dict]:
                 "review_score": a["review_score"] if paged else None,
                 "review_verdict": a["review_verdict"] if paged else None}
     return [{**r, **page(r)} for r in rows]
+
+
+def with_parked_reviews(conn, rows: list[dict]) -> list[dict]:
+    """with_pages' rows of the Postings list, each whose page waits unreviewed behind a parked review marked
+    `review_parked` (§5; issue 2146), since Review is refused while it is; no other row has the key."""
+    parked = db.parked_reviews(conn, [r["id"] for r in rows if r["state"] == "tailored" and r["page_application_id"] is not None
+                                      and r["review_score"] is None])
+    return [{**r, "review_parked": True} if r["id"] in parked else r for r in rows]
 
 
 def with_fill_jobs(conn, rows: list[dict], key: str = "id") -> list[dict]:
@@ -3532,12 +3575,22 @@ def live_said(view: dict) -> dict:
     return {**view, "state_said": plain.live_state_said(view["state"]), "reason_said": plain.live_reason_said(view["reason"])}
 
 
+def dismiss_parked_texts(conn, application_id: int) -> None:
+    """The form's texts parked in Needs you, each by its own job, dismissed inside the caller's transaction as the whole
+    form is queued to be drafted again, which writes each of them again (issue 2179; §2.1, Dismissing)."""
+    from jobagent.agents import tailor as tailor_agent
+    for job_id in tailor_agent.parked_texts(conn, application_id):
+        jobs.dismiss(conn, job_id)
+
+
 def form_job(conn, application_id: int, draft: str, quoted: "QuoteIn | None" = None) -> dict:
     """POST /api/applications/:id/form/read and /form/draft (§5; Robin, Nov 12): tailor_answer at console priority, which
     reads the form free and, for draft "again", drafts its written answers and cover letter in one call. 409 for a sent
     application or an archived posting. A form job still to finish is returned when it does what was asked (a read, or a
     draft again); Draft again never quietly returns one that won't draft: 409 while a read is still to run, or while a
-    form job waits in Needs you (fix round 1), and for a form whose posting closed (fix round 3). Under policy.answer_writer
+    form job waits in Needs you (fix round 1), and for a form whose posting closed (fix round 3). A text of the form parked
+    by its own job (tailor.parked_texts) refuses nothing: Draft again dismisses it, since it writes that text again
+    (issue 2179). Under policy.answer_writer
     topics or whole (issue 1167), Draft again puts the company's research ahead of its job while it isn't fresh (research.ahead), as a landed
     page did before policy.draft_on_land (issue 1125); a second click while it waits returns that research job.
     `quoted`, the range Draft again showed, goes on the tailor_answer itself, so the research carries it in its `then`
@@ -3551,7 +3604,7 @@ def form_job(conn, application_id: int, draft: str, quoted: "QuoteIn | None" = N
             raise HTTPException(409, FORM_SENT)
         if draft == "again" and (row["form"] or {}).get("gone"):   # a closed posting is never drafted (fix round 3)
             raise HTTPException(409, apply_agent.GONE)
-        if pending := db.pending_form_job(conn, application_id):
+        if pending := tailor_agent.standing_form_job(conn, application_id):
             if draft == "again" and pending["state"] == "needs_input":
                 raise HTTPException(409, FORM_PARKED)
             if draft == "again" and (pending["payload"] or {}).get("draft") != "again":
@@ -3566,6 +3619,8 @@ def form_job(conn, application_id: int, draft: str, quoted: "QuoteIn | None" = N
         else:
             item = {"kind": "tailor_answer", "payload": {"posting_id": posting["id"], "application_id": application_id,
                                                          "draft": draft}, "priority": CONSOLE_PRIORITY}
+            if draft == "again":
+                dismiss_parked_texts(conn, application_id)
             if quoted is not None:                    # before the research goes ahead: keep_quote never writes on its job
                 item["payload"]["quoted"] = {"low": quoted.low, "high": quoted.high}
             if draft == "again" and tailor_agent.answer_writer() in ("topics", tailor_agent.WHOLE):   # the research a
@@ -3691,8 +3746,9 @@ def paste_form(conn, application_id: int, questions: str, cover_letter: bool) ->
     """POST /api/applications/:id/form/paste (§5): a form that wasn't read gets his questions, one per line, as its
     fields (source pasted), and tailor_answer drafts them. 422 with no question; 409 for a form read from a site's data
     (Greenhouse or Ashby; a page read takes a paste, #51 fix round 1), a form whose posting closed (fix round 4), a form job still to finish, a sent application or an archived posting,
-    before anything is written or enqueued. {job_id, form}."""
-    from jobagent.agents import apply as apply_agent
+    before anything is written or enqueued. A parked text of the form is dismissed, as Draft again does it.
+    {job_id, form}."""
+    from jobagent.agents import apply as apply_agent, tailor as tailor_agent
     lines = [line for line in questions.splitlines() if line.strip()]
     if not lines:
         raise HTTPException(422, NO_QUESTIONS)
@@ -3706,8 +3762,9 @@ def paste_form(conn, application_id: int, questions: str, cover_letter: bool) ->
             raise HTTPException(409, apply_agent.GONE)
         if (row["form"] or {}).get("source") in FORM_READ_FROM:
             raise HTTPException(409, FORM_READ_FROM[row["form"]["source"]])
-        if db.pending_form_job(conn, application_id):
+        if tailor_agent.standing_form_job(conn, application_id):
             raise HTTPException(409, FORM_BUSY)
+        dismiss_parked_texts(conn, application_id)
         form = apply_agent.pasted_form(lines, cover_letter)
         pasted = {apply_agent.same_label(f["label"]) for f in form["fields"]}   # his added questions stay (issue 741)
         form = apply_agent.with_added(form, [f for f in (row["form"] or {}).get("fields") or [] if apply_agent.is_added(f)
@@ -4131,7 +4188,7 @@ def record_sent(conn, application_id: int, day: str) -> None:
             if job and db.revise_is_waiting(db.get(conn, "job", job["id"])):
                 raise HTTPException(409, "This posting's revise job has a revised page waiting: use it or keep the current page first.")
             if job:
-                raise HTTPException(409, f"This posting's {kind} job is {plain.job_state(job['state'])}; let it finish or dismiss it first.")
+                raise HTTPException(409, f"This posting's {kind} job is {job_state_said(conn, job)}; let it finish or dismiss it first.")
         db.update(conn, "application", application_id, {"submitted_at": local_noon(day), "submit_mode": "manual",
                                                         "sent_record": db.sent_record(row, posting)})
         db.update(conn, "posting", posting["id"], {"state": "applied"})
@@ -4725,7 +4782,8 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
         with connect() as conn:
             found = db.postings(conn, **filters, archived=archived, sort=sort,
                                 direction=dir, page=page, size=size, open_id=open)
-            rows = db.with_priority(with_pages(conn, with_row_items(conn, found["rows"])), llm.policy())   # #375, #1092
+            rows = with_parked_reviews(conn, with_pages(conn, with_row_items(conn, found["rows"])))   # #1092, #2146
+            rows = db.with_priority(rows, llm.policy())   # #375
             # JSON's own types only: no pass of FastAPI's encoder over every row's fields, the same bytes (issue 659)
             return JSONResponse({**found, "rows": rows, "last_poll": db.last_poll(conn)})
 
@@ -5165,7 +5223,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
                         if db.request_out(conn, job_id=pending["id"]):   # in a batch, paid for: it can't take these words
                             raise HTTPException(409, plain.refusal("This page can't be revised", "revise_running"))
                         jobs.wake(conn, pending["id"])   # not sent yet: it runs again from these ticks and words
-                    if pending["state"] in ("queued", "waiting"):   # your latest ticks; a running job keeps the ones it read
+                    if pending["state"] in ("queued", "held", "waiting"):   # your latest ticks; a running job keeps the ones it read
                         db.update(conn, "job", pending["id"], {"payload": payload})
                     raise_priority(conn, pending["id"])
                     return {"job_id": pending["id"]}
@@ -5635,7 +5693,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
             at_once(conn, reply.get("job_id"), body.now)
             keep_quote(conn, reply.get("job_id"), body.quoted)   # a paste's triage: the range he was shown (issue 410)
             said = {**reply, **discover.skip_said(conn, reply), **add_outcome(conn, reply.get("job_id")),
-                    **({"pending_said": plain.waiting_said(reply["pending"])} if "pending" in reply else {}),   # issue 407
+                    **({"pending_said": pending_said(conn, reply)} if "pending" in reply else {}),   # issue 407
                     **(auto_said(conn, reply, nightly) if body.when == "auto" else {})}
             return {**said, **unread_said(conn, said)}
 

@@ -24,7 +24,7 @@ The regression set measured (issue 602, §2.4, On by default): `filler_problems`
 Fable's filler, `regression_requests` builds what `cli jev-regression run` sends, `bars` reads Fable's first two bars
 from its values, and `report_rows` lists what bar 3 asks Robin to read from a jev-test file. The title rows measured
 (issue 1699, §2.4, The title rows): `title_problems` checks them, `title_requests` builds what `run --titles` sends, and
-`title_bars` reads each row's outcome from `read`, `lean` and `reads`. No call here either."""
+`title_bars` reads each row's outcome from `read`, `leaning` and `reads`. No call here either."""
 
 import re
 
@@ -311,9 +311,14 @@ def lean(answers: dict, posting_state: dict, blocks: list[dict] | None = None) -
     CLEAR_NO alike, for a yes, a clear no, an `unless` and a `with`. A title rule is a block that reads the title, or
     one whose `with` does (`title_rule`); no other block makes a title unsure. The block as the registry gives it, which
     is what `posting_read` takes as `unsure`. Asked only when `read` returned None: it says nothing of a clear skip."""
+    return next(iter(leaning(answers, posting_state, blocks)), None)
+
+
+def leaning(answers: dict, posting_state: dict, blocks: list[dict] | None = None) -> list[dict]:
+    """Every title rule that would reject the posting at LEAN, in the file's order: `lean` is the first (issue 1732)."""
     blocks = categories() if blocks is None else blocks
-    return next((b for b in blocks if title_rule(b, blocks)
-                 and _rejects(b, answers, posting_state, blocks, None, yes=LEAN, no=LEAN, sure=LEAN)), None)
+    return [b for b in blocks if title_rule(b, blocks)
+            and _rejects(b, answers, posting_state, blocks, None, yes=LEAN, no=LEAN, sure=LEAN)]
 
 
 def reads(answers: dict, posting_state: dict, blocks: list[dict] | None = None) -> dict | None:
@@ -679,12 +684,11 @@ def title_requests(regression: dict) -> list[dict]:
 
 
 def _title_outcome(answers: dict, posting_state: dict, blocks: list[dict]) -> dict:
-    """One repeat's outcome as the pipeline would take it: {skip, value: the block that rejects and its answer, lean: the
-    unsure block when none does, read: whether the description is then to be read}."""
+    """One repeat's outcome as the pipeline would take it: {skip, value: the block that rejects and its answer, leans: every
+    unsure block, in the file's order, when none does, read: whether the description is then to be read}."""
     if found := read(answers, posting_state, blocks=blocks):
-        return {"skip": found["block"], "value": found["value"], "lean": None, "read": False}
-    unsure = lean(answers, posting_state, blocks)
-    return {"skip": None, "value": None, "lean": unsure and unsure["id"],
+        return {"skip": found["block"], "value": found["value"], "leans": [], "read": False}
+    return {"skip": None, "value": None, "leans": [b["id"] for b in leaning(answers, posting_state, blocks)],
             "read": reads(answers, posting_state, blocks) is not None}
 
 
@@ -729,7 +733,7 @@ def title_bars(results: list[dict], repeat: int) -> dict:
             fails[r["id"]] = list(dict.fromkeys(wrong))
         elif len(got) < repeat:
             missing.append(r["id"])
-        if r["expected"] == "pass" and (unsure := [o["lean"] for _, o in got if o["lean"]]):
+        if r["expected"] == "pass" and (unsure := [b for _, o in got for b in o["leans"]]):
             leans[r["id"]] = list(dict.fromkeys(unsure))
     back = list(dict.fromkeys(b for named in leans.values() for b in named)) if len(leans) > MOST_LEANS else []
     return {"result": "fails" if fails else "incomplete" if missing else "passes", "fails": fails, "missing": missing,

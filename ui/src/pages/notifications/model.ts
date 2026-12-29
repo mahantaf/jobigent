@@ -34,11 +34,19 @@ function groupOf(id: string): { readonly of: string; readonly items: ReadonlySet
   return match === null ? null : { of: match[1]!, items: new Set(match[2]!.split("-")) };
 }
 
-/** Whether two ids name one notification: the same id, or a group that shares an item, since its id names its items and
- * changes as one is fixed or joins. A job's id ends in how often it ran again, never a group's items. */
+/** What an alarm that stands one at a time is about, "alarm:x" of "alarm:x:2026-12-28T16:00:00Z", whose time can move while
+ * it stands, or be missing; null for any other id (issue 2146). */
+function aloneOf(id: string): string | null {
+  return /^(alarm:[a-z_]+)(?::\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)?$/.exec(id)?.[1] ?? null;
+}
+
+/** Whether two ids name one notification: the same id, a group that shares an item, since its id names its items and
+ * changes as one is fixed or joins, or one alarm whose time moved. A job's id ends in how often it ran again, never a
+ * group's items. */
 export function same(a: string, b: string): boolean {
   if (a === b) return true;
   if (a.startsWith("job:") || b.startsWith("job:")) return false;
+  if (aloneOf(a) !== null && aloneOf(a) === aloneOf(b)) return true;
   const one = groupOf(a), two = groupOf(b);
   return one !== null && two !== null && one.of === two.of && [...one.items].some((i) => two.items.has(i));
 }

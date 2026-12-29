@@ -1011,7 +1011,9 @@ def _tailor_rounds(scratch: sqlite3.Connection, postings: list[dict], route: boo
     2071): each round runs every unfinished posting's one job from its start, the replies it had replayed, until it waits
     on a request; what waits goes as one batch, as much of it as the cap has room for, and the next round starts when it
     ended. Every reply and Jev's decisions are kept in answers.json after each batch, so a resume replays them too, and a
-    batch out when a run stopped is read before another is sent (`_finish_in_flight`). Why it stopped, or None."""
+    batch out when a run stopped is read before another is sent (`_finish_in_flight`). A posting the cap parks stops the
+    run at the round's end, before a batch goes: the others may have every reply already paid for (issue 2199). Why it
+    stopped, or None."""
     done: set[int] = set()
     seconds: dict[int, float] = {}
     looked = not resumed
@@ -1019,7 +1021,7 @@ def _tailor_rounds(scratch: sqlite3.Connection, postings: list[dict], route: boo
         if resumed:
             _load_answers(scratch, folder, held)
         for _ in range(BATCH_ROUNDS):
-            held["pending"] = {}
+            held["pending"], capped = {}, None
             for posting in postings:
                 if posting["id"] in done:
                     continue
@@ -1034,10 +1036,14 @@ def _tailor_rounds(scratch: sqlite3.Connection, postings: list[dict], route: boo
                 else:
                     done.add(posting["id"])
                     stop = finished(posting, {**outcome, "seconds": round(seconds[posting["id"]], 1)})
-                if stop:
+                if stop == llm.SPEND_CAP:
+                    capped = stop
+                elif stop:
                     _save_answers(folder, held)
                     return stop
             _save_answers(folder, held)
+            if capped:
+                return capped
             if not held["pending"]:
                 return None
             if not looked:
@@ -4566,9 +4572,9 @@ def bench_mindset_key(*, label: str, column: str, marks: str | Path, root: str |
     mine, refused = {}, []
     for n, mark in enumerate(listed, 1):
         named = mark.get("column")
-        if named is not None and named not in models and named not in MINDSET_COLUMNS:   # a typo is refused (issue 1135)
-            refused.append(f"mark {n}: column {named!r} is neither one of {', '.join(MINDSET_COLUMNS)} nor a Model of "
-                           f"run {label}'s key.json")
+        if named is not None and named not in models and named not in run_columns:   # a typo, or not this run's (issue 2199)
+            refused.append(f"mark {n}: column {named!r} is neither one of the run's, {', '.join(sorted(run_columns))}, nor a "
+                           f"Model of run {label}'s key.json")
             continue
         if named is not None and models.get(named, named) != column:
             continue
@@ -5683,8 +5689,8 @@ def estimate_whole(test: str, items: list[dict], pol: dict, material: dict, seen
             if mends:
                 priced(writer.MEND_PROMPT, llm.knob(pol, "models", writer.MEND_PROMPT), 0, MEND_IN, None,
                        0 if "mend_1" in done else 1, mends)
-        expected += sentences * JEV_SENTENCE_TOKENS * jev * (1 if test == "0b" else 1.5) / 1_000_000
-        worst += sentences * JEV_SENTENCE_TOKENS * jev * versions * CHARS_PER_TOKEN / 1_000_000
+        expected += sentences * JEV_SENTENCE_TOKENS * jev * min(1.5, versions) / 1_000_000
+        worst += sentences * JEV_SENTENCE_TOKENS * jev * versions / 1_000_000   # tokens already, not characters (issue 2186)
     return {"expected": {"calls": calls["expected"], "output": output["expected"], "dollars": expected},
             "worst": {"calls": calls["worst"], "output": output["worst"], "dollars": worst}, "seen": seen,
             "batch": batch}
@@ -5870,6 +5876,7 @@ def _write_one(scratch, it: dict, material: dict, column: str, division: dict | 
     writers = writers or WHOLE_WRITERS
     lines = {"models": {writer.WRITE_PROMPT: writers[_base(column)]}} if _base(column) in writers else {}
     mark = _replay_mark()
+    before = scratch.execute("SELECT COALESCE(MAX(id), 0) FROM llm_call").fetchone()[0]
     again = {"second_try": writer.REDO.format(redo=redo), "tries": 1} if redo else {}
     try:
         with llm.overlaid(lines):
@@ -5881,7 +5888,8 @@ def _write_one(scratch, it: dict, material: dict, column: str, division: dict | 
     except llm.BenchPending:
         raise
     except Exception as e:                           # a failed call decides nothing (§3); the run reads its reason
-        return {"failure": _failed(e), "reply": None, "calls": []}
+        return {"failure": _failed(e), "reply": None,   # a first try's calls, in a batch or at once (issues 2186, 2199)
+                "calls": _with_replayed(writer.calls_since(scratch, before, None), mark)}
 
 
 def _write_form(scratch, group: list[dict], material: dict, column: str, steps: Steps | None = None) -> dict[str, dict]:
@@ -5943,7 +5951,8 @@ def _mends(scratch, it: dict, body: str, flags: list[dict], ctx: dict, notes, st
             got = writer.mend(cur_body, cur_flags, conn=scratch, asked=it["text"], ctx=ctx, notes=notes, passes=(n, n))
             got["calls"] = _with_replayed(got["calls"], mark)
             if got["problems"]:
-                raise StepBroke(f"mend_{n}", {"reason": writer.NOT_PARSED, "detail": "; ".join(got["problems"])})
+                raise StepBroke(f"mend_{n}", {"reason": writer.NOT_PARSED, "detail": "; ".join(got["problems"])},
+                                {"calls": got["calls"]})
             return got
 
         got = step(f"mend_{n}", one) if [f for f in cur_flags if f["mend"]] else one()
@@ -6045,7 +6054,14 @@ def _round_form(scratch, group: list[dict], material: dict, topics: dict, corpus
 
         entry = out[name] = {"write": None, "read": None, "redo": None, "versions": {}, "final": None,
                              "failure": None, **({"note": it["note"]} if it.get("note") else {})}
-        stage = "pass 1"
+        stage, mark = "pass 1", _replay_mark()
+
+        def mended_calls(lost=(), name=name):
+            """The calls of a version its mends or last review lost, for the failure to hold (issue 2186)."""
+            made = [c for k in (*(f"mend_{n}" for n in range(1, writer.MENDS + 1)), "last_read")
+                    for c in (steps.kept(column, name, k) or {}).get("calls") or []]
+            return {"calls": got} if (got := _with_replayed([*made, *lost], mark)) else {}
+
         try:
             rec = entry["write"] = step("write", lambda: _written("write", _write_one(scratch, it, material, column,
                                                                                       division, written,
@@ -6082,7 +6098,7 @@ def _round_form(scratch, group: list[dict], material: dict, topics: dict, corpus
                     stage = LOST_BEFORE
                     entry["versions"]["before"] = _as_drafted(it, body, _context(it, material, topics, corpus, reader,
                                                                                   reply, written))
-                stage = "the checks and mends of after"
+                stage, mark = "the checks and mends of after", _replay_mark()
                 entry["versions"]["after"] = _finish(scratch, it, final, ctx, read.get("notes"),
                                                      review=lambda t: _review(scratch, it, material, t, written),
                                                      step=step)
@@ -6095,11 +6111,14 @@ def _round_form(scratch, group: list[dict], material: dict, topics: dict, corpus
             else:
                 if e.step in ("read", "redo", "redo_read"):
                     (entry if e.step == "read" else entry["redo"])["read" if e.step != "redo" else "write"] = lost
-                entry["failure"] = {**e.failure, "stage": STAGES.get(e.step, e.step)}
+                entry["failure"] = {**e.failure, "stage": STAGES.get(e.step, e.step),
+                                    **(mended_calls(lost.get("calls") or ()) if e.step not in ("read", "redo", "redo_read")
+                                       else {})}
             steps.fail(column, name, e.step, e.failure)
             break
         except Exception as e:                       # a failed call: where the version was lost, shown (issue 1272)
-            entry["failure"] = {**_failed(e), "stage": stage}
+            entry["failure"] = {**_failed(e), "stage": stage,
+                                **(mended_calls() if stage == "the checks and mends of after" else {})}
             steps.fail(column, name, _step_of(stage, steps, column, name), _failed(e))
             break
         steps.done(column, name, entry)
@@ -7081,6 +7100,7 @@ def _bench_whole(*, path: str | Path, test: str | None, label: str | None = None
                         ctx = _context(it, material, topics, corpus, reader, entry["write"].get("reply"), others)
                         for v in entry["versions"].values():
                             ids += v["mend"]["calls"] + list((v.get("last_read") or {}).get("calls") or [])
+                        ids += (entry.get("failure") or {}).get("calls") or []   # a lost version's mends (issue 2186)
                         made = steps.finals(column, it["item"], _sig(entry["versions"], entry["write"].get("reply"),
                                                                      others),
                                             lambda it=it, entry=entry, ctx=ctx: {
@@ -7233,7 +7253,7 @@ def estimate_5d(items: list[dict], pol: dict, material: dict, seen: dict, *, uni
             output["expected"] += r_out
             output["worst"] += r_most
         expected += LETTER_SENTENCES * JEV_SENTENCE_TOKENS * jev * 1.5 / 1_000_000   # the draft's, and a revised one's
-        worst += LETTER_SENTENCES * JEV_SENTENCE_TOKENS * jev * 2 * CHARS_PER_TOKEN / 1_000_000
+        worst += LETTER_SENTENCES * JEV_SENTENCE_TOKENS * jev * 2 / 1_000_000
     return {"expected": {"calls": calls["expected"], "output": output["expected"], "dollars": expected},
             "worst": {"calls": calls["worst"], "output": output["worst"], "dollars": worst}, "seen": seen, "batch": batch}
 
@@ -8954,7 +8974,7 @@ class Rehearsal:
         if prompt in (writer.SELECT_PROMPT, writer.ONECALL_PROMPT):   # the choice (issue 1329): a piece he has, every text
             value = self._choose(value, fields)
         if prompt == writer.REVISE_PROMPT:          # the revise keeps the draft: nothing of the letter is built
-            value.update(keep=True, body="", comments=[{"took": False, "why": "a rehearsal keeps the draft"}])
+            value.update(keep=True, body="", comments=[{"n": 1, "took": False, "why": "a rehearsal keeps the draft"}])
         if prompt == writer.MEND_PROMPT:
             value = self._mend(value, fields)
         tokens_out = self._note(prompt, model, len(filled.encode()) // 4, max_tokens, batch=llm.BENCH_BATCH is not None)

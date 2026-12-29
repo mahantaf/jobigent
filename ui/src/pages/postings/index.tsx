@@ -278,9 +278,11 @@ export function Component() {
   // alone, so a row he archives never moves him, and he can still go back to the empty one.
   const words = filters.q.trim();
   const settled = page !== undefined && !read.isPlaceholderData && !read.isFetching;
-  const elsewhere = settled && words !== "" && page.total === 0 && other !== null && !uncounted(other)
-    && (counts?.added_by[other] ?? 0) > 0 ? other : null;
+  const found = page !== undefined && !read.isPlaceholderData && words !== "" && page.total === 0 && other !== null
+    && !uncounted(other) && (counts?.added_by[other] ?? 0) > 0 ? other : null;
+  const elsewhere = settled ? found : null;
   const jumped = useRef("");
+  const leaving = found !== null && jumped.current !== words;  // about to open that tab: Elsewhere's line would ask for nobody
   const lastList = useRef<ListTab>(listTab ?? "all");          // the list tab last shown, through Stopped by rules too
   if (listTab !== null) lastList.current = listTab;
   useEffect(() => {
@@ -345,7 +347,7 @@ export function Component() {
                          onTickAll={(on) => setTicked(on ? new Set(rows.filter(takesTick).map((r) => r.id)) : new Set())}
                          mine={listTab === "all"} night={night} loading={loading} empty={emptyWords(state.filters)} opened={marked} />
         )}
-        {page?.total === 0 && state.filters.q.trim() && !read.isPlaceholderData && !read.error
+        {page?.total === 0 && state.filters.q.trim() && !leaving && !read.isPlaceholderData && !read.error
           ? <Elsewhere q={state.filters.q} /> : null}
         {still ? (
           <p className="ps-said" role="status" data-still="">

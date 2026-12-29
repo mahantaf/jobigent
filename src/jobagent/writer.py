@@ -270,17 +270,35 @@ def _norm(text: str) -> str:
 
 def note_at(note: dict, runs: list[dict]) -> int | None:
     """The number, from 1, of the run whose words hold the note's copied sentence (the brackets of both, quotation
-    marks, spacing, case and the full stop aside), or, where none does, of the longest run the note holds whole that is
-    more than half of its words, so a short sentence inside a longer copy is not taken for it; None when none is."""
-    want = _norm(plain(note.get("sentence") or ""))
+    marks, spacing, case and the full stop aside), or, where none does, of the longest run the note holds whole, when the
+    runs it holds are together more than half of its words: a note may copy several sentences at once (issue 2167), and
+    a short sentence inside a longer copy is not taken for it. None when none is. A note the reviewer's reading placed
+    (`placed`) is only where the words it was put on, its `on`, still stand (issue 2179)."""
+    want = _norm(plain(note.get("on") or note.get("sentence") or ""))
     if not want:
         return None
     said = [_norm(plain(r["text"])) for r in runs]
     for n, r in enumerate(said, 1):
         if r and want in r:
             return n
-    held = [(len(r.split()), -n) for n, r in enumerate(said, 1) if r and r in want and 2 * len(r.split()) > len(want.split())]
-    return -max(held)[1] if held else None
+    if note.get("on"):                               # its sentence changed or cut: never another it copied
+        return None
+    held = sorted({r for r in said if r and r in want}, key=lambda r: (-len(r.split()), said.index(r)))
+    left = want
+    for r in held:                                   # each run's words counted once, the longest first
+        left = left.replace(r, " ", 1)
+    count = lambda text: sum(any(c.isalnum() for c in w) for w in text.split())
+    return said.index(held[0]) + 1 if held and 2 * count(left) < count(want) else None
+
+
+def placed(note: dict, runs: list[dict]) -> dict:
+    """The note with its sentence's number in the draft, `n` (`note_at`), and, where there is one, `on`: the words it is
+    held to from then on, its own copied sentence, or the run it was put on when it copies several (issue 2179)."""
+    n = note_at(note, runs)
+    if n is None:
+        return {**note, "n": None}
+    copied, run = plain(note["sentence"]), plain(runs[n - 1]["text"])
+    return {**note, "n": n, "on": copied if _norm(copied) in _norm(run) else run}
 
 
 def note_flags(notes: list[dict], runs: list[dict], *, unplaced: bool = False) -> list[dict]:
@@ -359,7 +377,8 @@ def read(conn, text: dict, *, material: dict, company: str, title: str, posting:
     it is sent. `model` is policy.models.read_outside where None. A refused call, a failed one or a reply not the shape
     decides nothing: `failure` holds its reason, and the text goes on with no notes. Returns {key, prompt, model,
     prompt_hash, llm_call_id, at, tries, calls, problems, failure, reply, notes}: `notes` the reply's notes, each with
-    its level and its sentence's number in the draft (`note_at`), None where none matches, reported in `problems`."""
+    its level, its sentence's number in the draft, None where none matches, reported in `problems`, and the words it is on
+    (`placed`)."""
     record = {"key": text["key"], "prompt": READ_PROMPT, "model": model, "prompt_hash": None, "llm_call_id": None,
               "at": _stamp(), "reply": None, "tries": 0, "calls": [], "problems": [], "failure": None, "notes": []}
     before = conn.execute("SELECT COALESCE(MAX(id), 0) FROM llm_call").fetchone()[0]
@@ -382,9 +401,8 @@ def read(conn, text: dict, *, material: dict, company: str, title: str, posting:
     runs = sentences(text.get("text") or "")
     found = []
     for note in got.fields.get("notes") or []:
-        n = note_at(note, runs)
-        found.append({**note, "level": level_of(note["kind"]), "n": n})
-        if n is None:
+        found.append(placed({**note, "level": level_of(note["kind"])}, runs))
+        if found[-1]["n"] is None:
             record["problems"].append(f"a {note['kind']} note copies a sentence the draft does not hold: "
                                       f"{note['sentence']!r}")
     record.update(reply=got.fields, model=got.model, prompt_hash=got.prompt_hash, llm_call_id=got.llm_call_id,
@@ -1148,6 +1166,7 @@ class ReadLetterReply(_Reply):
 
 
 class Took(_Reply):
+    n: int | None = None                             # the comment it is on, by its number in {comments} (issue 2156)
     took: bool = False
     why: str = ""
 
@@ -1390,6 +1409,16 @@ def revise_problems(draft: str, revised: str, *, asked: dict, ctx: dict, cut: bo
     return list(dict.fromkeys(out))
 
 
+def took_by_comment(entries: list[dict], comments: list[dict]) -> list[dict]:
+    """The revise's answer to each comment, in the comments' order: the first entry that names the comment's number, `n`,
+    never the one in its place (issue 2156); `took` and `why` None for a comment no entry names."""
+    named: dict = {}
+    for e in entries:
+        named.setdefault(e.get("n"), e)
+    return [{"took": e.get("took"), "why": e.get("why"), "comment": c}
+            for n, c in enumerate(comments, 1) for e in [named.get(n) or {}]]
+
+
 def revise(conn, body: str, comments: list[dict], *, asked: dict, ctx: dict, material: dict, posting: dict, notes,
            job_id: int | None = None) -> dict:
     """The writer's one look at the reader's comments (REVIEW.md, option 3; issue 1329): one call of revise_letter.md,
@@ -1422,8 +1451,7 @@ def revise(conn, body: str, comments: list[dict], *, asked: dict, ctx: dict, mat
             record["calls"] = calls_since(conn, before, job_id)
             reply = got.fields
             record.update(reply=reply, model=got.model, prompt_hash=got.prompt_hash, llm_call_id=got.llm_call_id,
-                          took=[{**c, "comment": comments[n] if n < len(comments) else None}
-                                for n, c in enumerate(reply.get("comments") or [])])
+                          took=took_by_comment(reply.get("comments") or [], comments))
             revised = resolve_ids({"text": (reply.get("body") or "").strip()}, material.get("ids") or {})["text"]
             if not reply.get("keep") and revised and revised != body.strip():
                 if bad := revise_problems(body, revised, asked=asked, ctx=ctx, cut=bool(must)):
@@ -2024,7 +2052,8 @@ def mend(text: str, flags: list[dict], *, conn, asked: dict, ctx: dict, job_id: 
     `check` of the text, `jev` the last reading, `text` with its brackets removed; and `trailing`, each reply's words
     after its JSON, when one had any (issue 1272). `notes`, the reviewer's notes on the
     draft (`read`, issue 1273), their flags (`note_flags`) already among `flags`: after each pass a note stands while
-    its sentence stands word for word, and a sentence the pass changed or cut clears it. Whether a note of facts still
+    its sentence stands word for word, and a sentence the pass changed or cut clears it, one that copies several
+    sentences included: it never moves to the next of them (issue 2179). Whether a note of facts still
     stands after the last pass is the last review's (`after_last_review`, run by the caller).
     Every note on a sentence goes to the mend pass, and the pass may leave a style note alone (mend_text.md): a note of
     quality or style whose sentence a pass did not try to change is shown and asks for no second pass (issue 2116), and

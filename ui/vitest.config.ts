@@ -1,6 +1,6 @@
-// Implements docs/architecture.md §6 (Proof, the new interface: The contract): Vitest for the TypeScript that has no
-// page yet, in jsdom, from ui/test/; tests/ui/test_contract_types_406.py runs it once a run, offline, so the one
-// suite covers it.
+// Implements docs/architecture.md §6 (Proof, the new interface: The contract): Vitest in jsdom, from ui/test/: the
+// TypeScript with no page, and each page on ui/test/harness.ts (issue 1109); tests/ui/test_contract_types_406.py runs it
+// once a run, offline, so the one suite covers it.
 
 import { availableParallelism } from "node:os";
 import { defineConfig } from "vitest/config";

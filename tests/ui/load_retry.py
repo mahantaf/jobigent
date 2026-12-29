@@ -67,6 +67,11 @@ def busy() -> bool:
     return os.getloadavg()[0] > (os.cpu_count() or 1)
 
 
+def loaded(said: str) -> str:
+    """`said` with the load it was read at and the count `busy` compares it with."""
+    return f"{said} (load {os.getloadavg()[0]:.1f} on {os.cpu_count()} cores)"
+
+
 @contextlib.contextmanager
 def readings():
     """A test's block whose overloaded readings are noted, not failed: once it ends with every assertion passed, a
@@ -96,7 +101,7 @@ def read(test):
 def note(said: str) -> None:
     """A reading that missed on an overloaded machine: kept for the end of the `readings` block, or, with none open,
     skipped at once (the caller's last assertion)."""
-    said = f"{said} (load {os.getloadavg()[0]:.1f} on {os.cpu_count()} cores)"
+    said = loaded(said)
     if _open:
         _open[-1].append(said)
     else:
@@ -104,11 +109,12 @@ def note(said: str) -> None:
 
 
 def missed(said: str, miss: float) -> None:
-    """A check's miss: noted when the machine is busy, else a `Missed`."""
+    """A check's miss: noted when the machine is busy, else a `Missed`. Either gives the load, so a failure's log shows
+    how near `busy` the machine was."""
     if busy():
         note(said)
     else:
-        raise Missed(said, miss)
+        raise Missed(loaded(said), miss)
 
 
 def within(reading: float | None, low: float | None = None, high: float | None = None, *, said: str) -> float | None:
@@ -170,7 +176,7 @@ def pytest_runtest_makereport(item, call):
     waited = page_load_timeout(call.excinfo.value)
     if waited is None or not busy():
         return report
-    said = f"{waited} (load {os.getloadavg()[0]:.1f} on {os.cpu_count()} cores)"
+    said = loaded(waited)
     report.outcome = "skipped"
     report.longrepr = (str(item.path), (item.location[1] or 0) + 1,
                        "Skipped: no page load on an overloaded machine: " + "; ".join([said, *cut]))
@@ -230,12 +236,13 @@ def no_jump(frames: list[dict], key: str, *, reduced: bool, prop: str = "top") -
 def jump_missed(said: str, most: float, moving: int, gap: float) -> Missed:
     """A failed no-jump check as a `Missed`: its largest step `most` (a share of the move) over `moving` frames, drawn
     `gap` ms after the frame before it. Near when the move is at most one frame short of 4 and its largest step is under
-    20% past 60% or was drawn after a stall (STALL ms or more); anything else misses by `inf`."""
+    20% past 60% or was drawn after a stall (STALL ms or more); anything else misses by `inf`. It gives the load, as
+    `missed` does."""
     share_off = max(0.0, (most - motion.JUMP_SHARE) / motion.JUMP_SHARE)
     if moving < motion.JUMP_FRAMES - 1:
-        return Missed(said, float("inf"))
+        return Missed(loaded(said), float("inf"))
     if share_off < SLACK:
-        return Missed(said, share_off)
+        return Missed(loaded(said), share_off)
     if gap >= STALL:
-        return Missed(f"{said}, drawn after a stall of {gap:.0f} ms", 0.0)
-    return Missed(said, float("inf"))
+        return Missed(loaded(f"{said}, drawn after a stall of {gap:.0f} ms"), 0.0)
+    return Missed(loaded(said), float("inf"))
