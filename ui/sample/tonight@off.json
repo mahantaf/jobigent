@@ -126,7 +126,7 @@
       "lane": "main",
       "state": "running",
       "claimable": 3,
-      "said": "Main lane: tailor for Northwind Labs, 1 minute so far; 3 more could run now.",
+      "said": "Main lane: tailoring for Northwind Labs, 1 minute so far; 3 more could run now.",
       "job_id": 4812,
       "seconds": 74,
       "idle_since": null
@@ -136,7 +136,7 @@
       "lane": "fetch",
       "state": "running",
       "claimable": 0,
-      "said": "Fetch lane: poll, 2 minutes so far; nothing to run.",
+      "said": "Fetch lane: reading the boards, 2 minutes so far; nothing to run.",
       "job_id": 4819,
       "seconds": 131,
       "idle_since": null
@@ -146,7 +146,7 @@
       "lane": "triage",
       "state": "running",
       "claimable": 12,
-      "said": "Triage slot 1: triage for Halcyon Freight, under a minute so far; 12 more could run now.",
+      "said": "Worker 1: triaging for Halcyon Freight, under a minute so far; 12 more could run now.",
       "job_id": 4815,
       "seconds": 16,
       "idle_since": null
@@ -156,7 +156,7 @@
       "lane": "triage",
       "state": "idle",
       "claimable": 12,
-      "said": "Triage slot 2: idle for 12 minutes; 12 could run now.",
+      "said": "Worker 2: idle for 12 minutes; 12 could run now.",
       "job_id": null,
       "seconds": null,
       "idle_since": "2026-11-23T19:30:00Z"

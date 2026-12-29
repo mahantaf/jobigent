@@ -385,6 +385,12 @@ JOB_TITLES = {"poll_all": "Poll", "discover_company": "Company search", "ingest_
               "review_resume": "Review", "revise_resume": "Revise", "tailor_answer": "Form questions",
               "tailor_cover_letter": "Cover letter", "fill_application": "Form fill"}
 JOB_TITLE_UNKNOWN = "A job"
+# left out of the public code: the working candidate's own material
+JOB_DOING = {"poll_all": "reading the boards", "discover_company": "running a company search", "ingest_url": "fetching a link",
+             "research_company": "doing company research", "check_open": "checking which postings are open",
+             "triage_posting": "triaging", "check_evidence": "checking the evidence", "tailor_resume": "tailoring",
+             "review_resume": "reviewing", "revise_resume": "revising", "tailor_answer": "working on the form questions",
+             "tailor_cover_letter": "writing the cover letter", "fill_application": "filling the form"}
 JOB_WORDS = {"triage_posting": "triaged", "check_evidence": "evidence checked", "tailor_resume": "tailored",
              "review_resume": "reviewed", "revise_resume": "revised"}
 ESTIMATE_NOUNS = {"triage_posting": ("triage", "triages"), "tailor_resume": ("tailor", "tailors"),
@@ -402,6 +408,11 @@ def job_name(kind) -> str:
 
 def job_title(kind) -> str:
     return JOB_TITLES.get(kind) or JOB_TITLE_UNKNOWN
+
+
+def job_doing(kind) -> str:
+    """What a worker running a job of this kind is doing (§6): "tailoring"."""
+    return JOB_DOING.get(kind) or f"running a {job_name(kind)} job"
 
 
 def job_word(kind) -> str:
@@ -667,22 +678,22 @@ def duration_said(seconds) -> str:
 
 
 def worker_said(name: str) -> str:
-    """A worker by its name (§2.1, Lanes): "Main lane", "Fetch lane", "Triage slot 2"."""
+    """A worker by its name (§2.1, Lanes): "Main lane", "Fetch lane", and "Worker 2" for the triage lane's second slot,
+    which makes pages too (issue 2084)."""
     if name.startswith("triage-"):
-        return f"Triage slot {name.partition('-')[2]}"
+        return f"Worker {name.partition('-')[2]}"
     return f"{capital(name)} lane"
 
 
 def working_said(name: str, lane: dict, idle_seconds) -> str:
-    """One worker in one line (§5, GET /api/tonight): its running job in words with how long it has run, or paused,
-    stopped, or idle and for how long; then how many jobs it could run now."""
+    """left out of the public code: the working candidate's own material"""
     label, n = worker_said(name), lane.get("claimable") or 0
     if lane["state"] == "stopped":
         return f"{label}: stopped, with {count(n, 'job')} waiting. Its log says why."
     if lane["state"] == "paused":
         head = "paused, waiting out connection errors"
     elif lane.get("running"):
-        head = "; ".join(f"{job_title(j['kind']).lower()}" + (f" for {j['company']}" if j.get("company") else "")
+        head = "; ".join(job_doing(j["kind"]) + (f" for {j['company']}" if j.get("company") else "")
                          + f", {duration_said(j.get('seconds'))} so far" for j in lane["running"])
     else:
         head = f"idle for {duration_said(idle_seconds)}" if idle_seconds is not None else "idle"

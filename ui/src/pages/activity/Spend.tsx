@@ -50,7 +50,7 @@ function Application({ costs }: { readonly costs: Costs }) {
   const median = costs.application.median;
   return (
     <div className="tn-panel ac-stat" data-stat="application">
-      <h3>One application, triage to review</h3>
+      <h3>One application, triage to page</h3>
       {median !== null ? <p className="ac-big" data-median="">{cents(median)}</p> : null}
       <p className="ac-note">{applicationWords(costs)}</p>
     </div>

@@ -73,7 +73,7 @@ DEFAULTS = {"nightly_budget": None, "overnight_start": None, "poller_paused": Fa
             "letter_claim_place": "second", "letter_reads": "two", "letter_plan_check": "report",
             "triage_per_company": llm.TRIAGE_PER_COMPANY, "draft_on_land": "read", "review_on_land": "ask", "outside_reader": None,
             "outside_reader_zdr": True, "letter_review": "off", "jev_deadline": "off", "title_read": "off",
-            "jev_unsure_per_night": llm.UNSURE_PER_NIGHT, "plan_spares": False}
+            "jev_unsure_per_night": llm.UNSURE_PER_NIGHT, "plan_spares": False, "plan_from": "extractor"}
 
 # One line on what each knob does, from §7 and the sections it names.
 LINES = {
@@ -128,6 +128,9 @@ LINES = {
     "tailor_select": "How the bank mode builds a page: variant, plan, or version, your version as it stands, then revised in code from its review (§2.6).",
     "plan_spares": ("Ask the plan for spare bullets, which code adds when page 2 comes out short instead of planning the "
                     "page again, and for a reply without what code prints itself; off sends today's request (§2.6)."),
+    "plan_from": ("Whose requirement list the plan reads: extractor, extracted first where the posting has none; triage, "
+                  "triage's own rows, with no extraction call and no must-have check. Read only while tailor_select is "
+                  "plan (§2.6)."),
     "answer_skip_companies": "Companies whose forms are read and listed but never drafted (§2.6).",
     "by_hand_companies": ("Companies you apply to yourself, in priority order: triaged, picked, tailored, reviewed and "
                           "their form questions drafted like any company, their queue rows colored with their place on "
@@ -212,7 +215,7 @@ PLAIN = {
 
 # The choices a knob takes, where the start check names them (§7); a model is one `prices` names, read per view.
 CHOICES = {"page_read": llm.PAGE_READ_MODES, "review_engine": llm.ENGINES, "review_reading": llm.READINGS,
-           "tailor_mode": llm.TAILOR_MODES, "tailor_select": llm.TAILOR_SELECTS, "requirement_core_votes": llm.CORE_VOTES,
+           "tailor_mode": llm.TAILOR_MODES, "tailor_select": llm.TAILOR_SELECTS, "plan_from": llm.PLAN_FROMS, "requirement_core_votes": llm.CORE_VOTES,
            "requirement_lines_mode": llm.LINES_MODES, "review_votes": llm.REVIEW_VOTES, "add_triage": llm.ADD_TRIAGES,
            "fixes_mode": llm.FIXES_MODES, "draft_on_land": llm.DRAFT_ON_LAND, "review_on_land": llm.REVIEW_ON_LAND, "jev_fields": fields.MODES, "answers_optional": questions.ANSWERS_OPTIONAL,
            "answers_extra": questions.ANSWERS_EXTRA, "letter_writer": tailor.LETTER_WRITERS,

@@ -37,7 +37,7 @@ import { PageView, focusHeading } from "./PageView";
 import { SpendCard, SpendPill, SpendRing } from "./Spend";
 import { type Theme, switchTheme, useTheme } from "./theme";
 import { Waits } from "./Waits";
-import { type Worker, workingDot, workingWords } from "./words";
+import { type Worker, shownWorker, workingDot, workingWords } from "./words";
 import "./frame.css";
 
 /** "Switch to dark theme" while light shows, and the other way round. */
@@ -205,7 +205,7 @@ export function Frame({ starting = false }: { starting?: boolean } = {}) {
   const current = currentOf(location.pathname, (location.state as { from?: unknown } | null)?.from);
   const activity = useQuery(queryOptions("activity", { active: location.pathname === "/activity" }));
   const budget = activity.data?.budget;
-  const worker = activity.data?.worker;
+  const worker = activity.data ? shownWorker(activity.data) : undefined;
   const failed = activity.data === undefined && activity.error ? activity.error.message : null;
   const theme = useTheme();
   const [keysOpen, setKeysOpen] = useState(false);

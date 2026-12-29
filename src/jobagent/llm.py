@@ -28,11 +28,12 @@ import re
 import sqlite3
 import string
 import sys
+import time
 import unicodedata
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
 from jobagent import db, jobs
 from jobagent.verify import plain
@@ -361,18 +362,29 @@ class BenchBatchFailed(RuntimeError):
 
 
 @contextlib.contextmanager
-def bench_batched(prompts):
+def bench_batched(prompts=None):
     """A bench's calls of `prompts` held for its own batches at the Batches API's price (issue 1168, `cli bench-whole
     --batch`): a call with no job and no answer yet is kept in `pending` with its request and raises BenchPending; once
     its batch ended (`bench_result`), the same request returns its answer with no new row, its row's id added to
     `used` so the bench counts it among the text's calls. Only bench.py sets it; the
-    night's batches (§2.1) are the worker's and never mixed with it."""
+    night's batches (§2.1) are the worker's and never mixed with it.
+    With no `prompts`, a bench of whole jobs (issue 2071, `cli bench-tailor --batch`): every Claude call is held, a
+    job's own included, each under its job, its request and its place among the job's same requests (`_held_key`), so a
+    job run again from its start is given the replies it had, and Jev's decisions, made at once, are kept in `decisions`
+    by the same key, so no round asks them again."""
     global BENCH_BATCH
-    previous, BENCH_BATCH = BENCH_BATCH, {"prompts": set(prompts), "pending": {}, "answers": {}, "used": []}
+    previous, BENCH_BATCH = BENCH_BATCH, {"prompts": None if prompts is None else set(prompts), "pending": {}, "answers": {},
+                                          "used": [], "decisions": {}}
     try:
         yield BENCH_BATCH
     finally:
         BENCH_BATCH = previous
+
+
+def _held_key(job_id: int | None, key: str, seq: int) -> str:
+    """A held request's key, the custom_id its batch carries: the request's own, and for a job's (issue 2071) its job and
+    its place among the job's same requests, so two postings never share a reply nor two votes one."""
+    return key if job_id is None else f"j{job_id}-{key}-{seq}"
 
 
 def bench_result(conn: sqlite3.Connection, pol: dict, key: str, batch_id: int, result) -> None:
@@ -381,7 +393,7 @@ def bench_result(conn: sqlite3.Connection, pol: dict, key: str, batch_id: int, r
     failure (`BenchBatchFailed`), an errored one with its row and no tokens."""
     held = BENCH_BATCH
     req = held["pending"][key]
-    call_id, got = _result_row(conn, pol, {**req["row"], "job_id": None, "block": None, "params": json.dumps(req["params"])}, batch_id,
+    call_id, got = _result_row(conn, pol, {**req["row"], "block": None, "params": json.dumps(req["params"])}, batch_id,
                                result)
     keep_reply("batch", req["row"]["prompt"], req["row"]["model"], req.get("filled"),   # replies/ (issue 1300)
                got if got is not None else {"model": req["row"]["model"], "error": {"kind": f"batch_{result.type}"}},
@@ -467,14 +479,18 @@ def brief_on(prompt_name: str, reply: "type[BaseModel]", pol: dict | None = None
 
 
 def run_lines(path: str | Path) -> dict:
-    """A check run's own policy lines (`--policy FILE`, §7): a YAML mapping in the profile's own shape, each key a §7
+    """A check run's own policy lines (`--policy FILE`, §7, or the mapping itself in braces, issue 2071): a YAML mapping in the profile's own shape, each key a §7
     knob, a keyed block's value a mapping, and a null removing a knob or an entry for the run. Raises ValueError naming
     every wrong line, and FileNotFoundError for a missing file. Their values are checked over the policy by the
     caller (`knob_errors`), as the profile's are."""
-    p = Path(path)
-    if not p.is_file():
-        raise FileNotFoundError(f"--policy {p}: no such file")
-    lines = load_yaml(p.read_text(encoding="utf-8"))
+    if str(path).lstrip().startswith("{"):           # the lines themselves, a flow mapping: a run asked for with no file (issue 2071)
+        p, text = "{...}", str(path)
+    else:
+        p = Path(path)
+        if not p.is_file():
+            raise FileNotFoundError(f"--policy {p}: no such file")
+        text = p.read_text(encoding="utf-8")
+    lines = load_yaml(text)
     if not isinstance(lines, dict) or not lines:
         raise ValueError(f"--policy {p}: not a mapping of policy lines, as under policy: in the profile")
     errors = []
@@ -531,7 +547,7 @@ OPTIONAL = {"nightly_budget": NUMBER, "overnight_start": int, "poller_paused": b
             "jev_fields": str, "answers_optional": str, "answers_extra": str, "research_days": int,
             "supported_threshold": NUMBER, "letter_plan": str, "letter_claim_place": str, "letter_reads": str,
             "letter_plan_check": str, "triage_per_company": int, "draft_on_land": str, "review_on_land": str,
-            "title_read": str, "jev_unsure_per_night": int, "plan_spares": bool}
+            "title_read": str, "jev_unsure_per_night": int, "plan_spares": bool, "plan_from": str}
 ENGINES = ("v1", "v2", "typed")                      # policy.review_engine: absent is v1 (§2.6, §7; typed from build 7.6)
 READINGS = ("plain", "cautious", "hopeful")          # policy.review_reading, the v2 score its verdict reads: absent is plain (§2.6, §7)
 # The v2 review's prompts (build 7.3): their models and max_tokens entries are required only where they can run,
@@ -594,6 +610,7 @@ WRITER_PROMPTS = ("read_text", "write_text", "mend_text")
 # between the letter and the answers. tailor.letter_writer_errors refuses it in the same words where it runs.
 WHOLE = "whole"
 LETTER_READS = ("two", "one")                        # policy.letter_reads: absent is two; one is the one-call reading (§7)
+PLAN_FROMS = ("extractor", "triage")                  # policy.plan_from: absent is extractor, today's (§2.6, §7; issue 2071)
 PLAN_CHECKS = ("report", "stop")                     # policy.letter_plan_check: absent is report, Jev's marks stop nothing (§7;
 #                                                     issue 897); stop, a mark stops the letter once the writer's third build reads it
 VOICE_THRESHOLD = 6                                  # policy.voice_threshold absent: until the blind test's labels set it (§4, §7)
@@ -716,6 +733,9 @@ def knob_errors(pol: dict) -> list[str]:
         errors.append(f"tailor_select ({select!r}, not one of {', '.join(TAILOR_SELECTS)})")
     elif select in ("plan", "version"):              # a version page that fails a layer runs the plan route (issue 383)
         errors += plan_entry_errors(pol)
+    plan_from_ = pol.get("plan_from", _ABSENT)
+    if plan_from_ is not _ABSENT and _typed(plan_from_, str) and plan_from_ not in PLAN_FROMS:
+        errors.append(f"plan_from ({plan_from_!r}, not one of {', '.join(PLAN_FROMS)})")
     votes = pol.get("requirement_core_votes", _ABSENT)
     if votes is not _ABSENT and _typed(votes, int) and votes not in CORE_VOTES:
         errors.append(f"requirement_core_votes ({votes!r}, not one of 1, 3)")
@@ -1121,6 +1141,14 @@ def tailor_select(pol: dict | None = None) -> str:
     stands, with no model call, its review asking for fixes and a revise in code following (issue 383) (§2.6, §7)."""
     pol = policy() if pol is None else pol
     return pol.get("tailor_select") or "variant"
+
+
+def plan_from(pol: dict | None = None) -> str:
+    """policy.plan_from, absent being extractor: whose requirement list a tailor under tailor_select plan reads, the
+    extractor's, extracted first where the posting has none, or triage's own rows, with no extraction call (§2.6, The
+    plan; §7; issue 2071)."""
+    pol = policy() if pol is None else pol
+    return pol.get("plan_from") or "extractor"
 
 
 def extraction_on(pol: dict | None = None) -> bool:
@@ -1673,18 +1701,64 @@ def check_budget(conn: sqlite3.Connection, job_id: int | None, prompt_name: str,
             # held while requests are out: lifted the same night once their reserves leave room (lift_held, issue 1014)
             raise jobs.Defer(NIGHTLY_BUDGET, run_after=jobs.next_night(n["start"]),
                              held={"night": night, "reserve": reserved} if out > 0 else None)
+        if not take_room(conn, job_id, night, reserved, lambda: spent_cost(conn, pol, night=night) + outstanding(conn, night),
+                         n["budget"], NIGHTLY_BUDGET):   # another job's call took it since the look above
+            raise jobs.Defer(NIGHTLY_BUDGET, run_after=jobs.next_night(n["start"]),
+                             held={"night": night, "reserve": reserved} if outstanding(conn, night) > 0 else None)
         return night
     if "daily_cost_ceiling" not in pol:
         raise KeyError("policy has no daily_cost_ceiling (§7)")
-    limit = pol["daily_cost_ceiling"]
+    limit = pol["daily_cost_ceiling"]                # with the calls in flight counted beside the spend (take_room)
     if console or job is not None and job["priority"] >= jobs.CONSOLE_PRIORITY:
         if "console_overdraft" not in pol:
             raise KeyError("policy has no console_overdraft (§7)")
         limit += pol["console_overdraft"]
     today, midnight = budget_day(conn)
-    if spent_cost(conn, pol, since=today) + reserved > limit:
+    if not take_room(conn, job_id, None, reserved, lambda: spent_cost(conn, pol, since=today), limit, "daily_cost_ceiling"):
         raise jobs.Defer("daily_cost_ceiling", run_after=midnight)
     return None
+
+
+IN_FLIGHT_LOOK = 1                                   # seconds between two looks while other jobs' calls hold the room left
+IN_FLIGHT_WAIT = 300                                 # the longest a call waits for them, then its job is deferred as long
+
+
+def in_flight(conn: sqlite3.Connection, night: str | None, besides: int) -> float:
+    """What the other running jobs' model calls in flight may cost, charged to the night that began at `night`, or to the
+    day for None: each one's reserve, kept in its job's result while it is out (§2.1 Budget; issue 2084)."""
+    return conn.execute(
+        f"""SELECT COALESCE(SUM(json_extract(result, '$.{jobs.IN_FLIGHT}.reserve')), 0) FROM job
+            WHERE state = 'running' AND id != ? AND json_extract(result, '$.{jobs.IN_FLIGHT}.night') IS ?""",
+        (besides, night)).fetchone()[0]
+
+
+def take_room(conn: sqlite3.Connection, job_id: int | None, night: str | None, reserved: float, spent_: Callable[[], float],
+              limit: float, reason: str) -> bool:
+    """Room for a call under a budget's `limit` (§2.1 Budget; issue 2084): False when what is spent and its reserve pass
+    it. A job's call counts the other running jobs' calls in flight too, and takes its room in one transaction, so
+    several pages at once never each take the same last dollars; log_call gives it back with the call's row. While only
+    the calls in flight stand in the way, it waits for them, a look every IN_FLIGHT_LOOK seconds, since most cost far
+    less than they reserve; past IN_FLIGHT_WAIT its job is deferred that long, never to the next budget. A call with no
+    job counts only what is spent, as before."""
+    waited = 0
+    while True:
+        with db.transaction(conn):
+            total = spent_() + reserved
+            if total > limit:
+                return False
+            if job_id is None:
+                return True
+            if total + in_flight(conn, night, job_id) <= limit:
+                conn.execute(f"""UPDATE job SET result = json_set(CASE WHEN json_valid(result) AND json_type(result) = 'object'
+                                                                       THEN result ELSE '{{}}' END, '$.{jobs.IN_FLIGHT}', json(?))
+                                 WHERE id = ? AND state = 'running'""",
+                             (json.dumps({"reserve": reserved, "night": night}), job_id))
+                return True
+        jobs.stop_point(conn, job_id)                # a cancel is seen while it waits (§2.1, Cancelling)
+        if waited >= IN_FLIGHT_WAIT:
+            raise jobs.Defer(reason, run_after=jobs._now(conn, IN_FLIGHT_WAIT))
+        time.sleep(IN_FLIGHT_LOOK)
+        waited += IN_FLIGHT_LOOK
 
 
 def rehearsed() -> float:
@@ -1892,10 +1966,14 @@ def log_call(conn: sqlite3.Connection, *, job_id: int | None, prompt: str, promp
     (`decide`) passes the gateway's own cost beside its policy-priced one (§3, Decisions). The row is written in a
     transaction, so a patient connection waits out the other writers at its BEGIN rather than losing a paid call's row
     to the five-second busy_timeout, and a call inside an open transaction joins it (issue 558). Under a rehearsal
-    (REHEARSAL, issue 1300) no row carries a cost: nothing was spent."""
+    (REHEARSAL, issue 1300) no row carries a cost: nothing was spent. The same transaction gives back the room the job's
+    call held while it was out (take_room, issue 2084); a batch's result, no call in flight, leaves it."""
     if REHEARSAL is not None:
         cost = timeout_cost = gateway_cost = None
     with db.transaction(conn):
+        if job_id is not None and batch_id is None:
+            conn.execute(f"""UPDATE job SET result = json_remove(result, '$.{jobs.IN_FLIGHT}') WHERE id = ? AND state = 'running'
+                             AND json_extract(result, '$.{jobs.IN_FLIGHT}') IS NOT NULL""", (job_id,))
         return db.insert(conn, "llm_call", {"job_id": job_id, "prompt": prompt, "prompt_hash": prompt_hash,
                                             "model": model, "tokens_in": tokens_in, "tokens_out": tokens_out,
                                             "input_hash": input_hash, "cache_read_tokens": cache_read_tokens,
@@ -2292,6 +2370,17 @@ _RUN: dict = {"job": None, "seq": Counter(), "replayed": []}   # the job's run i
 _CHECKED: dict[int, dt.datetime] = {}               # batch row id -> when this process last looked at it
 
 
+def looks() -> dict[str, str]:
+    """When each batch in flight was last looked at, by its row's id, for the next worker's round (worker.batch_round)."""
+    return {str(batch_id): at.isoformat() for batch_id, at in sorted(_CHECKED.items())}
+
+
+def take_looks(found: dict[str, str]) -> None:
+    """Start a round from the last worker's looks (looks), in place of this process's own, which may be older."""
+    _CHECKED.clear()
+    _CHECKED.update({int(batch_id): dt.datetime.fromisoformat(at) for batch_id, at in found.items()})
+
+
 def batch_knobs(pol: dict) -> tuple[bool, int, int]:
     """(policy.batch, batch_wait, batch_cutoff): off, 60 and 120 minutes when absent (§7)."""
     wait, cutoff = pol.get("batch_wait", BATCH_WAIT), pol.get("batch_cutoff", BATCH_CUTOFF)
@@ -2331,6 +2420,15 @@ def _run_seq(job: dict, key: str) -> int:
         _RUN.update(job=run, seq=Counter(), replayed=[])
     _RUN["seq"][key] += 1
     return _RUN["seq"][key]
+
+
+def _count_replayed(conn: sqlite3.Connection, job_id: int, call_id: int | None) -> None:
+    """A bench batch's reply given to its job again (issue 2071) counts toward the job's ceiling as a replayed row does,
+    unless its row was written in the second the run began or after, where `spent` counts it already."""
+    row = conn.execute("""SELECT 1 FROM llm_call WHERE id = ? AND created_at < (SELECT started_at FROM job WHERE id = ?)""",
+                       (call_id, job_id)).fetchone()
+    if row is not None:
+        _RUN["replayed"].append(call_id)
 
 
 def replayed_tokens(conn: sqlite3.Connection, job_id: int, leaving_out: tuple[str, ...] = ()) -> int:
@@ -2551,7 +2649,8 @@ def check_round(conn: sqlite3.Connection, batch: sqlite3.Row, pol: dict, *, api=
 
 
 def rounds(conn: sqlite3.Connection, *, api=None) -> None:
-    """The worker's look at the night's batches, on each loop (§2.1, Overnight batches). While a request may wait for a
+    """A free worker's look at the night's batches, on each loop, one worker at a time (worker.batch_round; §2.1,
+    Overnight batches). While a request may wait for a
     batch (batch_open), every pending request goes as one batch (a block's lead first, send_round) once no overnight job
     is claimable, or ROUND_AFTER seconds after the oldest not held for a lead was stored; otherwise, past the cutoff, the window or with batch off, a pending request goes
     at the standard price. Each batch in flight is looked at every CHECK_EVERY seconds, until it ends. Then the jobs the
@@ -2679,19 +2778,26 @@ def call(prompt_name: str, *, conn: sqlite3.Connection, job_id: int | None, repl
     if stored is not None and stored["state"] in OUTSTANDING:
         raise jobs.AwaitBatch(stored["id"])          # still out: the job waits for its batch again
     replayed = False
-    held = BENCH_BATCH if BENCH_BATCH is not None and job_id is None and prompt_name in BENCH_BATCH["prompts"] else None
+    held = BENCH_BATCH
+    if held is not None and held["prompts"] is not None and (job_id is not None or prompt_name not in held["prompts"]):
+        held = None
+    held_key = _held_key(job_id, key, seq)
     if stored is not None and stored["state"] == "done":   # its reply: no call, no new row, no budget check (§2.1)
         got, call_id = json.loads(stored["reply"]), stored["llm_call_id"]
         _RUN["replayed"].append(call_id)
         replayed = stored["delivered"] is not None   # returned to the job in an earlier run: its rows may exist
-    elif held is not None and key in held["answers"]:   # a bench's batch answered it: its row is written (issue 1168)
-        answer = held["answers"][key]
+    elif held is not None and held_key in held["answers"]:   # a bench's batch answered it: its row is written (issue 1168)
+        answer = held["answers"][held_key]
         if "failed" in answer:
             raise BenchBatchFailed(answer["failed"])
         got, call_id = answer["reply"], answer["llm_call_id"]
         held["used"].append(call_id)             # the caller counts it among its calls: no new row says so
+        if job_id is not None:
+            _count_replayed(conn, job_id, call_id)
     else:
-        night = check_budget(conn, job_id, prompt_name, max_tokens, pol, model, daily=daily_ceiling and OVERLAY is None)
+        night = check_budget(conn, job_id, prompt_name, max_tokens, pol, model, daily=daily_ceiling and OVERLAY is None,
+                             reserved=reserve(pol, model, max_tokens) * BATCH_PRICE_FACTOR
+                             if held is not None and job_id is not None else None)
         row = {"job_id": job_id, "prompt": prompt_name, "prompt_hash": phash, "model": model,
                "input_hash": input_hash(filled), "effort": effort, "night_of": night, "thinking": thinking,
                "schema_hash": schema_hash(hashed)}
@@ -2704,13 +2810,13 @@ def call(prompt_name: str, *, conn: sqlite3.Connection, job_id: int | None, repl
                     "params": request_params(model, content(parts, ttl), max_tokens, effort, thinking, schema)})
             raise jobs.AwaitBatch(request_id)
         if held is not None:                         # held for the bench's next batch, its most at the batch price
-            held["pending"][key] = {"row": row, "max_tokens": max_tokens, "filled": filled,
+            held["pending"][held_key] = {"row": row, "max_tokens": max_tokens, "filled": filled,
                                     "most": reserve(pol, model, max_tokens) * BATCH_PRICE_FACTOR,
                                     "params": request_params(model, content(parts, ttl), max_tokens, effort, thinking, schema)}
             if REHEARSAL is not None:                # the reply a rehearsal's batch gives it, built now (issue 1300)
-                held["pending"][key]["rehearsed"] = REHEARSAL.claude(prompt_name, model=model, reply=reply,
+                held["pending"][held_key]["rehearsed"] = REHEARSAL.claude(prompt_name, model=model, reply=reply,
                                                                      fields=fields, filled=filled, max_tokens=max_tokens)
-            raise BenchPending(key)
+            raise BenchPending(held_key)
         marked = not lone_triage(conn, job_id, row, ttl)   # past the batch's return above: a batch keeps its mark (issue 2024)
         got, api = None, None
         if REHEARSAL is not None:                    # a rehearsal: the reply built, nothing sent (issue 1300)
@@ -2983,6 +3089,10 @@ def decide(prompt_name: str, *, conn: sqlite3.Connection, job_id: int | None, mo
     most = len(filled.encode()) * price(pol, model)["input"] / 1_000_000   # the whole price entry, before any call (§3)
     if job_id is not None:
         jobs.stop_point(conn, job_id)
+    kept = BENCH_BATCH["decisions"] if BENCH_BATCH is not None and BENCH_BATCH["prompts"] is None and job_id is not None else None
+    asked = f"j{job_id}-{prompt_name}-{input_hash(filled)}"
+    if kept is not None and asked in kept:           # an earlier round of this job asked it: its answer, no call (issue 2071)
+        return Decision(**kept[asked])
     night = check_budget(conn, job_id, prompt_name, len(filled.encode()), pol, model, daily=OVERLAY is None, reserved=most,
                          console=console)
     row = {"job_id": job_id, "prompt": prompt_name, "prompt_hash": phash, "model": model,
@@ -3050,7 +3160,10 @@ def decide(prompt_name: str, *, conn: sqlite3.Connection, job_id: int | None, mo
         mark_answered(conn, call_id, False)
         raise
     mark_answered(conn, call_id, True)
-    return Decision(answers, model, phash, call_id, _gateway_cost(reply_body))
+    decided = Decision(answers, model, phash, call_id, _gateway_cost(reply_body))
+    if kept is not None:
+        kept[asked] = asdict(decided)
+    return decided
 
 
 def _record_decision(prompt_name: str, model: str, filled: str, got: dict) -> None:

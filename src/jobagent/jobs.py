@@ -50,6 +50,9 @@ FETCH_KINDS = ("poll_all", "discover_company", "ingest_url", "research_company",
 # The triage lane (issue 376, Robin, Nov 22) claims only the triages and the evidence checks, and runs as several
 # processes at once, its slots, each named triage-<n> (slot_name); the main lane no longer claims them.
 TRIAGE_KINDS = ("triage_posting", "check_evidence")
+# The page kinds (issue 2084, Robin, Dec 28) are the main lane's, and a triage slot but the first claims them too while no
+# triage or check is claimable (takes_pages), so up to four pages are made at once on the server. None opens a browser.
+PAGE_KINDS = ("tailor_resume", "revise_resume", "review_resume")
 MAIN, FETCH, TRIAGE = "main", "fetch", "triage"
 LANES = (MAIN, FETCH, TRIAGE)
 LANE: str | None = None                              # the lane this process's worker runs, set by worker.main (§2.1)
@@ -162,6 +165,7 @@ def spend(conn: sqlite3.Connection, job_id: int) -> dict:
 
 
 PROGRESS = "progress"                                # the running job's result key its progress numbers ride in (§5, Progress)
+IN_FLIGHT = "in_flight"                              # and the key of what its model call in flight may cost (llm.take_room, §2.1 Budget)
 PASS_KEYS = ("pass", "passes")                       # a tailor's: the pass it is on and the passes it may take (issue 457)
 
 
@@ -654,13 +658,35 @@ def lane_where(lane: str | None) -> tuple[str, list[str]]:
     return f"kind IN ({', '.join('?' * len(kinds))})", list(kinds)
 
 
+def takes_pages(name: str | None) -> bool:
+    """Does this worker, a triage slot, claim PAGE_KINDS when no triage or check is claimable (§2.1, Lanes; issue 2084)?
+    Every slot but the first, which only ever triages, so a triage you press never waits for a page."""
+    return name is not None and worker_lane(name) == TRIAGE and name != slot_name(1)
+
+
+_BY_SLOT = f"IFNULL(claimed_by, '') LIKE '{TRIAGE}-%'"   # claimed by a triage slot, as SQL
+_IS_PAGE = f"kind IN ({', '.join(repr(k) for k in PAGE_KINDS)})"
+
+
 def worker_where(name: str) -> tuple[str, list[str]]:
-    """One worker's jobs as SQL, with its parameters (§5, Activity): a lane's kinds for main and fetch, and for a
-    triage slot the triage lane's kinds it claimed itself (job.claimed_by)."""
-    where, params = lane_where(worker_lane(name))
-    if worker_lane(name) != TRIAGE:
-        return where, params
-    return f"{where} AND claimed_by = ?", [*params, name]
+    """One worker's jobs as SQL, with its parameters (§5, Activity): a lane's kinds for main and fetch, less the pages a
+    triage slot claimed for main, and for a triage slot the triages, checks and pages it claimed itself
+    (job.claimed_by)."""
+    lane = worker_lane(name)
+    where, params = lane_where(lane)
+    if lane == TRIAGE:
+        return f"({where} OR {_IS_PAGE}) AND claimed_by = ?", [*params, name]
+    if lane == MAIN:
+        return f"{where} AND NOT ({_IS_PAGE} AND {_BY_SLOT})", params
+    return where, params
+
+
+def is_workers(name: str, kind: str, claimed_by: str | None) -> bool:
+    """Is a job of `kind` that `claimed_by` claimed one of this worker's: worker_where, in Python (§5, Tonight)."""
+    lane = worker_lane(name)
+    if lane == TRIAGE:
+        return claimed_by == name
+    return lane_of(kind) == lane and not (kind in PAGE_KINDS and (claimed_by or "").startswith(f"{TRIAGE}-"))
 
 
 class FetchLaneCall(RuntimeError):
@@ -679,17 +705,27 @@ def refuse_in_fetch_lane(conn: sqlite3.Connection, job_id: int | None) -> None:
                         f"no model call (§2.1, Lanes)")
 
 
-def _claimable(overnight: bool = True, lane: str | None = None) -> tuple[str, list[str]]:
+# One posting's page jobs run one at a time, whichever workers claim them (issue 2084, §2.1, The claim): a job of
+# db.PAGE_JOB_KINDS whose posting has one running is not claimable. The form's answers and a fill count beside the tailor,
+# the revision and the review, since each reads the page's files, which a landing replaces.
+_PAGE_JOB = f"kind IN ({', '.join(repr(k) for k in db.PAGE_JOB_KINDS)})"
+_POSTING_FREE = f"""(NOT {_PAGE_JOB} OR IFNULL(json_extract(payload, '$.posting_id'), -1) NOT IN (
+                    SELECT json_extract(b.payload, '$.posting_id') FROM job b WHERE b.state = 'running' AND b.{_PAGE_JOB}
+                      AND json_extract(b.payload, '$.posting_id') IS NOT NULL))"""
+
+
+def _claimable(overnight: bool = True, lane: str | None = None, by: str | None = None) -> tuple[str, list[str]]:
     """The claim's condition: queued, a kind with a handler, in `lane` when one is named, run_after come, and an
     overnight job only while the night has a budget (§2.1, Overnight), except one of FETCH_KINDS, which spends no
     budget and is claimable at any hour as a day job of its kind is, its overnight flag kept as a record (issue 1130).
-    claim and claimable share it, so Activity can't disagree with the claim (§5)."""
-    kinds = lane_kinds(lane)
+    claim and claimable share it, so Activity can't disagree with the claim (§5). `by`, the claiming worker's name: a
+    slot that takes pages claims PAGE_KINDS too. A page job whose posting has one running waits (_POSTING_FREE)."""
+    kinds = lane_kinds(lane) + ([k for k in PAGE_KINDS if k in HANDLERS] if lane == TRIAGE and takes_pages(by) else [])
     if not kinds:                                    # no kind with a handler in this lane: nothing matches
         return "0", []
     night = "" if overnight else f" AND (overnight = 0 OR kind IN ({', '.join('?' * len(FETCH_KINDS))}))"
     return (f"""state = 'queued' AND kind IN ({', '.join('?' * len(kinds))})
-                AND (run_after IS NULL OR run_after <= {db.NOW}){night}""",
+                AND (run_after IS NULL OR run_after <= {db.NOW}){night} AND {_POSTING_FREE}""",
             [*kinds, *(() if overnight else FETCH_KINDS)])
 
 
@@ -714,12 +750,14 @@ def claim(conn: sqlite3.Connection, *, overnight: bool = True, lane: str | None 
     policy.nightly_budget is absent, no overnight job is taken (§2.1, Overnight). With a lane, only that lane's kinds
     (§2.1, Lanes); the one BEGIN IMMEDIATE transaction keeps two workers, of two lanes or two triage slots, from taking
     one job. `by`, the claiming worker's name (main, fetch, triage-<n>), goes into job.claimed_by, so a slot's start
-    recovers only its own (recover). None when there is none."""
+    recovers only its own (recover); a slot that takes pages (takes_pages) takes one only when no triage or check is
+    claimable. None when there is none."""
     if not HANDLERS:
         return None
-    where, kinds = _claimable(overnight, lane)
+    where, kinds = _claimable(overnight, lane, by)
+    order = f"{_IS_PAGE}, {CLAIM_ORDER}" if lane == TRIAGE else CLAIM_ORDER   # a slot's triages and checks first, always
     with db.transaction(conn):
-        found = conn.execute(f"""SELECT id FROM job WHERE {where} ORDER BY {CLAIM_ORDER} LIMIT 1""", kinds).fetchone()
+        found = conn.execute(f"""SELECT id FROM job WHERE {where} ORDER BY {order} LIMIT 1""", kinds).fetchone()
         if found is None:
             return None
         db.update(conn, "job", found["id"], {"state": "running", "started_at": _now(conn), "run_after": None,
@@ -865,20 +903,21 @@ def wake(conn: sqlite3.Connection, job_id: int) -> bool:
                         " WHERE id = ? AND state = 'waiting'", (job_id,)).rowcount == 1
 
 
-def claimable(conn: sqlite3.Connection, *, overnight: bool = True, lane: str | None = None) -> int:
-    """How many jobs the claim could take now, in `lane` when one is named (§2.1)."""
+def claimable(conn: sqlite3.Connection, *, overnight: bool = True, lane: str | None = None, by: str | None = None) -> int:
+    """How many jobs the claim could take now, in `lane` when one is named, as worker `by` (§2.1)."""
     if not HANDLERS:
         return 0
-    where, kinds = _claimable(overnight, lane)
+    where, kinds = _claimable(overnight, lane, by)
     return conn.execute(f"SELECT count(*) FROM job WHERE {where}", kinds).fetchone()[0]
 
 
-def claimable_since(conn: sqlite3.Connection, *, overnight: bool = True, lane: str | None = None) -> str | None:
-    """The earliest moment a claimable job, in `lane` when one is named, became claimable: the later of its
-    created_at and run_after (§5, Activity). None when none is."""
+def claimable_since(conn: sqlite3.Connection, *, overnight: bool = True, lane: str | None = None,
+                    by: str | None = None) -> str | None:
+    """The earliest moment a claimable job, in `lane` when one is named, as worker `by`, became claimable: the later of
+    its created_at and run_after (§5, Activity). None when none is."""
     if not HANDLERS:
         return None
-    where, kinds = _claimable(overnight, lane)
+    where, kinds = _claimable(overnight, lane, by)
     return conn.execute(f"SELECT min(max(created_at, IFNULL(run_after, created_at))) FROM job WHERE {where}",
                         kinds).fetchone()[0]
 
@@ -902,8 +941,13 @@ def recover(conn: sqlite3.Connection, lane: str | None = None, *, by: str | None
     other lane's worker is running (§2.1, Lanes); lane None recovers every kind. A triage slot, `by` its name, recovers
     only the triage lane's running jobs it claimed itself, and those no live slot holds: claimed by no slot (before
     issue 376, or by hand) or by a slot not in `live`, the slots whose heartbeat is fresh; never one another live slot
-    is running. Returns the ids recovered."""
+    is running. A page a slot claimed (PAGE_KINDS, issue 2084) is recovered as its triages are, by a slot's start and
+    never by the main lane's, and a page the main lane claimed only by the main lane's. Returns the ids recovered."""
     where, params = lane_where(lane)
+    if lane == TRIAGE:
+        where = f"({where} OR ({_IS_PAGE} AND {_BY_SLOT}))"
+    elif lane == MAIN:
+        where, params = worker_where(MAIN)
     others = [name for name in live if name != by] if lane == TRIAGE else []
     if others:                                       # another live slot's running jobs are its own
         where = f"{where} AND (claimed_by IS NULL OR claimed_by NOT IN ({', '.join('?' * len(others))}))"
@@ -1059,8 +1103,8 @@ def _record_failure(conn: sqlite3.Connection, job_id: int, error: str, *, reason
                 _unconfirmed(conn, job["payload"].get("application_id"), reason)
         else:
             db.update(conn, "job", job_id, {"state": "failed", "error": error, "finished_at": _now(conn), "connection_deferred_at": None})
-            if isinstance(job["result"], dict) and PROGRESS in job["result"]:   # progress is a running job's alone (issue 457)
-                db.update(conn, "job", job_id, {"result": {k: v for k, v in job["result"].items() if k != PROGRESS}})
+            if isinstance(job["result"], dict) and {PROGRESS, IN_FLIGHT} & set(job["result"]):   # a running job's alone (issue 457)
+                db.update(conn, "job", job_id, {"result": {k: v for k, v in job["result"].items() if k not in (PROGRESS, IN_FLIGHT)}})
             # failed for good: its company picks now (issue 235), unless this run already reached its pick and waited,
             # so another job of the company picks (issue 376)
             if not db.pick_waited(conn, job_id) and (pick := _picked_at_end(conn, job_id)):

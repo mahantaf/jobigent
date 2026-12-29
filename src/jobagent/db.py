@@ -2321,7 +2321,7 @@ def tonight_triage(conn: sqlite3.Connection, posting_id: int) -> tuple[dict | No
     transaction: (the triage payload, its override kept, None) or (None, why it starts nothing). The add is his asking,
     so a posting he added is triaged as any other (the Nov 8 rule covers only the automatic paths), and one already
     triaged, triaged or rejected with no triage pending, is triaged again as cli retriage does: back to discovered, its
-    verdict kept until the new one lands. Nothing starts for a copy (`copy`), an archived posting (`archived`), a
+    verdict kept until the new one lands or the night's unsure cap holds it (§2.4). Nothing starts for a copy (`copy`), an archived posting (`archived`), a
     triage already pending (`pending`), a posting he skipped by hand (`hand_skip`, which Undo skip restores) or one
     past triage, selected, tailored, sent or expired (`past_triage`)."""
     row = get(conn, "posting", posting_id)
@@ -3361,12 +3361,11 @@ def _posting_sql(columns: str, one: bool = False, among: str | None = None, inde
             + ("" if one else f" LEFT JOIN ({_checks(among)}) ck ON ck.posting_id = p.id AND ck.triage_at IS p.triage_at"))
 
 
-_POSTING = _posting_sql("p.*", one=True)             # the posting's own detail: every column (§5)
 _LISTED_POSTING = _posting_sql(", ".join(f"p.{c}" for c in POSTING_LISTED))   # the list, the queue, the tiles (issue 309)
 ACTIVITY_HELPERS = ("job_at", "job_kind", "job_state", "applied_at")   # read by last_activity, never part of the shape
 # The posting's job you could cancel now (#23, §5): its running job, else its newest queued or held one; a running form
 # fill is never cancelled (jobs.NOT_STOPPED), so it is left out and never hides a queued job behind it. Only the shapes
-# read it (_SHOWN_POSTING), never the list's filters and counts (_LEAN), so the set's one pass stays as it was.
+# read it (posting, _SHOWN_LISTED), never the list's filters and counts (_LEAN), so the set's one pass stays as it was.
 def _pending_job(among: str | None = None) -> str:
     return f"""SELECT posting_id, id AS pending_id, kind AS pending_kind, state AS pending_state,
                          cancel_requested_at AS pending_cancel, overnight AS pending_overnight FROM (
@@ -3388,7 +3387,6 @@ def _with_pending(sql: str, among: str | None = None) -> str:
             + f" LEFT JOIN ({_pending_job(among)}) pj ON pj.posting_id = p.id")
 
 
-_SHOWN_POSTING = _with_pending(_POSTING)              # posting()'s row with every posting's helpers, what its tests hold it to
 _SHOWN_LISTED = _with_pending(_LISTED_POSTING)        # a list or queue row: never the four large columns (issue 309)
 
 
@@ -3444,7 +3442,7 @@ def untriaged_posting(p: dict) -> bool:
 
 def awaits_triage(p: dict) -> bool:
     """An untriaged posting with no triage pending, whatever its source: it waits for you to click Triage or Tailor
-    (Robin, Nov 8; every source since Nov 12, #32). `triage_pending` from the row (_POSTING)."""
+    (Robin, Nov 8; every source since Nov 12, #32). `triage_pending` from the row (_posting_sql)."""
     return untriaged_posting(p) and not p.get("triage_pending")
 
 
@@ -3657,7 +3655,7 @@ def unchecked_because(p: dict) -> str | None:
 
 
 # The grouped fields in SQL (§5): what the Postings table filters, counts and sorts on, read over the
-# whole set in one pass, never per posting. Each is over x, a row of _POSTING, and gives the value
+# whole set in one pass, never per posting. Each is over x, a row of _LISTED_POSTING, and gives the value
 # derived(), just_under(), evidence_read() and last_activity() give the same row in Python; a test
 # holds them together on every branch.
 def _starts(column: str, prefix: str) -> str:
@@ -4484,7 +4482,7 @@ def application_cost(conn: sqlite3.Connection, application_id: int) -> dict:
 
 def costs(conn: sqlite3.Connection, days: int) -> dict:
     """GET /api/costs (issue 94, §5): over the calls made in the last `days` days, each step's postings, total and median
-    per posting; and `application`, over the postings with a review call in the window, the median per posting of their
+    per posting; and `application`, over the postings with a tailor call in the window, the median per posting of their
     APPLICATION_STEPS calls together, whenever those were made, with how many. ValueError for a window outside
     COST_WINDOWS."""
     if days not in COST_WINDOWS:
@@ -4508,13 +4506,13 @@ def costs(conn: sqlite3.Connection, days: int) -> dict:
             steps.append({"step": kind, "label": label, "postings": len(mine), "cost": round(sum(mine), 6),
                           "median": round(statistics.median(mine), 6),
                           **quoted_step([r for r in quoted if r["kind"] == kind])})
-    reviewed = sorted({r["posting_id"] for r in rows if r["kind"] == "review_resume"})
-    each = {r["posting_id"]: r["cost"] for r in conn.execute(      # a reviewed posting's whole cost, whenever it was spent
+    tailored = sorted({r["posting_id"] for r in rows if r["kind"] == "tailor_resume"})   # a review runs only when asked (issue 2066)
+    each = {r["posting_id"]: r["cost"] for r in conn.execute(      # a tailored posting's whole cost, whenever it was spent
         f"""SELECT {_POSTING_OF} AS posting_id, SUM({_CALL_COST}) AS cost   -- its jobs, then their calls (issue 1828)
             FROM job j INDEXED BY job_posting CROSS JOIN llm_call l INDEXED BY llm_call_job ON l.job_id = j.id AND {_BY_JOB}
             WHERE j.kind IN ({', '.join('?' * len(APPLICATION_STEPS))})
-              AND json_extract(j.payload, '$.posting_id') IN ({', '.join('?' * len(reviewed))})
-            GROUP BY posting_id""", (*APPLICATION_STEPS, *reviewed))} if reviewed else {}
+              AND json_extract(j.payload, '$.posting_id') IN ({', '.join('?' * len(tailored))})
+            GROUP BY posting_id""", (*APPLICATION_STEPS, *tailored))} if tailored else {}
     return {"days": days, "steps": steps,
             "application": {"postings": len(each), "median": round(statistics.median(each.values()), 6) if each else None}}
 

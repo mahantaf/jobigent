@@ -220,6 +220,7 @@ export function Component() {
   });
   const page: PostingsPage | undefined = read.data;
   const nightly = useNightly();
+  useQuery(queryOptions("estimates"));   // the price beside Review on a row not reviewed, out with the list (issue 2066)
   const night = useCallback((row: PostingRow) => nightReads(row, nightly), [nightly]);
 
   // The ticks are the table's own: a tick whose row left the page goes with it.

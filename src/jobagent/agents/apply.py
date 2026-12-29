@@ -1408,9 +1408,10 @@ def decided_entry(field: dict, read: dict | None, prof: dict, conn, mine: dict, 
     parks with form_decide's line when the form requires it, when it asks for work authorization or sponsorship, when
     LEGAL_PARK finds citizenship, residence, export rules or a clearance in it, as the legal rule parks one today
     whatever Jev read but a sure written question or cover letter ("Describe a data export pipeline", issue 2060; one
-    is_consent knows, read as a consent or as nothing his profile answers, doesn't park for it), or when an answer he
-    gave or a profile line has no place in it; any other optional one is left untouched, its line kept on its row: "If
-    yes, which visa?" may have no answer of his, and a park takes no blank one."""
+    is_consent knows, read as a consent or as nothing his profile answers, doesn't park for it), when Jev couldn't be
+    reached and is_legal matches it (issue 2094), or when an answer he gave or a profile line has no place in it; any
+    other optional one is left untouched, its line kept on its row: "If yes, which visa?" may have no answer of his, and
+    a park takes no blank one."""
     from jobagent import fields as field_read, form_decide   # they import this module: on use
     meanings = ((read or {}).get("options") or {}).get("meanings")
     got = form_decide.answer(field, read, meanings, prof, posting, mine, conn, drafts)
@@ -1430,7 +1431,8 @@ def decided_entry(field: dict, read: dict | None, prof: dict, conn, mine: dict, 
         return entry
     why, name = got["why"], field["name"]
     marked = why == OPEN_MARK_LINE
-    legal_ = not given and bool(status or (read or {}).get("option") in ("work_authorization", "sponsorship")
+    legal_ = not given and bool(status or read is None and is_legal(field)   # with no read, the patterns park it too
+                                or (read or {}).get("option") in ("work_authorization", "sponsorship")
                                 and form_decide.legal(field, read, posting) is not None)
     unplaced = not marked and (given or field["dom"] in STANDARD or (read or {}).get("acts") == "fill")
     if not (field["required"] or legal_ or unplaced):

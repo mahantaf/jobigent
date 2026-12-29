@@ -96,6 +96,9 @@ function named(row: { readonly company: string | null; readonly title: string | 
   return [row.company, row.title].filter(Boolean).join(": ") || "A posting";
 }
 
+/** A page's note while it has no review, in place of its score (issue 2066). */
+const NOT_REVIEWED = "not reviewed";
+
 /** Tonight's rows as applications (a row with a page opens its workspace) and postings (the rest open the posting),
  * each once. */
 export function fromTonight(tonight: Tonight | undefined): { pages: Item[]; postings: Item[] } {
@@ -108,7 +111,7 @@ export function fromTonight(tonight: Tonight | undefined): { pages: Item[]; post
     seen.add(row.id);
     const words = [row.location ?? "", row.role_kind ?? ""].join(" ");
     if (row.application_id !== null && row.resume_path !== null) {
-      const note = row.review_score !== null ? `page ${row.review_score.toFixed(1)}` : "page";
+      const note = row.review_score !== null ? `page ${row.review_score.toFixed(1)}` : NOT_REVIEWED;
       pages.push({ group: "Pages and applications", label: named(row), words, note,
                    run: { go: `/page/${row.application_id}/review` } });
     } else {
@@ -155,7 +158,7 @@ export function fromSearch(found: Found): { companies: Item[]; pages: Item[]; po
     const sent = a.submitted_at !== null;
     const filled = !sent && a.submit_mode === "parked";
     const note = sent ? `sent · ${OUTCOME_WORDS[a.outcome] ?? a.outcome}` : filled ? "filled"
-      : a.review_score !== null ? `page ${a.review_score.toFixed(1)}` : "page";
+      : a.review_score !== null ? `page ${a.review_score.toFixed(1)}` : NOT_REVIEWED;
     return { group: "Pages and applications", label: named(a), note: note + byText(a.matched),
              run: { go: sent || filled ? `/applications?open=${a.id}` : `/page/${a.id}/review` } };
   });

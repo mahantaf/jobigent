@@ -19,6 +19,7 @@ everything else about the page as the exemplar has it. Every check, and every
 decision about what passes, is Python's.
 """
 
+import fcntl
 import hashlib
 import itertools
 import json
@@ -31,6 +32,7 @@ import sys
 import time
 import traceback
 from collections import Counter
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, ClassVar, Literal
@@ -39,8 +41,8 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from pypdf.errors import PyPdfError as PdfError
 
-from jobagent import db, fields, jobs, llm, stories
-from jobagent.agents import review, tailor_skills
+from jobagent import db, fields, jobs, llm, sections, stories
+from jobagent.agents import review, tailor_skills, triage
 from jobagent.verify import ai_tells, clarity, knockouts, ledger, pdf, plain, record, review_inputs, review_score, review_typed, scorecard, voice
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -791,6 +793,47 @@ def requirements_field(posting: dict, corpus: "Corpus | None" = None) -> str:
     return listed if corpus is None else f"{listed}\n\n{jobagent_line(corpus, posting)}"
 
 
+# The plan from triage's own rows (issue 2071, Robin, Dec 28): extraction costs 7.2 of a page's 44.6 cents, and triage's
+# rows already hold nearly every requirement the plans cite. Under policy.plan_from triage a tailor whose tailor_select is
+# plan makes no extraction call: the rows are the plan's list, their IDs stamped by code.
+MUST_HAVE_SKIPPED = ("not run: the plan read triage's requirement rows (policy.plan_from triage), and the must-have check "
+                     "needs the extractor's list")
+
+
+def triage_list(posting: dict, used: set = frozenset()) -> list[dict]:
+    """The posting's stored triage rows as the plan's requirement list (issue 2071): `triage.requirement_items`'s, in
+    their stored order, each with its section and an ID. A row whose words are an item's of the posting's stored list
+    keeps that item's ID, and any other takes the next number the posting never used (`used`, extract.ids_ever's), so an
+    ID never names two requirements of one posting (`sections.assign_ids`). Empty where triage stored no rows."""
+    rows = [r for r in triage.requirement_items(posting.get("triage_fields") or {}) if (r["text"] or "").strip()]
+    return sections.assign_ids(rows, review.extract.with_ids(posting.get("requirement_list") or []), used)
+
+
+def plans_from_triage(posting: dict) -> bool:
+    """Does this tailor's plan read triage's rows: policy.plan_from triage, tailor_select plan, and rows to read?"""
+    return llm.plan_from() == "triage" and llm.tailor_select() == "plan" and bool(triage_list(posting))
+
+
+def with_triage_list(conn: sqlite3.Connection, posting: dict) -> dict:
+    """The posting as this run's passes read it, its list triage's rows (issue 2071). A stored list that is triage's own,
+    or none, is stored again with the IDs, so a Revise and the plan's citations find them; an extractor's or a prompt's
+    stays as it is."""
+    items = triage_list(posting, review.extract.ids_ever(conn, posting))
+    if posting.get("requirement_list_source") in (None, "triage") and items != posting.get("requirement_list"):
+        with db.transaction(conn):
+            db.update(conn, "posting", posting["id"], {"requirement_list": items, "requirement_list_source": "triage"})
+    return {**posting, "requirement_list": items, "requirement_list_source": "triage"}
+
+
+def cite_words(reply: dict, posting: dict) -> None:
+    """Each plan item that cites a row by its ID given that row's words in `text` where the reply left them out (issue
+    2071), so the page's plan still reads once an extraction replaces the list. Changes `reply` in place."""
+    listed = {it["id"]: it for it in posting.get("requirement_list") or [] if it.get("id")}
+    for item in reply.get("plan") or []:
+        if item.get("requirement") in listed and not (item.get("text") or "").strip():
+            item["text"] = review_score.item_text(listed[item["requirement"]])
+
+
 # Publications only on a research page (issue 558, Robin, Nov 23, 7:12 PM: "We still keep Research experience for those but
 # remove the publications from them. To see if a posting care about research experience, record track of publications, any
 # kind of thing again we can use Jev"). Jev reads the posting once per tailored page through the jev_research prompt,
@@ -1480,27 +1523,49 @@ def tectonic() -> str:
     return found
 
 
-def compile_latex(tex_path: Path, *, only_cached: bool = False) -> Compiled:
-    """Tectonic on a .tex in its own working directory, beside the two files it
-    reads. A timeout is the machine's, not the text's: tried once more in-process,
-    since a job retry would repay every model call, and then it raises (§2.6). A
-    non-zero exit or a `!` line in the log is the text's, returned as errors. A job you
-    cancelled stops before it (§2.1, Cancelling)."""
-    jobs.stop_point()
-    cached = only_cached or ONLY_CACHED
+@contextmanager
+def out_lock(name: str, *, shared: bool = False):
+    """An flock on out/<name>.lock: what the page jobs of several workers write outside their own folders is written by
+    one at a time (§2.1, Lanes, What page jobs share; issue 2084). Let go when the block ends or the process dies."""
+    OUT.mkdir(parents=True, exist_ok=True)
+    with open(OUT / f"{name}.lock", "a") as handle:
+        fcntl.flock(handle, fcntl.LOCK_SH if shared else fcntl.LOCK_EX)
+        yield
+
+
+def run_tectonic(tex_path: Path, cached: bool) -> subprocess.CompletedProcess:
+    """One Tectonic compile, tried once more on a timeout, which then raises (compile_latex)."""
     command = [tectonic(), "--untrusted", "--keep-logs", "--chatter", "minimal", *(["--only-cached"] if cached else []),
                tex_path.name]
     for attempt in (1, 2):
         try:
-            done = subprocess.run(command, cwd=tex_path.parent, capture_output=True, text=True,
+            return subprocess.run(command, cwd=tex_path.parent, capture_output=True, text=True,
                                   timeout=COMPILE_TIMEOUT, errors="replace")
-            break
         except subprocess.TimeoutExpired as e:
             if attempt == 2:
                 e.add_note(f"Tectonic ran past {COMPILE_TIMEOUT}s twice on {tex_path}: "
                            + ("a cache-only compile that never finished" if cached else
                               "it waits on the network when it fetches a package or checks its bundle"))
                 raise
+
+
+def compile_latex(tex_path: Path, *, only_cached: bool = False) -> Compiled:
+    """Tectonic on a .tex in its own working directory, beside the two files it
+    reads. From its cache first, as many at once as there are pages; only a compile that fails there runs again with the
+    network, alone, so no two ever fetch into the cache together and none reads it meanwhile (issue 2084). A timeout is
+    the machine's, not the text's: tried once more in-process, since a job retry would repay every model call, and then
+    it raises (§2.6). A non-zero exit or a `!` line in the log is the text's, returned as errors. A job you
+    cancelled stops before it (§2.1, Cancelling)."""
+    jobs.stop_point()
+    if only_cached or ONLY_CACHED:                   # never fetches, so it takes no lock
+        done = run_tectonic(tex_path, True)
+    else:
+        with out_lock("tectonic", shared=True):
+            done = run_tectonic(tex_path, True)
+        if done.returncode != 0:                     # a file the cache lacks, or the text's own error: the network says which
+            with out_lock("tectonic"):
+                jobs.stop_point()                    # it may have waited for the others' compiles
+                done = run_tectonic(tex_path, False)
     pdf_path, log = tex_path.with_suffix(".pdf"), tex_path.with_suffix(".log")
     lines = log.read_text(errors="ignore").splitlines() if log.is_file() else []
     errors = [line for line in lines if line.startswith("!")]
@@ -1549,15 +1614,22 @@ def measure_lines(corpus: Corpus) -> dict:
 
 
 def line_counts(corpus: Corpus) -> dict:
-    """measure_lines' result, kept beside its hash so a change to what it read re-measures (§2.6)."""
+    """measure_lines' result, kept beside its hash so a change to what it read re-measures (§2.6). Measured once however
+    many pages ask at once: the first measures under a lock, the rest wait and read what it kept (issue 2084)."""
     stored, current = OUT / "line-counts.json", line_counts_hash(corpus)
-    if stored.is_file():
-        found = json.loads(stored.read_text(encoding="utf-8"))
-        if found.get("hash") == current:
+
+    def kept() -> dict | None:
+        found = json.loads(stored.read_text(encoding="utf-8")) if stored.is_file() else {}
+        return found if found.get("hash") == current else None
+    if (found := kept()) is not None:
+        return found
+    with out_lock("line-counts"):
+        if (found := kept()) is not None:            # another worker measured it while this one waited
             return found
-    measured = {"hash": current, **measure_lines(corpus)}
-    stored.parent.mkdir(parents=True, exist_ok=True)
-    stored.write_text(json.dumps(measured, indent=2) + "\n", encoding="utf-8")
+        measured = {"hash": current, **measure_lines(corpus)}
+        partial = stored.with_suffix(".json.partial")
+        partial.write_text(json.dumps(measured, indent=2) + "\n", encoding="utf-8")
+        os.replace(partial, stored)                  # whole or not at all: a reader takes no lock
     return measured
 
 
@@ -2243,6 +2315,7 @@ class Run:
         self.rewrites: bool | None = None            # layer 0's rewrites: None reads policy.rewrites; a change runs with them off
         self.pre_applied: list[dict] = []            # what code did before the first pass: a plan page's ticked fixes
         self.restored: list[str] = []                # the bullets code put back to the bank's wording before the first pass
+        self.from_triage = False                     # the plan's list is triage's rows (policy.plan_from, issue 2071)
         self.ticked: list[dict] = []                 # a plan page's ticked drops and swaps, which no pass may undo (fix round 1)
 
 
@@ -2527,6 +2600,8 @@ def run_pass(run: Run, n: int, *, reviewed: bool, fill: bool = False) -> Page | 
     if planned and run.change and (refused := (reply.get("change_refused") or "").strip()):   # the tailor can't follow it: no page lands
         run.history.append({"pass": n, "failures": [], "warnings": [], **said, "change_refused": refused, "reply": own})
         raise ChangeRefused(refused)
+    if getattr(run, "from_triage", False):
+        cite_words(reply, run.posting)
     reply["research"] = research                     # Jev's read, once a run: Publications or the one line (issue 558)
     applied = education_rule(reply, degree)          # the degree read on the reply, before the order is set (issue 627)
     applied += apply_plan_rules(corpus, reply, run.posting) if planned else []   # what a rule decides, code does (rf-final)
@@ -2703,14 +2778,19 @@ def tailor_loop(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> dict
         return {"posting_id": posting_id, "skipped": posting["state"]}
     if not (posting["jd_text"] or "").strip():       # the review could never read it, so nothing is paid for (§2.6)
         return {"posting_id": posting_id, "skipped": "no_posting_text"}
-    if found := knockout_check(conn, posting, job_id, payload):   # a flag, never a rejection: back to triaged (rule 1)
+    from_triage = plans_from_triage(posting)         # no extraction call, so no must-have check (issue 2071)
+    if not from_triage and (found := knockout_check(conn, posting, job_id, payload)):   # a flag, never a rejection: back to triaged (rule 1)
         return {"posting_id": posting_id, "skipped": "knockout", "knockout": found}
     posting = db.get(conn, "posting", posting_id)    # as the check left it: a list it extracted is the one every pass reads (issue #65)
+    if from_triage:
+        posting = with_triage_list(conn, posting)
+    listed_by = {"plan_from": "triage", "must_have_check": MUST_HAVE_SKIPPED} if from_triage else {}   # on the job's record
     tectonic()                                       # before anything is paid for
     passes = llm.policy()["tailor_passes"]
     reviewed = review_in_tailor()
     shutil.rmtree(work_dir(job_id), ignore_errors=True)
     run = Run(conn, job_id, posting)
+    run.from_triage = from_triage
     history = run.history
     unexpected: str | None = None                    # a stop that may be a bug, for the row's warning (§2.6)
     kept: Page | None = None                         # the page a revise was spent on; one per run (§2.6)
@@ -2719,7 +2799,7 @@ def tailor_loop(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> dict
     def finish(page: Page) -> dict:
         application_id, path = land(conn, posting, job_id, page.compiled, page.got, page.got.fields["variant"], page_columns(page))
         shutil.rmtree(work_dir(job_id), ignore_errors=True)
-        result = landed_result(run, page, application_id, path)
+        result = {**landed_result(run, page, application_id, path), **listed_by}
         if version_failed:
             result["version_failed"] = version_failed
         if page.review_stopped:                      # no score landed; the keys it named stay on the result (§2.6)
@@ -2776,7 +2856,7 @@ def tailor_loop(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> dict
             return settle(kept)
         raise jobs.NeedsInput("tailor_passes", detail={"last_reply": run.last_reply})
     except jobs.NeedsInput as parked:                # for any reason: it keeps every pass, the last reply and the working folder (§2.6)
-        parked.detail = {"last_reply": run.last_reply, **(parked.detail or {}), "passes": history, "work_dir": relative(work_dir(job_id)),
+        parked.detail = {"last_reply": run.last_reply, **(parked.detail or {}), "passes": history, "work_dir": relative(work_dir(job_id)), **listed_by,
                          **({"version_failed": version_failed} if version_failed else {})}
         raise
     except jobs.Cancelled:                           # you cancelled it: no page, and no folder kept for one (§2.1, Cancelling)

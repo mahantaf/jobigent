@@ -3,11 +3,13 @@ python -m jobagent.worker: the process that drains the job table, one per lane.
 Implements docs/architecture.md §2.1.
 
 Three lanes (§2.1, Lanes; issues 244 and 376): `--lane fetch` claims only jobs.FETCH_KINDS, which fetch over HTTP and
-make no model call; `--lane triage --slot <n>` claims only jobs.TRIAGE_KINDS, the triages and the evidence checks, and
-runs as several slots at once (TRIAGE_SLOTS); with no flag the main lane claims every other kind. Each worker, a lane's
-one or a triage slot, has its own lock, heartbeat and pause file beside the database and recovers only its own jobs at
-start; llm.call refuses inside the fetch lane, which needs no API key and never sends or checks the night's batches,
-and neither does a triage slot: only the main lane queues the night and sends its batches.
+make no model call; `--lane triage --slot <n>` claims jobs.TRIAGE_KINDS, the triages and the evidence checks, runs as
+several slots at once (TRIAGE_SLOTS), and in every slot but the first makes a page too, jobs.PAGE_KINDS, when none of
+those is claimable (issue 2084); with no flag the main lane claims every other kind. Each worker, a lane's one or a
+triage slot, has its own lock, heartbeat and pause file beside the database and recovers only its own jobs at start;
+llm.call refuses inside the fetch lane, which needs no API key and never sends or checks the night's batches. Only the
+main lane queues the night; its batches are sent and checked by whichever of the main lane and the slots is free, one
+at a time (batch_round).
 
 On start it checks the policy (§7) and the API key, and exits non-zero naming
 each missing knob and a missing key in one line, so either stops the worker
@@ -29,6 +31,7 @@ job is recovered at the next start.
 """
 
 import fcntl
+import json
 import os
 import sys
 import threading
@@ -176,13 +179,50 @@ def pause(path: str | Path | None, stop: Callable[[], bool], *, sleep: Callable[
         llm.rate_limited = False
 
 
+def rounds_path(path: str | Path) -> Path:
+    """The batch rounds' own lock beside the database, data/pipeline.db.rounds.lock, holding when each batch in flight
+    was last looked at (§2.1, Overnight batches; issue 2084)."""
+    return Path(f"{path}.rounds.lock")
+
+
+def batch_round(conn, path: str | Path | None) -> None:
+    """One look at the batches (llm.rounds) by a free worker, the main lane's or a triage slot's: under the rounds' lock,
+    so two never send or settle at once, and nothing while another holds it. The lock file carries llm's last look at
+    each batch from one worker to the next, so a batch is still read once a minute, not once a minute by each (§2.1,
+    Overnight batches; issue 2084). With no path, as tests call run, the look alone."""
+    if path is None:
+        llm.rounds(conn)
+        return
+    with open(os.open(rounds_path(path), os.O_RDWR | os.O_CREAT, 0o644), "r+", encoding="utf-8") as held:
+        try:
+            fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:                      # another worker is at it
+            return
+        before = held.read()
+        try:
+            looks = json.loads(before) if before else {}
+        except ValueError:                           # a worker killed as it wrote: every batch is looked at now
+            looks = {}
+        llm.take_looks(looks)
+        try:
+            llm.rounds(conn)
+        finally:
+            after = json.dumps(llm.looks())
+            if after != before:
+                held.seek(0)
+                held.truncate()
+                held.write(after)
+                held.flush()
+
+
 def run(conn, *, idle_sleep: float = IDLE_SLEEP, stop: Callable[[], bool] = lambda: False, path: str | Path | None = None,
         lane: str | None = None, by: str | None = None) -> None:
     """Run jobs until stop() is true, sleeping when none can be claimed and
     pausing after CONNECTION_PAUSE_AFTER connection errors in a row (§2.1), and a triage slot after a 429 too. With
     `lane`, only that lane's kinds (§2.1, Lanes); the fetch lane neither queues the night's run nor sends or checks a
-    batch, and claims none of the night's jobs; a triage slot neither queues the night nor sends or checks a batch,
-    and claims the night's triages and checks only while the night is open. `by` is the worker's name (main, fetch,
+    batch, and claims none of the night's jobs; a triage slot never queues the night, does a round of its batches when it
+    has nothing to claim (batch_round), and claims the night's jobs only while the night is open. A 429 a page's call met
+    never pauses a slot, as it never pauses the main lane (issue 2084). `by` is the worker's name (main, fetch,
     triage-<n>), written on each job it claims and naming its pause file. Lane None, as tests call it, claims every kind."""
     name = by or lane or jobs.MAIN
     untaken_at = 0.0                                 # the main lane looks at once, then each UNTAKEN_EVERY seconds
@@ -194,9 +234,13 @@ def run(conn, *, idle_sleep: float = IDLE_SLEEP, stop: Callable[[], bool] = lamb
             if jobs.run_next(conn, overnight=False, lane=lane, by=by) is None:
                 time.sleep(idle_sleep)
             continue
-        if lane == jobs.TRIAGE:                      # the main lane queues the night and sends its batches (§2.1)
-            if jobs.run_next(conn, overnight=llm.tonight(conn)["open"], lane=lane, by=by) is None:
+        if lane == jobs.TRIAGE:                      # only the main lane queues the night (§2.1)
+            ran = jobs.run_next(conn, overnight=llm.tonight(conn)["open"], lane=lane, by=by)
+            if ran is None:                          # free: a round of the batches, which the main lane may be too busy for
+                batch_round(conn, path)
                 time.sleep(idle_sleep)
+            elif llm.rate_limited and db.get(conn, "job", ran)["kind"] in jobs.PAGE_KINDS:
+                llm.rate_limited = False             # a page behaves as in the main lane, which no 429 pauses (issue 2084)
             continue
         night = llm.tonight(conn)                    # the Nightly switch, read on each claim (#67, §2.1)
         if night["open"]:                            # the night's run, and each posting ready since, once a night (#129)
@@ -205,7 +249,7 @@ def run(conn, *, idle_sleep: float = IDLE_SLEEP, stop: Callable[[], bool] = lamb
             untaken_at = time.monotonic() + UNTAKEN_EVERY
             for job_id in jobs.dismiss_untaken(conn, night):
                 print(f"job {job_id}: dismissed, {jobs.UNTAKEN_SAID[0].lower()}{jobs.UNTAKEN_SAID[1:]}", flush=True)
-        llm.rounds(conn)                             # a round sent, a batch checked, a pending request released (§2.1)
+        batch_round(conn, path)                      # a round sent, a batch checked, a pending request released (§2.1)
         if jobs.run_next(conn, overnight=night["open"], lane=lane, by=by) is None:   # off, no budget or outside the window: none overnight
             time.sleep(idle_sleep)
 
@@ -288,11 +332,10 @@ def main(path: str | Path | None = None, lane: str = jobs.MAIN, slot: int | None
 
 
 def live_slots(conn, path: str | Path) -> list[str]:
-    """The triage slots running a triage lane job now whose heartbeat is fresh (alive): a starting slot leaves their
-    jobs alone (§2.1, Lanes; jobs.recover)."""
-    where, params = jobs.lane_where(jobs.TRIAGE)
-    names = [r[0] for r in conn.execute(f"SELECT DISTINCT claimed_by FROM job WHERE state = 'running' AND {where}"
-                                        " AND claimed_by IS NOT NULL", params)]
+    """The triage slots running a job now, a triage, a check or a page, whose heartbeat is fresh (alive): a starting slot
+    leaves their jobs alone (§2.1, Lanes; jobs.recover)."""
+    names = [r[0] for r in conn.execute("SELECT DISTINCT claimed_by FROM job WHERE state = 'running'"
+                                        " AND claimed_by IS NOT NULL")]
     out = []
     for name in names:
         try:

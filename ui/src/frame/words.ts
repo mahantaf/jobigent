@@ -47,7 +47,18 @@ export function resetWords(resetsAt: string, timeZone?: string): string | null {
   return `The day starts at ${utc} UTC, which is ${local} for you.`;
 }
 
-/** What runs now, in one line, from the main lane's worker: its job and the company it is for, or why nothing runs. */
+/** The page kinds a triage slot makes too (jobs.PAGE_KINDS, issue 2084). */
+const PAGES: ReadonlySet<string> = new Set(["tailor_resume", "revise_resume", "review_resume"]);
+
+/** The worker the line reads: the main lane's, and while that one is idle a slot making a page, so the line never says
+ * nothing runs while a page is made (issue 2084). */
+export function shownWorker(a: { readonly worker: Worker; readonly triage_workers: readonly Worker[] }): Worker {
+  const making = a.worker.alive && a.worker.state === "idle"
+    ? a.triage_workers.find((w) => w.alive && w.running.some((j) => PAGES.has(j.kind))) : undefined;
+  return making ?? a.worker;
+}
+
+/** What runs now, in one line, from one worker (shownWorker): its job and the company it is for, or why nothing runs. */
 export function workingWords(worker: Worker, timeZone?: string): string {
   if (!worker.alive || worker.state === "stopped") return "Nothing runs: the worker is stopped.";
   if (worker.state === "paused") {

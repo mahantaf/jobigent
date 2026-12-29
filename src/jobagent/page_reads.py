@@ -75,12 +75,12 @@ FRAME = (ACTIVITY, Read("/api/notifications", "limit=20"), Read("/api/meta"))
 
 PAGES: dict[str, tuple[Read, ...]] = {
     "Proof Tonight": (*FRAME, TONIGHT, DAILY, ESTIMATES),   # the price beside Review on a page with none (issue 2019)
-    "Proof Postings": (*FRAME, Read("/api/postings", f"{_LISTED}&sort=fit&dir=desc&page=1&size=100"), NIGHTLY),   # All
+    "Proof Postings": (*FRAME, Read("/api/postings", f"{_LISTED}&sort=fit&dir=desc&page=1&size=100"), NIGHTLY, ESTIMATES),   # All; the price beside Review (issue 2066)
     "Proof Postings, Found for you": (*FRAME, Read("/api/postings", f"added_by=poller&{_LISTED}&sort=fit&dir=desc&page=1&size=100"),
-                                      NIGHTLY),
+                                      NIGHTLY, ESTIMATES),
     "Proof Postings, Added by you": (*FRAME, Read("/api/postings", f"added_by=you&{_LISTED}&sort=fit&dir=desc&page=1&size=50"),
-                                     NIGHTLY),
-    "Proof Postings, Stopped by rules": (*FRAME, Read("/api/gate-1"), NIGHTLY),
+                                     NIGHTLY, ESTIMATES),
+    "Proof Postings, Stopped by rules": (*FRAME, Read("/api/gate-1"), NIGHTLY, ESTIMATES),
     "Proof Applications": (*FRAME, Read("/api/applications/page", "page=1&size=25&sort=sent&dir=desc")),   # issue 1817
     "Proof Insights, Funnel": (*FRAME, FUNNEL),
     "Proof Insights, By kind of role": (*FRAME, KINDS),

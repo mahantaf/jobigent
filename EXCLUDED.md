@@ -506,6 +506,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_applications_page.py`: holds his own text
 - `tests/test_apply.py`: holds his own text
 - `tests/test_apply_decide.py`: holds his own text
+- `tests/test_apply_decide_unreached.py`: fails on the example data (tests/test_apply_decide_unreached.py)
 - `tests/test_apply_decide_written.py`: fails on the example data (tests/test_apply_decide_written.py)
 - `tests/test_apply_suggest.py`: fails on the example data (tests/test_apply_suggest.py)
 - `tests/test_architecture.py`: holds his own text
@@ -540,6 +541,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_bench_review_plan_flag.py`: fails on the example data (tests/test_bench_review_plan_flag.py)
 - `tests/test_bench_review_typed.py`: fails on the example data (tests/test_bench_review_typed.py)
 - `tests/test_bench_select.py`: holds his own text
+- `tests/test_bench_tailor_batch.py`: fails on the example data (tests/test_bench_tailor_batch.py)
 - `tests/test_bench_triage.py`: fails on the example data (tests/test_bench_triage.py)
 - `tests/test_bench_triage_2088.py`: fails on the example data (tests/test_bench_triage_2088.py)
 - `tests/test_bench_whole.py`: holds his own text
@@ -754,6 +756,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_ops_runner_postings.py`: holds his own text
 - `tests/test_ops_runner_resumed_batch.py`: fails on the example data (tests/test_ops_runner_resumed_batch.py)
 - `tests/test_ops_runner_slow.py`: holds his own text
+- `tests/test_ops_runner_tailor.py`: holds his own text
 - `tests/test_ops_slow_cause.py`: fails on the example data (tests/test_ops_slow_cause.py)
 - `tests/test_oraclecloud_415.py`: holds his own text
 - `tests/test_overload_695.py`: fails on the example data (tests/test_overload_695.py::test_conftest_loads_the_hook)
@@ -767,6 +770,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_page_reads.py`: fails on the example data (tests/test_page_reads.py)
 - `tests/test_page_reads_tried.py`: fails on the example data (tests/test_page_reads_tried.py::test_every_route_that_takes_words_is_named)
 - `tests/test_page_reads_tries.py`: fails on the example data (tests/test_page_reads_tries.py)
+- `tests/test_pages_at_once_2084.py`: holds his own text
 - `tests/test_pairs.py`: holds his own text
 - `tests/test_parity.py`: fails on the example data (tests/test_parity.py::test_each_test_on_the_list_exists_and_each_proof_test_it_names_does)
 - `tests/test_per_company_1028.py`: holds his own text
@@ -832,6 +836,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_review_bullets.py`: holds his own text
 - `tests/test_review_checks.py`: holds his own text
 - `tests/test_review_findings_2048.py`: fails on the example data (tests/test_review_findings_2048.py)
+- `tests/test_review_findings_2066.py`: fails on the example data (tests/test_review_findings_2066.py)
 - `tests/test_review_fixes_ask_300.py`: fails on the example data (tests/test_review_fixes_ask_300.py)
 - `tests/test_review_fixes_on_request.py`: fails on the example data (tests/test_review_fixes_on_request.py)
 - `tests/test_review_held_1003.py`: holds his own text
@@ -969,6 +974,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_tailor.py`: holds his own text
 - `tests/test_tailor_facts.py`: holds his own text
 - `tests/test_tailor_plan.py`: holds his own text
+- `tests/test_tailor_plan_from.py`: fails on the example data (tests/test_tailor_plan_from.py)
 - `tests/test_tailor_retired_modes.py`: fails on the example data (tests/test_tailor_retired_modes.py)
 - `tests/test_talentbrew_421.py`: fails on the example data (tests/test_talentbrew_421.py)
 - `tests/test_test_times_883.py`: fails on the example data (tests/test_test_times_883.py)
@@ -1137,6 +1143,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `ui/test/postings-counts.test.ts`: holds his own text
 - `ui/test/postings-places.test.ts`: holds his own text
 - `ui/test/postings-search.test.ts`: holds his own text
+- `ui/test/workers-2084.test.ts`: holds his own text
 - `ui/test/workspace-713.test.ts`: holds his own text
 
 ## Passages left out in place
@@ -1214,7 +1221,7 @@ saying "left out of the public code: the working candidate's own material".
 - `src/jobagent/verify/ledger.py`: 17 passages
 - `src/jobagent/verify/page_read.py`: 1 passage
 - `src/jobagent/verify/pdf.py`: 5 passages
-- `src/jobagent/verify/plain.py`: 4 passages
+- `src/jobagent/verify/plain.py`: 6 passages
 - `src/jobagent/verify/record.py`: 4 passages
 - `src/jobagent/verify/review_checks.py`: 18 passages
 - `src/jobagent/verify/review_inputs.py`: 2 passages

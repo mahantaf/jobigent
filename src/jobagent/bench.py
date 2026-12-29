@@ -221,14 +221,19 @@ def plan_reply_tokens() -> int:
 
 
 def estimate_tailor(cases: list[dict], pol: dict, model: str, judge_model: str, seen: dict, corpus: tailor.Corpus,
-                    prompt: str = "tailor_resume") -> dict:
+                    prompt: str = "tailor_resume", batch: bool = False) -> dict:
     """What a bench-tailor run would send and cost (§2.6). One write of the fixed part at its
     cache_ttl rate, then reads; each pass's plain part; from pass 2 on the revision, the last reply,
     at the pass's output; each pass's reader calls. Expected at the mean passes,
     output and reader calls of past jobs, worst at every pass, max_tokens and reader_calls. Past calls
     don't tell efforts apart, so high and medium on one model estimate the same. With `prompt` tailor_plan, its own
-    prompt and lines, and a reply the plan's template longer than past tailor_resume replies (the check of c680a21)."""
+    prompt and lines, and a reply the plan's template longer than past tailor_resume replies (the check of c680a21).
+    With `batch` (issue 2071) everything is at the batch price, and the fixed part, whose requests go out together and
+    can't count on each other's cache, is written by every first pass, and by every later one too in the worst case or
+    where its cache lives 5 minutes, less than a batch takes."""
     prices = llm.price(pol, model)
+    factor = llm.BATCH_PRICE_FACTOR if batch else 1
+    hour = pol["cache_ttl"].get(prompt) == "1h"
     models = {"entailment_judge": judge_model, **{p: llm.knob(pol, "models", p) for p in READERS if p != "entailment_judge"}}
     rates = {p: llm.price(pol, models[p]) for p in READERS}
     ceilings = {"tailor_resume": llm.knob(pol, "max_tokens", prompt), **{p: llm.knob(pol, "max_tokens", p) for p in READERS}}
@@ -247,35 +252,37 @@ def estimate_tailor(cases: list[dict], pol: dict, model: str, judge_model: str, 
     if worst_calls["rewrite_judge"] and not usual_calls["rewrite_judge"]:   # past jobs ran with rewrites off: one a pass (Nov 10)
         usual_calls["rewrite_judge"] = worst_calls["rewrite_judge"]
 
-    def priced(passes: float, out: dict, readers: dict) -> dict:
+    def priced(passes: float, out: dict, readers: dict, worst: bool = False) -> dict:
         calls = len(cases) * passes
+        writes = (calls if worst or not hour else min(len(cases), calls)) if batch else 1
         revision = len(cases) * max(passes - 1, 0) * out["tailor_resume"]
-        dollars = (fixed * write + max(calls - 1, 0) * fixed * prices["cache_read"] + (passes * plain + revision) * prices["input"]
+        dollars = factor * (fixed * write * writes + max(calls - writes, 0) * fixed * prices["cache_read"] + (passes * plain + revision) * prices["input"]
                    + calls * out["tailor_resume"] * prices["output"]
                    + calls * sum(readers[p] * (inputs[p] * rates[p]["input"] + out[p] * rates[p]["output"]) for p in READERS)) / 1_000_000
         return {"calls": calls * (1 + sum(readers.values())),
                 "output": calls * (out["tailor_resume"] + sum(readers[p] * out[p] for p in READERS)), "dollars": dollars}
 
     return {"fixed": fixed, "plain": plain, "mean_passes": mean, "expected": priced(mean, usual, usual_calls),
-            "worst": priced(most, ceilings, worst_calls)}
-
-
+            "worst": priced(most, ceilings, worst_calls, True)}
 
 
 def extracted_first(postings: list[dict], pol: dict) -> list[dict]:
     """The postings a tailor job extracts a list for before anything else (the typed engine's knockout check): with the
-    typed engine and extraction on, each whose source list isn't the extractor's (the first A/B run, Nov 9)."""
+    typed engine and extraction on, each whose source list isn't the extractor's (the first A/B run, Nov 9), less each
+    whose plan reads triage's rows (policy.plan_from triage, issue 2071)."""
     if llm.review_engine(pol) != "typed" or not llm.extraction_on(pol):
         return []
-    return [p for p in postings if p.get("requirement_list_source") != "extractor" or not p.get("requirements")]
+    return [p for p in postings if not p.get("from_triage") and (p.get("requirement_list_source") != "extractor" or not p.get("requirements"))]
 
 
-def with_extraction(guess: dict, postings: list[dict], pol: dict) -> dict:
+def with_extraction(guess: dict, postings: list[dict], pol: dict, batch: bool = False) -> dict:
     """The estimate with the extraction those postings will pay for, which the bank run of Nov 9 spent ($0.60 of $2.33)
-    and the estimate left out."""
+    and the estimate left out; with `batch`, at the batch price (issue 2071)."""
     if not (todo := extracted_first(postings, pol)):
         return {**guess, "extracted": 0}
     extra = estimate_extract([p["jd_text"] for p in todo], pol)
+    if batch:
+        extra = {k: {**extra[k], "dollars": extra[k]["dollars"] * llm.BATCH_PRICE_FACTOR} for k in ("expected", "worst")}
     return {**guess, "extracted": len(todo), **{k: {f: guess[k][f] + extra[k][f] for f in ("calls", "output", "dollars")}
                                                for k in ("expected", "worst")}}
 
@@ -743,7 +750,8 @@ def _copy_posting(conn: sqlite3.Connection, posting: dict, route: bool, listed: 
                                 "location": posting["location"], "source": posting["source"], "jd_text": posting["jd_text"],
                                 "state": "queued", "variant": None if route else posting["variant"],
                                 **({"requirement_list": posting.get("requirements") or [],
-                                    "requirement_list_source": posting.get("requirement_list_source")} if listed else {})})
+                                    "requirement_list_source": posting.get("requirement_list_source")} if listed else {}),
+                                **({"triage_fields": posting["triage_fields"]} if posting.get("from_triage") else {})})
 
 
 def _spent(conn: sqlite3.Connection, job_id: int) -> dict:
@@ -752,12 +760,24 @@ def _spent(conn: sqlite3.Connection, job_id: int) -> dict:
     return {r["prompt"]: {"calls": r["calls"], "cost": r["cost"], "tokens_out": r["tokens_out"]} for r in rows}
 
 
+def _tailor_job(conn: sqlite3.Connection, posting: dict, route: bool, listed: bool) -> int:
+    """The posting's one tailor job in the scratch database: enqueued with the posting's copy the first time, and in a
+    later round of a batched run or a resume (issue 2071) the job it has, its posting queued again."""
+    row = conn.execute("SELECT id FROM job WHERE kind = 'tailor_resume' AND json_extract(payload, '$.posting_id') = ?"
+                       " ORDER BY id DESC LIMIT 1", (posting["id"],)).fetchone()
+    if row is not None:
+        db.update(conn, "posting", posting["id"], {"state": "queued"})
+        return row["id"]
+    _copy_posting(conn, posting, route, listed)
+    return jobs.enqueue(conn, "tailor_resume", {"posting_id": posting["id"]}, priority=jobs.CONSOLE_PRIORITY)
+
+
 def run_posting(conn: sqlite3.Connection, posting: dict, route: bool, listed: bool = False) -> dict:
     """One posting through the real job, in the scratch database: what it did, whatever happened (§2.6).
     It runs the job it enqueued, never what the queue offers, and that job gets one attempt, so an
-    error or a deferral is recorded once, under this posting, and never comes back."""
-    _copy_posting(conn, posting, route, listed)
-    job_id = jobs.enqueue(conn, "tailor_resume", {"posting_id": posting["id"]}, priority=jobs.CONSOLE_PRIORITY)
+    error or a deferral is recorded once, under this posting, and never comes back. In a batched run
+    llm.BenchPending goes through, a request of the job's held for the next batch, and the next round runs it again."""
+    job_id = _tailor_job(conn, posting, route, listed)
     db.update(conn, "job", job_id, {"max_attempts": 1})
     started = time.monotonic()
     jobs.run_job(conn, jobs.claim_job(conn, job_id))
@@ -782,14 +802,14 @@ def run_posting(conn: sqlite3.Connection, posting: dict, route: bool, listed: bo
             "landed_pass": result.get("landed_pass"), "failures": failures_by_check(passes),
             "pass_failures": [len(p["failures"]) for p in passes], "cost": sum(s["cost"] for s in spent.values()),
             "by_prompt": spent, "seconds": round(seconds, 1), "pdf": result.get("resume_path"), "warnings": result.get("warnings", []),
-            "job_id": job_id}
+            "job_id": job_id, **{k: v for k in ("plan_from", "must_have_check") if (v := result.get(k) or detail.get(k))}}
 
 
 def tailor_cases(postings: list[dict], corpus: tailor.Corpus, route: bool, planned: bool = False) -> list[dict]:
     fixed = tailor.prompt_fields(corpus)
     return [{**fixed, "company": p["company"] or "", "title": p["title"] or "", "jd": p["jd_text"],
              "variant": "none given: choose one by the routing table" if route or p["variant"] is None else p["variant"],
-             **({"requirements": tailor.requirements_field({"requirement_list": p.get("requirements") or []}, corpus),
+             **({"requirements": tailor.requirements_field({"requirement_list": p.get("plan_list", p.get("requirements")) or []}, corpus),
                  "change": "none"} if planned else {}),
              "revision": "none"}
             for p in postings]
@@ -800,17 +820,26 @@ def bench_tailor(posting_ids: list[int], *, model: str, effort: str, label: str,
                  judge_effort: str | None = None, route: bool = False, rewrites: bool | None = None, mode: str | None = None,
                  cap: float | None = None, review_pages: bool = False, select: str | None = None,
                  root: str | Path = BENCH_DIR, ask: Callable[[], bool] = lambda: False, out: TextIO,
-                 first_run_all: bool = False) -> int:
+                 first_run_all: bool = False, batch: bool = False, api=None, sleep=time.sleep,
+                 _resumed: dict | None = None) -> int:
     """Run the tailor loop with the review off on each posting (§2.6): any posting with a
     JD, whatever its state or verdict. Refusals print a reason and return 1; a no sends nothing.
     It runs the bank mode alone: the facts mode, given by `mode` or by the policy, and its `review_pages` are refused
     (issue 1635). The page read is retired too, so the run skips it whatever the policy says, as its estimate does.
-    `cap` refuses a run whose expected cost is above it, before asking."""
+    `cap` refuses a run whose expected cost is above it, before asking. With `batch` every Claude call goes through the
+    bench's own batches at the batch price, in rounds (`_tailor_rounds`, issue 2071). An effort `--policy` gives the
+    tailor's prompt wins over `effort`. Every run ends with compare.json, each page beside the posting's page in the
+    copy (`write_compare`). `_resumed`, a saved run to go on with (`resume_tailor`): its finished pages kept, the rest run."""
     root, pol = Path(root), llm.policy()
     mode = mode or llm.tailor_mode(pol)
     selected = select or llm.tailor_select(pol)
     prompt = tailor.PLAN_PROMPT if selected == "plan" else "tailor_resume"
-    if refused := (_refusal(pol, label, root, [(model, effort), (judge_model, judge_effort)], path)
+    laid_effort = (llm.RUN_LINES or {}).get("effort") or {}
+    if prompt in laid_effort and laid_effort[prompt] != effort:
+        print(f"{prompt} runs on effort {laid_effort[prompt]}, the --policy line's, not --effort {effort}", file=out)
+        effort = laid_effort[prompt]
+    if refused := (_refusal(pol, label, root, [(model, effort), (judge_model, judge_effort)], path,
+                                existing=_resumed is not None)
                    or (f"mode {mode!r}: bench-tailor runs the bank mode alone, since the facts mode is retired" if mode != "bank" else None)
                    or ("--review is retired with the facts mode: run bench-review --engine typed on this run's pages" if review_pages else None)
                    or (f"select {select!r}: bench-tailor reads {' or '.join(llm.TAILOR_SELECTS)}" if select and select not in llm.TAILOR_SELECTS else None)
@@ -831,7 +860,9 @@ def bench_tailor(posting_ids: list[int], *, model: str, effort: str, label: str,
         for posting_id, row in found.items():
             row["requirements"] = source_items(src, posting_id)
             row["requirement_list_source"] = list_source(src, posting_id)
+            row["triage_fields"] = source_triage(src, posting_id)
         seen = history(path, src)
+        today = {} if _resumed else {pid: stored_page(src, pid) for pid in found}   # a resume keeps what its run read
     finally:
         src.close()
     postings = []
@@ -847,7 +878,8 @@ def bench_tailor(posting_ids: list[int], *, model: str, effort: str, label: str,
         return 1
     postings, first = first_run(postings, [prompt], path=path, root=root, everything=first_run_all, out=out,
                                 name=lambda p: f"posting {p['id']}",
-                                rest=f"--postings {','.join(str(p['id']) for p in postings[1:])} under a new --label")
+                                rest=f"--resume {label} again" if _resumed else
+                                f"--postings {','.join(str(p['id']) for p in postings[1:])} under a new --label")
     judge = judge_model or llm.knob(pol, "models", "entailment_judge")
     measure = root / ".measure"                      # outside any run: a no leaves the label free
     switched = {} if rewrites is None else {"rewrites": rewrites}   # policy.rewrites otherwise; the prompt and the estimate read it too (§2.6)
@@ -856,13 +888,21 @@ def bench_tailor(posting_ids: list[int], *, model: str, effort: str, label: str,
         switched["tailor_select"] = select
     with tailor_out(measure), llm.overlaid(switched):
         corpus = tailor.Corpus()
+        for p in postings:                           # policy.plan_from triage: its rows are the plan's list (issue 2071)
+            stored = {**p, "requirement_list": p["requirements"]}
+            if tailor.plans_from_triage(stored):
+                p.update(from_triage=True, plan_list=tailor.triage_list(stored))
         cases = tailor_cases(postings, corpus, route, prompt == tailor.PLAN_PROMPT)
-        guess = estimate_tailor(cases, pol, model, judge, seen, corpus, prompt)
-        guess = with_extraction(guess, postings, llm.policy())
+        guess = estimate_tailor(cases, pol, model, judge, seen, corpus, prompt, batch)
+        guess = with_extraction(guess, postings, llm.policy(), batch)
         rewrites_used = tailor.rewrites_enabled()
         select_used, spares_used = llm.tailor_select(), _lean_sent(prompt)
     rewrites_said = (f", rewrites {'on' if rewrites_used else 'off'}, selection {select_used}"
                      + (", spare bullets asked" if spares_used else ""))
+    if batch:
+        rewrites_said += "; at the batch price, through the bench's own batches"
+    if listed := sum(1 for p in postings if p.get("from_triage")):
+        rewrites_said += f"; the plan from triage's rows on {listed} of {len(postings)}, with no extraction call"
     print(f"bench-tailor {label}: {len(postings)} postings, mode {mode}, {prompt} on {model} {effort}, entailment_judge on {judge}"
           f"{f' {judge_effort}' if judge_effort else ''}, the review off{rewrites_said}", file=out)
     print(f"  fixed part about {guess['fixed']:,} tokens; {guess['mean_passes']:.2f} passes a posting expected, from past jobs", file=out)
@@ -875,7 +915,7 @@ def bench_tailor(posting_ids: list[int], *, model: str, effort: str, label: str,
     if cap is not None and expected > cap:            # the expected figure, not the worst (the checks of ced86aa)
         print(f"refused: about ${expected:.2f} expected is above --cap ${cap:.2f}; nothing sent", file=out)
         return 1
-    stop_at = at_most(guess) if cap is None else min(cap, at_most(guess))
+    stop_at = room = at_most(guess) if cap is None else min(cap, at_most(guess))
     if cap is not None:
         print(f"  --cap ${cap:.2f} against about ${expected:.2f} expected and at most ${at_most(guess):.2f}: once the spend "
               f"reaches ${stop_at:.2f} no call starts, and a page finishes only while its calls fit", file=out)
@@ -883,7 +923,7 @@ def bench_tailor(posting_ids: list[int], *, model: str, effort: str, label: str,
         print("nothing sent", file=out)
         return 0
     folder = root / label
-    folder.mkdir(parents=True)
+    folder.mkdir(parents=True, exist_ok=_resumed is not None)
     if (measure / "line-counts.json").is_file():     # the same prompt in every run, measured once
         shutil.copyfile(measure / "line-counts.json", folder / "line-counts.json")
     run = {"kind": "tailor", "label": label, "source": str(path), "source_user_version": version, "at_most": at_most(guess),
@@ -892,38 +932,367 @@ def bench_tailor(posting_ids: list[int], *, model: str, effort: str, label: str,
                       "judge_used": judge, "route": route, "rewrites": rewrites_used, "mode": mode, "select": select_used,
                       **({"plan_spares": True} if spares_used else {}), "cap": cap},
            "prompt_hashes": _prompt_hashes(prompt, *READERS),
-           "postings": [{"posting_id": p["id"], "title": p["title"], "jd": p["jd_text"], "requirements": p["requirements"]} for p in postings],
-           "results": [], "first_run": first}
+           "postings": [{"posting_id": p["id"], "title": p["title"], "jd": p["jd_text"], "requirements": p.get("plan_list", p["requirements"])}
+                        for p in postings],
+           "results": [], "first_run": first, **({"batch": True} if batch else {}),
+           "today": {str(p["id"]): today.get(p["id"]) for p in postings}}
+    if _resumed:                                     # the run goes on: what it was, with its finished pages
+        run = {**_resumed["run"], "results": _resumed["kept"], **({"batch": True} if batch else {}),
+               "resumes": [*(_resumed["run"].get("resumes") or []),
+                           {"postings": [p["id"] for p in postings], "expected": round(expected, 4), "cap": cap}]}
+        run.pop("stopped", None)
     overlay = {**switched, "spend_cap": stop_at, "review_in_tailor": False,
                "models": {prompt: model, **({"entailment_judge": judge_model} if judge_model else {})},
                "effort": {prompt: effort, **({"entailment_judge": judge_effort} if judge_effort else {})}}
     scratch = scratch_db(folder)      # its own new file: the one it migrates
     llm.connection_failures, llm.rate_limited = 0, False
+    stop = None
+
+    def finished(posting: dict, outcome: dict) -> str | None:
+        """One page's result kept and said; why the run stops after it, or None."""
+        run["results"].append(outcome)
+        _write_run(folder, run)
+        why = f" ({outcome['reason']})" if outcome["reason"] else ""   # Python 3.11: no quote of the f-string inside it
+        print(f"  {posting['id']}: {outcome['outcome']}{why},"
+              f" variant {outcome['variant_chosen']}, {outcome['passes']} passes, ${outcome['cost']:.3f}, {outcome['seconds']:.0f}s",
+              file=out, flush=True)
+        return _job_stop(outcome["reason"])          # a 429 a Jev read absorbed too (issue 936)
+
     try:
         db.migrate(scratch)
-        run["created_at"] = db.now(scratch)
+        run.setdefault("created_at", db.now(scratch))
+        before = _run_spent(scratch)                 # a resume's cap is on what it spends itself
+        overlay["spend_cap"] = stop_at = before + room
+        run["spend_cap"] = stop_at
         with tailor_out(folder), llm.overlaid(overlay):
-            for posting in postings:
-                outcome = run_posting(scratch, posting, route, True)   # its list and the list's source, as live has them (the first A/B run)
-                run["results"].append(outcome)
-                _write_run(folder, run)
-                why = f" ({outcome['reason']})" if outcome["reason"] else ""   # Python 3.11: no quote of the f-string inside it
-                print(f"  {posting['id']}: {outcome['outcome']}{why},"
-                      f" variant {outcome['variant_chosen']}, {outcome['passes']} passes, ${outcome['cost']:.3f}, {outcome['seconds']:.0f}s", file=out)
-                if stop := _job_stop(outcome["reason"]):   # a 429 a Jev read absorbed too (issue 936)
-                    print(f"stopped: {stop}; spent ${_run_spent(scratch):.2f}; {folder / 'run.json'} has what ran", file=out)
-                    run["stopped"] = stop
-                    run["finished"], run["not_finished"] = finished_split(run["results"], postings)
-                    _write_run(folder, run, final=True)
-                    print_finished(run, out)
-                    return 1
+            if batch:
+                _write_run(folder, run)              # there from the first batch, so a run killed while one is out resumes
+                stop = _tailor_rounds(scratch, postings, route, folder, llm.policy(), finished, cap=stop_at,
+                                      resumed=_resumed is not None, api=api, sleep=sleep, out=out)
+            else:
+                for posting in postings:             # its list and the list's source, as live has them (the first A/B run)
+                    if stop := finished(posting, run_posting(scratch, posting, route, True)):
+                        break
+        if stop:
+            print(f"stopped: {stop}; spent ${_run_spent(scratch) - before:.2f}; {folder / 'run.json'} has what ran", file=out)
+            run["stopped"] = stop
+        run["finished"], run["not_finished"] = finished_split(run["results"], [{"id": p["posting_id"]} for p in run["postings"]])
+        _write_run(folder, run, final=True)
+        print_finished(run, out)
+        done = {r["posting_id"] for r in run["results"] if page_finished(r)}
+        if again := [p["posting_id"] for p in run["postings"] if p["posting_id"] not in done]:
+            print(f"  --resume {label} keeps every finished page and runs {', '.join(map(str, again))}", file=out)
+        with tailor_out(folder):
+            print(write_compare(folder, run, scratch, corpus), file=out)
     finally:
         scratch.close()
-    run["finished"], run["not_finished"] = finished_split(run["results"], postings)
-    _write_run(folder, run, final=True)
-    print_finished(run, out)
-    print(f"results in {folder / 'run.json'}", file=out)
+    if stop:
+        return 1
+    print(f"results in {folder / 'run.json'}, the pages beside today's in {folder / COMPARE_FILE}", file=out)
     return 0
+
+
+# ---- its batches and its resume (issue 2071)
+
+ANSWERS_FILE = "answers.json"                        # a batched run's replies and Jev's decisions, by request, so none is paid twice
+BATCH_ROUNDS = 60                                    # the rounds one run may take, a hard cap (rule 8): a page's calls in a row, at the most
+LAYER_PARKS = ("tailor_passes", tailor.REVIEW_PARK)  # a page parked by its own layers or its review: finished, never run again
+
+
+def page_finished(result: dict) -> bool:
+    """Is a posting's page finished, so a resume leaves it: landed, skipped, or parked by its own layers? A stop, an error,
+    a refused reply or a deferral is not."""
+    return result["outcome"] in ("landed", "skipped") or (result["outcome"] == "parked" and result["reason"] in LAYER_PARKS)
+
+
+def _tailor_rounds(scratch: sqlite3.Connection, postings: list[dict], route: bool, folder: Path, pol: dict,
+                   finished: Callable[[dict, dict], str | None], *, cap: float, resumed: bool, api, sleep, out: TextIO) -> str | None:
+    """`bench-tailor --batch`'s pages, every Claude call through the bench's own batches (`llm.bench_batched`, issue
+    2071): each round runs every unfinished posting's one job from its start, the replies it had replayed, until it waits
+    on a request; what waits goes as one batch, as much of it as the cap has room for, and the next round starts when it
+    ended. Every reply and Jev's decisions are kept in answers.json after each batch, so a resume replays them too, and a
+    batch out when a run stopped is read before another is sent (`_finish_in_flight`). Why it stopped, or None."""
+    done: set[int] = set()
+    seconds: dict[int, float] = {}
+    looked = not resumed
+    with llm.bench_batched() as held:
+        if resumed:
+            _load_answers(scratch, folder, held)
+        for _ in range(BATCH_ROUNDS):
+            held["pending"] = {}
+            for posting in postings:
+                if posting["id"] in done:
+                    continue
+                started, outcome = time.monotonic(), None
+                try:
+                    outcome = run_posting(scratch, posting, route, True)
+                except llm.BenchPending:
+                    pass
+                seconds[posting["id"]] = seconds.get(posting["id"], 0.0) + time.monotonic() - started
+                if outcome is None:
+                    stop = _job_stop(None)
+                else:
+                    done.add(posting["id"])
+                    stop = finished(posting, {**outcome, "seconds": round(seconds[posting["id"]], 1)})
+                if stop:
+                    _save_answers(folder, held)
+                    return stop
+            _save_answers(folder, held)
+            if not held["pending"]:
+                return None
+            if not looked:
+                looked = True
+                if _finish_in_flight(scratch, pol, held, api=api or llm.client(), sleep=sleep, out=out):
+                    _save_answers(folder, held)
+                    continue
+            if refused := _cut_to_cap(scratch, pol, cap, held, out):
+                return refused
+            refused = _send_batch(scratch, pol, held, api=api or llm.client(), sleep=sleep, out=out)
+            _save_answers(folder, held)
+            if refused:
+                return refused
+    return "batch_rounds"
+
+
+def _cut_to_cap(scratch: sqlite3.Connection, pol: dict, cap: float, held: dict, out: TextIO) -> str | None:
+    """The held requests cut, in order, to those the cap has room for, each counted at its most: its input at
+    CHARS_PER_TOKEN and the model's highest input rate, and all of its max_tokens, at the batch price. The rest wait for
+    the next round. Why nothing goes, where not one fits."""
+    spent, fits, most = _run_spent(scratch), {}, 0.0
+    for key, p in held["pending"].items():
+        rates = llm.price(pol, p["row"]["model"])
+        size = _tokens("".join(b["text"] for m in p["params"]["messages"] for b in m["content"]))
+        dear = max(rates["input"] * llm.CACHE_1H_FACTOR, rates["cache_write"])
+        one = llm.BATCH_PRICE_FACTOR * size * dear / 1_000_000 + p["most"]
+        if spent + most + one > cap:
+            break
+        fits[key], most = p, most + one
+    if not fits:
+        return llm.SPEND_CAP
+    if left := len(held["pending"]) - len(fits):
+        print(f"  {left} request{'' if left == 1 else 's'} wait{'s' if left == 1 else ''} for the next batch: the cap has room "
+              f"for {len(fits)} now", file=out)
+    held["pending"] = fits
+    return None
+
+
+def _save_answers(folder: Path, held: dict) -> None:
+    """The replies the run's batches gave and Jev's decisions, a failed request's left out so a resume asks it again."""
+    kept = {"answers": {k: a for k, a in held["answers"].items() if "failed" not in a}, "decisions": held["decisions"]}
+    partial = folder / f"{ANSWERS_FILE}.partial"
+    partial.write_text(json.dumps(kept, ensure_ascii=False) + "\n", encoding="utf-8")
+    partial.replace(folder / ANSWERS_FILE)
+
+
+def _load_answers(scratch: sqlite3.Connection, folder: Path, held: dict) -> None:
+    """A resumed run's saved replies, less each job's last one where code refused it (`llm_call.answered` 0): replayed, it
+    would only fail the page again, so it is asked once more."""
+    if not (folder / ANSWERS_FILE).is_file():
+        return
+    kept = json.loads((folder / ANSWERS_FILE).read_text(encoding="utf-8"))
+    last: dict[str, tuple[int, str]] = {}
+    for key, a in kept["answers"].items():
+        job = key.split("-", 1)[0]
+        last[job] = max(last.get(job, (0, "")), (a["llm_call_id"], key))
+    for call_id, key in last.values():
+        row = scratch.execute("SELECT answered FROM llm_call WHERE id = ?", (call_id,)).fetchone()
+        if row is not None and row["answered"] == 0:
+            del kept["answers"][key]
+    held["answers"].update(kept["answers"])
+    held["decisions"].update(kept["decisions"])
+
+
+def resume_tailor(label: str, *, path: str | Path, cap: float | None = None, root: str | Path = BENCH_DIR,
+                  ask: Callable[[], bool] = lambda: False, out: TextIO, first_run_all: bool = False, batch: bool = False,
+                  api=None, sleep=time.sleep) -> int:
+    """`bench-tailor --resume <label>` (issue 2071): a saved run gone on with in its own folder, on its own models,
+    efforts, selection and policy lines, in batches when it was or with `batch`: every finished page kept (`page_finished`),
+    the rest run. Refused where the prompts changed since, so a run never holds two wordings' pages."""
+    folder = Path(root) / label
+    if not LABEL.fullmatch(label) or not (folder / "run.json").is_file() or not (folder / "scratch.db").is_file():
+        print(f"--resume {label}: no saved bench-tailor run in {folder}; nothing read or sent", file=out)
+        return 1
+    run = json.loads((folder / "run.json").read_text(encoding="utf-8"))
+    if run.get("kind") != "tailor":
+        print(f"--resume {label}: {folder} holds a {run.get('kind')} run, not a bench-tailor one; nothing read or sent", file=out)
+        return 1
+    lines, given = run.get("policy_lines") or {}, llm.RUN_LINES
+    if given is not None and given != lines:
+        print(f"--resume {label}: the run's policy lines are {llm.lines_text(lines) or 'none'}, and --policy gives "
+              f"{llm.lines_text(given)}; leave --policy out. Nothing read or sent", file=out)
+        return 1
+    kept = [r for r in run["results"] if page_finished(r)]
+    left = [p["posting_id"] for p in run["postings"] if p["posting_id"] not in {r["posting_id"] for r in kept}]
+    if not left:
+        print(f"--resume {label}: every page is finished; nothing to run", file=out)
+        return 0
+    c = run["config"]
+    previous, llm.RUN_LINES = llm.RUN_LINES, lines or None
+    try:
+        with llm.overlaid({**lines, **({"brief": run["brief"]} if run.get("brief") else {})}):
+            prompt = tailor.PLAN_PROMPT if c["select"] == "plan" else "tailor_resume"
+            if (now := _prompt_hashes(prompt, *READERS)) != run["prompt_hashes"]:
+                changed = ", ".join(n for n in now if now[n] != run["prompt_hashes"].get(n))
+                print(f"--resume {label}: changed since the run: {changed}; start a new --label. Nothing read or sent", file=out)
+                return 1
+            print(f"--resume {label}: {len(kept)} finished page{'' if len(kept) == 1 else 's'} kept, {len(left)} to run"
+                  + (f"; the run's policy lines: {llm.lines_text(lines)}" if lines else ""), file=out)
+            return bench_tailor(left, model=c["model"], effort=c["effort"], label=label, path=path, judge_model=c["judge_model"],
+                                judge_effort=c["judge_effort"], route=c["route"], rewrites=c["rewrites"], mode=c["mode"], cap=cap,
+                                select=c["select"], root=root, ask=ask, out=out, first_run_all=first_run_all,
+                                batch=batch or bool(run.get("batch")), api=api, sleep=sleep, _resumed={"run": run, "kept": kept})
+    finally:
+        llm.RUN_LINES = previous
+
+
+# ---- each page beside the posting's page as it stands (issue 2071)
+
+COMPARE_FILE = "compare.json"
+SAME_WORDS = 0.8                                     # the share of the shorter requirement's words the other holds, to be the same one (Robin, Dec 28)
+
+
+def source_triage(conn: sqlite3.Connection, posting_id: int) -> dict:
+    """A posting's stored triage fields from the source, {} where it has none or no such column."""
+    if "triage_fields" not in {r[1] for r in conn.execute("PRAGMA table_info(posting)")}:
+        return {}
+    row = conn.execute("SELECT triage_fields FROM posting WHERE id = ?", (posting_id,)).fetchone()
+    return json.loads(row["triage_fields"] or "{}") or {}
+
+
+def _calls(conn: sqlite3.Connection, job_id: int) -> dict:
+    """A job's calls: how many, their dollars as sent and at the full price, a batch's at half, and by prompt."""
+    batched = "batch_id" if "batch_id" in {r[1] for r in conn.execute("PRAGMA table_info(llm_call)")} else "NULL"
+    out = {"calls": 0, "dollars": 0.0, "full_price_dollars": 0.0, "by_prompt": {}}
+    for r in conn.execute(f"SELECT prompt, cost, {batched} AS batch FROM llm_call WHERE job_id = ? ORDER BY id", (job_id,)):
+        sent = r["cost"] or 0.0
+        one = out["by_prompt"].setdefault(r["prompt"], {"calls": 0, "dollars": 0.0})
+        out["calls"] += 1
+        out["dollars"] += sent
+        out["full_price_dollars"] += sent / (llm.BATCH_PRICE_FACTOR if r["batch"] is not None else 1)
+        one["calls"] += 1
+        one["dollars"] += sent
+    return out
+
+
+def stored_page(conn: sqlite3.Connection, posting_id: int) -> dict | None:
+    """The posting's page as it stands in the source: its reply, what its plan covered, its passes' failures and its
+    calls; None where it has none, or nothing kept the reply behind it. A page a Revise landed is that page, `revised`,
+    its passes and dollars those of the tailor that built the page behind it, since that is what a tailor costs."""
+    try:
+        app = conn.execute("SELECT resume_path FROM application WHERE posting_id = ? AND resume_path IS NOT NULL"
+                           " ORDER BY id DESC LIMIT 1", (posting_id,)).fetchone()
+        if app is None or (reply := tailor.page_reply(conn, posting_id, app["resume_path"])) is None:
+            return None
+        rows = [db.decode("job", r) for r in conn.execute(
+            """SELECT * FROM job WHERE kind IN ('tailor_resume', 'revise_resume') AND state = 'done'
+               AND json_extract(payload, '$.posting_id') = ? ORDER BY id DESC""", (posting_id,))]
+        page = next(j for j in rows if j["result"].get("resume_path") == app["resume_path"] and "skipped" not in j["result"])
+        built = next((j for j in rows if j["id"] <= page["id"] and j["kind"] == "tailor_resume" and j["result"].get("resume_path")
+                      and "skipped" not in j["result"]), page)
+        posting = {"requirement_list": source_items(conn, posting_id),
+                   "jd_text": conn.execute("SELECT jd_text FROM posting WHERE id = ?", (posting_id,)).fetchone()[0]}
+        return {"job_id": page["id"], "built_by": built["id"], "revised": page["kind"] == "revise_resume", "reply": reply,
+                "covered": covered_texts(reply, posting), **_passes_said(built["result"].get("layers") or []),
+                **_calls(conn, built["id"])}
+    except sqlite3.DatabaseError:                    # a source too old for one of these columns: no page to compare
+        return None
+
+
+def _passes_said(passes: list[dict]) -> dict:
+    return {"passes": len(passes), "first_pass_failures": failures_by_check(passes[:1]), "failures": failures_by_check(passes)}
+
+
+def covered_texts(reply: dict, posting: dict) -> list[str] | None:
+    """The requirements the page's plan answers with a bullet it prints, in their words; None for a page with no plan."""
+    if "plan" not in reply:
+        return None
+    shown = {b["id"] for b in reply.get("bullets") or []}
+    said = [tailor.cited_text(item, posting) or item.get("text") or item.get("requirement") or ""
+            for item in reply["plan"] or [] if shown & set(item.get("bullets") or [])]
+    return list(dict.fromkeys(" ".join(s.split()) for s in said if s.strip()))
+
+
+def same_requirement(a: str, b: str) -> bool:
+    """Do two lists' texts ask the same thing: one inside the other, or 80% of the shorter's words (SAME_WORDS)
+    in the other?
+    Both quote the posting, cut differently."""
+    x, y = triage.normalized(a), triage.normalized(b)
+    if x in y or y in x:
+        return True
+    p, q = set(re.findall(r"\w+", x)), set(re.findall(r"\w+", y))
+    return bool(p and q) and len(p & q) / min(len(p), len(q)) >= SAME_WORDS
+
+
+def _by_role(corpus: tailor.Corpus, reply: dict) -> dict[str, list[dict]]:
+    """A page's bullets under the role each prints in, {id, text}, the text today's bank's or its own rewrite; one the bank
+    has deleted since under GONE."""
+    out: dict[str, list[dict]] = {}
+    for b in reply.get("bullets") or []:
+        known = b["id"] in corpus.bank and b["id"] in corpus.backers
+        role = corpus.roles.get(h := tailor.role_of(corpus, b["id"]), h).splitlines()[0] if known else GONE
+        text = tailor.printed(corpus, {"rewrite": None, **b}) if known else b.get("rewrite")
+        out.setdefault(role, []).append({"id": b["id"], "text": text})
+    return out
+
+
+GONE = "no longer in the bank"
+
+
+def write_compare(folder: Path, run: dict, scratch: sqlite3.Connection, corpus: tailor.Corpus) -> str:
+    """compare.json (issue 2071): for each posting the run finished or tried, today's page from the copy beside the
+    run's: bullets by role with their texts and which differ, each side's failures by check on its first pass and on all,
+    the requirements today's page covered and the new one doesn't, the passes, and the dollars as sent and at the full
+    price; then the sums over the postings that have both pages, and the summary line, which it returns."""
+    rows, results = [], {r["posting_id"]: r for r in run["results"]}
+    for p in run["postings"]:
+        pid = p["posting_id"]
+        if (r := results.get(pid)) is None or r.get("job_id") is None:   # not reached, or a row no job of this run stands behind
+            continue
+        today = (run.get("today") or {}).get(str(pid))
+        result = db.get(scratch, "job", r["job_id"])["result"] or {}
+        detail = result.get("detail") or {}
+        reply = result.get("last_reply") or detail.get("last_reply")
+        own = db.get(scratch, "posting", pid)
+        listed = {"requirement_list": p["requirements"] if r.get("plan_from") == "triage" else own["requirement_list"],
+                  "jd_text": own["jd_text"]}
+        new = {"outcome": r["outcome"], "reason": r["reason"], "job_id": r["job_id"],
+               **({k: r[k] for k in ("plan_from", "must_have_check") if k in r}),
+               "bullets": _by_role(corpus, reply) if reply else {}, "plan": (reply or {}).get("plan"),
+               "covered": covered_texts(reply, listed) if reply else None,
+               **_passes_said(result.get("layers") or detail.get("passes") or []), **_calls(scratch, r["job_id"])}
+        old = today and {**{k: v for k, v in today.items() if k != "reply"}, "bullets": _by_role(corpus, today["reply"]),
+                         "plan": today["reply"].get("plan")}
+        row = {"posting_id": pid, "company": r["company"], "title": r["title"], "today": old, "new": new}
+        if old and reply:
+            flat = lambda side: {b["id"]: {"role": role, **b} for role, bs in side["bullets"].items() for b in bs}
+            a, b = flat(old), flat(new)
+            row["differ"] = {"only_today": [x for i, x in a.items() if i not in b], "only_new": [x for i, x in b.items() if i not in a],
+                             "reworded": [{"id": i, "today": a[i]["text"], "new": b[i]["text"]} for i in a
+                                          if i in b and a[i]["text"] != b[i]["text"]]}
+            row["not_covered"] = None if old["covered"] is None or new["covered"] is None else \
+                [t for t in old["covered"] if not any(same_requirement(t, n) for n in new["covered"])]
+        rows.append(row)
+    both = [x for x in rows if x["today"] and x["new"]["outcome"] == "landed"]
+    planned = [x for x in both if x["not_covered"] is not None]
+    total = lambda side, key: round(sum(x[side][key] for x in both), 4)
+    summary = {"postings": len(rows), "both_pages": len(both), "no_page_today": sum(x["today"] is None for x in rows),
+               "not_landed": sum(x["new"]["outcome"] != "landed" for x in rows),
+               "same_bullets": sum(not any(x["differ"].values()) for x in both),
+               "covered_today": sum(len(x["today"]["covered"]) for x in planned),
+               "not_covered": sum(len(x["not_covered"]) for x in planned),
+               **{side: {"first_pass_failed": sum(bool(x[side]["first_pass_failures"]) for x in both), "passes": total(side, "passes"),
+                         "dollars": total(side, "dollars"), "full_price_dollars": total(side, "full_price_dollars")}
+                  for side in ("today", "new")}}
+    a, b, laid = summary["today"], summary["new"], llm.lines_text(llm.RUN_LINES or {})
+    line = (f"beside today's pages, {len(both)} of {len(rows)} postings with both: {summary['same_bullets']} with the same bullets; "
+            f"{summary['not_covered']} of {summary['covered_today']} requirements today's plans covered not covered; first pass "
+            f"failed {a['first_pass_failed']} today, {b['first_pass_failed']} new; passes {a['passes']} and {b['passes']}; as sent "
+            f"${a['dollars']:.2f} and ${b['dollars']:.2f}, at the full price ${a['full_price_dollars']:.2f} and "
+            f"${b['full_price_dollars']:.2f}; policy lines laid: {laid or 'none'}")
+    (folder / COMPARE_FILE).write_text(json.dumps({"label": run["label"], "policy_lines": llm.RUN_LINES or {}, "line": line,
+                                                   "summary": summary, "postings": rows}, ensure_ascii=False, indent=1) + "\n",
+                                       encoding="utf-8")
+    return line
 
 
 def finished_split(results: list[dict], postings: list[dict]) -> tuple[list[int], list[int]]:

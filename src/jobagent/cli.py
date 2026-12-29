@@ -1245,10 +1245,24 @@ def _bench_cmd(args: argparse.Namespace, *, confirm: Callable[[str], str], out: 
     bench = importlib.import_module("jobagent.bench")
     ask = lambda: said_yes(confirm)
     if args.command == "bench-tailor":
+        ask = (lambda: False) if args.estimate else (lambda: True) if args.yes else ask
+        own = {"--postings": args.postings, "--model": args.model, "--effort": args.effort, "--label": args.label}
+        if args.resume:
+            own.update({"--judge-model": args.judge_model, "--judge-effort": args.judge_effort, "--route": args.route,
+                        "--rewrites": args.rewrites, "--mode": args.mode, "--select": args.select, "--brief": bool(llm.BRIEF_RUN),
+                        "--review": args.review})
+            if given := [flag for flag, value in own.items() if value]:
+                print(f"--resume goes on with the run's own settings: leave out {', '.join(given)}; nothing read or sent", file=out)
+                return 1
+            return bench.resume_tailor(args.resume, path=args.db, cap=args.cap, ask=ask, out=out, batch=args.batch,
+                                       first_run_all=getattr(args, "first_run_all", False))
+        if missing := [flag for flag, value in own.items() if not value]:
+            print(f"bench-tailor needs {', '.join(missing)}, or --resume <label>; nothing read or sent", file=out)
+            return 1
         return bench.bench_tailor(_ids(args.postings), model=args.model, effort=args.effort, label=args.label, judge_model=args.judge_model,
                                   judge_effort=args.judge_effort, route=args.route, rewrites=None if args.rewrites is None else args.rewrites == "true",
                                   mode=args.mode, cap=args.cap, review_pages=args.review, select=args.select, path=args.db, ask=ask, out=out,
-                                  first_run_all=getattr(args, "first_run_all", False))
+                                  batch=args.batch, first_run_all=getattr(args, "first_run_all", False))
     if args.command == "review-suite":
         return bench.review_suite_run(engine=args.engine, runs=args.runs, label=args.label, path=args.db, suite=args.suite or bench.SUITE,
                                       model=args.model, effort=args.effort, ask=ask, out=out, bank_from=args.bank_from, fresh_bank=args.fresh_bank,
@@ -6035,9 +6049,9 @@ def main(argv: list[str] | None = None) -> int:
         held = commands.add_parser(f"backlog-{name}", help=f"{what} (§2.1)")
         held.add_argument("--db", default=str(db.DEFAULT_PATH), help="the database, never migrated")
     bt = commands.add_parser("bench-tailor", help="the tailor loop, the review off, on a model and effort; postings by id (§2.6)")
-    bt.add_argument("--postings", required=True, help="comma-separated posting ids")
-    bt.add_argument("--model", required=True, help="for tailor_resume")
-    bt.add_argument("--effort", required=True, help="for tailor_resume")
+    bt.add_argument("--postings", help="comma-separated posting ids; required but with --resume, as --model, --effort and --label are")
+    bt.add_argument("--model", help="for tailor_resume, or tailor_plan with --select plan")
+    bt.add_argument("--effort", help="for the same prompt; an effort line for it in --policy wins")
     bt.add_argument("--judge-model", help="for entailment_judge; policy.models by default")
     bt.add_argument("--judge-effort", help="for entailment_judge; policy.effort by default")
     bt.add_argument("--route", action="store_true", help="drop each posting's stored variant, so the model chooses")
@@ -6046,8 +6060,15 @@ def main(argv: list[str] | None = None) -> int:
     bt.add_argument("--select", choices=["plan", "variant"], help="with --mode bank: policy.tailor_select for this run alone (Robin, Nov 10)")
     bt.add_argument("--cap", type=float, help="refuse the run when its at-most, in dollars, is above this")
     bt.add_argument("--review", action="store_true", help="with --mode facts: the typed review on each page, a scorecard; off by default")
-    bt.add_argument("--label", required=True, help="the run's folder, out/bench/<label>/")
+    bt.add_argument("--label", help="the run's folder, out/bench/<label>/")
     bt.add_argument("--db", required=True, help="the database to read, a copy, never either checkout's own; opened read-only")
+    bt.add_argument("--batch", action="store_true", help="every Claude call through the bench's own batches, in rounds, at the "
+                                                         "batch price (issue 2071)")
+    bt.add_argument("--resume", metavar="LABEL", help="go on with a saved run on its own settings: its finished pages kept, only "
+                                                      "the rest run; with --db, --cap and --batch alone")
+    asks = bt.add_mutually_exclusive_group()
+    asks.add_argument("--estimate", action="store_true", help="print the estimate and stop: nothing asked, nothing sent")
+    asks.add_argument("--yes", action="store_true", help="send what the estimate names without asking, as the ops runner does")
     bt.add_argument("--brief", action="store_true", help="with --select plan: the plan in its brief wording, for this run alone (#133)")
     ba = commands.add_parser("bench-answers", help="rounds 2 and 3 of the blind test: the set's forms drafted again by the topics "
                                                    "writer in a scratch copy, estimated first; nothing without --yes (§2.6)")
@@ -6270,7 +6291,7 @@ def main(argv: list[str] | None = None) -> int:
     bs_.add_argument("--postings", type=int, help="pages: how many postings (default 10)")
     bs_.add_argument("--checkout", metavar="DIR", help="pages and version: the checkout whose out/ holds the pages the copy names; this one if absent")
     for check in (cmp_, rc, bt, br, rs, cr, ev, bs_):          # the paid checks: their own policy lines, never dev's profile (§7)
-        check.add_argument("--policy", metavar="FILE", help="policy lines in the profile's shape, laid over the policy for this "
+        check.add_argument("--policy", metavar="FILE", help="policy lines in the profile's shape, a file or the mapping itself in braces, laid over the policy for this "
                            "run alone, a null removing a line; checked, printed and recorded in the run's files; config/ is never written")
     rp = commands.add_parser("bench-report", help="line up bench runs side by side, or copy their pages blind (§2.6)")
     rp.add_argument("runs", nargs="+", help="run.json files")

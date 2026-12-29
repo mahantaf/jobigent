@@ -741,8 +741,7 @@ def tonight_working(conn, workers: list[tuple[str, dict]]) -> list[dict]:
     now = dt.datetime.fromisoformat(db.now(conn).replace("Z", "+00:00"))
     out = []
     for name, lane in workers:
-        kinds = jobs.lane_kinds(lane["lane"], jobs.KINDS)
-        mine = [f["at"] for f in finished if f["kind"] in kinds and (lane["lane"] != jobs.TRIAGE or f["claimed_by"] == name)]
+        mine = [f["at"] for f in finished if jobs.is_workers(name, f["kind"], f["claimed_by"])]
         since = max(mine, default=None)
         idle = (now - dt.datetime.fromisoformat(since.replace("Z", "+00:00"))).total_seconds() if since else None
         running = lane["running"][0] if lane["running"] else None
@@ -4294,12 +4293,13 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
 
     def lane_status(conn, name: str, open_: bool) -> dict:
         """One worker for Activity (§5), a lane's or a triage slot's (`name`: main, fetch, triage-<n>): what it runs,
-        its heartbeat and its pause, its lane's claimable jobs, and where its log is (§2.1, Lanes; §8). A triage slot's
-        running jobs are those it claimed; the claimable ones are the lane's, which every slot shares."""
+        its heartbeat and its pause, the jobs it could claim, and where its log is (§2.1, Lanes; §8). A triage slot's
+        running jobs are those it claimed; the claimable ones are the lane's, which every slot shares, and the pages too
+        for a slot that takes them (jobs.takes_pages, issue 2084)."""
         lane = jobs.worker_lane(name)
         return {**db.worker_status(conn, alive=worker.alive(app.state.db_path, name),
-                                   claimable=jobs.claimable(conn, overnight=open_, lane=lane),
-                                   claimable_since=jobs.claimable_since(conn, overnight=open_, lane=lane),
+                                   claimable=jobs.claimable(conn, overnight=open_, lane=lane, by=name),
+                                   claimable_since=jobs.claimable_since(conn, overnight=open_, lane=lane, by=name),
                                    paused_until=worker.paused_until(app.state.db_path, name),
                                    lane=jobs.worker_where(name)),
                 "lane": lane, **({"slot": name} if lane == jobs.TRIAGE else {}),

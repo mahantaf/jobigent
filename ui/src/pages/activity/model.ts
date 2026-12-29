@@ -83,17 +83,35 @@ export function took(seconds: number | null | undefined): string {
 
 // --------------------------------------------------------------- Working now
 
-/** Each lane's name, as the classic console names it (§17.2): the main lane, the fetch lane, a triage slot. */
-export function laneName(w: Pick<Worker, "lane" | "slot">): string {
+/** What a slot running a job of each kind is doing, as Tonight's line says it (plain.JOB_DOING). */
+const DOING: Readonly<Record<string, string>> = {
+  triage_posting: "triaging", check_evidence: "checking the evidence", tailor_resume: "tailoring",
+  revise_resume: "revising", review_resume: "reviewing",
+};
+
+/** A slot's number, from its name "triage-2". */
+function slotNumber(w: Pick<Worker, "slot">): string {
+  return (w.slot ?? "").split("-").pop() || "1";
+}
+
+/** Each worker's name: the main lane and the fetch lane as the classic console names them (§17.2), and a slot by its
+ * number and what it is doing, "Worker 2: tailoring for Cohere", since it makes pages too (issue 2084). */
+export function laneName(w: Pick<Worker, "lane" | "slot" | "running">): string {
   if (w.lane === "fetch") return "Boards and links";
-  if (w.lane === "triage") return `Triage, slot ${(w.slot ?? "").split("-").pop() || "1"}`;
-  return "Models and browser";
+  if (w.lane !== "triage") return "Models and browser";
+  const job = w.running[0];
+  const doing = job && DOING[job.kind];
+  const company = job && (job.posting?.company ?? job.company);
+  return `Worker ${slotNumber(w)}${doing ? `: ${doing}${company ? ` for ${company}` : ""}` : ""}`;
 }
 
 /** What the lane does, under its name. */
-export function laneDoes(w: Pick<Worker, "lane">): string {
+export function laneDoes(w: Pick<Worker, "lane" | "slot">): string {
   if (w.lane === "fetch") return "Polls, company searches and link fetches. It calls no model.";
-  if (w.lane === "triage") return "Triages and evidence checks.";
+  if (w.lane === "triage") {
+    return slotNumber(w) === "1" ? "Triages and evidence checks, and nothing else."
+      : "Triages and evidence checks first, then tailors, revisions and reviews.";
+  }
   return "Tailors, reviews, forms and every browser job.";
 }
 
@@ -284,12 +302,12 @@ export function todayWords(g: Budget): { spent: string; overdraft: string | null
   };
 }
 
-/** An application, triage to review (§17.2), or why there is none. */
+/** An application, triage to page, its review with it when he asked for one (§17.2, issue 2066), or why there is none. */
 export function applicationWords(c: Pick<Costs, "days" | "application">): string {
   const a = c.application;
   return a.median === null
-    ? `No posting reached a review in the last ${c.days} days.`
-    : `The median of ${count(a.postings, "posting")} reviewed in the last ${c.days} days.`;
+    ? `No posting was tailored in the last ${c.days} days.`
+    : `The median of ${count(a.postings, "posting")} tailored in the last ${c.days} days.`;
 }
 
 /** What the question quoted for a step and what the same jobs cost, each a job's average: "$0.32 to $0.52 a job; they

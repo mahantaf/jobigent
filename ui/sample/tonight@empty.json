@@ -37,7 +37,7 @@
       "lane": "triage",
       "state": "idle",
       "claimable": 0,
-      "said": "Triage slot 1: idle for 40 minutes; nothing to run.",
+      "said": "Worker 1: idle for 40 minutes; nothing to run.",
       "job_id": null,
       "seconds": null,
       "idle_since": "2026-11-24T01:00:00Z"
@@ -47,7 +47,7 @@
       "lane": "triage",
       "state": "idle",
       "claimable": 0,
-      "said": "Triage slot 2: idle for 40 minutes; nothing to run.",
+      "said": "Worker 2: idle for 40 minutes; nothing to run.",
       "job_id": null,
       "seconds": null,
       "idle_since": "2026-11-24T01:00:00Z"

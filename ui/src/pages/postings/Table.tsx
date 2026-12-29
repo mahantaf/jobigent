@@ -15,7 +15,8 @@
 // in the Tick column's header (and above the cards on a phone), the rows of this page only; and every cell's text
 // wrapping inside its own column. A link whose page isn't read yet has its state in Why, with Retry and Paste the
 // description once its read failed, in place of Triage and Tailor (LinkRead.tsx, issue 1706). State says
-// where the posting is in plain words, linked to its page, or to its application once sent (issue 1930).
+// where the posting is in plain words, linked to its page, or to its application once sent (issue 1930). A page with no
+// review says "not reviewed" under the fit and has Review and its price with the row's actions (issue 2066).
 
 import { type ReactNode, useRef } from "react";
 import { Link, useLocation } from "react-router";
@@ -23,6 +24,7 @@ import { Fit, Pill, Tag, type Tone, PRIORITY_HOVER } from "../../kit/Marks";
 import { NoteMark } from "../../kit/Notes";
 import { followTitle } from "../../kit/rowClick";
 import { EdgeBar } from "../../kit/Table";
+import { NotReviewed } from "../tonight/NotReviewed";
 import { RowLinks } from "./RowLinks";
 import { ClosedTag } from "./OpenCheck";
 import { LinkReadActions, LinkReadLine, titleOf } from "./LinkRead";
@@ -99,6 +101,11 @@ function Skeleton({ count }: { count: number }) {
   );
 }
 
+/** A posting's page that waits unreviewed: neither sent nor reviewed. */
+function unreviewed(row: PostingRow): boolean {
+  return row.page_application_id !== null && !row.sent && row.review_score === null;
+}
+
 function Actions({ row, filters, name }: { row: PostingRow; filters: Filters; name: string }) {
   const { search } = useLocation();
   let buttons: ReactNode = null;
@@ -113,6 +120,8 @@ function Actions({ row, filters, name }: { row: PostingRow; filters: Filters; na
     <>
       <div className="ps-act-row">
         {buttons}
+        {unreviewed(row) && row.archived_at === null && row.pending_job === null
+          ? <NotReviewed posting={row.id} company={row.company} said={false} /> : null}
         <RowMenu row={row} />
       </div>
       <div className="ps-act-links"><RowLinks url={row.url} applicationId={row.page_application_id} name={name}
@@ -139,7 +148,7 @@ function PostingLine({ row, filters, ticked, onTick, night, mine, opened }: {
   const word = checkWord(row);
   const knocked = knockoutWords(row);
   const review = pageReviewWords(row.review_score, row.review_verdict)
-    ?? (row.page_application_id !== null && !row.sent ? "not reviewed" : null);   // Review is in its drawer (issue 2019)
+    ?? (unreviewed(row) ? "not reviewed" : null);
   const fit = (
     <>
       <Fit value={row.triage_score} />
