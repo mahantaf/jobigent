@@ -53,7 +53,7 @@ async function reads(page: Page, watch: TonightRead["watch"]): Promise<void> {
 describe("Watch", () => {
   it("has a sample opened for every kind, and draws each in its notification's words, asking for none", async () => {
     const page = await tonight();
-    expect(cards.watch.length).toBe(14);
+    expect(cards.watch.length).toBe(15);
     for (const a of cards.watch) {
       expect(sampleOf(a.id).id).toBe(a.id);
       expect(page.text(`${row(a.kind)} [data-alarm-title]`)).toBe(a.title_said);

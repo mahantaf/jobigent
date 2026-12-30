@@ -20,7 +20,7 @@ export {
 export { STAGES, Track, type TrackProps } from "./Track";
 export { Ask, Estimate, useHalfPrice, type AskProps, type EstimateProps } from "./Ask";
 export { AskHost, openAsk, type AskSpec } from "./AskHost";
-export { BatchWait, BatchWaitLine, RowBatchWait, agoWords, batchWords, readAgainMs } from "./BatchWait";
+export { BatchWait, BatchWaitLine, RowBatchWait, moves, readAgainMs } from "./BatchWait";
 export { TailorSelected } from "./TailorSelected";
 export { DIALOG_OUT_MS, Dialog, type DialogProps } from "./Dialog";
 export { DRAWER_OUT_MS, Drawer, type DrawerProps } from "./Drawer";

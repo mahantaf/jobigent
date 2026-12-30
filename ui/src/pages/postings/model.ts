@@ -344,11 +344,15 @@ export function nightReads(row: Pick<PostingRow, "added_by">, nightly: { on: boo
   return row.added_by === "you" || nightly.nightPoller;
 }
 
-/** The Why cell's words: a triage in line by its job's state (`triage_pending_said`); for one no model has read, "Not
+/** The Why cell's words: a triage in line by its job's state (`triage_pending_said`), its first words alone, since the
+ * cell is narrow, the whole on hover and in the drawer (issue 2456); for one no model has read, "Not
  * read yet." with what reads it only while it waits for a triage (`awaits_triage`), else its state's own line (a copy,
  * an expired or an archived posting, issue 1129); else the verdict's line, else the rationale. */
-export function whyOf(row: PostingRow, night: boolean): { text: string; kind: "pending" | "unread" | "reason" } {
-  if (row.triage_pending) return { text: row.triage_pending_said ?? "Triage in line.", kind: "pending" };
+export function whyOf(row: PostingRow, night: boolean): { text: string; kind: "pending" | "unread" | "reason"; whole?: string } {
+  if (row.triage_pending) {
+    const whole = row.triage_pending_said ?? "Triage in line.";
+    return { text: whole.includes(": ") ? `${whole.split(": ")[0]}.` : whole, kind: "pending", whole };
+  }
   if (row.triage_verdict === null) return { text: unreadLine(row, night), kind: "unread" };
   return { text: row.verdict_line ?? row.triage_rationale ?? "", kind: "reason" };
 }
@@ -440,18 +444,30 @@ export const RULE_TAGS: Readonly<Record<string, string>> = {
   off_field: "outside your field",
 };
 
-/** Where a posting is, in plain words (issue 1930, `PLACES`); a posting he dropped reads "dropped by you", every row of Dropped by you (`dropped`) included,
+/** What a job is doing to its posting while it runs or its request is in a batch, for the two that move the posting on. */
+const WORKING: Readonly<Record<string, string>> = { triage_posting: "triaging", tailor_resume: "tailoring" };
+
+/** "triaging" or "tailoring" on a row one works on now, a batch's request included (issue 2456); else null. */
+export function workingWord(row: { readonly pending_job?: PostingRow["pending_job"] }): string | null {
+  const job = row.pending_job;
+  return job && (job.state === "running" || job.state === "waiting") ? WORKING[job.kind] ?? null : null;
+}
+
+/** Where a posting is, in plain words (issue 1930, `PLACES`); one being triaged or tailored says that (`workingWord`); a posting he dropped reads "dropped by you", every row of Dropped by you (`dropped`) included,
  * and one whose tailor waits for the night run says so
  * in its place (issue 945). A night review or revise leaves the state as it is: its page is there already. */
 export function stateWords(row: Pick<PostingRow, "state" | "triage_verdict"> & { pending_job?: PostingRow["pending_job"] },
                            dropped = false): string {
+  const working = workingWord(row);
+  if (working !== null) return working;
   if (row.pending_job?.kind === "tailor_resume" && row.pending_job.night && row.pending_job.night_said) return row.pending_job.night_said;   // never "queued" (#945)
   if (row.state === "rejected" && (dropped || (row.triage_verdict !== "skip" && row.triage_verdict !== "blocked"))) return "dropped by you";
   return PLACES.find(([state]) => state === row.state)?.[2] ?? row.state;
 }
 
 /** Where a row's State links (issue 1930): a sent posting's application, else the posting's page, on its Review tab;
- * null with no page, and on "Waiting for the night run" and "dropped by you", which stay words alone. */
+ * null with no page, and on "Waiting for the night run", "dropped by you" and a row being worked on, which stay words
+ * alone. */
 export function stateLink(row: Pick<PostingRow, "state" | "triage_verdict" | "pending_job" | "page_application_id" | "sent">,
                           dropped = false): string | null {
   const id = row.page_application_id;

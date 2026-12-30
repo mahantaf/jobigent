@@ -851,7 +851,7 @@ def alarm_notice(conn, alarm: dict, now: str, polled: str | None, a_night: int =
     kind = alarm["kind"]
     data = alarm["data"] if isinstance(alarm["data"], dict) else {}
     key = data.get(ALARM_KEYS.get(kind, ""))
-    if kind == "needs_review":                       # by its companies, so a second one landing is new (issue 634)
+    if kind in ("needs_review", "site_refused"):     # by its companies, so a second one landing is new (issue 634)
         key = "-".join(sorted((str(c["id"]) for c in data.get("companies") or [] if isinstance(c, dict)), key=int)) or None
     if kind == "open_unknown":                       # by its postings, so a posting joining is new (issue 1278)
         key = "-".join(str(p["id"]) for p in data.get("postings") or [] if isinstance(p, dict)) or None
@@ -1034,18 +1034,20 @@ def waiting_items(conn, id_, asked, alarm, now):
 
 
 def review_items(conn, id_, asked, alarm, now):
-    """Each company discovery gave up on: why, its site, a box for its careers link, and letting it go."""
+    """Each company discovery gave up on, or whose careers site refuses to be read (issue 2335): why, its site, a box for
+    its careers link, and letting it go."""
     held = [c["id"] for c in alarm["data"]["companies"]] if alarm else []   # by name
+    refused = id_.startswith("alarm:site_refused:")
     waits = [i for i in held if i in asked]
     listed = [*waits, *sorted(asked - set(held))]
     rows, searched, out = db.companies_noticed(conn, listed[:NOTICE_ITEMS]), db.companies_searched_now(conn), []
     for c in (rows[i] for i in listed[:NOTICE_ITEMS] if i in rows):
         looking = c["name"].casefold() in searched
-        waiting = c["status"] == "needs_review"
+        waiting = c["id"] in held
         last = plain.when_said(c["review_at"], now)
         out.append(plain.notice_item(
             f"company:{c['id']}", c["name"], state="working" if looking and c["status"] != "dormant" else "open" if waiting else "done",
-            why=c["review_reason"] or plain.NO_REVIEW_REASON, done=company_done(conn, c),
+            why=c["review_reason"] or plain.NO_REVIEW_REASON, done=None if waiting else company_done(conn, c, refused=refused),
             sub=plain.LOOKING if looking else f"Last searched {last}" if last else None,
             url=c["careers_url"] or (f"https://{c['domain']}" if c["domain"] else None),
             input=plain.link_box(plain.LINK_LABEL, plain.FIND_IT, c["name"]),
@@ -1053,10 +1055,13 @@ def review_items(conn, id_, asked, alarm, now):
     return out, max(0, len(listed) - NOTICE_ITEMS), len(waits)
 
 
-def company_done(conn, c: dict) -> str | None:
-    """What became of a company a notification asked about, in one line; None while it still waits."""
+def company_done(conn, c: dict, *, refused: bool = False) -> str | None:
+    """What became of a company a notification asked about, in one line; None while it still waits. `refused`, one whose
+    careers site refused to be read (issue 2335): with no board found since, its site was read."""
     if c["status"] == "dormant":
         return f"{c['name']}: you stopped following it"
+    if refused and not c["ats_slug"]:
+        return f"{c['name']}: its careers site no longer refuses, and no jobs board was found"
     if c["status"] == "needs_review":
         return None
     return f"{c['name']}: found, {plain.count(db.company_listed(conn, c['id']), 'job')}" if c["ats_slug"] else f"{c['name']}: followed again"
@@ -1158,7 +1163,7 @@ def backup_items(conn, id_, asked, alarm, now):
     return [plain.notice_item("backup:drive", "Google Drive", why=why, raw=reason)], 0, None
 
 
-NOTICE_ITEM_READS = {"needs_review": review_items, "empty_board": board_items, "open_unknown": unknown_items,
+NOTICE_ITEM_READS = {"needs_review": review_items, "site_refused": review_items, "empty_board": board_items, "open_unknown": unknown_items,
                      "wrong_note": note_items, "seed_error": seed_items, "backup_failed": backup_items,
                      "failed_jobs": failed_items, "daily_ceiling": waiting_items, "connection_errors": waiting_items}
 
@@ -2947,6 +2952,7 @@ def with_row_items(conn, rows: list[dict]) -> list[dict]:
     the key."""
     ids = [r.get("id") for r in rows if r.get("id") is not None]   # only the rows returned, never every posting's text (issue 309)
     # posting_text holds the ids of the postings with text, so none is opened to ask (issue 1825)
+    db.with_batch_lines(conn, rows)                  # a waiting job's words, with its batch's minutes (issue 2456)
     texts = {r[0] for r in conn.execute("SELECT id FROM posting INDEXED BY posting_text WHERE id IN (SELECT value FROM json_each(?))"
                                         " AND TRIM(COALESCE(jd_text, '')) <> ''", (json.dumps(ids),))} if ids else set()
     heads = db.posting_note_heads(conn, ids)
@@ -4830,6 +4836,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
                 jobs.with_pass(conn, lane["running"])    # a running tailor's pass and passes (issue 457)
             night = llm.night(conn, pol)
             db.with_priority(night.get("parked") or [], pol, db.job_company)
+            batch = llm.batch_status(conn)
             return {
                 "worker": main,                         # the main lane: every model and browser job (§2.1)
                 "fetch_worker": fetch,                  # the fetch lane: boards and links (§2.1, Lanes)
@@ -4844,7 +4851,8 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
                 "night_companies": db.night_companies(conn),   # each company's triages, waiting and full archives (#1028)
                 "closed_overnight": db.closed_overnight(conn),   # postings the open check found closed (issue 1278)
                 "unsure_waiting": db.unsure_shown(conn),   # unsure titles no triage has read, the oldest's age (issue 1716)
-                "batch": llm.batch_status(conn),        # jobs waiting for a batch, batches in flight (§2.1, §5)
+                "batch": {**batch, **db.batch_working(conn, batch["waiting"])},   # jobs waiting for a batch, which count as
+                                                        # working, and the batches in flight (§2.1, §5; issue 2456)
                 "submit_window": submit_window(conn),   # his window is open (§2.7, §6)
             }
 

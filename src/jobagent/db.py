@@ -14,6 +14,7 @@ import contextvars
 import datetime as dt
 import difflib
 import json
+import math
 import re
 import sqlite3
 import statistics
@@ -3874,6 +3875,7 @@ def pending_job(p: dict) -> dict | None:
         wait = json.loads(p["pending_wait"])
         lead_sent = json.loads(p["pending_leads"]).get(wait["block"])
         batch = _batch_state(p["pending_kind"], wait["since"], sent=bool(wait["sent"]), asked=bool(p["pending_at_once"]),
+                             night=bool(p["pending_night"]),
                              held=lead_sent is not None and lead_sent > llm.held_since())
     night = p["pending_state"] == "queued" and bool(p.get("pending_overnight"))
     return {"id": p["pending_id"], "kind": p["pending_kind"], **plain.kind_said(p["pending_kind"]),
@@ -5752,7 +5754,7 @@ def open_unknown_alarms(conn: sqlite3.Connection) -> list[dict]:
 
 def alarms(conn: sqlite3.Connection, pol: dict) -> list[dict]:
     """Every alarm of §5, in its order: empty boards, a stale poll, seed errors,
-    companies in needs_review, jobs failed in the last day, jobs deferred at
+    companies in needs_review, companies whose careers site refuses to be read, jobs failed in the last day, jobs deferred at
     the day's token ceiling, jobs deferred on a connection error, his "This is wrong" notes."""
     out = []
     latest = conn.execute("SELECT * FROM job INDEXED BY job_poll"
@@ -5799,6 +5801,16 @@ def alarms(conn: sqlite3.Connection, pol: dict) -> list[dict]:
         out.append(_alarm("needs_review", "warn", f"{len(review)} compan{'y' if len(review) == 1 else 'ies'} in needs_review",
                           ", ".join(r["name"] for r in review) + ". Discovery could not resolve them, so they are never polled.",
                           {"companies": review}))
+    # active still, so searched every week: its careers page refused on discover.REFUSED_DAYS days (issue 2335, §2.2)
+    refusing = [{"id": r["id"], "name": r["name"]} for r in conn.execute(
+        """SELECT id, name FROM company INDEXED BY company_streak WHERE empty_streak >= 0 AND status = 'active'
+             AND ats_slug IS NULL AND archived_at IS NULL AND review_reason = ? ORDER BY name COLLATE NOCASE""",
+        (plain.SITE_REFUSES,))]
+    if refusing:
+        one = len(refusing) == 1
+        out.append(_alarm("site_refused", "warn", f"{len(refusing)} careers site{' refuses' if one else 's refuse'} to be read",
+                          ", ".join(r["name"] for r in refusing) + ". Each answered with an error on 3 days or more, so"
+                          " no new posting of theirs is found.", {"companies": refusing}))
     since = _ago(conn, FAILED_JOBS_HOURS)
     # an archived posting's never alarms, nor one a later run of the same work replaced (§5; issue 2074)
     failed = f"state = 'failed' AND finished_at > ? AND NOT ({ARCHIVED_JOB}) AND NOT {REPLACED_JOB}"
@@ -5968,26 +5980,114 @@ def job_item(conn: sqlite3.Connection, row: sqlite3.Row) -> dict:
 
 
 def batch_wait(conn: sqlite3.Connection, job: dict) -> dict | None:
-    """What a waiting job waits for (§2.1, Batches, day and night; §5; issue 2077): {since, sent, can_go, said}, `since`
+    """What a waiting job waits for (§2.1, Batches, day and night; §5; issue 2077): {since, sent, night, can_go, said, line,
+    short}, `night` whether the batch is the night's, `line` and `short` the work in words (batch_lines), `since`
     when its request was stored, `sent` whether a batch already holds it, `can_go` whether Now (POST /api/jobs/:id/now)
     would change anything, false once he pressed it; None with no request out. `said` says when the request is held for
     the first page's batch (llm.held; issue 2175)."""
     from jobagent import llm                         # llm imports this module: on use
-    found = conn.execute(f"""SELECT stored_at, state = 'sent' AS sent, {llm.held()} AS held FROM batch_request r
+    found = conn.execute(f"""SELECT stored_at, state = 'sent' AS sent, night_of IS NOT NULL AS night, {llm.held()} AS held FROM batch_request r
                              WHERE job_id = ? AND state IN ('pending', 'sent')
                              ORDER BY state = 'sent' DESC, id LIMIT 1""", (job["id"],)).fetchone()
     if found is None:
         return None
-    return _batch_state(job["kind"], found["stored_at"], sent=bool(found["sent"]), asked=bool(job.get("at_once")),
-                        held=bool(found["held"]))
+    batch = _batch_state(job["kind"], found["stored_at"], sent=bool(found["sent"]), asked=bool(job.get("at_once")),
+                         night=bool(found["night"]), held=bool(found["held"]))
+    batch_lines(conn, [(job["kind"], batch)])
+    return batch
 
 
-def _batch_state(kind: str, since: str, *, sent: bool, asked: bool, held: bool) -> dict:
-    """batch_wait's reply, for a job by itself and for a posting's pending one (pending_job)."""
+def _batch_state(kind: str, since: str, *, sent: bool, asked: bool, night: bool, held: bool) -> dict:
+    """batch_wait's reply but its two lines (batch_lines), for a job by itself and for a posting's pending one (pending_job)."""
     from jobagent import jobs                        # jobs imports this module: on use
     first = None if not held else "page" if kind in jobs.PAGE_KINDS else "posting"
-    return {"since": since, "sent": sent, "can_go": not asked,
+    return {"since": since, "sent": sent, "night": night, "can_go": not asked,
             "said": plain.batch_wait_said(sent=sent, asked=asked, held_for=first)}
+
+
+USUAL_OF, USUAL_LEAST = 20, 3                        # the past batches the usual minutes are read from, and the fewest that say any
+
+
+def usual_minutes(conn: sqlite3.Connection, night: bool) -> tuple[int, int] | None:
+    """How many whole minutes a batch usually takes from its send to its end (issue 2456): the middle eight tenths of the
+    last USUAL_OF that ended, the night's or the day's; None with fewer than USUAL_LEAST."""
+    spans = sorted((clock_of(r["ended_at"]) - clock_of(r["sent_at"])).total_seconds() / 60 for r in conn.execute(
+        f"""SELECT sent_at, ended_at FROM batch WHERE state = 'ended' AND ended_at IS NOT NULL
+            AND night_of IS {'NOT ' if night else ''}NULL ORDER BY id DESC LIMIT ?""", (USUAL_OF,)))
+    if len(spans) < USUAL_LEAST:
+        return None
+    tenth = len(spans) // 10
+    low = max(1, int(spans[tenth]))
+    return low, max(low, math.ceil(spans[-1 - tenth]))
+
+
+def clock_of(stamp: str) -> dt.datetime:
+    return dt.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+
+
+def batch_times(conn: sqlite3.Connection, batches: list[dict]) -> list[dict]:
+    """Each _batch_state's `minutes` since its batch was sent and the `usual` ones, as plain.batch_line takes them, from
+    two reads of the batch table for them all. A request's own batch_id stands past its whole text, so its batch is told by
+    time: the first in flight sent once the request was stored, which is the round that took it (llm.send_round)."""
+    if not batches:
+        return []
+    from jobagent import jobs                        # jobs imports this module: on use
+    now = jobs.clock()
+    flying = [(bool(r["night"]), r["sent_at"]) for r in conn.execute(
+        "SELECT night_of IS NOT NULL AS night, sent_at FROM batch WHERE ended_at IS NULL ORDER BY sent_at")]
+    usual = {night: usual_minutes(conn, night) for night in {b["night"] for b in batches}}
+    out = []
+    for b in batches:
+        sent = next((at for night, at in flying if night == b["night"] and at >= b["since"]), b["since"])
+        out.append({"sent": b["sent"], "asked": not b["can_go"], "night": b["night"], "usual": usual[b["night"]],
+                    "minutes": max(0, int((now - clock_of(sent)).total_seconds() // 60))})
+    return out
+
+
+def batch_lines(conn: sqlite3.Connection, waiting: list[tuple[str, dict]]) -> None:
+    """`line` and `short` on each (kind, _batch_state), the work and its batch in words (plain.batch_line; issue 2456)."""
+    for (kind, batch), times in zip(waiting, batch_times(conn, [b for _, b in waiting])):
+        batch.update(plain.batch_line(plain.batch_work(kind), **times))
+
+
+def with_batch_lines(conn: sqlite3.Connection, rows: list[dict]) -> list[dict]:
+    """batch_lines for the rows whose pending job waits for a batch; with none, nothing is read."""
+    found = [(j["kind"], j["batch"]) for r in rows if (j := r.get("pending_job")) and j.get("batch")]
+    batch_lines(conn, found)
+    return rows
+
+
+BATCH_JOBS = 25                                      # the most jobs in batches Activity lists: a night's can be a thousand
+
+
+def batch_working(conn: sqlite3.Connection, total: int) -> dict:
+    """Activity's jobs in a batch, which count as working (§5; issue 2456): `jobs`, the oldest BATCH_JOBS of the `total`
+    waiting, each a posting's `pending_job` with its `posting`; and `said`, them all in one line for the frame, by the one
+    sent longest ago, null with none. No request's text is opened but as a list's rows open it (waits_for_sql)."""
+    if not total:
+        return {"jobs": [], "said": None}
+    out = []
+    for r in conn.execute(f"""SELECT j.id AS pending_id, j.kind AS pending_kind, j.state AS pending_state,
+                                     j.cancel_requested_at AS pending_cancel, j.overnight AS pending_overnight,
+                                     j.at_once AS pending_at_once, {waits_for_night_sql('j')} AS pending_night,
+                                     {waits_for_sql('j')} AS pending_wait, {_LEADS} AS pending_leads,
+                                     p.id AS posting_id, p.title, c.name AS company
+                              FROM (SELECT * FROM job WHERE state = 'waiting' ORDER BY id LIMIT ?) j
+                              LEFT JOIN posting p ON p.id = json_extract(j.payload, '$.posting_id')
+                              LEFT JOIN company c ON c.id = p.company_id ORDER BY j.id""", (BATCH_JOBS,)):
+        job = pending_job(dict(r))
+        if job["batch"]:
+            out.append({**job, "posting": None if r["posting_id"] is None else
+                        {"id": r["posting_id"], "title": r["title"], "company": r["company"]}})
+    if not out:
+        return {"jobs": [], "said": None}
+    times = batch_times(conn, [j["batch"] for j in out])
+    for job, t in zip(out, times):
+        job["batch"].update(plain.batch_line(plain.batch_work(job["kind"]), **t))
+    first = max(times, key=lambda t: (t["sent"], t["minutes"]))
+    what = (plain.batch_work(out[0]["kind"], (out[0]["posting"] or {}).get("company")) if total == 1
+            else plain.batch_works([j["kind"] for j in out], total))
+    return {"jobs": out, "said": plain.batch_line(what, **first, many=total > 1)["line"]}
 
 
 def jobs_list(conn: sqlite3.Connection, *, state: str | None = None) -> list[dict]:

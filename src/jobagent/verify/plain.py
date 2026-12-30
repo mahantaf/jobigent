@@ -363,7 +363,7 @@ def deferred_said(reason: str, *, held: bool = False) -> str:
 # What a job waiting for a batch says, and what Now does to it (§2.1, Batches, day and night; issue 2077).
 BATCH_WAIT_SAID = {
     (False, False): "Waiting for the next batch, at half price. Now sends it at once, at the full price.",
-    (True, False): "In a batch now, at half price, usually a few minutes. Now makes the rest of its calls at once, at the full price.",
+    (True, False): "In a batch now, at half price. Now makes the rest of its calls at once, at the full price.",
     (False, True): "Going on at once, at the full price.",
     (True, True): "Its answer is already in a batch, paid for once, so it waits for that. The rest goes at once, at the full price."}
 
@@ -375,6 +375,45 @@ def batch_wait_said(*, sent: bool, asked: bool, held_for: str | None = None) -> 
         return (f"Waiting for the first {held_for}'s batch, so this one costs less, at half price."
                 " Now sends it at once, at the full price.")
     return BATCH_WAIT_SAID[sent, asked]
+
+
+def usually_said(usual: tuple[int, int] | None, *, unit: bool) -> str:
+    """How long past batches took, "usually 2 to 4", with its unit where the words before it name none; "" with too few."""
+    if usual is None:
+        return ""
+    low, high = usual
+    took = str(low) if low == high else f"{low} to {high}"
+    return f"usually {took}" + ((" minute" if high == 1 else " minutes") if unit else "")
+
+
+def batch_line(what: str, *, sent: bool, asked: bool = False, night: bool = False, minutes: int = 0,
+               usual: tuple[int, int] | None = None, many: bool = False) -> dict:
+    """Work whose request waits for a batch, said as the work it is (issue 2456, §6): `line`, "Triaging, in a batch: sent 1
+    minute ago, usually 2 to 4", and `short`, the same without `what` or the batch, for a narrow cell beside them. `minutes`
+    since the batch was sent, `usual` the minutes past ones took (db.usual_minutes): past them it is taking longer than
+    usual, with how long. `asked` once he pressed Now; `many` when `what` is several jobs."""
+    if not sent:
+        if asked:
+            return {"line": f"{what}: going on at once, at the full price", "short": "Going on at once"}
+        goes = "the night's next batch" if night else "the next batch"
+        return {"line": f"{what}: {'they go' if many else 'it goes'} in {goes}", "short": f"Goes in {goes}"}
+    if usual is not None and minutes > usual[1]:
+        long = duration_said(minutes * 60)
+        return {"line": f"{what}, in a batch: taking longer than usual, sent {long} ago", "short": f"Longer than usual: {long}"}
+    ago = "sent just now" if minutes < 1 else f"sent {duration_said(minutes * 60)} ago"
+    told = ", ".join(filter(None, [ago, usually_said(usual, unit="minute" not in ago)]))
+    return {"line": f"{what}, in a batch: {told}", "short": capital(told)}
+
+
+def batch_work(kind: str, company=None) -> str:
+    """What a waiting job is doing, as a line opens: "Triaging", or "Triaging for Quillon"."""
+    return capital(job_doing(kind)) + (f" for {company}" if company else "")
+
+
+def batch_works(kinds: list[str], count_: int) -> str:
+    """The same for several: "Triaging 2" when all are one kind that a word names, else "3 jobs"."""
+    doing = job_doing(kinds[0]) if len(set(kinds)) == 1 and len(kinds) == count_ else " "
+    return count(count_, "job") if " " in doing else f"{capital(doing)} {count_}"
 
 
 STOPPED_ON_ERROR = "it stopped on an error; its log says why"
@@ -959,6 +998,7 @@ ALARM_SAID = {
     "stale_poll": "Start the worker on the server.",
     "seed_error": "Fix the line in data/companies.txt.",
     "needs_review": "Paste each company's careers link.",
+    "site_refused": "Paste another careers link for each company, or stop following it.",   # issue 2335
     "failed_jobs": "Tonight's run tries again; a third failure shows in Needs you.",
     "daily_ceiling": "Wait for the reset, or raise the limit.",
     "poller_paused": "Turn the nightly poll on.",
@@ -990,7 +1030,7 @@ def alarm_next(kind: str, data) -> dict:
     actions: list[dict] = []
     if kind == "empty_board" and isinstance(data.get("name"), str):
         actions = [route_action("Add company", "POST", "/api/companies", {"name": data["name"]})]
-    elif kind == "needs_review":
+    elif kind in ("needs_review", "site_refused"):
         actions = [route_action("Add company", "POST", "/api/companies", {"name": c["name"]})
                    for c in data.get("companies") or [] if isinstance(c, dict) and isinstance(c.get("name"), str)]
     elif kind in ALARM_KNOBS:
@@ -1040,11 +1080,12 @@ def headed(company, what: str) -> str:
 
 PACIFIC = ZoneInfo("America/Los_Angeles")            # his clock, for a time inside a sentence
 NOTHING_TO_DO = ("yc_stopped", "connection_errors", "ui_build_missing")   # listed, and not on the bell's count
-GROUPS = ("needs_review", "open_unknown", "failed_jobs")   # one notification for several, its id naming each one
+GROUPS = ("needs_review", "site_refused", "open_unknown", "failed_jobs")   # one notification for several, its id naming each one
 AGAIN_ALONE = "Nothing to do: it tries again on its own."
 NAMED = 3                                            # the names a line gives before "and 2 more"
 SMALL = ("", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
 DROPPED_REASON = "You stopped following it."
+SITE_REFUSES = "Its careers site refuses to be read, so its new jobs aren't being picked up."   # db.alarms finds these by it (issue 2335)
 NO_REVIEW_REASON = "Its last search found no jobs board."   # a company in review since before issue 2073
 NOTHING_TO_SEARCH = "Its name has no letters or digits a jobs board's address could use, so there was nothing to search for."
 NO_BOARD_AT_LINK = "The link you gave leads to no jobs board with jobs on it."
@@ -1382,7 +1423,7 @@ def sooner_said(jobs: int, sooner: int | None) -> str:
 
 def alarm_count(kind: str, data: dict) -> int | None:
     """How many things a notification of this kind is about; None for a kind that is always about one."""
-    if kind == "needs_review":
+    if kind in ("needs_review", "site_refused"):
         return len(data.get("companies") or [])
     if kind == "open_unknown":
         return len(data.get("postings") or [])
@@ -1404,6 +1445,10 @@ def alarm_words(alarm: dict, *, now: str, a_night: int) -> dict:
         names = [c.get("name") for c in data.get("companies") or [] if isinstance(c, dict)]
         title = f"{names[0]} couldn't be found" if n == 1 else f"{n} companies couldn't be found"
         body = "It isn't checked for new jobs." if n == 1 else f"{names_said(names)}. They aren't checked for new jobs."
+    elif kind == "site_refused":
+        names = [c.get("name") for c in data.get("companies") or [] if isinstance(c, dict)]
+        title = f"{names[0]}: its careers site refuses to be read" if n == 1 else f"{n} careers sites refuse to be read"
+        body = "Its new jobs aren't being picked up." if n == 1 else f"{names_said(names)}. Their new jobs aren't being picked up."
     elif kind == "failed_jobs":
         groups = failed_groups(data)
         if n == 1 and groups:
@@ -1482,6 +1527,12 @@ def alarm_opened(alarm: dict, *, now: str, a_night: int, n: int | None = None, o
         what = "This one isn't checked for new jobs." if one else f"These {small(n)} aren't checked for new jobs."
         return opened(what, f"If you do nothing, {'it stays' if one else 'they stay'} unchecked, unless the weekly search "
                             f"finds {'it' if one else 'them'}.")
+    if kind == "site_refused":
+        what = ("This company's careers site answered with an error on 3 days or more, so its new jobs aren't being picked up."
+                if one else f"The careers sites of these {small(n)} answered with an error on 3 days or more, so their new "
+                            "jobs aren't being picked up.")
+        return opened(what, f"If you do nothing, the weekly search tries {'it' if one else 'them'} again, and no new job of "
+                            "theirs is found until it finds their jobs board.")
     if kind == "failed_jobs":
         what = "This job failed, and its tries are spent." if one else f"These {small(n)} jobs failed, and their tries are spent."
         return opened(what, nothing or FAILED_EACH)
@@ -1550,6 +1601,7 @@ def knob_action(label: str, knob: str) -> dict:
 GONE_SAID = "This is over: nothing here waits for you any more."
 ALARM_GONE = {
     "needs_review": "None of these waits any more: each was found, or you stopped following it.",
+    "site_refused": "None of these refuses any more: each site was read, its board was found, or you stopped following it.",
     "failed_jobs": "This is over: it ran again since, its posting was archived, or it failed over a day ago.",
     "empty_board": "This is over: its jobs page is no longer an empty one you follow.",
     "stale_poll": "A check for new jobs has finished since.",

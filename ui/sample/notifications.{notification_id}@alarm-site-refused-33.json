@@ -1,0 +1,45 @@
+{
+  "id": "alarm:site_refused:33",
+  "what_said": "This company's careers site answered with an error on 3 days or more, so its new jobs aren't being picked up.",
+  "if_nothing_said": "If you do nothing, the weekly search tries it again, and no new job of theirs is found until it finds their jobs board.",
+  "items": [
+    {
+      "key": "company:33",
+      "name": "Pinecrest Labs",
+      "sub_said": "Last searched Mon 2:30 PM",
+      "why_said": "Its careers site refuses to be read, so its new jobs aren't being picked up.",
+      "state": "open",
+      "done_said": null,
+      "link": null,
+      "url": "https://pinecrestlabs.example.com/careers",
+      "input": {
+        "label": "Careers page link",
+        "field": "url",
+        "action": {
+          "label": "Find it",
+          "method": "POST",
+          "path": "/api/companies",
+          "body": {
+            "name": "Pinecrest Labs",
+            "url": ""
+          },
+          "paid": false,
+          "kind": null
+        }
+      },
+      "actions": [
+        {
+          "label": "Never mind this company",
+          "method": "POST",
+          "path": "/api/companies/33/drop",
+          "body": null,
+          "paid": false,
+          "kind": null
+        }
+      ],
+      "raw": null
+    }
+  ],
+  "actions": [],
+  "more": 0
+}

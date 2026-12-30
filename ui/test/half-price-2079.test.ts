@@ -1,6 +1,6 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: The kit, The paid question; docs/console/kit.md), issue
 // 2079: half price first, with Now, with no browser: the two prices' words, what each button sends, the one button of a
-// kind or a route that has no second price, a waiting job's line, and Tailor selected's price, reasons and toast.
+// kind or a route that has no second price, and Tailor selected's price, reasons and toast.
 
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
@@ -9,10 +9,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import estimates from "../sample/estimates.json";
 import settings from "../sample/settings.json";
 import forecast from "../sample/tailor-all.json";
-import waiting from "../sample/jobs.{job_id}@waiting.json";
 import { makeQueryClient } from "../src/api/queries";
 import { Ask, type AskProps } from "../src/kit/Ask";
-import { agoWords, batchWords } from "../src/kit/BatchWait";
 import {
   type Estimate, type TailorForecast, atPrice, buttonPrice, halfPriceOn, leftOutWords, quoteOf, tailorAllQuote, tailoredWords,
 } from "../src/kit/paid";
@@ -20,7 +18,6 @@ import { clearToasts } from "../src/kit/Toast";
 import { settle } from "./settle";
 
 const TAILOR = estimates.tailor_resume as Estimate;
-const NOW = new Date("2026-11-23T19:23:30Z");
 const LIST = forecast as TailorForecast;
 
 function withHalf(on: boolean) {
@@ -54,22 +51,6 @@ describe("the two prices", () => {
     expect(buttonPrice(quoteOf(TAILOR), null, "half")).toBe("$0.33 to $0.53");
     expect(buttonPrice({ figure: "", line: "", quoted: null }, null, "half")).toBe("");
     expect(atPrice({ ...TAILOR, half: null }, "half")).toBeUndefined();
-  });
-});
-
-describe("a waiting job's line", () => {
-  const batch = waiting.batch;
-  it("says how long ago its request was sent", () => {
-    expect(batchWords(batch, NOW)).toBe("In a batch at half price, sent 3 minutes ago.");
-    expect(agoWords(batch.since, new Date("2026-11-23T19:20:20Z"))).toBe("just now");
-    expect(agoWords(batch.since, new Date("2026-11-23T19:21:20Z"))).toBe("1 minute ago");
-    expect(agoWords(batch.since, new Date("2026-11-23T21:25:00Z"))).toBe("2 hours ago");
-    expect(agoWords(batch.since, new Date("2026-11-26T20:00:00Z"))).toBe("3 days ago");
-  });
-  it("says it waits for the next one, and the API's words once he pressed Now", () => {
-    expect(batchWords({ ...batch, sent: false }, NOW)).toBe("Waiting for the next batch, at half price.");
-    expect(batchWords({ ...batch, can_go: false, said: "Going on at once, at the full price." }, NOW))
-      .toBe("Going on at once, at the full price.");
   });
 });
 

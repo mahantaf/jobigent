@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 replay_spares.py: would code alone have filled the pages Opus planned twice for length? (docs/architecture.md §2.6, The
-page's length; issue 2023). Free: no model call, no network, no key.
+page's length; issue 2023, any role since issue 2455). Free: no model call, no network, no key.
 
     python tools/replay_spares.py --db out/live-copy.db
     python tools/replay_spares.py --db out/live-copy.db --jobs 8015,8018 --out out/spares.md
@@ -11,11 +11,16 @@ refuses that one), whose first pass failed only on being too short and that ran 
 on today's bank and checks, code's rules applied as a pass applies them and Jev's two reads taken from the job; the
 bullets the second pass added stand in for the spares the plan would have named, in that pass's order, each under the
 requirement its plan names it for; and `tailor.fill_spares` fills the page. For each it prints whether code alone was
-enough, the builds, the seconds, and code's bullets beside Opus's. A page today's bank or rules no longer find short, or
-no longer let print, is named and counted apart, never as a page code filled.
+enough, the builds, the seconds, code's bullets beside Opus's, whether the page then prints the same bullets as Opus's
+second plan, each spare refused with the check that refused it, and, on a page left short, the bullets past the most
+spares the fill takes, which it never tried (issue 2463). The count at the end gives the pages filled against
+the bar of 50 in 60, the pages the same as Opus's, what refused a spare on the pages left short, and the builds and
+seconds. A page today's bank or rules no longer find short, or no longer let print, is named and counted apart, never as
+a page code filled.
 
-The spares are Opus's second thoughts, not a list it was asked for, so the count says what code can do with good spares,
-not how good the ones it will name are: the paid test says that. Run it in the project's venv, from the repository's root.
+The spares are hindsight, and the report says so: Opus's second thoughts, not a list it was asked for, so the count says
+what code can do with good spares, not how good the ones it will name are: the paid test says that. Run it in the
+project's venv, from the repository's root.
 """
 
 import argparse
@@ -34,6 +39,9 @@ from jobagent import bench, db                       # noqa: E402
 from jobagent.agents import tailor                   # noqa: E402
 
 ENOUGH, NOT_ENOUGH, NOT_SHORT, NOT_NOW = "code alone was enough", "not enough", "no longer short", "no longer prints"
+BAR = (50, 60)                                       # Fable's bar of Dec 30: 50 of the 60 short pages filled
+HINDSIGHT = ("These spares are hindsight: the bullets Opus added on its second pass, once it was told the page was short, not "
+             "spares it named beforehand. This is what code can do with good spares, not how good the ones the plan names will be.")
 
 
 def stored_passes(result: dict) -> list[dict]:
@@ -70,27 +78,48 @@ def cases(conn, jobs: list[int] | None = None) -> list[dict]:
         posting = db.decode("posting", posting)
         out.append({"job": job["id"], "posting": posting, "company": db.posting_company(conn, posting["id"]),
                     "first": passes[0]["reply"], "failed": [f["where"] for f in passes[0]["failures"]],
-                    "spares": second_thoughts(passes[0]["reply"], passes[1]["reply"]),
+                    "spares": second_thoughts(passes[0]["reply"], passes[1]["reply"]), "second": passes[1]["reply"],
                     "research": last.get("research"), "degree": last.get("degree")})
     return out
 
 
+def admitted(corpus, posting: dict, second: dict, spare: dict) -> dict:
+    """The spare under the first requirement the second plan names it for that admits it: a gated project's bullet (Gannet,
+    Driftwood, the thesis) prints only for one about its terms, and the plan may name it under others first."""
+    gated = {p["id"] for p in corpus.backers.get(spare["id"], [])} & set(tailor.PLAN_GATED)
+    terms = [t for p in gated for t in tailor.plan_terms(corpus).get(p, [])]
+    for item in (second.get("plan") or []) if gated else []:
+        if spare["id"] in (item.get("bullets") or []) and tailor.about(tailor.cited_text(item, posting) or "", terms):
+            return {**spare, "requirement": item.get("requirement") or item.get("text") or ""}
+    return spare
+
+
+def settled(run, stored: dict) -> dict:
+    """A stored reply with today's bank wording and code's rules applied, as run_pass applies them before the checks."""
+    corpus = run.corpus
+    reply, _ = tailor.without_deleted(corpus, tailor.bank_wording(stored)[0])
+    reply["research"] = tailor.page_research(run)
+    tailor.education_rule(reply, tailor.page_degree(run))
+    tailor.apply_plan_rules(corpus, reply, run.posting)
+    tailor.settle_summary(run, reply)
+    tailor.publications_rule(corpus, reply, reply["research"])
+    return reply
+
+
 def replay(corpus, case: dict) -> dict:
-    """The case's first reply built and checked as run_pass does, then filled: {outcome, builds, seconds, code, opus, why}.
-    The page is written under tailor.OUT, which the caller points at a scratch folder."""
+    """The case's first reply built and checked as run_pass does, then filled: {outcome, builds, seconds, code, opus, same,
+    refused, untried, why}, `same` whether the filled page prints the bullets of Opus's second plan, in any order, and
+    `untried` the bullets past tailor.MAX_SPARES on a page left short. The page is written under tailor.OUT, which the
+    caller points at a scratch folder."""
     posting = case["posting"]
     jd = posting.get("jd_text") or ""
     run = SimpleNamespace(corpus=corpus, job_id=case["job"], posting=posting, conn=None, change=None, own_summary=None,
                           history=[], rewrites=False, research=case["research"], degree=case["degree"],
                           domain="travel" if tailor.TRAVEL.search(jd) else "")
-    reply, _ = tailor.without_deleted(corpus, tailor.bank_wording(case["first"])[0])
-    reply["research"] = tailor.page_research(run)
-    tailor.education_rule(reply, tailor.page_degree(run))
-    tailor.apply_plan_rules(corpus, reply, posting)
-    tailor.settle_summary(run, reply)
-    tailor.publications_rule(corpus, reply, reply["research"])
+    reply = settled(run, case["first"])
     got = {"job": case["job"], "posting": posting["id"], "company": case["company"], "title": posting.get("title"),
-           "failed": case["failed"], "opus": [s["id"] for s in case["spares"]], "code": [], "builds": 0, "seconds": 0.0, "why": ""}
+           "failed": case["failed"], "opus": [s["id"] for s in case["spares"]], "code": [], "same": False, "refused": [],
+           "untried": [], "builds": 0, "seconds": 0.0, "why": ""}
     failures = tailor.check_structure(corpus, reply, variant=posting.get("variant"), jd=jd, shaped=False, rewrites=False)
     failures += tailor.plan_failures(corpus, reply, posting, case["company"])
     compiled = None
@@ -100,27 +129,42 @@ def replay(corpus, case: dict) -> dict:
         return {**got, "outcome": NOT_SHORT}
     if not tailor.length_only(failures):
         return {**got, "outcome": NOT_NOW, "why": failures[0]["message"]}
-    reply["spare"] = case["spares"]
+    reply["spare"] = [admitted(corpus, posting, case["second"], s) for s in case["spares"]]
     spared = tailor.spared_page(run, 1, reply, compiled, rewrites=False)
+    ids = lambda r: {b["id"] for b in r["bullets"]}
     return {**got, "outcome": ENOUGH if spared.filled else NOT_ENOUGH, "builds": spared.builds, "seconds": round(spared.seconds, 1),
-            "code": [*spared.added, *(f"{new} for {old}" for old, new in spared.lengthened)],
-            "why": spared.why}
+            "code": spared.added, "same": spared.filled and ids(spared.reply) == ids(settled(run, case["second"])),
+            "refused": [list(pair) for pair in spared.refused],
+            "untried": [] if spared.filled else got["opus"][tailor.MAX_SPARES:], "why": spared.why}
 
 
 def report(rows: list[dict]) -> str:
-    """One line a page, why code alone wasn't enough, counted, then the count."""
-    lines = []
+    """What the spares are, one entry a page, then the counts: the pages filled against the bar, those the same as Opus's
+    second plan, why the rest weren't filled and which checks refused a spare on them, the builds and the seconds."""
+    lines = [HINDSIGHT]
     for r in rows:
         said = f"job {r['job']}, posting {r['posting']}, {r['company'] or 'no company'}, {r['title']}: {r['outcome']}"
         if r["outcome"] in (ENOUGH, NOT_ENOUGH):
-            said += (f", {r['builds']} build{'' if r['builds'] == 1 else 's'}, {r['seconds']} s\n"
+            said += (f", {r['builds']} build{'' if r['builds'] == 1 else 's'}, {r['seconds']} s"
+                     f"{', the same bullets as Opus' if r['same'] else ''}\n"
                      f"  code: {', '.join(r['code']) or 'nothing kept'}\n  Opus: {', '.join(r['opus']) or 'nothing added'}")
+            said += "".join(f"\n  refused {bid}: {check}" for bid, check in r["refused"])
+            if r.get("untried"):
+                said += f"\n  not tried, past the {tailor.MAX_SPARES} spares the fill takes: {', '.join(r['untried'])}"
         lines.append(said + (f"\n  why: {r['why']}" if r["why"] else ""))
     count = lambda what: sum(r["outcome"] == what for r in rows)
-    whys = Counter(r["why"] for r in rows if r["outcome"] == NOT_ENOUGH)
-    lines += [f"not enough on {n}: {why}" for why, n in whys.most_common()]
+    short = [r for r in rows if r["outcome"] == NOT_ENOUGH]
+    tried = [r for r in rows if r["outcome"] in (ENOUGH, NOT_ENOUGH)]
+    lines += [f"not enough on {n}: {why}" for why, n in Counter(r["why"] for r in short).most_common()]
+    checks = Counter(check for r in short for check in {check for _, check in r["refused"]})   # each page once a check
+    lines += [f"a spare refused on {n} of the pages left short: {check}" for check, n in checks.most_common()]
     lines.append(f"{len(rows)} first passes failed only on being too short: code alone was enough on {count(ENOUGH)}, not on "
                  f"{count(NOT_ENOUGH)}; {count(NOT_SHORT)} no longer short on today's bank, {count(NOT_NOW)} no longer printing")
+    lines.append(f"the same bullets as Opus's second plan on {sum(r['same'] for r in rows)} of the {count(ENOUGH)} filled")
+    lines.append(f"{sum(r['builds'] for r in tried)} builds, at most {max((r['builds'] for r in tried), default=0)} a page; "
+                 f"{sum(r['seconds'] for r in tried):.1f} s, at most {max((r['seconds'] for r in tried), default=0.0):.1f} a page")
+    met = count(ENOUGH) * BAR[1] >= BAR[0] * len(tried) if tried else False
+    lines.append(f"the bar is {BAR[0]} of {BAR[1]} filled: {count(ENOUGH)} of {len(tried)} here, {'met' if met else 'not met'}")
     return "\n".join(lines) + "\n"
 
 

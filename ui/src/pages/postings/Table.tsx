@@ -2,7 +2,8 @@
 // table (the plan's R2, §4.2, §4.15, §7.1 moment 16 and §17.5): Tick, Company, Role, Fit, Why, Verdict, State, Added,
 // Updated, Link, the row's Triage and Tailor and its menu (Tailor anyway on a knockout or a rejected skip, its "knockout" tag beside the
 // company, and the check's word after the fit: "unchecked", "Nothing to check" or "Check off", issue 931), each row two lines high and keyed, so a refresh keeps scroll,
-// focus, an open menu and the ticks. A row whose job waits for a batch says how long under Why, with Now (issue 2079).
+// focus, an open menu and the ticks. A row being triaged or tailored says so under State, with the working mark, and one whose job
+// waits for a batch how long under Why, with Now (issues 2079 and 2456).
 // Sorting is the server's: a header's click asks for its order, its arrow and
 // aria-sort following what is on screen. Where the width isn't there Link folds away first, then Updated,
 // then Added (the posting's drawer holds them, issue 2370), and the dates' sorts are in Sort by. At 860 px and narrower
@@ -36,7 +37,7 @@ import { NightCancelButton, RestoreButton, RowMenu, TailorAnywayButton, TailorBu
 import {
   COLUMNS, type Filters, FROM_ROW, type Order, type PostingRow, type PostingSort, RULE_TAGS, VERDICT_WORDS, ariaSort,
   checkWord, clicked, fullDate,
-  knockoutWords, linksOf, nightTailor, notRead, offersAnyway, settled, shortDate, stateLink, stateWords, tailorsAnyway, whyOf,
+  knockoutWords, linksOf, nightTailor, notRead, offersAnyway, settled, shortDate, stateLink, stateWords, tailorsAnyway, whyOf, workingWord,
 } from "./model";
 
 /** A click anywhere on a row follows its role's link (issue 859). */
@@ -144,7 +145,7 @@ function PostingLine({ row, filters, ticked, onTick, night, mine, opened }: {
   night: (row: PostingRow) => boolean; mine: boolean; opened: boolean;
 }) {
   const why = whyOf(row, night(row));
-  const said = <span className={`ps-why-text ${why.kind}`} title={why.text}>{why.text}</span>;
+  const said = <span className={`ps-why-text ${why.kind}`} title={why.whole ?? why.text}>{why.text}</span>;
   const { search } = useLocation();                    // the address's Has a note stays as the drawer opens
   const title = titleOf(row);
   const name = [row.company, title].filter(Boolean).join(", ") || `Posting ${row.id}`;
@@ -154,6 +155,7 @@ function PostingLine({ row, filters, ticked, onTick, night, mine, opened }: {
                    opened ? "opened" : ""].filter(Boolean).join(" ");
   const links = linksOf(row);
   const where = stateWords(row, filters.view === "dropped");
+  const working = workingWord(row) !== null;
   const goes = stateLink(row, filters.view === "dropped");
   const word = checkWord(row);
   const knocked = knockoutWords(row);
@@ -196,13 +198,14 @@ function PostingLine({ row, filters, ticked, onTick, night, mine, opened }: {
       <td className="ps-fit">{fit}</td>
       <td className="ps-why">
         {row.link_read ? <LinkReadLine row={row} />
-          : why.kind === "pending" ? <RowBatchWait row={row} fallback={said} />
-            : <>{said}<RowBatchWait row={row} /></>}
+          : why.kind === "pending" ? <RowBatchWait row={row} fallback={said} short />
+            : <>{said}<RowBatchWait row={row} short /></>}
       </td>
       <td className="ps-verdict">
         {row.triage_verdict ? <Pill tone={TONE[row.triage_verdict] ?? "plain"}>{VERDICT_WORDS[row.triage_verdict]}</Pill> : null}
       </td>
-      <td className="ps-state">
+      <td className={working ? "ps-state working" : "ps-state"}>
+        {working ? <i className="dot busy" aria-hidden="true" /> : null}
         {goes ? <Link to={goes} state={{ from: `/postings${search}` }} aria-label={`${where}: ${name}`} data-state-link="">{where}</Link>
           : where}
       </td>

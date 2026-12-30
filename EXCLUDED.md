@@ -537,6 +537,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_batch_text.py`: fails on the example data (tests/test_batch_text.py)
 - `tests/test_batch_wait_words.py`: fails on the example data (tests/test_batch_wait_words.py)
 - `tests/test_batch_warm_lead.py`: fails on the example data (tests/test_batch_warm_lead.py)
+- `tests/test_batch_working_words.py`: fails on the example data (tests/test_batch_working_words.py)
 - `tests/test_batches.py`: fails on the example data (tests/test_batches.py)
 - `tests/test_bench.py`: fails on the example data (tests/test_bench.py)
 - `tests/test_bench_answers_715.py`: fails on the example data (tests/test_bench_answers_715.py)
@@ -639,6 +640,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_discover.py`: holds his own text
 - `tests/test_discover_dropped.py`: holds his own text
 - `tests/test_discover_retry.py`: holds his own text
+- `tests/test_discover_unread.py`: fails on the example data (tests/test_discover_unread.py)
 - `tests/test_draft_again_quote.py`: fails on the example data (tests/test_draft_again_quote.py)
 - `tests/test_draft_blocks_744.py`: fails on the example data (tests/test_draft_blocks_744.py)
 - `tests/test_draft_on_land.py`: holds his own text
@@ -822,6 +824,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_plan_check_settled_917.py`: fails on the example data (tests/test_plan_check_settled_917.py)
 - `tests/test_plan_revise.py`: holds his own text
 - `tests/test_plan_spares.py`: fails on the example data (tests/test_plan_spares.py)
+- `tests/test_plan_spares_any_role.py`: fails on the example data (tests/test_plan_spares_any_role.py)
 - `tests/test_poll.py`: holds his own text
 - `tests/test_poll_fetch_only.py`: fails on the example data (tests/test_poll_fetch_only.py)
 - `tests/test_poller_switches_324.py`: fails on the example data (tests/test_poller_switches_324.py)
@@ -873,6 +876,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_rename_companies_unread.py`: fails on the example data (tests/test_rename_companies_unread.py)
 - `tests/test_replay_his_own.py`: fails on the example data (tests/test_replay_his_own.py)
 - `tests/test_replay_selection.py`: holds his own text
+- `tests/test_replay_spares_untried.py`: fails on the example data (tests/test_replay_spares_untried.py)
 - `tests/test_reply_fixture.py`: fails on the example data (tests/test_reply_fixture.py)
 - `tests/test_requirement_eval.py`: holds his own text
 - `tests/test_research_710.py`: holds his own text
@@ -1091,6 +1095,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/ui/test_ask_fits.py`: fails on the example data (tests/ui/test_ask_fits.py)
 - `tests/ui/test_back_to_a_list.py`: fails on the example data (tests/ui/test_back_to_a_list.py)
 - `tests/ui/test_back_to_stopped_by_rules.py`: fails on the example data (tests/ui/test_back_to_stopped_by_rules.py)
+- `tests/ui/test_batch_working.py`: fails on the example data (tests/ui/test_batch_working.py)
 - `tests/ui/test_built.py`: fails on the example data (tests/ui/test_built.py)
 - `tests/ui/test_compare_form_live_489.py`: fails on the example data (tests/ui/test_compare_form_live_489.py)
 - `tests/ui/test_empty_lines.py`: fails on the example data (tests/ui/test_empty_lines.py)

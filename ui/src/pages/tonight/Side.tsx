@@ -5,7 +5,9 @@
 // tailor as its pass of three, any other running job as a moving bar with no amount (§4.15). Watch, under them, is
 // Watch.tsx's. "Spent today" isn't repeated here.
 
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
+import { queryOptions } from "../../api/queries";
 import { Bar, Segments, tailorProgress } from "../../kit/Progress";
 import { type RunningJob, type TonightRead, type Working, backlogWords } from "./model";
 
@@ -32,6 +34,18 @@ export interface WorkingNowProps {
   readonly jobs: ReadonlyMap<number, RunningJob & { kind?: string }>;
 }
 
+/** The jobs in a batch in one line, from the frame's GET /api/activity, never asked again (issue 2456); none, nothing. */
+function InBatch() {
+  const said = useQuery({ ...queryOptions("activity"), enabled: false }).data?.batch?.said;
+  if (!said) return null;
+  return (
+    <li data-in-batch="">
+      <span className="dot busy" aria-hidden="true" />
+      <span className="tn-lane-said">{said}</span>
+    </li>
+  );
+}
+
 export function WorkingNow({ working, jobs }: WorkingNowProps) {
   return (
     <section className="tn-panel" aria-labelledby="tn-h-working" data-section="working">
@@ -54,6 +68,7 @@ export function WorkingNow({ working, jobs }: WorkingNowProps) {
                 </li>
               );
             })}
+            <InBatch />
           </ul>
         )}
       </div>

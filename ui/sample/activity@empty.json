@@ -126,7 +126,9 @@
     "waiting": 0,
     "day": 0,
     "in_flight": 0,
-    "sent_at": null
+    "sent_at": null,
+    "said": null,
+    "jobs": []
   },
   "submit_window": null
 }

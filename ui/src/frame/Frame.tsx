@@ -21,7 +21,7 @@ import { type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRe
 import { Link, useLocation } from "react-router";
 import { AddHost, useOpenAdd } from "../add/Add";
 import { inSample } from "../api/client";
-import { queryOptions } from "../api/queries";
+import { QUERIES, queryOptions } from "../api/queries";
 import { NAME } from "../brand";
 import { AskHost } from "../kit/AskHost";
 import { Toaster } from "../kit/Toast";
@@ -40,7 +40,9 @@ import { PageView, focusHeading } from "./PageView";
 import { SpendCard, SpendPill, SpendRing } from "./Spend";
 import { type Theme, switchTheme, useTheme } from "./theme";
 import { Waits } from "./Waits";
-import { type Worker, shownWorker, workingDot, workingWords } from "./words";
+import { anyMoves, frameLine } from "./words";
+
+type Line = ReturnType<typeof frameLine>;
 import "./frame.css";
 
 /** "Switch to dark theme" while light shows, and the other way round. */
@@ -95,15 +97,14 @@ function SampleBadge() {
   ) : null;
 }
 
-/** What runs now, in one line, with its dot; nothing before the read lands. */
-function Working({ worker }: { worker: Worker | undefined }) {
-  if (worker === undefined) return <p className="rail-status" data-working="" />;
-  const words = workingWords(worker);
+/** What runs now, in one line, with its dot, a link to Activity, which lists it; nothing before the read lands. */
+function Working({ line }: { line: Line | undefined }) {
+  if (line === undefined) return <p className="rail-status" data-working="" />;
   return (
-    <p className="rail-status" title={words} data-working="">
-      <i className={`dot ${workingDot(worker)}`} aria-hidden="true" />
-      <span className="clip">{words}</span>
-    </p>
+    <Link to="/activity" className="rail-status" title={line.words} data-working="">
+      <i className={`dot ${line.dot}`} aria-hidden="true" />
+      <span className="clip">{line.words}</span>
+    </Link>
   );
 }
 
@@ -166,9 +167,9 @@ function KeysList({ open, onClose }: { open: boolean; onClose: () => void }) {
   );
 }
 
-function MoreSheet({ open, onClose, current, theme, onKeys, worker }: { open: boolean; onClose: () => void;
+function MoreSheet({ open, onClose, current, theme, onKeys, line }: { open: boolean; onClose: () => void;
                                                                          current: Destination | null; theme: Theme;
-                                                                         onKeys: () => void; worker: Worker | undefined }) {
+                                                                         onKeys: () => void; line: Line | undefined }) {
   return (
     <Sheet open={open} onClose={onClose} label="More" className="more">
       <nav aria-label="More pages">
@@ -197,7 +198,7 @@ function MoreSheet({ open, onClose, current, theme, onKeys, worker }: { open: bo
           <span>Reload</span>
         </button>
       </div>
-      {worker !== undefined && <p className="xs soft more-working">{workingWords(worker)}</p>}
+      {line !== undefined && <Link to="/activity" className="xs soft more-working" onClick={onClose}>{line.words}</Link>}
     </Sheet>
   );
 }
@@ -206,11 +207,14 @@ export function Frame({ starting = false }: { starting?: boolean } = {}) {
   const ready = useNewVersion();
   const location = useLocation();
   const current = currentOf(location.pathname, (location.state as { from?: unknown } | null)?.from);
-  const activity = useQuery(queryOptions("activity", { active: location.pathname === "/activity" }));
+  const activity = useQuery({
+    ...queryOptions("activity"),                     // on Activity always, elsewhere while something moves (issue 2456)
+    refetchInterval: (query) => (location.pathname === "/activity" || anyMoves(query.state.data) ? QUERIES.activity.everyMs : false),
+  });
   const budget = activity.data?.budget;
   const held = activity.data;
   // a reply without its workers breaks the page that draws them, never the frame around it (issue 2365)
-  const worker = held?.worker && held.triage_workers ? shownWorker(held) : undefined;
+  const line = held?.worker && held.triage_workers ? frameLine(held) : undefined;
   const failed = activity.data === undefined && activity.error ? activity.error.message : null;
   const theme = useTheme();
   const [keysOpen, setKeysOpen] = useState(false);
@@ -316,7 +320,7 @@ export function Frame({ starting = false }: { starting?: boolean } = {}) {
         <div className="rail-foot">
           <SpendRing budget={budget} failed={failed} />
           <SpendCard budget={budget} failed={failed} />
-          <Working worker={worker} />
+          <Working line={line} />
           <ExtensionLine onGet={() => setGetOpen(true)} />
           <div className="rail-tools">
             <button type="button" className="btn quiet icon" aria-label={themeWords(theme)} title={themeWords(theme)}
@@ -388,7 +392,7 @@ export function Frame({ starting = false }: { starting?: boolean } = {}) {
         </button>
       </nav>
       <MoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} current={current} theme={theme}
-                 onKeys={() => setKeysOpen(true)} worker={worker} />
+                 onKeys={() => setKeysOpen(true)} line={line} />
       <KeysList open={keysOpen} onClose={() => setKeysOpen(false)} />
       <Guard at={location.key}><AddHost /></Guard>
       <Guard at={location.key}>

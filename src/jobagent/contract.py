@@ -215,6 +215,8 @@ class Batch(Closed):
     day: int                                         # of `waiting`, those that wait for the day's batch (issue 2173)
     in_flight: int
     sent_at: str | None
+    said: str | None                                 # them all in one line, as working (issue 2456); null with none
+    jobs: list["BatchJob"]                           # the oldest of them, at most db.BATCH_JOBS
 
 
 class ClosedOvernight(Closed):
@@ -290,7 +292,7 @@ class Alarm(Closed):
     """One alarm of §5; `data` differs by kind, an open object (§6); `next`, what to do (issue 410; a "This is wrong"
     note's, issue 454)."""
     kind: Literal["empty_board", "poller_paused", "stale_poll", "seed_error", "yc_stopped", "open_unknown", "unsure_waiting",
-                  "needs_review", "failed_jobs", "daily_ceiling", "connection_errors", "wrong_note", "backup_failed",
+                  "needs_review", "site_refused", "failed_jobs", "daily_ceiling", "connection_errors", "wrong_note", "backup_failed",
                   "ui_build_missing"]
     sev: Literal["bad", "warn"]
     title: str
@@ -893,11 +895,15 @@ class BrowserReported(Closed):
 
 class BatchWait(Closed):
     """What a waiting job waits for (db.batch_wait, issue 2077): since when, whether a batch already holds its request,
-    whether Now would change anything, and that in words."""
+    whether the batch is the night's, whether Now would change anything, and that in words; and the work itself in words,
+    whole and for a narrow cell (db.batch_lines, issue 2456)."""
     since: str
     sent: bool
+    night: bool
     can_go: bool
     said: str
+    line: str
+    short: str
 
 
 class PendingJob(Closed):
@@ -911,6 +917,11 @@ class PendingJob(Closed):
     night: bool
     night_said: str | None
     batch: BatchWait | None                          # a waiting job's: what it waits for (issue 2079)
+
+
+class BatchJob(PendingJob):
+    """A job in a batch, as Activity lists it (db.batch_working, issue 2456): a pending job and its posting."""
+    posting: PostingRef | None
 
 
 class GroupLink(Closed):

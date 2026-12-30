@@ -6,10 +6,13 @@ docs/architecture.md §2.2 ("Stages 1 and 2") and §5 ("How ingest_url ingests")
 left out of the public code: the working candidate's own material
 """
 
+import datetime as dt
 import json
 import re
 import sqlite3
+import time
 import unicodedata
+from types import SimpleNamespace
 from urllib.parse import unquote, urlsplit
 
 import httpx
@@ -54,14 +57,21 @@ def probe(name: str, *, client: httpx.Client) -> tuple[tuple[str, str, list[dict
     return None, answered
 
 
-def scan_careers(url: str, *, client: httpx.Client, yc: bool = True, unread: list | None = None) -> tuple[tuple[str, str, list[dict]] | None, bool, str]:
+UNREAD = (401, 403, 408, 429)                        # and any 5xx: the site refused or failed, which says nothing of its board (issue 2335)
+CAREERS = SimpleNamespace(GAP=0, RETRY_AFTER=sites.RETRY_AFTER, MAX_WAIT=sites.MAX_WAIT, clock=time.monotonic,
+                          sleep=time.sleep)          # a careers page's 429 waits as a search link's; one page, so no pace
+
+
+def scan_careers(url: str, *, client: httpx.Client, yc: bool = True, unread: list | None = None,
+                 failed: list | None = None) -> tuple[tuple[str, str, list[dict]] | None, bool, str]:
     """Stage 2: probe the ATS boards a URL names, the URL itself first (a board
     URL names its own board, §5), then the page it fetches: its URL after
     redirects, then its text. Returns (hit or None, whether anything answered,
     the page's URL after redirects, or the URL when the page wasn't fetched).
     A page over PAGE_LIMIT or past the deadline is a miss (§2.2). A YC page is never fetched as a careers page, and a
     YC board named is probed after every ATS board named with it, and not at all with `yc` False, when it is appended
-    to `unread` (issue 180)."""
+    to `unread` (issue 180). A page that answers UNREAD or 5xx is appended to `failed`, {page, error}: unread, not a miss;
+    a 429 waits and is asked once more first, as a search link's (sites.request, issue 2335)."""
     tried, answered = [], False
 
     def first_hit(boards: list[tuple[str, str]]) -> tuple[str, str, list[dict]] | None:
@@ -84,14 +94,24 @@ def scan_careers(url: str, *, client: httpx.Client, yc: bool = True, unread: lis
         return hit, True, url
     if ycombinator.is_yc(url):                       # only its jobs page and job pages are read (§2.3)
         return None, answered, url
+
+    def couldnt_read(error: str) -> None:
+        if failed is not None:
+            failed.append({"page": url, "error": error})
+
     try:
-        response, body = ats.get(client, url, limit=ats.PAGE_LIMIT)
-    except (httpx.TooManyRedirects, ats.Overrun):   # a redirect, a slow or huge page: answers (§2.2)
+        response, body = sites.request(client, url, platform=CAREERS, limit=ats.PAGE_LIMIT)
+    except sites.Stopped as e:                       # a second 429, or a wait too long
+        couldnt_read(str(e))
         return None, True, url
+    except ats.BoardError as e:                      # a redirect loop, a slow or huge page: answers (§2.2)
+        return None, answered or e.answered, url
     except Exception:                                # any other error, a malformed URL included, is a miss (§2.2)
         return None, answered, url
     final = str(response.url)
     if response.status_code != 200:
+        if response.status_code in UNREAD or response.status_code >= 500:
+            couldnt_read(f"HTTP {response.status_code}")
         return None, True, final
     hit = first_hit(ats.fingerprints(final) + ats.fingerprints(body.decode(response.encoding, errors="replace")))
     return hit, True, final
@@ -109,6 +129,33 @@ def _triage(conn: sqlite3.Connection, *, placed: bool = False, **scope) -> list[
 
 
 LINK_UNREAD = "The site of the link you gave couldn't be read, so the link may still be right."   # refused or an error (#2090)
+
+
+PAGE_UNREAD = "Its careers site couldn't be read, so its jobs board may still be there."   # no link of his (issue 2335)
+
+
+REFUSED_DAYS = 3                                     # tries on different days before Notifications says its site refuses (issue 2335)
+UNREAD_SAID = (LINK_UNREAD, PAGE_UNREAD, plain.SITE_REFUSES)   # a review_reason one of these: no read has gone through since
+
+
+def _day(at: str) -> dt.date:
+    """A stored time's day in his clock."""
+    return dt.datetime.strptime(at, jobs.TIME_FORMAT).replace(tzinfo=dt.timezone.utc).astimezone(plain.PACIFIC).date()
+
+
+def refused_days(conn: sqlite3.Connection, company: dict) -> int:
+    """On how many different days in a row, this try's included, a company's careers page couldn't be read: the count its
+    last such search kept in its result, one more on another day; from one again once a read went through or he let it
+    go, either of which empties its unread `review_reason` (§2.2, issue 2335)."""
+    if company["review_reason"] not in UNREAD_SAID:
+        return 1
+    last = conn.execute("""SELECT json_extract(result, '$.refused_days') AS days, finished_at FROM job
+                           WHERE kind = 'discover_company' AND state = 'done' AND json_extract(result, '$.refused_days') IS NOT NULL
+                             AND json_extract(payload, '$.name') = ? COLLATE NOCASE
+                           ORDER BY finished_at DESC, id DESC LIMIT 1""", (company["name"],)).fetchone()
+    if last is None:
+        return 1
+    return last["days"] + (_day(last["finished_at"]) != _day(db.now(conn)))
 
 
 def held_said(holder: dict) -> str:
@@ -146,7 +193,7 @@ def discover_company(payload: dict, *, conn: sqlite3.Connection, job_id: int) ->
     if page is None and not slug_candidates(name):   # nothing to try, now or on a retry (§2.2)
         db.set_review(conn, company["id"], plain.NOTHING_TO_SEARCH)
         return {"company_id": company["id"], "resolved": False, "stages": [], "reason": "no_slug_candidates"}
-    stages, answered, hit, method, unread = [], False, None, None, []
+    stages, answered, hit, method, unread, failed, page_read = [], False, None, None, [], [], False
     stopped = db.yc_stopped(conn)
     if stopped is not None and page and ycombinator.is_yc(page):   # its one board can't be read now (issue 180)
         return {"company_id": company["id"], "resolved": False, "stages": [], "reason": "yc_stopped"}
@@ -156,8 +203,9 @@ def discover_company(payload: dict, *, conn: sqlite3.Connection, job_id: int) ->
         try:
             if page:
                 stages.append("careers_scan")
-                hit, ok, scanned = scan_careers(page, client=client, yc=stopped is None, unread=unread)
+                hit, ok, scanned = scan_careers(page, client=client, yc=stopped is None, unread=unread, failed=failed)
                 answered |= ok
+                page_read = ok and not failed
                 method = "careers_scan"
             if hit is None and not moving:           # its name found the board that lists nothing
                 stages.append("api_probe")
@@ -176,6 +224,17 @@ def discover_company(payload: dict, *, conn: sqlite3.Connection, job_id: int) ->
         raise RuntimeError(f"discovery of {name!r}: no request got an answer, so the attempt is not counted (§2.2)")
     if let_go_since(conn, company):
         return {"company_id": company["id"], "resolved": False, "stages": stages, "reason": "dropped"}
+    if page_read and not moving and company["review_reason"] in UNREAD_SAID:   # a read went through: it refuses no more
+        db.update(conn, "company", company["id"], db.NOT_IN_REVIEW)
+    if hit is None and failed:                       # its careers page couldn't be read: not counted, its state kept (issue 2335)
+        days = None if moving else refused_days(conn, company)   # a silent board has its own notification
+        if moving or company["status"] != "dormant":   # review_at on one a paste left dormant would read as let go (db.follow)
+            db.note_review(conn, company["id"], plain.SITE_REFUSES if days is not None and days >= REFUSED_DAYS else
+                           LINK_UNREAD if link or company["careers_url"] else PAGE_UNREAD)
+        if link and not moving:                      # kept, so the scheduled searches ask his link again
+            db.update(conn, "company", company["id"], {"careers_url": link})
+        return {"company_id": company["id"], "resolved": False, "stages": stages, "reason": "page_unread", "failed": failed,
+                **({"refused_days": days} if days is not None else {})}
     if hit is None and moving:                       # its board stays, and so does its alarm (issue 2073)
         if not unread:
             db.note_review(conn, company["id"], plain.NO_BOARD_AT_LINK)
@@ -308,8 +367,9 @@ def _failed(read: dict) -> list[dict]:
 
 def uncounted(result: dict) -> bool:
     """A zero-yield attempt that doesn't count toward needs_review: YC refused it, or a stop kept its YC board unread
-    (issue 180, §2.2), or he let the company go while it ran (issue 2073)."""
-    return "yc_stop" in result or result.get("reason") in ("yc_stopped", "dropped")
+    (issue 180, §2.2), its careers page couldn't be read (issue 2335), or he let the company go while it ran (issue
+    2073)."""
+    return "yc_stop" in result or result.get("reason") in ("yc_stopped", "page_unread", "dropped")
 
 
 def misses(earlier: list[dict]) -> int:

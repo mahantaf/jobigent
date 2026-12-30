@@ -62,7 +62,7 @@ def test_the_frame_at_each_width_with_nothing_sideways(harness):
     assert nav.all_inner_texts() == ["Tonight", "Postings", "Applications", "Insights", "Activity", "You", "Settings"]
     assert page.locator(".nav a[aria-current=page]").all_inner_texts() == ["Postings"]
     assert visible(page, "[data-spend=card]") and not visible(page, "[data-spend=ring]")
-    assert page.inner_text("[data-working]") == "Tailor: Northwind Labs"
+    assert page.inner_text("[data-working]") == "Tailor: Northwind Labs, and 2 in a batch"
     assert page.get_attribute("[data-working] .dot", "class") == "dot busy"
     assert page.locator(".sample-flag").count() == 0                     # not in sample mode
     assert page.inner_text("header .building") == "Proof is being built. Until then, use your console."
@@ -98,7 +98,7 @@ def test_more_holds_the_other_pages_the_theme_and_the_keys(harness):
     assert page.locator("dialog.more nav a").all_inner_texts() == ["Activity", "You", "Settings", "Notifications"]
     assert page.locator("dialog.more button.more-item").all_inner_texts() == ["Switch to dark theme", "Keyboard shortcuts",
                                                                           "Reload"]
-    assert page.inner_text("dialog.more .more-working") == "Tailor: Northwind Labs"
+    assert page.inner_text("dialog.more .more-working") == "Tailor: Northwind Labs, and 2 in a batch"
     page.click("dialog.more a[data-to=settings]")
     settled(page, "Settings")
     assert page.locator("dialog.more[open]").count() == 0

@@ -239,7 +239,8 @@ export function Component() {
     ...queryOptions("postings", { query: (query ?? {}) as Record<string, string | number | boolean> }),
     enabled: query !== null,
     gcTime: HELD_MS,
-    refetchInterval: (query) => readAgainMs((query.state.data?.rows ?? []).map((r) => r.pending_job?.batch)),   // issue 2420
+    refetchInterval: (query) => readAgainMs((query.state.data?.rows ?? []).map((r) => r.pending_job)),   // issue 2456
+    refetchIntervalInBackground: false,
     // the same tab's old rows stay while its next ask is out; another tab's never stand in for this one's
     placeholderData: (previous, previousQuery) => {
       const was = (previousQuery?.queryKey[1] ?? {}) as PostingsQuery;

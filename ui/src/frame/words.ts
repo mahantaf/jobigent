@@ -47,14 +47,17 @@ export function resetWords(resetsAt: string, timeZone?: string): string | null {
   return `The day starts at ${utc} UTC, which is ${local} for you.`;
 }
 
+export type Activity = Pick<components["schemas"]["Activity"], "worker" | "fetch_worker" | "triage_workers" | "batch">;
+
 /** The page kinds a triage slot makes too (jobs.PAGE_KINDS, issue 2084). */
 const PAGES: ReadonlySet<string> = new Set(["tailor_resume", "revise_resume", "review_resume"]);
 
-/** The worker the line reads: the main lane's, and while that one is idle a slot making a page, so the line never says
- * nothing runs while a page is made (issue 2084). */
+/** The worker the line reads: the main lane's, and while that one is idle a slot making a page, else one running
+ * anything, so the line never says nothing runs while a page is made or a posting triaged (issues 2084 and 2456). */
 export function shownWorker(a: { readonly worker: Worker; readonly triage_workers: readonly Worker[] }): Worker {
   const making = a.worker.alive && a.worker.state === "idle"
-    ? a.triage_workers.find((w) => w.alive && w.running.some((j) => PAGES.has(j.kind))) : undefined;
+    ? a.triage_workers.find((w) => w.alive && w.running.some((j) => PAGES.has(j.kind)))
+      ?? a.triage_workers.find((w) => w.alive && w.running.length > 0) : undefined;
   return making ?? a.worker;
 }
 
@@ -75,4 +78,23 @@ export function workingWords(worker: Worker, timeZone?: string): string {
 export function workingDot(worker: Worker): "busy" | "on" | "off" {
   if (!worker.alive || worker.state === "stopped" || worker.state === "paused") return "off";
   return worker.running.length > 0 ? "busy" : "on";
+}
+
+/** The frame's line and its dot (issue 2456): what runs, and how many jobs are in a batch beside it; with nothing running,
+ * the jobs in a batch in the API's words (`batch.said`), since they work too. A paused or stopped worker says that first. */
+export function frameLine(a: Activity, timeZone?: string): { words: string; dot: "busy" | "on" | "off" } {
+  const worker = shownWorker(a);
+  const words = workingWords(worker, timeZone);
+  const dot = workingDot(worker);
+  const batched = a.batch?.waiting ?? 0;
+  if (dot === "off" || !batched) return { words, dot };
+  if (dot === "busy") return { words: `${words}, and ${batched.toLocaleString("en-US")} in a batch`, dot };
+  return { words: a.batch.said ?? words, dot: a.batch.said ? "busy" : dot };
+}
+
+/** Whether something runs, is in a batch or is about to be claimed, so the frame's read is asked again by itself. */
+export function anyMoves(a: Activity | undefined): boolean {
+  if (!a?.worker || !a.triage_workers) return false;
+  return (a.batch?.waiting ?? 0) > 0
+    || [a.worker, a.fetch_worker, ...a.triage_workers].some((w) => w && w.alive && (w.running.length > 0 || w.claimable > 0));
 }

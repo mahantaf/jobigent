@@ -3,6 +3,8 @@
    heading. */
 .batch-wait { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-8); min-width: 0;
               font-size: var(--t-sm); color: var(--ink-2); white-space: normal; overflow-wrap: anywhere; }
+.batch-said { min-width: 0; }
+.batch-said > .dot { display: inline-block; margin-right: var(--sp-6); vertical-align: 1px; }
 @media (max-width: 860px) {
   .batch-wait .btn.sm { min-height: 44px; }
 }

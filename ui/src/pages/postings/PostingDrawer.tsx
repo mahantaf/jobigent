@@ -386,7 +386,7 @@ function Body({ p, from }: { p: PostingDetail; from: string }) {
       {open ? <p className="pd-line" data-open-check="">{open}</p> : null}
       {p.pending_job?.night ? <p className="pd-line" data-night="">{p.pending_job.night_said}</p> : null}
       <RowBatchWait row={p} />
-      {decided ? <p className="pd-line" data-decided="">{decided}</p> : null}
+      {decided && !p.pending_job?.batch ? <p className="pd-line" data-decided="">{decided}</p> : null}
       {check ? <p className="pd-line" data-check="">{check}</p> : null}
       {p.verdict_line || (p.triage_rationale && p.decided_by !== null) ? (
         <p className="pd-line" data-why="">{p.verdict_line ?? p.triage_rationale}</p>
@@ -455,7 +455,8 @@ export function PostingDrawer({ id, onClose, from = "/postings" }: PostingDrawer
   const [shown, setShown] = useState<number | null>(id);
   if (id !== null && id !== shown) setShown(id);
   const read = useQuery({ ...queryOptions("posting", { postingId: shown ?? 0 }), enabled: shown !== null,
-                          refetchInterval: (query) => readAgainMs([query.state.data?.pending_job?.batch]) });   // issue 2420
+                          refetchIntervalInBackground: false,
+                          refetchInterval: (query) => readAgainMs([query.state.data?.pending_job]) });   // issue 2456
   const p = read.data as PostingDetail | undefined;          // its open parts typed (planned.ts)
   const title = p ? titleOf(p) ?? "No title" : read.error ? "This posting" : "Loading the posting";
   const sub = p ? p.company ?? "No company" : undefined;

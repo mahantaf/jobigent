@@ -563,7 +563,7 @@ export interface components {
        * Kind
        * @enum {string}
        */
-      kind: "empty_board" | "poller_paused" | "stale_poll" | "seed_error" | "yc_stopped" | "open_unknown" | "unsure_waiting" | "needs_review" | "failed_jobs" | "daily_ceiling" | "connection_errors" | "wrong_note" | "backup_failed" | "ui_build_missing";
+      kind: "empty_board" | "poller_paused" | "stale_poll" | "seed_error" | "yc_stopped" | "open_unknown" | "unsure_waiting" | "needs_review" | "site_refused" | "failed_jobs" | "daily_ceiling" | "connection_errors" | "wrong_note" | "backup_failed" | "ui_build_missing";
       /**
        * Sev
        * @enum {string}
@@ -883,21 +883,62 @@ export interface components {
       in_flight: number;
       /** Sent At */
       sent_at: string | null;
+      /** Said */
+      said: string | null;
+      /** Jobs */
+      jobs: components["schemas"]["BatchJob"][];
+    };
+    /**
+     * BatchJob
+     * @description A job in a batch, as Activity lists it (db.batch_working, issue 2456): a pending job and its posting.
+     */
+    BatchJob: {
+      /** Id */
+      id: number;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "poll_all" | "discover_company" | "ingest_url" | "research_company" | "check_open" | "triage_posting" | "check_evidence" | "tailor_resume" | "review_resume" | "revise_resume" | "tailor_answer" | "tailor_cover_letter" | "fill_application";
+      /** Kind Said */
+      kind_said: string;
+      /** Kind Title Said */
+      kind_title_said: string;
+      /**
+       * State
+       * @enum {string}
+       */
+      state: "queued" | "running" | "done" | "failed" | "needs_input" | "dismissed" | "held" | "waiting";
+      /** Stopping */
+      stopping: boolean;
+      /** Night */
+      night: boolean;
+      /** Night Said */
+      night_said: string | null;
+      batch: components["schemas"]["BatchWait"] | null;
+      posting: components["schemas"]["PostingRef"] | null;
     };
     /**
      * BatchWait
      * @description What a waiting job waits for (db.batch_wait, issue 2077): since when, whether a batch already holds its request,
-     * whether Now would change anything, and that in words.
+     * whether the batch is the night's, whether Now would change anything, and that in words; and the work itself in words,
+     * whole and for a narrow cell (db.batch_lines, issue 2456).
      */
     BatchWait: {
       /** Since */
       since: string;
       /** Sent */
       sent: boolean;
+      /** Night */
+      night: boolean;
       /** Can Go */
       can_go: boolean;
       /** Said */
       said: string;
+      /** Line */
+      line: string;
+      /** Short */
+      short: string;
     };
     /**
      * BrowserField
@@ -5131,7 +5172,7 @@ export interface components {
        * Kind
        * @enum {string}
        */
-      kind: "empty_board" | "poller_paused" | "stale_poll" | "seed_error" | "yc_stopped" | "open_unknown" | "unsure_waiting" | "needs_review" | "failed_jobs" | "daily_ceiling" | "connection_errors" | "wrong_note" | "backup_failed" | "ui_build_missing";
+      kind: "empty_board" | "poller_paused" | "stale_poll" | "seed_error" | "yc_stopped" | "open_unknown" | "unsure_waiting" | "needs_review" | "site_refused" | "failed_jobs" | "daily_ceiling" | "connection_errors" | "wrong_note" | "backup_failed" | "ui_build_missing";
       /**
        * Sev
        * @enum {string}

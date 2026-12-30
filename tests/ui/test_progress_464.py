@@ -205,7 +205,7 @@ def test_a_request_under_150_ms_shows_no_bar_and_one_over_does(harness):
         page.clock.run_for(600)
         page.wait_for_timeout(60)
         assert page.get_attribute(BAR, "data-busy") == "off"
-        assert page.inner_text("[data-working]") == "Tailor: Northwind Labs"
+        assert page.inner_text("[data-working]") == "Tailor: Northwind Labs, and 2 in a batch"
         page.unroute("**/api/activity")
 
 

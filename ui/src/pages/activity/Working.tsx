@@ -2,13 +2,14 @@
 // lane and each triage slot by its name, its state, and its job; a running job's line with Cancel last, through its
 // question (the billed line, Keep it running and Cancel job, its refusal above its buttons), "Stopping" once asked and
 // no Cancel for a running form fill; a worker that looks stopped and why, with its log file's name; the night's batch
-// line under the main lane, and the jobs it counts, each with Now, once he opens them (issue 2079); and the submit window's note.
+// line under the main lane, and the jobs it counts, listed as working with the lanes, each with Now (issues 2079 and 2456);
+// and the submit window's note.
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { SAMPLE_WRITE, UNREACHABLE, get, send } from "../../api/client";
+import { SAMPLE_WRITE, UNREACHABLE, send } from "../../api/client";
 import { afterAction } from "../../api/queries";
-import { BatchWaitLine, type WaitingJob, readAgainMs } from "../../kit/BatchWait";
+import { BatchWaitLine } from "../../kit/BatchWait";
 import { Button } from "../../kit/Button";
 import { Dialog } from "../../kit/Dialog";
 import { Pill, type Tone, PRIORITY_HOVER } from "../../kit/Marks";
@@ -69,35 +70,24 @@ function Lane({ worker: w, asked, onCancel, extra = [] }: LaneProps) {
   );
 }
 
-/** The most waiting jobs drawn: a night's backlog can hold a thousand. */
-const WAITING_SHOWN = 25;
-
-/** The jobs waiting for a batch, each with its line and Now (issue 2079): read once he opens them, and again while they are open (issue 2420),
- * at the slow pace when none waits. */
-function WaitingJobs() {
-  const [open, setOpen] = useState(false);
-  const read = useQuery<readonly WaitingJob[]>({ queryKey: ["jobs", "waiting"], enabled: open, refetchOnMount: "always",
-                          refetchInterval: (query) => readAgainMs((query.state.data ?? []).map((j) => j.batch)) || 60_000,
-                          queryFn: ({ signal }) => get("/api/jobs", { query: { state: "waiting" }, signal }) as Promise<readonly WaitingJob[]> });
-  const jobs = (read.data ?? []).filter((j) => j.batch);
+/** The jobs in a batch, which are being worked on too (issue 2456): the page's own read holds the oldest of them, each
+ * with its line and Now, so they are as fresh as the lanes. */
+function InBatch({ batch }: { readonly batch: ActivityRead["batch"] }) {
+  const { jobs, waiting } = batch;
+  if (!jobs.length) return null;
   return (
-    <details className="fold ac-waiting" onToggle={(e) => setOpen(e.currentTarget.open)} data-waiting-jobs="">
-      <summary>The jobs waiting for a batch</summary>
-      <div className="fold-body">
-        {read.data === undefined ? <p className="ac-note" role="status">{read.error ? read.error.message : "Reading them."}</p>
-          : jobs.length === 0 ? <p className="ac-note">None waits now.</p> : (
-            <ul className="ac-jobs">
-              {jobs.slice(0, WAITING_SHOWN).map((j) => (
-                <li key={j.id} data-job={j.id}>
-                  <span className="ac-job-said">{[j.kind_title_said, j.posting ? postingWords({ posting: j.posting, company: null }) : ""].filter(Boolean).join(": ")}</span>
-                  <BatchWaitLine job={j} batch={j.batch!} />
-                </li>
-              ))}
-            </ul>
-          )}
-        {jobs.length > WAITING_SHOWN ? <p className="ac-note">{`The newest ${WAITING_SHOWN} of ${jobs.length.toLocaleString("en-US")}.`}</p> : null}
-      </div>
-    </details>
+    <div className="ac-waiting" data-waiting-jobs="">
+      <h3 className="ac-batch-h">{`In a batch (${waiting.toLocaleString("en-US")})`}</h3>
+      <ul className="ac-jobs">
+        {jobs.map((j) => (
+          <li key={j.id} data-job={j.id}>
+            <span className="ac-job-said">{[j.kind_title_said, j.posting ? postingWords({ posting: j.posting, company: null }) : ""].filter(Boolean).join(": ")}</span>
+            <BatchWaitLine job={j} batch={j.batch!} />
+          </li>
+        ))}
+      </ul>
+      {waiting > jobs.length ? <p className="ac-note">{`The oldest ${jobs.length} of ${waiting.toLocaleString("en-US")}.`}</p> : null}
+    </div>
   );
 }
 
@@ -146,7 +136,7 @@ export function WorkingNow({ activity }: { readonly activity: ActivityRead }) {
                   extra={w.lane === "main" && batch ? [batch] : []} />
           ))}
         </ul>
-        {batch ? <WaitingJobs /> : null}
+        <InBatch batch={activity.batch} />
         {activity.submit_window ? <p className="ac-warn" data-submit-window="">{activity.submit_window}</p> : null}
       </div>
       <Dialog open={open} onClose={() => setOpen(false)} title={job ? cancelTitle(job) : ""} error={error}

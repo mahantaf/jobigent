@@ -13,7 +13,10 @@
   "batch": {
     "since": "2026-11-23T19:20:00Z",
     "sent": true,
+    "night": false,
     "can_go": true,
-    "said": "In a batch now, at half price, usually a few minutes. Now makes the rest of its calls at once, at the full price."
+    "said": "In a batch now, at half price. Now makes the rest of its calls at once, at the full price.",
+    "line": "Tailoring, in a batch: sent 3 minutes ago, usually 2 to 4",
+    "short": "Sent 3 minutes ago, usually 2 to 4"
   }
 }

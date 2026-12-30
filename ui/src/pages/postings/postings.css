@@ -87,6 +87,7 @@
 .ps-why-text { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
                color: var(--ink-2); overflow-wrap: anywhere; }
 .ps-state { color: var(--ink-2); overflow-wrap: break-word; }             /* wraps in its column (issue 1081) */
+.ps-state > .dot { display: inline-block; margin-right: var(--sp-6); vertical-align: 1px; }
 .ps-date { color: var(--ink-2); }
 .ps-fit, .ps-verdict { white-space: nowrap; }
 .ps-fit .ps-check { white-space: normal; overflow-wrap: anywhere; }
@@ -151,7 +152,8 @@
            align-items: center; gap: var(--sp-4) var(--sp-6); }
   .ps-row .tag { margin-left: 0; }
   .ps-card-fit { display: inline-flex; margin-left: auto; }
-  .ps-fit, .ps-state, .ps-date, .ps-link { display: none !important; }
+  .ps-fit, .ps-state:not(.working), .ps-date, .ps-link { display: none !important; }   /* a card says its state only while
+                                                         it is worked on (issue 2456) */
   .ps-role { max-width: none; }
   .ps-title { -webkit-line-clamp: 2; }
   .ps-loc { max-width: none; }
