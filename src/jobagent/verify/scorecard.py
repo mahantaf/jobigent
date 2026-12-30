@@ -5,6 +5,7 @@ with no model call. Implements docs/architecture.md §2.6 ("A fix's fields", "Wh
 left out of the public code: the working candidate's own material
 """
 
+import datetime as dt
 import itertools
 import re
 from dataclasses import dataclass, field
@@ -42,6 +43,7 @@ GATE_WORDS = {"inflated_number": "A number the record doesn't hold",
 LEGACY_GATE_WORDS = {"missing_requirement": "A missing requirement (an earlier rule)"}
 EARLIER_RULES = ("Made under earlier rules: its verdict counted a gate a later rule removed. The review is kept as it was "
                  "made, not rescored.")
+VERDICT_WORDS = {"send": "send", "revise": "revise", "park": "hold"}   # a verdict in a line, as ui/src/kit/verdict.ts says it (§6)
 FLAG_WORDS = {"title_mismatch": "The page's titles don't match the posting's title (flagged, no points).",
               "posting_below": "The posting asks for a lower level than the page reads as (flagged, no points).",
               "page_level_unread": "The page's level and years couldn't be read from its titles or dates, so neither is charged (flagged)."}
@@ -92,7 +94,7 @@ def borderline(score: float | None, computed: dict | None = None) -> str | None:
         crossed = computed.get("borderline") or []
         low, high = computed.get("pessimistic"), computed.get("optimistic")
         return (f"Split votes put it between {low} (cautious) and {high} (hopeful), across the "
-                + " and the ".join(f"{c['line']} line ({c['at']:g})" for c in crossed)
+                + " and the ".join(f"{verdict_word(c['line'])} line ({c['at']:g})" for c in crossed)
                 + "; the verdict reads the " + {"plain": "plain score", "cautious": "cautious score", "hopeful": "hopeful score"}
                 .get(computed.get("reading") or "plain", "plain score") + ".") if crossed else None
     near = any(abs(score - line) <= SPREAD for line in review_score.lines("v1"))
@@ -663,13 +665,28 @@ def asked_level(level: dict) -> str | None:
     return f"{span[0]} to {span[1]}" if span and span[0] != span[1] else level.get("posting")
 
 
+def verdict_word(verdict: str | None) -> str | None:
+    """A review's verdict as a word in a line: send, revise, hold; any other value as it is (§6)."""
+    return VERDICT_WORDS.get(verdict, verdict)
+
+
+def day_said(day: str | None) -> str | None:
+    """A stored day as the console writes dates, "Nov 2"; None when it can't be read."""
+    try:
+        when = dt.date.fromisoformat(day or "")
+    except ValueError:
+        return None
+    return f"{when:%b} {when.day}"
+
+
 def rescored_line(review: dict) -> str | None:
     """What a review rescored by migration 21 scored when it was stored, beside the score it has now (§1, §6)."""
     before, now = review.get("computed_before") or {}, review.get("computed") or {}
     if not review.get("rescored") or before.get("score") is None:
         return None
-    return (f"Rescored with the checks in code on {review.get('rescored_on')}: {now.get('score')} ({now.get('verdict')}); "
-            f"{before.get('score')} ({before.get('verdict')}) when it was stored.")
+    day = day_said(review.get("rescored_on"))
+    return (f"Rescored with the checks in code{f' on {day}' if day else ''}: {now.get('score')} ({verdict_word(now.get('verdict'))}); "
+            f"{before.get('score')} ({verdict_word(before.get('verdict'))}) when it was stored.")
 
 
 def checks_detail(checks: dict | None) -> dict | None:
@@ -968,8 +985,8 @@ def job_view(job: dict, names: Names, role_of, find, versions=()) -> dict:
         before = parked.get("computed_before") if parked.get("rescored") else None
         if before:                                   # the verdict it was parked on, beside the rescored one: the job stays parked (§6)
             now = parked["computed"]
-            view["scorecard"]["parked_on"] = (f"Parked on {before.get('verdict')} ({before.get('score')}); rescored with the checks in code, "
-                                              f"{now['verdict']} ({now['score']}). It stays parked until you choose.")
+            view["scorecard"]["parked_on"] = (f"Parked on {verdict_word(before.get('verdict'))} ({before.get('score')}); rescored with the checks in code, "
+                                              f"{verdict_word(now['verdict'])} ({now['score']}). It stays parked until you choose.")
     return view
 
 

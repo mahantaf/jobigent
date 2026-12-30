@@ -10,13 +10,15 @@
 // (company or role), the Sent list sorted by its headers (Sort by on a phone) and shown a page at a time;
 // `#/applications?q=<words>` fills the box and `?open=<id>` opens that application's detail, as Search and jump opens
 // it. Issue 1922: words that match neither list say where else they are found (postings/Elsewhere.tsx). Issue 1817: what was last read stays on screen until the next page arrives or fails. Issue 1913: words or a chip
-// whose read fails leave the page, the box and what he typed, and say so where the rows would be.
+// whose read fails leave the page, the box and what he typed, and say so where the rows would be. Issue 2373: Back, Forward
+// and a reload bring back the words, the chip, the order, the page and the size (frame/left.ts).
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useLocation, useSearchParams } from "react-router";
 import { send } from "../../api/client";
 import { QUERIES, afterAction, queryOptions } from "../../api/queries";
+import { HELD_MS, leftOn, useLeft } from "../../frame/left";
 import { PageLoad } from "../../frame/PageLoad";
 import { Button } from "../../kit/Button";
 import { Chip, Chips } from "../../kit/Chip";
@@ -28,8 +30,8 @@ import { Toaster, toast } from "../../kit/Toast";
 import { Detail } from "./Detail";
 import { OutcomeDialog, RecordDialog, said } from "./Dialogs";
 import {
-  type AppPage, type AppRow, type Order, type Size, type SortKey, type View, DEFAULT_ORDER, FILLED_LINE,
-  FIND_HINT, FIND_LABEL, FIND_WAIT_MS, OUTCOMES, SIZES, SORT_CHOICES, ariaSort, clicked, keepPlaces, lede, noneFound,
+  type AppPage, type AppRow, type Left, type Order, type Size, type SortKey, type View, DEFAULT_ORDER, FILLED_LINE,
+  FIND_HINT, FIND_LABEL, FIND_WAIT_MS, OUTCOMES, SIZES, SORT_CHOICES, ariaSort, clicked, keepPlaces, lede, leftUnder, noneFound,
   noteCell, outcomeTone, outcomeWord, pageQuery, rangeWords, redrawn, rowsOf, sentCell, sinceWords, unsentWords, versionWord,
 } from "./model";
 import { Elsewhere } from "../postings/Elsewhere";
@@ -195,8 +197,11 @@ export function Component() {
   const asked = address.get("q") ?? "";
   const openParam = address.get("open");
   const opening = openParam !== null && /^\d+$/.test(openParam) ? Number(openParam) : null;
-  const [words, setWords] = useState(asked);
-  const [view, show] = useState<View>({ q: asked.trim(), outcome: null, order: DEFAULT_ORDER, page: 1, size: SIZES[0] });
+  const readLeft = (value: unknown) => leftUnder(value, asked);
+  const location = useLocation();
+  const [left] = useState(() => readLeft(leftOn(location)));     // as this entry of the history was left (issue 2373)
+  const [words, setWords] = useState(left?.words ?? asked);
+  const [view, show] = useState<View>(left?.view ?? { q: asked.trim(), outcome: null, order: DEFAULT_ORDER, page: 1, size: SIZES[0] });
   /** A new search, chip, order or size starts again at page 1. */
   const setView = (change: Partial<View>) => show((was) => ({ ...was, page: 1, ...change }));
   const seeded = useRef(asked);
@@ -206,6 +211,10 @@ export function Component() {
     setWords(asked);
     setView({ q: asked.trim() });
   }, [asked]);
+  useLeft<Left>((path) => path === "/applications", { words, view }, readLeft, (was) => {
+    setWords(was.words);
+    show(was.view);
+  });
   useEffect(() => {                                              // typing asks once he pauses
     const q = words.trim();
     if (q === view.q) return undefined;
@@ -214,7 +223,7 @@ export function Component() {
   }, [words, view.q]);
 
   const [carried, setCarried] = useState<number | null>(null);   // an open detail whose row left the page, read with it
-  const query = useQuery(queryOptions("applications", { query: pageQuery(view, opening ?? carried) }));
+  const query = useQuery({ ...queryOptions("applications", { query: pageQuery(view, opening ?? carried) }), gcTime: HELD_MS });
   const data = query.data as AppPage | undefined;
   const [, redraw] = useState(0);
   // Every row read since the page opened, as last read or answered by a route: the open detail's row is here after it

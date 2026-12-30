@@ -102,20 +102,23 @@ class Names:
     key for a printed bullet or summary sentence by its words (§6)."""
 
     def __init__(self, bullets: dict | None = None, facts: dict | None = None, requirements: dict | None = None,
-                 skills: list | None = None, roles: dict | None = None, employers: list | None = None, page: dict | None = None):
+                 skills: list | None = None, roles: dict | None = None, employers: list | None = None, page: dict | None = None,
+                 gone: frozenset = frozenset()):
         self.bullets, self.facts = dict(bullets or {}), dict(facts or {})
         self.requirements, self.skills, self.roles = dict(requirements or {}), list(skills or []), dict(roles or {})
         self.employers = sorted(employers or [], key=len, reverse=True)
         self.page = dict(page or {})
+        self.gone = frozenset(gone)                  # a stored page's bullets the bank has deleted, no text kept (issue 2319)
 
     def with_requirements(self, listed: list[dict]) -> "Names":
         """The same names, with a review's list as R1, R2 and so on (§2.6)."""
         return Names(self.bullets, self.facts, {q.get("id") or f"R{i}": q["text"].rstrip(". ") for i, q in enumerate(listed, 1)},
-                     self.skills, self.roles, self.employers, self.page)
+                     self.skills, self.roles, self.employers, self.page, self.gone)
 
     def with_page(self, keys: dict[str, str]) -> "Names":
         """The same names, with a review's keys for the page's bullets and summary sentences (page_keys) (§6)."""
-        return Names(self.bullets, self.facts, self.requirements, self.skills, self.roles, self.employers, {**self.page, **keys})
+        return Names(self.bullets, self.facts, self.requirements, self.skills, self.roles, self.employers, {**self.page, **keys},
+                     self.gone)
 
     def with_review(self, review: dict | None, listed: list[dict] | None = None) -> "Names":
         """The names a review's sentences need: its requirement list as R1 and so on, and its page keys (§2.6, §6)."""
@@ -136,6 +139,8 @@ class Names:
 
     def bullet(self, bid: str) -> str:
         text = self.text(bid)
+        if text is None and bid in self.gone:
+            return NO_TEXT
         return f"'{opening(text)}'" if text is not None else f"'{opening(bid)}'"
 
     def pair(self, a: str, b: str, n: int = OPENING_WORDS) -> tuple[str, str]:
@@ -146,7 +151,7 @@ class Names:
     def where(self, where: str) -> str:
         """A failure's or a finding's place in words: a bullet's first words, a summary sentence,
         a skills row by its label, a role by its line, or a section by its name."""
-        if where in self.bullets or where in self.page:
+        if where in self.bullets or where in self.page or where in self.gone:
             return self.bullet(where)
         if m := re.fullmatch(r"summary\[(\d+)\]", where or ""):
             return f"the summary's {ORDINALS.get(int(m[1]), m[1] + 'th')} sentence"
@@ -184,6 +189,8 @@ class Names:
                 return paired.get(token) or self.bullet(token)
             if token in self.facts:
                 return f"the fact '{opening(self.facts[token])}'"
+            if token in self.gone:
+                return self.bullet(token)
             if unknown_key and PAGE_KEY.fullmatch(token):   # a review's key nothing names: never shown (Robin, Nov 12)
                 return unknown_key
             return token
@@ -257,7 +264,7 @@ def refusal(lead: str, code: str) -> str:
 
 # Why a job waits in Needs you, or why a pass stopped, by its reason code (§2.1, §2.6, §2.7): never the code itself.
 REASONS = {
-    "review_park": "The review parked this page: it scored under the park line.",
+    "review_park": "The review parked this page: it scored under the hold line.",
     "revise_waiting": "A revised page is waiting: compare the pages, then use it or keep the current one.",
     "tailor_passes": "No tailor pass got through every check, and no pass was left.",
     "token_ceiling": "It reached its token limit.",

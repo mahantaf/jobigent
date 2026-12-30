@@ -14,7 +14,7 @@
 // in the top bar, and Ctrl K or Cmd K, opening Search and jump (ui/src/search/); and the frame's own Toaster, drawn on a
 // page that holds none, so their toasts show on every page. Issue 477: the bell, in the rail under Search and in the
 // top bar, with the count of new ones, and its menu, opened by a click or N (ui/src/notifications/). Issue 1923: how long
-// he waits for each page and search, timed (Waits).
+// he waits for each page and search, timed (Waits). Issue 2420: the paid question that outlives its row (AskHost).
 
 import { useQuery } from "@tanstack/react-query";
 import { type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -23,13 +23,16 @@ import { AddHost, useOpenAdd } from "../add/Add";
 import { inSample } from "../api/client";
 import { queryOptions } from "../api/queries";
 import { NAME } from "../brand";
+import { AskHost } from "../kit/AskHost";
 import { Toaster } from "../kit/Toast";
 import { Bell, BellMenu } from "../notifications/Bell";
 import { KEY_WORDS } from "../notifications/model";
 import { SearchHost } from "../search/Search";
 import { useNewVersion } from "../version";
+import { Guard } from "./Broken";
 import { Busy } from "./Busy";
 import { ExtensionLine, HowToGet } from "./Extension";
+import { READY } from "./files";
 import { Icon, Logo } from "./icons";
 import { FRAME_KEYS, type Key, handleKey, searchKey, searchKeyWords, useKeyList, useKeys } from "./keys";
 import { type Destination, DESTINATIONS, MORE, TABS, currentOf } from "./nav";
@@ -205,7 +208,9 @@ export function Frame({ starting = false }: { starting?: boolean } = {}) {
   const current = currentOf(location.pathname, (location.state as { from?: unknown } | null)?.from);
   const activity = useQuery(queryOptions("activity", { active: location.pathname === "/activity" }));
   const budget = activity.data?.budget;
-  const worker = activity.data ? shownWorker(activity.data) : undefined;
+  const held = activity.data;
+  // a reply without its workers breaks the page that draws them, never the frame around it (issue 2365)
+  const worker = held?.worker && held.triage_workers ? shownWorker(held) : undefined;
   const failed = activity.data === undefined && activity.error ? activity.error.message : null;
   const theme = useTheme();
   const [keysOpen, setKeysOpen] = useState(false);
@@ -355,7 +360,7 @@ export function Frame({ starting = false }: { starting?: boolean } = {}) {
           </div>
           {ready && (
             <div className="new-version" role="status">
-              A new version is ready.{" "}
+              {READY}{" "}
               <button type="button" onClick={() => window.location.reload()}>
                 Reload
               </button>
@@ -385,10 +390,13 @@ export function Frame({ starting = false }: { starting?: boolean } = {}) {
       <MoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} current={current} theme={theme}
                  onKeys={() => setKeysOpen(true)} worker={worker} />
       <KeysList open={keysOpen} onClose={() => setKeysOpen(false)} />
-      <AddHost />
-      <SearchHost open={searchOpen} onClose={() => setSearchOpen(false)} onKeys={() => setKeysOpen(true)}
-                  onBell={() => toggleBell()} />
-      <BellMenu anchor={bellAt} onClose={closeBell} />
+      <Guard at={location.key}><AddHost /></Guard>
+      <Guard at={location.key}>
+        <SearchHost open={searchOpen} onClose={() => setSearchOpen(false)} onKeys={() => setKeysOpen(true)}
+                    onBell={() => toggleBell()} />
+      </Guard>
+      <Guard at={location.key}><BellMenu anchor={bellAt} onClose={closeBell} /></Guard>
+      <Guard at={location.key}><AskHost /></Guard>
       <Toaster fallback />
       <Sheet open={getOpen} onClose={() => setGetOpen(false)} label="Get the extension" className="get-extension">
         <HowToGet />

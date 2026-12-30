@@ -90,7 +90,7 @@ PAGES: dict[str, tuple[Read, ...]] = {
     "Proof You": (*FRAME, Read("/api/you/profile"), Read("/api/answers"), Read("/api/you/facts")),
     "Proof Settings": (*FRAME, SETTINGS),
     "Proof Search": (TONIGHT, SETTINGS, Read("/api/search", "q=engineer")),
-    "Proof Ask and Add": (ESTIMATES, ACTIVITY),
+    "Proof Ask and Add": (ESTIMATES, ACTIVITY, SETTINGS),   # whether half price is on (issue 2079)
     "Proof Triage all": (Read("/api/triage-all", f"added_by=poller&{_LISTED}"),),   # the click's question, 1 s after a restart
     "Proof posting drawer": (POSTING, Read("/api/postings/{posting_id}/cost"), APPLICATION, ESTIMATES),
     "Proof workspace": (*FRAME, APPLICATION, Read("/api/applications/{application_id}/cost"), FIXES, JOB,
@@ -126,6 +126,7 @@ NOT_ON_OPEN: dict[str, str] = {
     "/api/companies/{company_id}/research": "one company's research, read by hand: neither console shows it",
     "/api/form-fields/yesterday": "the runner's morning report alone, and it writes the day's file (issue 1793)",
     "/api/ingest/check": "asked as he types a link into Add, never as Add opens",
+    "/api/tailor-all": "asked as he presses Tailor selected for the rows he ticked, never as a page opens (issue 2078)",
     "/api/jobs/{job_id}/revised/resume": _PDF,
     "/api/applications/{application_id}/resume": _PDF,
     "/api/jobs/{job_id}/screenshot": _PICTURE,

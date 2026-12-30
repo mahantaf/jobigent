@@ -51,6 +51,12 @@ export function openedHere(state: unknown): boolean {
   return typeof state === "object" && state !== null && (state as { drawer?: unknown }).drawer === true;
 }
 
+/** A row that takes a tick for Tailor selected (issue 2079): its button is Tailor, never one past a knockout or a skip,
+ * nor one the night already queued. */
+export function tailorable(view: RowView): boolean {
+  return view.button === "Tailor";
+}
+
 // --------------------------------------------------------------- the Tailor question
 
 /** The five versions a page starts from, as the plan's Tailor question names them. */

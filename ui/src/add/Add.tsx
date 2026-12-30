@@ -15,7 +15,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { ApiError, UNREACHABLE, get, send } from "../api/client";
 import { queryOptions } from "../api/queries";
-import { Ask, type AskProps } from "../kit/Ask";
+import { Ask, type AskProps, useHalfPrice } from "../kit/Ask";
 import { Button } from "../kit/Button";
 import { Dialog } from "../kit/Dialog";
 import { Field } from "../kit/Field";
@@ -23,7 +23,8 @@ import { addForTonight, bringBackFree } from "../kit/paid";
 import { Segmented, Tabs } from "../kit/Segmented";
 import { toast } from "../kit/Toast";
 import {
-  type Draft, EMPTY_DRAFT, FREE_LINE, GO, type IngestBody, type LinkCheck, type Match, NOW_HINT, NOW_LINE, CHAIN_LINE, chainLine,
+  type Draft, EMPTY_DRAFT, FREE_LINE, GO, type IngestBody, type LinkCheck, type Match, NOW_HINT,
+  NOW_HINT_HALF, NOW_LINE, CHAIN_LINE, chainLine,
   TABS, type Tab, VARIANTS, WAITING_LINES, type When, addSearch, addedWords, checkLine, clock, companyBody, pasteBody,
   postingBody, readAddress, readAsked, readCheck, readDraft, readMatches, readReply, tonightOption, unarchiveAsks,
   waitingLine, wantsFields, withoutAdd, writeDraft, matchWords,
@@ -107,6 +108,8 @@ export function AddHost() {
   }
 
   const usable: When = option.enabled ? chosen : "now";
+  const halfOn = useHalfPrice(asking !== null || (open && usable === "now"));
+  const nowHint = halfOn ? NOW_HINT_HALF : NOW_HINT;
   const postingUrl = draft.posting.url.trim();
   const current = check !== null && check.url === postingUrl ? check : null;
 
@@ -340,7 +343,8 @@ export function AddHost() {
 
   if (ask !== null) {                                   // the chain's line names the tailor's estimate (issue 932)
     const chain = chainLine(estimates.data?.tailor_resume);
-    ask = { ...ask, lines: (ask.lines ?? []).map((l) => (l === CHAIN_LINE ? chain : l)) };
+    ask = { ...ask, lines: (ask.lines ?? []).filter((l) => l !== NOW_LINE || !halfOn)   // two prices say it (issue 2079)
+      .map((l) => (l === CHAIN_LINE ? chain : l)) };
   }
 
   // --------------------------------------------------------------- the tabs
@@ -422,7 +426,7 @@ export function AddHost() {
                      items={[{ key: "tonight", label: option.label, disabled: !option.enabled },
                              { key: "now", label: "Now" }]} />
           <span className="hint" data-when-hint="">
-            {usable === "tonight" ? `${option.hint} ${FREE_LINE}` : option.enabled ? NOW_HINT : `${option.why} ${NOW_HINT}`}
+            {usable === "tonight" ? `${option.hint} ${FREE_LINE}` : option.enabled ? nowHint : `${option.why} ${nowHint}`}
           </span>
         </div>
         {waiting !== null ? (

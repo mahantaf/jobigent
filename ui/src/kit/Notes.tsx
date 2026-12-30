@@ -6,6 +6,8 @@
 // Delete hides the note at once with an Undo toast for its 7 s; the DELETE is sent when the toast's life ends, or at
 // once when the box goes (the drawer closes, the page changes) or the tab is closed or reloaded (issue 1462), so Undo
 // brings back the same note with its own time.
+// A new note and an edit keep their unsaved text in this browser until added, saved, cancelled or cleared, shown again
+// with "Not added yet.", and each is sent once however often its button is clicked (unsent.ts, issue 2369).
 // Each write's reply, the posting's notes, redraws the box in place, and every list is asked again so its icon follows.
 
 import { useQueryClient } from "@tanstack/react-query";
@@ -17,6 +19,7 @@ import { Button } from "./Button";
 import { LIFE, clearToasts, toast } from "./Toast";
 import "./kit.css";
 import { localTime } from "./time";
+import { NOT_ADDED, keepUnsent, useUnsent } from "./unsent";
 
 type PostingNote = components["schemas"]["PostingNote"];
 
@@ -70,45 +73,56 @@ export function NoteMark({ first }: { readonly first?: string | null | undefined
 
 type Reply = { readonly notes: PostingNote[] };
 
+/** The lines under a note box that describe it: Not added yet, and what is wrong. */
+export function describedBy(id: string, kept: boolean, error: string | null): string | undefined {
+  return [kept ? `${id}-unsent` : "", error ? `${id}-error` : ""].filter(Boolean).join(" ") || undefined;
+}
+
 /** A refusal's own sentence, or the error's. */
 function said(e: unknown): string {
   return e instanceof Error && e.message ? e.message : "That didn't go through.";
 }
 
+/** Where a posting's note being edited is kept. */
+const editKey = (noteId: number): string => `posting-note:${noteId}`;
+
 function NoteItem({ note, postingId, onReply, onDelete }: {
   readonly note: BoxNote; readonly postingId: number; readonly onReply: (r: Reply) => void;
   readonly onDelete: (note: BoxNote) => void;
 }) {
-  const [editing, setEditing] = useState(false);
-  const [text, setText] = useState(note.text);
+  const draft = useUnsent(editKey(note.id), note.text, () => setEditing(false));
+  const [editing, setEditing] = useState(draft.kept);                     // an edit left unsaved opens again as it was
   const [error, setError] = useState<string | null>(null);
   const id = useId();
-  const save = async () => {
-    if (!text.trim()) {
+  const save = () => {
+    if (!draft.text.trim()) {
       setError(NOTE_WORDS.emptyEdit);
       return;
     }
-    try {
-      onReply(await send("put", "/api/postings/{posting_id}/notes/{note_id}",
-                         { path: { posting_id: postingId, note_id: note.id }, body: { text } }));
-    } catch (e) {
-      toast(said(e));
-      return;
-    }
-    toast(NOTE_WORDS.saved);
-    setEditing(false);
+    void draft.sendOnce(async (text) => {
+      try {
+        onReply(await send("put", "/api/postings/{posting_id}/notes/{note_id}",
+                           { path: { posting_id: postingId, note_id: note.id }, body: { text } }));
+      } catch (e) {
+        toast(said(e));
+        return false;
+      }
+      toast(NOTE_WORDS.saved);
+      return true;
+    });
   };
   if (editing) {
     return (
       <li className="nb-note" data-pnote={note.id}>
         <label className="vh" htmlFor={id}>Edit note</label>
-        <textarea id={id} className="input nb-text" rows={4} value={text}
-                  aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined}
-                  onChange={(event) => { setText(event.target.value); setError(null); }} data-pnote-text="" />
+        <textarea id={id} className="input nb-text" rows={4} value={draft.text}
+                  aria-invalid={error ? true : undefined} aria-describedby={describedBy(id, draft.kept, error)}
+                  onChange={(event) => { draft.type(event.target.value); setError(null); }} data-pnote-text="" />
+        {draft.kept ? <span className="soft nb-unsent" id={`${id}-unsent`} data-unsent="">{NOT_ADDED}</span> : null}
         {error ? <span className="nb-error" id={`${id}-error`} role="alert">{error}</span> : null}
         <div className="nb-acts">
-          <Button kind="filled" size="sm" onClick={() => void save()} data-pnote-save="">Save</Button>
-          <Button kind="quiet" size="sm" onClick={() => { setEditing(false); setText(note.text); setError(null); }}
+          <Button kind="filled" size="sm" waiting={draft.sending} onClick={save} data-pnote-save="">Save</Button>
+          <Button kind="quiet" size="sm" onClick={() => { setEditing(false); draft.drop(); setError(null); }}
                   data-pnote-cancel="">Cancel</Button>
         </div>
       </li>
@@ -119,7 +133,7 @@ function NoteItem({ note, postingId, onReply, onDelete }: {
       <p className="nb-note-text">{note.text}</p>
       <div className="nb-note-foot">
         <span className="soft" data-pnote-written="">{writtenOn(note)}</span>
-        <Button kind="quiet" size="sm" onClick={() => { setText(note.text); setEditing(true); }} data-pnote-edit="">Edit</Button>
+        <Button kind="quiet" size="sm" onClick={() => { draft.drop(); setEditing(true); }} data-pnote-edit="">Edit</Button>
         <Button kind="quiet" size="sm" onClick={() => onDelete(note)} data-pnote-delete="">Delete</Button>
       </div>
     </li>
@@ -134,11 +148,15 @@ export interface PostingNotesProps {
   readonly heading?: string;
 }
 
-/** The note box under a posting's title. */
-export function PostingNotes({ postingId, notes, heading = "Notes" }: PostingNotesProps) {
+/** The note box under a posting's title: another posting's is another box, with its own text. */
+export function PostingNotes(props: PostingNotesProps) {
+  return <NoteBox key={props.postingId} {...props} />;
+}
+
+function NoteBox({ postingId, notes, heading = "Notes" }: PostingNotesProps) {
   const client = useQueryClient();
   const id = useId();
-  const [text, setText] = useState("");
+  const draft = useUnsent(`posting-new:${postingId}`);
   const [error, setError] = useState<string | null>(null);
   const [seen, setSeen] = useState(notes);
   const [local, setLocal] = useState<readonly BoxNote[] | null>(null);   // a write's reply, until the next read
@@ -159,6 +177,7 @@ export function PostingNotes({ postingId, notes, heading = "Notes" }: PostingNot
     send("delete", "/api/postings/{posting_id}/notes/{note_id}",
          { path: { posting_id: postingId, note_id: noteId }, keepalive })
       .then((reply) => {
+        keepUnsent(editKey(noteId), null);
         onReply(reply);
         setHidden((was) => without(was, noteId));
       })
@@ -204,19 +223,21 @@ export function PostingNotes({ postingId, notes, heading = "Notes" }: PostingNot
     } } });
   };
 
-  const add = async () => {
-    if (!text.trim()) {
+  const add = () => {
+    if (!draft.text.trim()) {
       setError(NOTE_WORDS.empty);
       return;
     }
-    try {
-      onReply(await send("post", "/api/postings/{posting_id}/notes", { path: { posting_id: postingId }, body: { text } }));
-    } catch (e) {
-      toast(said(e));
-      return;
-    }
-    toast(NOTE_WORDS.added);
-    setText("");
+    void draft.sendOnce(async (text) => {
+      try {
+        onReply(await send("post", "/api/postings/{posting_id}/notes", { path: { posting_id: postingId }, body: { text } }));
+      } catch (e) {
+        toast(said(e));
+        return false;
+      }
+      toast(NOTE_WORDS.added);
+      return true;
+    });
   };
 
   const shown = (local ?? notes).filter((n) => !hidden.has(n.id));
@@ -230,11 +251,14 @@ export function PostingNotes({ postingId, notes, heading = "Notes" }: PostingNot
         </ul>
       ) : <p className="soft nb-none" data-pnote-none="">{NOTE_WORDS.none}</p>}
       <label className="vh" htmlFor={id}>New note</label>
-      <textarea id={id} className="input nb-text" rows={2} placeholder="Write a note" value={text}
-                aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined}
-                onChange={(event) => { setText(event.target.value); setError(null); }} data-pnote-new="" />
+      <textarea id={id} className="input nb-text" rows={2} placeholder="Write a note" value={draft.text}
+                aria-invalid={error ? true : undefined} aria-describedby={describedBy(id, draft.kept, error)}
+                onChange={(event) => { draft.type(event.target.value); setError(null); }} data-pnote-new="" />
+      {draft.kept ? <span className="soft nb-unsent" id={`${id}-unsent`} data-unsent="">{NOT_ADDED}</span> : null}
       {error ? <span className="nb-error" id={`${id}-error`} role="alert">{error}</span> : null}
-      <div className="nb-acts"><Button kind="outlined" size="sm" onClick={() => void add()} data-pnote-add="">Add note</Button></div>
+      <div className="nb-acts">
+        <Button kind="outlined" size="sm" waiting={draft.sending} onClick={add} data-pnote-add="">Add note</Button>
+      </div>
     </section>
   );
 }

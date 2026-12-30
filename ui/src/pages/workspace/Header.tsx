@@ -11,13 +11,15 @@
 // Ask when the form is a Greenhouse form, else the Form tab, where it is found; a form the server filled is Submit,
 // after its question (the live view's on a machine with no screen), or with the extension "Open the filled form". Since
 // issue 1011, Record as sent in the button's place while the form is open in his browser asks first ("Did you submit
-// the form?", with Not yet), so a second click on what was Fill the form never records a send.
+// the form?", with Not yet), so a second click on what was Fill the form never records a send. Under the track, a job of
+// the page's waiting for its batch, with Now (issue 2079).
 
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { SAMPLE_WRITE, UNREACHABLE, send } from "../../api/client";
 import { afterAction } from "../../api/queries";
 import { Ask } from "../../kit/Ask";
+import { BatchWait } from "../../kit/BatchWait";
 import { Button } from "../../kit/Button";
 import { Dialog } from "../../kit/Dialog";
 import { Menu, type MenuEntry } from "../../kit/Menu";
@@ -178,13 +180,14 @@ export function Header({ read, back, openTab, openNext, openPosting }: HeaderPro
           {buttons.map((b) => (
             <Button key={b.label} kind={b.kind} paid={asks(b)} onClick={() => click(b)} disabled={b.disabled}
                     data-head-button={b.kind === "filled" ? "" : undefined} data-next-step={read.next_step}>
-              {b.label}
+              {b.does.does === "go" ? <span className="ws-next" title={b.label}>{b.label}</span> : b.label}
             </Button>
           ))}
           <Menu label="More actions" icon button={<span aria-hidden="true">⋯</span>} items={items} data-k="ws-menu" />
         </div>
       </div>
       <Track at={track.at} hold={track.hold} full />
+      {(read.jobs ?? []).filter((j) => j.state === "waiting").map((j) => <BatchWait key={j.id} jobId={j.id} />)}
       {asking === "review" ? (
         <Ask open={askOpen} onClose={() => setAskOpen(false)} action="review" body={{ posting_id: read.posting_id }}
              title={reviewTitle(read)} go="Review" lines={[REVIEW_LINE]} onDone={() => toast(REVIEW_QUEUED)} data-k="ask" />

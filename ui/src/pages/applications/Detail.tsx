@@ -14,9 +14,10 @@ import { Button } from "../../kit/Button";
 import { Dialog } from "../../kit/Dialog";
 import { Drawer } from "../../kit/Drawer";
 import { Pill, Tag } from "../../kit/Marks";
-import { PostingNotes } from "../../kit/Notes";
+import { PostingNotes, describedBy } from "../../kit/Notes";
 import { Table } from "../../kit/Table";
 import { toast } from "../../kit/Toast";
+import { NOT_ADDED, keepUnsent, useUnsent } from "../../kit/unsent";
 import { CallChips, Question, RecordDialog, SentDateDialog, OutcomeDialog, type Wrote, said } from "./Dialogs";
 import {
   type AppRow, DELETE_LINE, EMPTY, FILLED_LINE, NO_CALL, NO_CHANGES, NO_FIELDS, NO_TRACE, NOT_SENT, type Note, type SentCall,
@@ -37,32 +38,35 @@ async function wrote(go: () => Promise<unknown>, done: string, onRow: Wrote): Pr
   }
 }
 
+/** Where an application's note being edited is kept until it is saved (issue 2369). */
+const editKey = (noteId: number): string => `application-note:${noteId}`;
+
 function NoteItem({ note, onRow, askDelete }: {
   readonly note: Note; readonly onRow: Wrote; readonly askDelete: (note: Note) => void;
 }) {
-  const [editing, setEditing] = useState(false);
-  const [text, setText] = useState(note.text);
+  const draft = useUnsent(editKey(note.id), note.text, () => setEditing(false));
+  const [editing, setEditing] = useState(draft.kept);                     // an edit left unsaved opens again as it was
   const [error, setError] = useState<string | null>(null);
-  const save = async () => {
-    if (!text.trim()) {
+  const save = () => {
+    if (!draft.text.trim()) {
       setError(EMPTY.edit);
       return;
     }
-    const ok = await wrote(() => send("patch", "/api/notes/{note_id}", { path: { note_id: note.id }, body: { text } }),
-                           TOASTS.noteSaved, onRow);
-    if (ok) setEditing(false);
+    void draft.sendOnce((text) => wrote(
+      () => send("patch", "/api/notes/{note_id}", { path: { note_id: note.id }, body: { text } }), TOASTS.noteSaved, onRow));
   };
   if (editing) {
     return (
       <li className="ap-note" data-note={note.id}>
         <label className="vh" htmlFor={`ap-edit-${note.id}`}>Edit note</label>
-        <textarea id={`ap-edit-${note.id}`} className="input ap-text" rows={4} value={text}
-                  aria-invalid={error ? true : undefined} aria-describedby={error ? `ap-edit-${note.id}-error` : undefined}
-                  onChange={(event) => { setText(event.target.value); setError(null); }} />
+        <textarea id={`ap-edit-${note.id}`} className="input ap-text" rows={4} value={draft.text}
+                  aria-invalid={error ? true : undefined} aria-describedby={describedBy(`ap-edit-${note.id}`, draft.kept, error)}
+                  onChange={(event) => { draft.type(event.target.value); setError(null); }} />
+        {draft.kept ? <span className="soft nb-unsent" id={`ap-edit-${note.id}-unsent`} data-unsent="">{NOT_ADDED}</span> : null}
         {error ? <span className="ap-error" id={`ap-edit-${note.id}-error`} role="alert">{error}</span> : null}
         <div className="ap-acts">
-          <Button kind="filled" size="sm" onClick={save} data-save="">Save</Button>
-          <Button kind="quiet" size="sm" onClick={() => { setEditing(false); setText(note.text); setError(null); }}>
+          <Button kind="filled" size="sm" waiting={draft.sending} onClick={save} data-save="">Save</Button>
+          <Button kind="quiet" size="sm" onClick={() => { setEditing(false); draft.drop(); setError(null); }}>
             Cancel
           </Button>
         </div>
@@ -74,7 +78,7 @@ function NoteItem({ note, onRow, askDelete }: {
       <p className="ap-note-text">{note.text}</p>
       <div className="ap-note-foot">
         <span className="soft" data-written="">{writtenWords(note)}</span>
-        <Button kind="quiet" size="sm" onClick={() => { setText(note.text); setEditing(true); }} data-edit="">Edit</Button>
+        <Button kind="quiet" size="sm" onClick={() => { draft.drop(); setEditing(true); }} data-edit="">Edit</Button>
         <Button kind="quiet" size="sm" onClick={() => askDelete(note)} data-delete="">Delete</Button>
       </div>
     </li>
@@ -82,17 +86,17 @@ function NoteItem({ note, onRow, askDelete }: {
 }
 
 function Notes({ row, onRow }: { readonly row: AppRow; readonly onRow: Wrote }) {
-  const [text, setText] = useState("");
+  const draft = useUnsent(`application-new:${row.id}`);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Note | null>(null);
-  const add = async () => {
-    if (!text.trim()) {
+  const add = () => {
+    if (!draft.text.trim()) {
       setError(EMPTY.note);
       return;
     }
-    const ok = await wrote(() => send("post", "/api/applications/{application_id}/notes",
-                                      { path: { application_id: row.id }, body: { text } }), TOASTS.noteAdded, onRow);
-    if (ok) setText("");
+    void draft.sendOnce((text) => wrote(
+      () => send("post", "/api/applications/{application_id}/notes", { path: { application_id: row.id }, body: { text } }),
+      TOASTS.noteAdded, onRow));
   };
   const remove = async (): Promise<string | null> => {
     if (deleting === null) return null;
@@ -101,6 +105,7 @@ function Notes({ row, onRow }: { readonly row: AppRow; readonly onRow: Wrote }) 
     } catch (e) {
       return said(e);
     }
+    keepUnsent(editKey(deleting.id), null);
     toast(TOASTS.noteDeleted);
     return null;
   };
@@ -109,11 +114,14 @@ function Notes({ row, onRow }: { readonly row: AppRow; readonly onRow: Wrote }) 
     <section className="ap-block" aria-labelledby={`${id}-h`} data-block="notes">
       <h3 id={`${id}-h`}>Notes</h3>
       <label className="vh" htmlFor={id}>New note</label>
-      <textarea id={id} className="input ap-text" rows={3} placeholder="Write a note" value={text}
-                aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined}
-                onChange={(event) => { setText(event.target.value); setError(null); }} data-new-note="" />
+      <textarea id={id} className="input ap-text" rows={3} placeholder="Write a note" value={draft.text}
+                aria-invalid={error ? true : undefined} aria-describedby={describedBy(id, draft.kept, error)}
+                onChange={(event) => { draft.type(event.target.value); setError(null); }} data-new-note="" />
+      {draft.kept ? <span className="soft nb-unsent" id={`${id}-unsent`} data-unsent="">{NOT_ADDED}</span> : null}
       {error ? <span className="ap-error" id={`${id}-error`} role="alert">{error}</span> : null}
-      <div className="ap-acts"><Button kind="outlined" size="sm" onClick={add} data-add-note="">Add note</Button></div>
+      <div className="ap-acts">
+        <Button kind="outlined" size="sm" waiting={draft.sending} onClick={add} data-add-note="">Add note</Button>
+      </div>
       {row.notes.length ? (
         <ul className="ap-notes">
           {row.notes.map((n) => <NoteItem key={n.id} note={n} onRow={onRow} askDelete={setDeleting} />)}

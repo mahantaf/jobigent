@@ -9,6 +9,7 @@ import type { components } from "../../api/schema";
 import { money } from "../../frame/words";
 import { STAGES } from "../../kit/Track";
 import { localTime } from "../../kit/time";
+import { verdictWord } from "../../kit/verdict";
 import { restoredWhere } from "../tonight/rows";
 
 type Schemas = components["schemas"];
@@ -228,7 +229,7 @@ export function passLines(pass: ShownPass): { lines: Line[]; read: (string | { s
 export function passReview(pass: ShownPass): string | null {
   const r = pass.review;
   if (r === null || r.score === null) return null;
-  return `Review: ${r.score.toFixed(1)}${r.verdict ? `, ${r.verdict}` : ""}.`;
+  return `Review: ${r.score.toFixed(1)}${r.verdict ? `, ${verdictWord(r.verdict)}` : ""}.`;
 }
 
 /** Whose passes these are: the tailor's or the revise's. */

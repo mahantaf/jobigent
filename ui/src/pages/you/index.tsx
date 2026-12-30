@@ -9,7 +9,7 @@
 // one dialog is the page's own, so a refresh keeps scroll, focus, an open fold and the note being typed.
 
 import { type UseQueryResult, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { SAMPLE_WRITE, send } from "../../api/client";
 import { afterAction, queryOptions } from "../../api/queries";
 import { STILL_LOADING, STILL_LOADING_MS } from "../../frame/PageLoad";
@@ -19,6 +19,7 @@ import { Field } from "../../kit/Field";
 import { Fold } from "../../kit/Fold";
 import { Tag } from "../../kit/Marks";
 import { Toaster, toast } from "../../kit/Toast";
+import { NOT_ADDED, useUnsent } from "../../kit/unsent";
 import { said } from "../tonight/RowActions";
 import {
   ANSWERS_HEAD, ANSWERS_LINE, BLANK, FACTS_HEAD, FACTS_LINE, type Item, type ItemNote, KEEP, KEPT, type KeptNote, type LedgerFact,
@@ -222,55 +223,56 @@ function Project({ project: p, ctx }: { readonly project: LedgerProject; readonl
   );
 }
 
-/** This is wrong's one dialog: his note, sent to POST /api/you/notes and kept beside the item on success. */
-function WrongDialog({ target, onClose, onKept }: {
-  readonly target: Item | null; readonly onClose: () => void; readonly onKept: (item: string, note: ItemNote) => void;
+/** This is wrong's one dialog: his note, sent to POST /api/you/notes and kept beside the item on success. Drawn anew at
+ * each opening, so it starts with no refusal (issue 1463) and with the text he left on the item, "Not added yet."
+ * (kit/unsent.ts, issue 2369); Cancel drops that text, closing any other way keeps it. A refusal shows in the opening
+ * that sent the note, or as a toast once that one is closed or gone (issue 2395). */
+function WrongDialog({ item, open, onClose, onKept }: {
+  readonly item: Item; readonly open: boolean; readonly onClose: () => void;
+  readonly onKept: (item: string, note: ItemNote) => void;
 }) {
   const client = useQueryClient();
-  const [text, setText] = useState("");
+  const draft = useUnsent(`wrong:${item.item}`, "", onClose);
   const [error, setError] = useState<string | null>(null);
-  const [shown, setShown] = useState<Item | null>(target);
-  useEffect(() => {
-    if (target !== null) setError(null);                      // each opening starts with no refusal (issue 1463)
-  }, [target]);
-  useEffect(() => {
-    if (target !== null && target.item !== shown?.item) {
-      setShown(target);
-      setText("");
-    }
-  }, [target, shown]);
-  const keep = async () => {
-    if (target === null) return;
-    if (!text.trim()) {
+  const showing = useRef(open);
+  useLayoutEffect(() => {
+    showing.current = open;
+    return () => { showing.current = false; };
+  }, [open]);
+  const keep = () => {
+    if (!draft.text.trim()) {
       setError(BLANK);
       return;
     }
-    try {
-      const note = await send("post", "/api/you/notes", { body: { item: target.item, note: text } });
-      onKept(target.item, { id: note.id, note: note.note, created_at: note.created_at });
-    } catch (e) {
-      if (e instanceof Error && e.message === SAMPLE_WRITE) {
-        onClose();
-        toast(SAMPLE_WRITE);
-        return;
+    void draft.sendOnce(async (text) => {
+      try {
+        const note = await send("post", "/api/you/notes", { body: { item: item.item, note: text } });
+        onKept(item.item, { id: note.id, note: note.note, created_at: note.created_at });
+      } catch (e) {
+        if (e instanceof Error && e.message === SAMPLE_WRITE) {
+          onClose();
+          toast(SAMPLE_WRITE);
+          return false;
+        }
+        if (showing.current) setError(said(e));
+        else toast(said(e));
+        return false;
       }
-      setError(said(e));
-      return;
-    }
-    setText("");
-    onClose();
-    toast(KEPT);
-    void afterAction(client);
+      toast(KEPT);
+      void afterAction(client);
+      return true;
+    });
   };
   return (
-    <Dialog open={target !== null} onClose={onClose} title={shown ? dialogTitle(shown) : ""} error={error}
+    <Dialog open={open} onClose={onClose} title={dialogTitle(item)} error={error}
             onEdit={() => setError(null)} data-k="wrong" footer={(
               <>
-                <Button kind="quiet" onClick={onClose}>Cancel</Button>
-                <Button kind="filled" onClick={keep} data-go="">{KEEP}</Button>
+                <Button kind="quiet" onClick={() => { draft.drop(); onClose(); }}>Cancel</Button>
+                <Button kind="filled" waiting={draft.sending} onClick={keep} data-go="">{KEEP}</Button>
               </>
             )}>
-      <Field as="textarea" label={NOTE_LABEL} value={text} onChange={setText} rows={4} hint={NOTE_HINT} />
+      <Field as="textarea" label={NOTE_LABEL} value={draft.text} onChange={draft.type} rows={4}
+             hint={draft.kept ? `${NOT_ADDED} ${NOTE_HINT}` : NOTE_HINT} />
     </Dialog>
   );
 }
@@ -279,9 +281,11 @@ export function Component() {
   const profile = useQuery(queryOptions("profile"));
   const answers = useQuery(queryOptions("answers"));
   const facts = useQuery(queryOptions("facts"));
-  const [target, setTarget] = useState<Item | null>(null);
+  const [target, setTarget] = useState<{ item: Item; opening: number; open: boolean } | null>(null);
   const [kept, setKept] = useState<Kept>({});
-  const ctxAt = (readAt: number): Ctx => ({ kept, readAt, onWrong: setTarget });
+  const ask = (item: Item) => setTarget((was) => ({ item, opening: (was?.opening ?? 0) + 1, open: true }));
+  const close = () => setTarget((was) => (was ? { ...was, open: false } : was));
+  const ctxAt = (readAt: number): Ctx => ({ kept, readAt, onWrong: ask });
   const readOnly = profile.data?.read_only_said ?? facts.data?.read_only_said ?? null;
   return (
     <div className="you-page">
@@ -300,8 +304,10 @@ export function Component() {
           ) : <p className="you-empty">{NO_PROJECTS}</p>)}
         </Read>
       </Part>
-      <WrongDialog target={target} onClose={() => setTarget(null)}
-                   onKept={(item, note) => setKept((k) => ({ ...k, [item]: [...(k[item] ?? []), { note, at: Date.now() }] }))} />
+      {target ? (
+        <WrongDialog key={target.opening} item={target.item} open={target.open} onClose={close}
+                     onKept={(item, note) => setKept((k) => ({ ...k, [item]: [...(k[item] ?? []), { note, at: Date.now() }] }))} />
+      ) : null}
       <Toaster />
     </div>
   );

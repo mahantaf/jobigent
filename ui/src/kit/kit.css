@@ -35,7 +35,7 @@
 .btn.filled.paid { background: var(--paid-fill); border-color: var(--paid-line); color: var(--paid-fill-ink); }
 .btn.filled.paid:hover:not(:disabled):where(:not([aria-busy="true"])) { border-color: var(--paid-fill-ink); }
 .btn.sm { height: 30px; padding: 0 var(--sp-10); font-size: var(--t-xs); }
-.btn.icon { width: 36px; padding: 0; }
+.btn.icon { width: 36px; padding: 0; flex: none; }     /* never squeezed by a long title beside it (issue 2376) */
 .btn.sm.icon { width: 30px; }
 /* a control that can't be used: dimmed by color, never by opacity, so it stays over 3 to 1 */
 .btn:disabled, .btn.paid:disabled, .btn.filled.paid:disabled { background: var(--raised); border-color: var(--line);
@@ -81,6 +81,7 @@
 .nb-note-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
 .nb-note-foot { display: flex; flex-wrap: wrap; gap: var(--sp-8); align-items: center; font-size: var(--t-sm); }
 .nb-text { width: 100%; min-height: 3.2em; resize: vertical; font: inherit; }
+.nb-unsent { font-size: var(--t-sm); }
 .nb-error { color: var(--stop); font-size: var(--t-sm); }
 .nb-acts { display: flex; flex-wrap: wrap; gap: var(--sp-8); align-items: center; }
 

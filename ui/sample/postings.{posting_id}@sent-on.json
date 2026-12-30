@@ -75,7 +75,8 @@
     "state": "queued",
     "stopping": false,
     "night": false,
-    "night_said": null
+    "night_said": null,
+    "batch": null
   },
   "triage_pending_said": "Triage queued: it runs when the worker reaches it.",
   "last_activity_said": "state set to discovered",

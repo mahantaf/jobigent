@@ -640,6 +640,36 @@ class TriageAllForecast(Closed):
     groups: list[Counted]
 
 
+# ------------------------------------------------------------- GET /api/tailor-all (issue 2078)
+
+class TailorLeftOut(Closed):
+    """A posting the list's tailor leaves out, by name (null for an unknown id), and the single route's words for why."""
+    id: int
+    company: str | None
+    title: str | None
+    said: str
+
+
+class TailorAllPrice(Closed):
+    """The whole list at one price: the range, null while no tailor has run, how many would wait for tomorrow's budget,
+    null then too, and the budget's sentence."""
+    low: float | None
+    high: float | None
+    wait: int | None
+    said: str
+
+
+class TailorAllForecast(Closed):
+    """GET /api/tailor-all: what tailoring these postings would queue, before anything is spent; `left`, the dollars left
+    of today's budget for the console's jobs."""
+    postings: int
+    posting_ids: list[int]
+    left_out: list[TailorLeftOut]
+    left: float
+    half: TailorAllPrice
+    full: TailorAllPrice
+
+
 # ------------------------------------------------------------- GET /api/notifications, POST /api/notifications/read
 
 class Notification(Closed):
@@ -861,6 +891,15 @@ class BrowserReported(Closed):
 
 # ------------------------------------------------------------- GET /api/tonight
 
+class BatchWait(Closed):
+    """What a waiting job waits for (db.batch_wait, issue 2077): since when, whether a batch already holds its request,
+    whether Now would change anything, and that in words."""
+    since: str
+    sent: bool
+    can_go: bool
+    said: str
+
+
 class PendingJob(Closed):
     """The posting's job you could cancel now (db.pending_job)."""
     id: int
@@ -871,6 +910,7 @@ class PendingJob(Closed):
     stopping: bool
     night: bool
     night_said: str | None
+    batch: BatchWait | None                          # a waiting job's: what it waits for (issue 2079)
 
 
 class GroupLink(Closed):
@@ -1681,15 +1721,6 @@ class Shown(Closed):
     revised: Open | None
 
 
-class BatchWait(Closed):
-    """What a waiting job waits for (db.batch_wait, issue 2077): since when, whether a batch already holds its request,
-    whether Now would change anything, and that in words."""
-    since: str
-    sent: bool
-    can_go: bool
-    said: str
-
-
 class JobNow(Closed):
     """POST /api/jobs/:id/now's reply (issue 2077): the job as it stands, and what it does now, in words."""
     job_id: int
@@ -2426,6 +2457,7 @@ ROUTES: dict[str, type[BaseModel]] = {
     "/api/funnel": Funnel,                            # Insights reads these three (issue 484)
     "/api/stats/kinds": RoleStats,
     "/api/triage-all": TriageAllForecast,             # its GET, the pile's question; the POST carries none
+    "/api/tailor-all": TailorAllForecast,             # its GET, the list's question; the POST carries none (issue 2078)
     "/api/notifications": Notifications,
     "/api/notifications/read": NotificationsRead,
     "/api/notifications/{notification_id}": NotificationOpened,   # one opened (issue 2073)

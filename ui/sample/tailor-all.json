@@ -1,0 +1,28 @@
+{
+  "postings": 2,
+  "posting_ids": [
+    1401,
+    1406
+  ],
+  "left_out": [
+    {
+      "id": 1403,
+      "company": "Quillon",
+      "title": "Software Engineer",
+      "said": "A triage of this posting is still pending. Wait for it to finish, then tailor."
+    }
+  ],
+  "left": 0.71,
+  "half": {
+    "low": 0.328,
+    "high": 0.533,
+    "wait": 0,
+    "said": "$0.71 is left of today's budget, enough for all 2."
+  },
+  "full": {
+    "low": 0.656,
+    "high": 1.066,
+    "wait": 1,
+    "said": "$0.71 is left of today's budget, so about 1 of the 2 would wait for tomorrow."
+  }
+}

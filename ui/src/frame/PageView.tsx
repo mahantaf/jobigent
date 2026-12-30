@@ -8,7 +8,9 @@
 // right, and out of one back to the page it came from, from 12 px to the left; between workspaces, and between a
 // workspace's tabs, there is no page change: the workspace moves its own parts (moment 3). Nor between Postings and a
 // posting's drawer, `#/postings` and `#/postings/:id`: the drawer opens over the list where it is (issue 479); nor
-// between Tonight and a posting's drawer over it, `#/tonight` and `#/tonight/posting/:id` (issue 892).
+// between Tonight and a posting's drawer over it, `#/tonight` and `#/tonight/posting/:id` (issue 892). What a list was left
+// with, its words, filters, order and page, comes back by the same entry of the history (left.ts, issue 2373), so the
+// scroll and the focus land on the rows they were left on.
 
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type NavigationType, useLocation, useNavigationType, useOutlet } from "react-router";

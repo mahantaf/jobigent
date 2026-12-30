@@ -7,20 +7,23 @@
 // sends it, a live count against the question's limit, **Draft one for me** for a question the form drafts (Redraft,
 // through the Ask), and a close saved answer's "Use it here too", which keeps the wording and fills the box only on his
 // click. **Save answers** sends every box he filled to `POST /api/jobs/{job_id}/answer` through the Ask, since the
-// fill runs again. Typed text is his: no refresh touches it.
+// fill runs again. Typed text is his: no refresh touches it, and what he hasn't saved is kept in this browser
+// (issue 2368): `useKept` and `Unsaved`, which every box of the Form tab uses, are here.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useEffect, useId, useState, useSyncExternalStore } from "react";
 import { SAMPLE_WRITE, UNREACHABLE, send } from "../../api/client";
 import { afterAction, queryOptions } from "../../api/queries";
 import { Ask } from "../../kit/Ask";
 import type { PaidAction, PaidKind } from "../../kit/paid";
 import { Button } from "../../kit/Button";
 import { Field } from "../../kit/Field";
+import { Fold } from "../../kit/Fold";
 import { toast } from "../../kit/Toast";
 import {
-  ANSWER_FIRST, DRAFT_ONE, KEPT_WORDING, PARKED_LINE, PARKED_LOADING, REDRAFT_CONFIRM, REDRAFTING, REFERS, SAVE_ANSWERS,
-  USE_IT, type ParkedField, answeredWords, answersOf, draftOf, held, isWritten, liveCount, open, parkedFields, suggestionOf,
+  ANSWER_FIRST, CANCEL_TEXT, CHANGED_SINCE, DRAFT_ONE, KEPT_WORDING, NOT_SAVED, PARKED_LINE, PARKED_LOADING, REDRAFT_CONFIRM,
+  REDRAFTING, REFERS, SAVE_ANSWERS, USE_IT, type KeptScope, type ParkedField, answerBox, answeredWords, answersOf, draftOf,
+  dropKept, held, isWritten, keptOf, keptVersion, liveCount, open, parkedFields, savedKept, suggestionOf, typeKept, watchKept,
 } from "./form";
 import { type Read, runningOrFilling } from "./model";
 import "./workspace.css";                             // its card on Tonight draws with the workspace's rules
@@ -29,6 +32,62 @@ export const CHOOSE = "Choose one";
 
 function said(e: unknown): string {
   return e instanceof Error && e.message ? e.message : UNREACHABLE;
+}
+
+/** One box's text (issue 2368): what he typed and didn't save, kept in this browser, else `server`'s, which a refresh
+ * may change. `now` is what the box holds with nothing unsaved: the text just saved until the read that holds it. */
+export function useKept(scope: KeptScope, box: string, server: string) {
+  useSyncExternalStore(watchKept, keptVersion);
+  const [saved, setSaved] = useState<{ text: string; over: string } | null>(null);
+  useEffect(() => {
+    if (saved !== null && saved.over !== server) setSaved(null);
+  }, [saved, server]);
+  const now = saved !== null && saved.over === server ? saved.text : server;
+  const text = keptOf(scope, box)?.text ?? now;
+  return {
+    text, now, unsaved: text !== now,
+    type: (v: string) => typeKept(scope, box, v, now),
+    /** The API took `v` as this box's saved answer. */
+    save: (v: string) => {
+      savedKept(scope, box, v);
+      setSaved({ text: v, over: server });
+    },
+    drop: () => dropKept(scope, box),
+  };
+}
+
+/** Under a box with unsaved text: "Not saved yet.", Cancel, which puts back what the box held, and, when that changed
+ * since he began, the text it holds now, folded. `ready`: the read `now` comes from has landed. `onCancel`: what goes
+ * with the text on Cancel, as a tick kept with it (issue 2392). */
+export function Unsaved({ scope, box, now, label, ready = true, onCancel }: {
+  readonly scope: KeptScope; readonly box: string; readonly now: string; readonly label: string; readonly ready?: boolean;
+  readonly onCancel?: () => void;
+}) {
+  const cancel = () => {
+    dropKept(scope, box);
+    onCancel?.();
+  };
+  useSyncExternalStore(watchKept, keptVersion);
+  const kept = keptOf(scope, box);
+  const same = ready && kept !== null && kept.text === now;
+  useEffect(() => {
+    if (same) dropKept(scope, box);                   // saved elsewhere: nothing of it is unsaved
+  }, [same, scope, box]);
+  if (kept === null || same) return null;
+  return (
+    <>
+      <div className="ws-row xs" data-unsaved="">
+        <span>{NOT_SAVED}</span>
+        <Button kind="quiet" size="sm" onClick={cancel} aria-label={`${CANCEL_TEXT}: ${label}`}
+                data-cancel-text="">{CANCEL_TEXT}</Button>
+      </div>
+      {ready && kept.base !== now && now.trim() ? (
+        <div data-changed="">
+          <Fold summary={CHANGED_SINCE}><div className="ws-answer">{now}</div></Fold>
+        </div>
+      ) : null}
+    </>
+  );
 }
 
 interface Asking {
@@ -40,6 +99,8 @@ interface Asking {
   readonly go: string;
   readonly lines: string[];
   readonly done: string;
+  /** For Save answers: the boxes it sends and their texts, by field, as they were then. */
+  readonly sent?: { readonly fields: readonly ParkedField[]; readonly values: Readonly<Record<string, string>> };
 }
 
 /** A close saved answer, offered under a question with no answer: its sentence and Use it here too, which keeps the
@@ -129,7 +190,9 @@ export function ParkedAnswers({ jobId, applicationId, company, read: given, onDo
                              refetchInterval: (q: { state: { data: Read | undefined } }) => (runningOrFilling(q.state.data) ? 3_000 : false),
                              enabled: given === undefined && applicationId !== null });
   const read = given ?? fetched.data;
-  const [values, setValues] = useState<Record<string, string>>({});
+  useSyncExternalStore(watchKept, keptVersion);
+  const scope: KeptScope = applicationId ?? `job-${jobId}`;
+  const [sent, setSent] = useState<Readonly<Record<string, string>>>({});     // what Save answers sent, until the job is read again
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState<Asking | null>(null);
   const [askOpen, setAskOpen] = useState(false);
@@ -148,21 +211,23 @@ export function ParkedAnswers({ jobId, applicationId, company, read: given, onDo
   }
   const fields = parkedFields(job.data);
   // Until he types in a box, its text is the current read's: his edit, else the newest draft (one Draft one for me
-  // paid for lands here), else the draft the fill parked with. Typed text is his and no read replaces it.
-  const valueOf = (f: ParkedField) => {
+  // paid for lands here), else the draft the fill parked with. Typed text is his, kept until saved, and no read replaces it.
+  const nowOf = (f: ParkedField) => {
     const d = draftOf(f, read);
-    return values[f.name] ?? d?.edit?.text ?? d?.text ?? f.draft ?? "";
+    return sent[f.name] ?? d?.edit?.text ?? d?.text ?? f.draft ?? "";
   };
-  const set = (name: string) => (v: string) => {
+  const valueOf = (f: ParkedField) => keptOf(scope, answerBox(f))?.text ?? nowOf(f);
+  const set = (f: ParkedField) => (v: string) => {
     setError(null);
-    setValues((old) => ({ ...old, [name]: v }));
+    typeKept(scope, answerBox(f), v, nowOf(f));
   };
   const ask = (a: Asking) => {
     setAsking(a);
     setAskOpen(true);
   };
   const save = () => {
-    const answers = answersOf(Object.fromEntries(fields.map((f) => [f.name, valueOf(f)])));
+    const values = Object.fromEntries(fields.map((f) => [f.name, valueOf(f)]));
+    const answers = answersOf(values);
     const n = Object.keys(answers).length;
     if (!n) {
       setError(ANSWER_FIRST);
@@ -170,7 +235,8 @@ export function ParkedAnswers({ jobId, applicationId, company, read: given, onDo
     }
     ask({ action: "send-to-model", kind: "fill_application", values: { job_id: jobId }, body: { answers },
           title: `Answer and run the form fill again${whom}?`, go: SAVE_ANSWERS,
-          lines: fields.filter((f) => answers[f.name]).map((f) => `${f.label}: ${answers[f.name]}`), done: answeredWords(n) });
+          lines: fields.filter((f) => answers[f.name]).map((f) => `${f.label}: ${answers[f.name]}`), done: answeredWords(n),
+          sent: { fields, values } });
   };
   const draftOne = (f: ParkedField) => {
     const d = read ? draftOf(f, read) : null;
@@ -185,9 +251,11 @@ export function ParkedAnswers({ jobId, applicationId, company, read: given, onDo
       <p id={heading} className="xs soft">{PARKED_LINE}</p>
       {fields.map((f) => (
         <div key={f.name} className="ws-q ws-yours" data-field={f.name}>
-          <Control field={f} read={read} value={valueOf(f)} onChange={set(f.name)} onDraft={draftOne} />
+          <Control field={f} read={read} value={valueOf(f)} onChange={set(f)} onDraft={draftOne} />
+          <Unsaved scope={scope} box={answerBox(f)} now={nowOf(f)} label={f.label}
+                   ready={applicationId === null || read !== undefined} />
           {f.why ? <p className="xs soft" data-why="">{f.why}</p> : null}
-          {read ? <WordingOffer read={read} label={f.label} onUse={set(f.name)} /> : null}
+          {read ? <WordingOffer read={read} label={f.label} onUse={set(f)} /> : null}
         </div>
       ))}
       <div className="ws-row">
@@ -200,6 +268,10 @@ export function ParkedAnswers({ jobId, applicationId, company, read: given, onDo
              title={asking.title} go={asking.go} lines={asking.lines} data-k="ask"
              onDone={() => {
                toast(asking.done);
+               if (asking.sent) {
+                 for (const f of asking.sent.fields) savedKept(scope, answerBox(f), asking.sent.values[f.name] ?? "");
+                 setSent(asking.sent.values);
+               }
                if (asking.action === "send-to-model") onDone?.();
              }} />
       ) : null}

@@ -1,7 +1,7 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: The frame, the build's line; issue 330, moved out of the
 // browser by issue 1109), in jsdom: `useNewVersion` asks GET /api/meta nothing as the page loads, asks on focus and once
-// a minute, holds while the API answers this build, no build or nothing, and turns once it answers another build or a
-// chunk fails to load, asking nothing for that. The line it shows, its Reload, and the page's own origin are drawn in a
+// a minute and when a chunk fails to load, holds while the API answers this build, no build or nothing, and turns once it
+// answers another build (issue 2365). The line it shows, its Reload, and the page's own origin are drawn in a
 // browser, tests/ui/test_frame.py.
 
 import { act, createElement as h } from "react";
@@ -95,9 +95,19 @@ describe("the build's line", () => {
     expect(ready()).toBe(true);
   });
 
-  it("turns when a chunk fails to load, asking nothing", async () => {
-    await act(async () => { window.dispatchEvent(new Event("vite:preloadError")); });
+  it("asks at once when a chunk fails to load, and turns only for another build", async () => {
+    const fail = async () => {
+      await act(async () => { window.dispatchEvent(new Event("vite:preloadError")); });
+      await turn();
+    };
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
+    await fail();                                         // the connection is gone: no newer build is claimed
+    expect(ready()).toBe(false);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(meta), { status: 200 })));
+    await fail();
+    expect(ready()).toBe(false);
+    meta = { build: "000000000000", screen: true };
+    await fail();
     expect(ready()).toBe(true);
-    expect(asked).toBe(0);
   });
 });

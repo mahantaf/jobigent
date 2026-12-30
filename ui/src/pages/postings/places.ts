@@ -5,7 +5,7 @@
 // /api/applications/page. A link to Postings names its tab and its view in the address, `?q=&tab=&view=`.
 
 import type { AppPage } from "../applications/model";
-import { type PostingsPage, type PostingsQuery, type Tab } from "./model";
+import { NO_FILTERS, type PostingsPage, type PostingsQuery, type Tab, filtersQuery } from "./model";
 
 export type ListTab = Exclude<Tab, "rules">;
 
@@ -38,15 +38,17 @@ export function arrives(state: unknown): boolean {
   return typeof state === "object" && state !== null && (state as { arrive?: unknown }).arrive === true;
 }
 
-/** The smallest page of GET /api/postings that counts the words over every posting, or the archived ones. */
+/** The smallest page of GET /api/postings that counts the words over every posting, or the archived ones: the list's own
+ * filters (`filtersQuery`), so a count is the rows its link shows, skipped and blocked ones included (issue 2336). */
 export function countQuery(q: string, archived: boolean): PostingsQuery {
-  return { q: q.trim(), size: 25, ...(archived ? { archived: true } : {}) };
+  return { ...filtersQuery("all", { ...NO_FILTERS, q, view: archived ? "archived" : "live" }), size: 25,
+           ...(archived ? { archived: true } : {}) };
 }
 
 /** The archived postings a search on All leaves out (issue 1930), counted as the Archived view its link opens lists
- * them: with no skipped or blocked one. */
+ * them. */
 export function archivedQuery(q: string): PostingsQuery {
-  return { ...countQuery(q, true), hide_skip_blocked: true };
+  return countQuery(q, true);
 }
 
 export function archivedAddress(q: string): string {

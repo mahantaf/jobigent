@@ -17,16 +17,19 @@
 // words in the company or title, both asked of GET /api/tonight, which arranges each lane on the server; the rows on
 // screen stay while the next read is out. Words or an order whose read fails leave the page, the box and the words, and
 // say so where the rows would be, until a read of them lands (issue 1913). Words that match no row say where else they are found, Needs you's cards
-// first (postings/Elsewhere.tsx, issue 1922).
+// first (postings/Elsewhere.tsx, issue 1922). Back, Forward and a reload bring back the words and the order the lanes were
+// left with (frame/left.ts, issue 2373).
 
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Component as ReactComponent, type ErrorInfo, type ReactNode, Suspense, lazy, useCallback, useEffect, useMemo, useRef,
+  Component as ReactComponent, type ErrorInfo, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef,
   useState,
 } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { NO_SERVER, send } from "../../api/client";
 import { afterAction, queryOptions } from "../../api/queries";
+import { HELD_MS, leftOn, useLeft } from "../../frame/left";
+import { lazyPart } from "../../frame/files";
 import { PageHeading, STILL_LOADING, STILL_LOADING_MS } from "../../frame/PageLoad";
 import { Button } from "../../kit/Button";
 import { useOwnScroll } from "../../kit/ownScroll";
@@ -35,7 +38,7 @@ import { dateWords } from "../../kit/time";
 import { Needs, type Shown } from "./Cards";
 import { useTonightKeys } from "./keys";
 import {
-  FILTER_HINT, FILTER_LABEL, FILTER_WAIT_MS, ORDERS, SORT_LABEL, type TonightOrder, isOrder, needsHolding, noMatchWords, rememberOrder,
+  FILTER_HINT, FILTER_LABEL, FILTER_WAIT_MS, type Left, ORDERS, SORT_LABEL, type TonightOrder, isOrder, leftOf, needsHolding, noMatchWords, rememberOrder,
   rememberedOrder, tonightQuery,
 } from "./arrange";
 import { Elsewhere } from "../postings/Elsewhere";
@@ -388,7 +391,8 @@ function Page({ read: raw, retry, now, version, week, arranging, failed }: {
 /** The kit Drawer's 200 ms out (DRAWER_OUT_MS, not imported so its chunk stays lazy too), and a margin. */
 const DRAWER_GONE_MS = 260;
 
-const PostingDrawer = lazy(() => import("../postings/PostingDrawer").then((m) => ({ default: m.PostingDrawer })));
+const PostingDrawer = lazyPart("pages/postings/PostingDrawer.tsx",
+  () => import("../postings/PostingDrawer").then((m) => m.PostingDrawer));
 
 /** The posting's drawer over Tonight while the address names one (issue 892). Close goes Back when a row of this page
  * opened it, else to #/tonight in its place; either way focus goes to the row that opened it once the drawer is gone,
@@ -418,11 +422,18 @@ function TonightDrawer() {
   return used ? <Suspense fallback={null}><PostingDrawer id={id} onClose={close} from="/tonight" /></Suspense> : null;
 }
 
+/** Tonight's addresses: the page, and a posting's drawer over it. */
+function onTonight(path: string): boolean {
+  return path === "/tonight" || path.startsWith("/tonight/");
+}
+
 export function Component() {
   const focused = useFocused();
-  const [order, setOrderState] = useState<TonightOrder>(rememberedOrder);   // kept in this browser (issue 1081)
-  const [words, setWords] = useState("");
-  const [asked, setAsked] = useState("");                 // the words once he stops typing: what the read asks
+  const location = useLocation();
+  const [left] = useState(() => leftOf(leftOn(location)));     // as this entry of the history was left (issue 2373)
+  const [order, setOrderState] = useState<TonightOrder>(() => left?.order ?? rememberedOrder());   // kept in this browser (issue 1081)
+  const [words, setWords] = useState(left?.words ?? "");
+  const [asked, setAsked] = useState(words);                 // the words once he stops typing: what the read asks
   useEffect(() => {
     const timer = window.setTimeout(() => setAsked(words), FILTER_WAIT_MS);
     return () => window.clearTimeout(timer);
@@ -431,8 +442,13 @@ export function Component() {
     setOrderState(o);
     rememberOrder(o);
   }, []);
+  useLeft<Left>(onTonight, { order, words }, leftOf, (was) => {
+    setOrderState(was.order);
+    setWords(was.words);
+    setAsked(was.words);
+  });
   const query = useQuery({ ...queryOptions("tonight", { active: focused, query: tonightQuery(order, asked) }),
-                           placeholderData: keepPreviousData });   // the rows stay while another order or words load
+                           gcTime: HELD_MS, placeholderData: keepPreviousData });   // the rows stay while another order or words load
   const answered = query.isPlaceholderData || asked.trim() !== words.trim() ? "" : asked.trim();
   const arranging = useMemo<Arranging>(() => ({ order, onOrder: setOrder, words, onWords: setWords, answered }),
                                        [order, setOrder, words, answered]);

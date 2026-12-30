@@ -4,7 +4,7 @@
 // from and when; which question goes in Yours to do and which in Written answers to read; a draft's live count against
 // its limit, in words, characters and sentences; whether Redraft and Use the earlier draft are offered and whether
 // they wait; the parked fill's questions from its job; a question's close wording and its saved answer, offered and
-// never applied; and what the folded parts list. Every word is the API's or this file's.
+// never applied; what the folded parts list; and what he typed and didn't save, kept in this browser (issue 2368). Every word is the API's or this file's.
 
 import type { ParkedField, WrittenQuestion } from "../../api/planned";
 import type { components } from "../../api/schema";
@@ -74,6 +74,10 @@ export const SAVE_ANSWERS = "Save answers";
 export const REFERS = "From the posting:";
 export const PARKED_LINE = "The fill stopped on these. Answer them and it runs again with your answers.";
 export const PARKED_LOADING = "Reading the questions the fill stopped on…";
+
+export const NOT_SAVED = "Not saved yet.";
+export const CANCEL_TEXT = "Cancel";
+export const CHANGED_SINCE = "The answer here changed since you began";
 
 /** "Answered 2. The fill runs again.", as the classic console says it. */
 export function answeredWords(n: number): string {
@@ -367,4 +371,142 @@ export function filledList(read: Read): { usual: string | null; rows: { label: s
     by: q.edit ? "Your edit." : q.text !== null ? "The draft." : "Nothing yet.",
   }));
   return { usual, rows };
+}
+
+// --------------------------------------------------------------- what he typed and didn't save (issue 2368)
+
+/** Every key of it in this browser: `proof-form.<application>.<box>`. */
+export const KEPT_KEY = "proof-form";
+
+/** A box's unsaved text, and what the box held when he began it, so a saved answer that changed since is seen. */
+export interface KeptText {
+  readonly text: string;
+  readonly base: string;
+}
+
+/** Whose boxes they are: an application's id, or `job-<id>` for a parked fill that names no application. */
+export type KeptScope = number | string;
+
+/** The box of a question's answer, one wherever the question is drawn. Its label is in it: a new paste names its first
+ * question `pasted_1` again, and one question's words never show under another. */
+export function answerBox(q: { readonly name: string; readonly label: string }): string {
+  return `answer:${q.name}:${q.label}`;
+}
+
+/** The box of Redraft's note for a question. */
+export function noteBox(q: { readonly name: string; readonly label: string }): string {
+  return `note:${q.name}:${q.label}`;
+}
+
+export const PASTE_BOX = "paste";
+export const PASTE_COVER = "paste-cover";
+export const ADD_BOX = "add";
+export const ADD_REQUIRED = "add-required";
+
+/** What the browser refused to store, for as long as the app is open. */
+const inMemory = new Map<string, string>();
+const watchers = new Set<() => void>();
+let version = 0;
+
+function browserStore(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function changed(): void {
+  version += 1;
+  for (const tell of [...watchers]) tell();
+}
+
+function changedElsewhere(event: StorageEvent): void {
+  if (event.key === null || event.key.startsWith(`${KEPT_KEY}.`)) changed();
+}
+
+/** Tells `tell` of each change to the kept texts, another tab's included; returns what stops it. */
+export function watchKept(tell: () => void): () => void {
+  if (!watchers.size) window.addEventListener("storage", changedElsewhere);
+  watchers.add(tell);
+  return () => {
+    watchers.delete(tell);
+    if (!watchers.size) window.removeEventListener("storage", changedElsewhere);
+  };
+}
+
+export function keptVersion(): number {
+  return version;
+}
+
+const keyOf = (scope: KeptScope, box: string) => `${KEPT_KEY}.${scope}.${box}`;
+
+/** A box's unsaved text, or null with none. */
+export function keptOf(scope: KeptScope, box: string): KeptText | null {
+  const key = keyOf(scope, box);
+  try {
+    const kept: unknown = JSON.parse(inMemory.get(key) ?? browserStore()?.getItem(key) ?? "null");
+    return isObject(kept) && typeof kept.text === "string" && typeof kept.base === "string"
+      ? { text: kept.text, base: kept.base } : null;
+  } catch {
+    return null;
+  }
+}
+
+function keep(scope: KeptScope, box: string, kept: KeptText): void {
+  const key = keyOf(scope, box);
+  const value = JSON.stringify(kept);
+  inMemory.set(key, value);
+  try {
+    const store = browserStore();
+    if (store !== null) {
+      store.setItem(key, value);
+      inMemory.delete(key);
+    }
+  } catch {
+    // storage refused or full: kept in memory
+  }
+  changed();
+}
+
+function forget(keys: readonly string[]): void {
+  for (const key of keys) {
+    inMemory.delete(key);
+    try {
+      browserStore()?.removeItem(key);
+    } catch {
+      // storage refused: nothing is stored
+    }
+  }
+  if (keys.length) changed();
+}
+
+export function dropKept(scope: KeptScope, box: string): void {
+  forget([keyOf(scope, box)]);
+}
+
+/** He typed `text` in a box that holds `now` when nothing is unsaved: kept, or dropped once it is `now` again. */
+export function typeKept(scope: KeptScope, box: string, text: string, now: string): void {
+  if (text === now) dropKept(scope, box);
+  else keep(scope, box, { text, base: keptOf(scope, box)?.base ?? now });
+}
+
+/** The API took `text` from a box: dropped, unless he typed on meanwhile, whose text then starts from what was saved. */
+export function savedKept(scope: KeptScope, box: string, text: string): void {
+  const kept = keptOf(scope, box);
+  if (kept === null) return;
+  if (kept.text === text) dropKept(scope, box);
+  else keep(scope, box, { text: kept.text, base: text });
+}
+
+/** Drops every unsaved text of an application: it was sent. */
+export function dropAllKept(scope: KeptScope): void {
+  const prefix = keyOf(scope, "");
+  let stored: string[] = [];
+  try {
+    stored = Object.keys(browserStore() ?? {});
+  } catch {
+    // storage refused: only memory holds any
+  }
+  forget([...new Set([...stored, ...inMemory.keys()])].filter((key) => key.startsWith(prefix)));
 }

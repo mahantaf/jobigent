@@ -29,6 +29,7 @@ import { UNREACHABLE, send } from "../../api/client";
 import type { PostingDetail } from "../../api/planned";
 import { afterAction, queryOptions } from "../../api/queries";
 import { Ask } from "../../kit/Ask";
+import { RowBatchWait, readAgainMs } from "../../kit/BatchWait";
 import { Button } from "../../kit/Button";
 import { Drawer } from "../../kit/Drawer";
 import { ClosedTag, openCheckWords } from "./OpenCheck";
@@ -384,6 +385,7 @@ function Body({ p, from }: { p: PostingDetail; from: string }) {
       <p className="pd-line soft" data-dates="" title={fullDate(p.last_activity_at)}>{datesWords(p)}</p>
       {open ? <p className="pd-line" data-open-check="">{open}</p> : null}
       {p.pending_job?.night ? <p className="pd-line" data-night="">{p.pending_job.night_said}</p> : null}
+      <RowBatchWait row={p} />
       {decided ? <p className="pd-line" data-decided="">{decided}</p> : null}
       {check ? <p className="pd-line" data-check="">{check}</p> : null}
       {p.verdict_line || (p.triage_rationale && p.decided_by !== null) ? (
@@ -452,7 +454,8 @@ function FullPage({ to, from }: { readonly to: string; readonly from: string }) 
 export function PostingDrawer({ id, onClose, from = "/postings" }: PostingDrawerProps) {
   const [shown, setShown] = useState<number | null>(id);
   if (id !== null && id !== shown) setShown(id);
-  const read = useQuery({ ...queryOptions("posting", { postingId: shown ?? 0 }), enabled: shown !== null });
+  const read = useQuery({ ...queryOptions("posting", { postingId: shown ?? 0 }), enabled: shown !== null,
+                          refetchInterval: (query) => readAgainMs([query.state.data?.pending_job?.batch]) });   // issue 2420
   const p = read.data as PostingDetail | undefined;          // its open parts typed (planned.ts)
   const title = p ? titleOf(p) ?? "No title" : read.error ? "This posting" : "Loading the posting";
   const sub = p ? p.company ?? "No company" : undefined;

@@ -326,6 +326,23 @@ export interface View {
   readonly size: Size;
 }
 
+/** What the page was left with, kept on its entry of the browser's history (frame/left.ts, issue 2373). */
+export interface Left {
+  readonly words: string;
+  readonly view: View;
+}
+
+/** What an entry holds, checked, since an older build may have written it, or null. The address's words win: with `?q=`
+ * it comes back only while the box still held them. */
+export function leftUnder(value: unknown, asked: string): Left | null {
+  const { words, view } = (value ?? {}) as Partial<Left>;
+  const good = typeof words === "string" && typeof view === "object" && view !== null && typeof view.q === "string"
+    && (view.outcome === null || OUTCOMES.some(([k]) => k === view.outcome))
+    && SORT_CHOICES.some(([o]) => o.key === view.order?.key && o.dir === view.order.dir)
+    && Number.isInteger(view.page) && view.page > 0 && SIZES.some((s) => s === view.size);
+  return good && (asked.trim() === "" || words.trim() === asked.trim()) ? { words, view } : null;
+}
+
 /** GET /api/applications/page's query for a view, with the application whose detail is asked for. */
 export function pageQuery(view: View, open: number | null): Record<string, string | number | undefined> {
   return { page: view.page, size: view.size, sort: view.order.key, dir: view.order.dir, outcome: view.outcome ?? undefined,

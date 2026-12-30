@@ -5,7 +5,8 @@
 // it the same way in Python. It is embedded in the bundle and written to build.json beside index.html. Each page's chunk
 // is named for its folder, assets/page-<folder>-<hash>.js, and each fixture's for sample mode, assets/sample-<name>-
 // <hash>.js, so a test can tell which loaded (§6, The routes; Sample data). pdf.js's worker, an .mjs file imported
-// with `?url`, is written as .js, the only script the API serves under /next/ (issue 468).
+// with `?url`, is written as .js, the only script the API serves under /next/ (issue 468). The stylesheets each page
+// needs are written into the script for frame/files.ts (issue 2402).
 
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -50,9 +51,40 @@ function buildJson(): Plugin {
   };
 }
 
+const STYLES = "__PROOF_STYLES__";
+
+/** Writes into the script the stylesheets each lazily loaded file under src/pages/ needs, its own and those of every
+ * chunk it imports, for frame/files.ts: Vite's own list, inside its preload call, can't be read by the app. */
+function pageStyles(): Plugin {
+  return {
+    name: "proof-page-styles",
+    apply: "build",
+    generateBundle: {
+      order: "post",                                     // after Vite has settled which stylesheet belongs to which chunk
+      handler(_options, bundle) {
+        const needs = (file: string, seen: Set<string>): string[] => {
+          const chunk = bundle[file];
+          if (chunk?.type !== "chunk" || seen.has(file)) return [];
+          seen.add(file);
+          return [...(chunk.viteMetadata?.importedCss ?? []), ...chunk.imports.flatMap((other) => needs(other, seen))];
+        };
+        const pages: Record<string, string[]> = {};
+        for (const chunk of Object.values(bundle)) {
+          if (chunk.type !== "chunk" || !chunk.isDynamicEntry || chunk.facadeModuleId === null) continue;
+          const id = relative(join(UI, "src"), chunk.facadeModuleId).split(sep).join("/");
+          if (id.startsWith("pages/")) pages[id] = [...new Set(needs(chunk.fileName, new Set()))].sort();
+        }
+        const hosts = Object.values(bundle).filter((chunk) => chunk.type === "chunk" && chunk.code.includes(STYLES));
+        if (hosts.length === 0) this.error(`no script reads ${STYLES}`);
+        for (const chunk of hosts) if (chunk.type === "chunk") chunk.code = chunk.code.replaceAll(STYLES, () => JSON.stringify(pages));
+      },
+    },
+  };
+}
+
 export default defineConfig({
   base: "./",
-  plugins: [react(), buildJson()],
+  plugins: [react(), buildJson(), pageStyles()],
   define: { __PROOF_BUILD__: JSON.stringify(BUILD) },
   build: {
     target: ["safari16.4", "chrome111"],

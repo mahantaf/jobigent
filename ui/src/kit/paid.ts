@@ -5,7 +5,9 @@
 // (tests/ui/test_paid_calls_463.py, the plan's §12.6). Below the table, the Ask's words, with no React: the range for
 // the whole job, every pass counted, how many past jobs it comes from, about how long it takes, and the day's spend.
 // Last, a pile's question (issue 484): GET /api/triage-all, free, read here because its path is the paid route's, and
-// a pile's price, the triage's range times the postings that go to the model.
+// a pile's price, the triage's range times the postings that go to the model; and Tailor selected's (issue 2079), GET
+// /api/tailor-all, the same way. The two prices (issue 2079): half price in a batch while policy.day_batch is on, for a
+// kind the batch takes, and the full price for Now.
 
 import { get, send, type Reply } from "../api/client";
 import type { components, paths } from "../api/schema";
@@ -24,30 +26,35 @@ export interface PaidRoute {
   readonly path: string;
   /** Whose estimate it quotes; null where the job it sends again decides, and the caller names it. */
   readonly kind: PaidKind | null;
-  /** false for a route whose body takes no `quoted`: the range is shown and never sent (POST /api/triage-all, and
+  /** false for a route whose body takes no `quoted`: the range is shown and never sent (POST /api/triage-all, POST /api/tailor-all, and
    * Send to the model's POST /api/postings/{posting_id}/override, issue 479). */
   readonly quotes?: false;
+  /** false for a route whose body takes no `now` (issue 2077): with half price on its one button is the batch's price. */
+  readonly now?: false;
 }
 
 /** Every route that spends, by the action that asks for it. */
 export const PAID = {
   triage: { method: "post", path: "/api/postings/{posting_id}/triage", kind: "triage_posting" },
   "triage-all": { method: "post", path: "/api/triage-all", kind: "triage_posting", quotes: false },
-  unarchive: { method: "post", path: "/api/postings/{posting_id}/unarchive", kind: "triage_posting" },
-  override: { method: "post", path: "/api/postings/{posting_id}/override", kind: "triage_posting", quotes: false },
+  unarchive: { method: "post", path: "/api/postings/{posting_id}/unarchive", kind: "triage_posting", now: false },
+  override: { method: "post", path: "/api/postings/{posting_id}/override", kind: "triage_posting", quotes: false, now: false },
   add: { method: "post", path: "/api/ingest", kind: "triage_posting" },
   tailor: { method: "post", path: "/api/tailor", kind: "tailor_resume" },
+  "tailor-all": { method: "post", path: "/api/tailor-all", kind: "tailor_resume", quotes: false },
   "tailor-anyway": { method: "post", path: "/api/postings/{posting_id}/tailor-anyway", kind: "tailor_resume" },
   review: { method: "post", path: "/api/review", kind: "review_resume" },
   revise: { method: "post", path: "/api/revise", kind: "revise_resume" },
-  fill: { method: "post", path: "/api/applications/{application_id}/fill", kind: "fill_application" },
+  fill: { method: "post", path: "/api/applications/{application_id}/fill", kind: "fill_application", now: false },
   draft: { method: "post", path: "/api/applications/{application_id}/form/draft", kind: "tailor_answer" },
   redraft: { method: "post", path: "/api/applications/{application_id}/form/redraft", kind: "tailor_answer" },
   // The pasted questions drafted, and his own questions added and drafted: each a draft's call that takes no quote
   // (issue 473), so the range is shown and never sent, as Triage all's.
   paste: { method: "post", path: "/api/applications/{application_id}/form/paste", kind: "tailor_answer", quotes: false },
   "add-own": { method: "post", path: "/api/applications/{application_id}/form/add", kind: "tailor_answer", quotes: false },
-  "send-to-model": { method: "post", path: "/api/jobs/{job_id}/answer", kind: null },
+  "send-to-model": { method: "post", path: "/api/jobs/{job_id}/answer", kind: null, now: false },
+  // A waiting job sent on at the full price (issue 2079): it quotes its job's kind and takes no body.
+  now: { method: "post", path: "/api/jobs/{job_id}/now", kind: null, quotes: false, now: false },
 } as const satisfies Record<string, PaidRoute>;
 
 export type PaidAction = keyof typeof PAID;
@@ -77,6 +84,8 @@ export interface Quote {
   readonly figure: string;
   readonly line: string;
   readonly quoted: QuoteIn | null;
+  /** What today's budget holds at this price, after the sentence (Tailor selected's, issue 2079). */
+  readonly note?: string;
 }
 
 /** About how long the job takes: "About 40 seconds.", "About 1 minute.", "About 3 minutes."; null when unknown. */
@@ -136,6 +145,34 @@ export function todayWords(budget: Pick<Budget, "spent" | "ceiling"> | undefined
   return budget === undefined ? null : `Today so far: ${money(budget.spent)} of ${money(budget.ceiling)}.`;
 }
 
+// --------------------------------------------------------------- the two prices (issue 2079)
+
+/** At half price, in a batch, or at the full price, at once. */
+export type Price = "half" | "full";
+
+/** Whether policy.day_batch is on, from GET /api/settings: a day job's calls then wait for a batch at half price. */
+export function halfPriceOn(settings: Reply<"/api/settings"> | undefined): boolean {
+  const rows = (settings?.groups ?? []).flatMap((g) => g.rows as readonly { knob?: string; value?: unknown }[]);
+  return rows.some((r) => r.knob === "day_batch" && r.value === true);
+}
+
+/** A kind's estimate at one of the two prices, its time the usual minutes of the jobs that went that way; the half's of
+ * a kind the batch never takes is undefined. */
+export function atPrice(estimate: Estimate, price: Price): Estimate | undefined {
+  const at = price === "half" ? estimate.half : estimate;
+  if (at === null) return undefined;
+  return { ...estimate, cost: at.cost, low: at.low, high: at.high, seconds: at.minutes === null ? null : at.minutes * 60 };
+}
+
+/** What a button says when there are two prices: "$0.11 to $0.14, about 15 minutes". `many` for several jobs: "each"
+ * when the figure is one job's, "total" when it is all of theirs; a job sent now takes its own time either way. */
+export function buttonPrice(quote: Quote, seconds: number | null, price: Price, many?: "each" | "total"): string {
+  const time = durationWords(seconds)?.replace(/\.$/, "").replace(/^About/, "about");
+  const figure = quote.figure.replace(/^(Under|About)/, (w) => w.toLowerCase());
+  return [figure && many === "each" ? `${figure} each` : figure,
+          time && many !== undefined && price === "full" ? `${time} each` : time].filter(Boolean).join(", ");
+}
+
 /** The body a paid request sends: what the caller gave and, when the Ask showed a range, that range as `quoted`. */
 export function withQuote<B extends object>(body: B | undefined, quoted: QuoteIn | null): B & { quoted?: QuoteIn } {
   return quoted === null ? { ...(body ?? ({} as B)) } : { ...(body ?? ({} as B)), quoted };
@@ -166,6 +203,52 @@ export function pileQuote(estimate: Estimate | undefined, model: number): Quote 
   const each = priceWords(low, high).replace(/^Under/, "under");
   return { figure: priceWords(low * model, high * model), line: `${go}, at ${each} each: ${fromWords(estimate)}.`,
            quoted: null };
+}
+
+// --------------------------------------------------------------- Tailor selected (issue 2079)
+
+/** What tailoring the ticked postings would queue, before anything is spent: GET /api/tailor-all. */
+export type TailorForecast = Reply<"/api/tailor-all">;
+
+/** Tailor selected's question, free; it lives beside PAID as a pile's does. */
+export function tailorAllQuestion(ids: readonly number[]): Promise<TailorForecast> {
+  return get(PAID["tailor-all"].path, { query: { posting_ids: ids.join(",") } });
+}
+
+/** The whole list's price, as the API gives it, and what today's budget holds of it. Its route keeps no quote. */
+export function tailorAllQuote(forecast: TailorForecast, price: Price): Quote {
+  const { low, high, said } = forecast[price];
+  if (low === null || high === null) return { figure: "", line: "No cost yet: none has run.", quoted: null, note: said };
+  return { figure: priceWords(low, high), line: forecast.postings === 1 ? "The whole job, every pass counted."
+    : `All ${forecast.postings} pages, every pass counted.`, quoted: null, note: said };
+}
+
+/** The most postings GET and POST /api/tailor-all take at once (`api.TAILOR_MANY`). */
+export const TAILOR_MANY = 50;
+
+/** What Tailor selected says past that, in place of asking. */
+export function tooManyWords(ticked: number): string {
+  return `You ticked ${ticked} postings. Tailor at most ${TAILOR_MANY} at once.`;
+}
+
+/** The most companies a refusal names before "and 7 more". */
+const NAMED = 5;
+
+/** The postings left out or refused, a sentence a reason, by company: "Quillon, Vantage: This posting is archived." */
+export function leftOutWords(left: readonly { company: string | null; title: string | null; said: string }[]): string[] {
+  const why = new Map<string, string[]>();
+  for (const { company, title, said } of left) why.set(said, [...(why.get(said) ?? []), company ?? title ?? "A posting"]);
+  return [...why].map(([said, names]) => {
+    const more = names.length - NAMED;
+    return `${names.slice(0, NAMED).join(", ")}${more > 0 ? ` and ${more} more` : ""}: ${said}`;
+  });
+}
+
+/** Tailor selected's toast: how many were queued, then each one left out, as the question or the reply refused it. */
+export function tailoredWords(queued: number, left: Parameters<typeof leftOutWords>[0]): string {
+  const head = queued ? `Queued ${queued} ${queued === 1 ? "tailor" : "tailors"}.` : "";
+  const out = left.length ? `${left.length} ${left.length === 1 ? "posting" : "postings"} not tailored.` : "";
+  return [head, out, ...leftOutWords(left)].filter(Boolean).join(" ") || "Nothing was tailored.";
 }
 
 // --------------------------------------------------------------- two paid routes sent with no question (issue 476)

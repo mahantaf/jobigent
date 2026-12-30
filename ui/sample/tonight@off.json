@@ -78,7 +78,8 @@
         "state": "running",
         "stopping": false,
         "night": false,
-        "night_said": null
+        "night_said": null,
+        "batch": null
       },
       "triage_pending_said": null,
       "last_activity_said": "Triaged",

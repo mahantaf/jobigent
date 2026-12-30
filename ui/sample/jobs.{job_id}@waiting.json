@@ -1,0 +1,19 @@
+{
+  "id": 9310,
+  "kind": "tailor_resume",
+  "state": "waiting",
+  "shown": null,
+  "kind_said": "tailor",
+  "kind_title_said": "Tailor",
+  "posting": {
+    "id": 1410,
+    "title": "AI Engineer, Agents",
+    "company": "Ostrander"
+  },
+  "batch": {
+    "since": "2026-11-23T19:20:00Z",
+    "sent": true,
+    "can_go": true,
+    "said": "In a batch now, at half price, usually a few minutes. Now makes the rest of its calls at once, at the full price."
+  }
+}

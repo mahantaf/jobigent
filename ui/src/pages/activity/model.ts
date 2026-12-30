@@ -10,6 +10,7 @@
 import type { components } from "../../api/schema";
 import type { ColumnsSpec } from "../../kit/charts";
 import { calendarDay, localTime } from "../../kit/time";
+import { verdictWord } from "../../kit/verdict";
 
 type Schemas = components["schemas"];
 export type ActivityRead = Schemas["Activity"];
@@ -410,7 +411,7 @@ export function finished(j: RecentJob, timeZone?: string): Finished {
     key: String(j.id),
     when: short(j.finished_at, timeZone),
     whenFull: full(j.finished_at, timeZone),
-    what: `${j.kind_title_said} ${j.state.replaceAll("_", " ")}${j.verdict ? ` (${j.verdict})` : ""}`,
+    what: `${j.kind_title_said} ${j.state.replaceAll("_", " ")}${j.verdict ? ` (${verdictWord(j.verdict)})` : ""}`,
     posting: postingWords(j),
     took: took(j.seconds),
     priority: j.by_hand_priority ?? null,

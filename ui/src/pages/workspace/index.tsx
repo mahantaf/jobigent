@@ -45,6 +45,7 @@ import { PostingTab } from "./PostingTab";
 import { ReviewTab } from "./ReviewTab";
 import { cardOf } from "./review";
 import { ReviseTab } from "./ReviseTab";
+import { dropAllKept } from "./form";
 import "./workspace.css";
 
 /** Where the pane stands beside the page and scrolls on its own (issue 998). */
@@ -102,6 +103,10 @@ function Workspace({ read, shownFor, tab, narrow, phone, swap, onSwapped, setTab
 }) {
   const navigate = useNavigate();
   const key = pageKey(read);
+  const sent = read.form.sent;
+  useEffect(() => {
+    if (sent) dropAllKept(read.id);                       // once sent, nothing typed on its Form tab is left to save
+  }, [sent, read.id]);
   const paper = (
     <Paper applicationId={shownFor} pageKey={key} page={read.page} variant={read.variant} company={read.company} phone={phone} />
   );

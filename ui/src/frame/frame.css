@@ -114,6 +114,8 @@ svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor;
 .top .building { margin: 0; padding: var(--sp-8) var(--sp-34) 0; font-size: var(--t-sm); color: var(--ink-2); }
 .top .new-version { display: flex; align-items: center; gap: var(--sp-12); padding: var(--sp-8) var(--sp-34);
                     background: var(--raised); border-bottom: 1px solid var(--line-soft); }
+/* a page whose files are gone says the line in its own place: once is enough (issue 2365) */
+.frame:has([data-gone]) .top .new-version { display: none; }
 .frame main { padding: 0; }
 .view { max-width: 1320px; margin: 0 auto; padding-block: 30px 96px;
         padding-left: var(--sp-34); padding-right: max(var(--sp-34), var(--inset-right)); }

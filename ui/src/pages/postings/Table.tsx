@@ -2,9 +2,11 @@
 // table (the plan's R2, §4.2, §4.15, §7.1 moment 16 and §17.5): Tick, Company, Role, Fit, Why, Verdict, State, Added,
 // Updated, Link, the row's Triage and Tailor and its menu (Tailor anyway on a knockout or a rejected skip, its "knockout" tag beside the
 // company, and the check's word after the fit: "unchecked", "Nothing to check" or "Check off", issue 931), each row two lines high and keyed, so a refresh keeps scroll,
-// focus, an open menu and the ticks. Sorting is the server's: a header's click asks for its order, its arrow and
-// aria-sort following what is on screen. From 761 to 1279 px Updated and Link fold away (the posting's drawer holds
-// them) and Updated's sort is in Sort by. At 760 px and narrower each row is a card: company, tags and fit; role and
+// focus, an open menu and the ticks. A row whose job waits for a batch says how long under Why, with Now (issue 2079).
+// Sorting is the server's: a header's click asks for its order, its arrow and
+// aria-sort following what is on screen. Where the width isn't there Link folds away first, then Updated,
+// then Added (the posting's drawer holds them, issue 2370), and the dates' sorts are in Sort by. At 860 px and narrower
+// each row is a card: company, tags and fit; role and
 // location; one line of why; verdict and actions. While the first read is out the table's own box holds grey rows of
 // the final height, and the rows fade in there; while another page, sort, filter or tab loads, the rows stay and a
 // 2 px bar runs on the box's top edge. A row's role opens the posting's drawer (issue 479), and so does a click
@@ -23,6 +25,7 @@ import { Link, useLocation } from "react-router";
 import { Fit, Pill, Tag, type Tone, PRIORITY_HOVER } from "../../kit/Marks";
 import { NoteMark } from "../../kit/Notes";
 import { followTitle } from "../../kit/rowClick";
+import { RowBatchWait } from "../../kit/BatchWait";
 import { EdgeBar } from "../../kit/Table";
 import { NotReviewed } from "../tonight/NotReviewed";
 import { RowLinks } from "./RowLinks";
@@ -90,7 +93,7 @@ function Skeleton({ count }: { count: number }) {
         <tr key={`skel-${r}`} className="ps-row skel-row" aria-hidden="true" data-skel="">
           <td className="c-tick" />
           {COLUMNS.map((c, i) => (
-            <td key={c.key} className={c.folds ? "ps-fold" : undefined}>
+            <td key={c.key} className={c.folds ? `ps-fold-${c.key}` : undefined}>
               <span className="skel" style={{ width: `${[72, 58, 66, 49, 61][(r + i) % 5]}%` }} />
             </td>
           ))}
@@ -141,6 +144,7 @@ function PostingLine({ row, filters, ticked, onTick, night, mine, opened }: {
   night: (row: PostingRow) => boolean; mine: boolean; opened: boolean;
 }) {
   const why = whyOf(row, night(row));
+  const said = <span className={`ps-why-text ${why.kind}`} title={why.text}>{why.text}</span>;
   const { search } = useLocation();                    // the address's Has a note stays as the drawer opens
   const title = titleOf(row);
   const name = [row.company, title].filter(Boolean).join(", ") || `Posting ${row.id}`;
@@ -192,7 +196,8 @@ function PostingLine({ row, filters, ticked, onTick, night, mine, opened }: {
       <td className="ps-fit">{fit}</td>
       <td className="ps-why">
         {row.link_read ? <LinkReadLine row={row} />
-          : <span className={`ps-why-text ${why.kind}`} title={why.text}>{why.text}</span>}
+          : why.kind === "pending" ? <RowBatchWait row={row} fallback={said} />
+            : <>{said}<RowBatchWait row={row} /></>}
       </td>
       <td className="ps-verdict">
         {row.triage_verdict ? <Pill tone={TONE[row.triage_verdict] ?? "plain"}>{VERDICT_WORDS[row.triage_verdict]}</Pill> : null}
@@ -201,11 +206,11 @@ function PostingLine({ row, filters, ticked, onTick, night, mine, opened }: {
         {goes ? <Link to={goes} state={{ from: `/postings${search}` }} aria-label={`${where}: ${name}`} data-state-link="">{where}</Link>
           : where}
       </td>
-      <td className="ps-date" title={fullDate(row.first_seen)}>{shortDate(row.first_seen)}</td>
-      <td className="ps-date ps-fold" title={[fullDate(row.last_activity_at), row.last_activity_said].filter(Boolean).join(": ")}>
+      <td className="ps-date ps-fold-added" title={fullDate(row.first_seen)}>{shortDate(row.first_seen)}</td>
+      <td className="ps-date ps-fold-updated" title={[fullDate(row.last_activity_at), row.last_activity_said].filter(Boolean).join(": ")}>
         {shortDate(row.last_activity_at)}
       </td>
-      <td className="ps-link ps-fold">
+      <td className="ps-link ps-fold-link">
         {links.map((l, i) => (
           <span key={i} className="ps-link-one">
             {l.href ? <a href={l.href} target="_blank" rel="noopener noreferrer" title={l.title}>{l.label}</a>
@@ -264,7 +269,7 @@ export function PostingsTable({ rows, filters, order, onOrder, ticked, onTick, o
                 )}
               </th>
               {COLUMNS.map((c) => (
-                <th key={c.key} scope="col" className={[c.folds ? "ps-fold" : "", `ps-h-${c.key}`].filter(Boolean).join(" ")}
+                <th key={c.key} scope="col" className={[c.folds ? `ps-fold-${c.key}` : "", `ps-h-${c.key}`].filter(Boolean).join(" ")}
                     aria-sort={c.sort ? ariaSort(order, c.sort) : undefined}>
                   <Header label={c.label} sort={c.sort} order={order} onOrder={onOrder} />
                 </th>

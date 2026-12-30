@@ -247,6 +247,8 @@ export function tonightOption(night: Pick<Night, "on" | "budget" | "next_start">
 }
 
 export const NOW_HINT = "Now reads it at once, at the full price. It asks first, with the price.";
+/** The same while half price is on (issue 2420): the question it opens has both prices, the batch's first. */
+export const NOW_HINT_HALF = "Now asks first, with two prices: in a batch at half price, or at once at the full price.";
 export const FREE_LINE = "Adding it is free: a posting you add is checked only for the two hard stops.";
 
 // --------------------------------------------------------------- the replies

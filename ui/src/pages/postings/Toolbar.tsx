@@ -3,7 +3,7 @@
 // Archived, Skipped by rules with its count (`counts.skipped`, issue 931) and Dropped by you, one at a time; the verdict chips with their counts, a zero not drawn
 // but the pressed one; More filters, every other facet's values with their counts, company largest first and the first
 // 10 until expanded, a pressed value always shown with its count even at 0; Clear; and Sort by, which stands for the
-// headers on a phone and for Updated's from 761 to 1279 px. On a phone the chips and More filters fold into
+// headers on a phone and for a folded date's under 1280 px. On a phone the chips and More filters fold into
 // "Filters (2 on)", which stays open once opened, whatever a refresh does. Beside the views, Has a note (issue 700).
 // Over the verdict chips, Where it is (issue 1930): a chip a state, in plain words, with its count (`counts.state`).
 
@@ -26,7 +26,7 @@ export interface ToolbarProps {
   readonly skipped: number | null;
   readonly order: Order;
   readonly onOrder: (o: Order) => void;
-  /** Triage selected, Archive selected and Triage all, on the right. */
+  /** Triage selected, Tailor selected, Archive selected and Triage all, on the right. */
   readonly actions: ReactNode;
   /** The phone's Filters fold: open once opened. */
   readonly foldOpen: boolean;

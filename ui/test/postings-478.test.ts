@@ -36,7 +36,7 @@ describe("the query", () => {
       .toMatchObject({ archived: true, open: 7, sort: "fit" });
   });
 
-  it("asks the live view without hide_skip_blocked while the search holds words, and every other view as without words", () => {
+  it("asks the live view and Archived without hide_skip_blocked while the search holds words, and the other views as without words", () => {
     const words = { ...NO_FILTERS, q: " vantage " };
     expect(filtersQuery("poller", words)).toEqual({ added_by: "poller", q: "vantage" });
     expect(filtersQuery("you", words)).toEqual({ added_by: "you", q: "vantage" });
@@ -45,10 +45,11 @@ describe("the query", () => {
     expect(filtersQuery("poller", { ...NO_FILTERS, q: "  " })).toEqual({ added_by: "poller", hide_skip_blocked: true });
     expect(filtersQuery("poller", { ...NO_FILTERS, facets: { company: "Vantage Ledger" } }))
       .toEqual({ added_by: "poller", hide_skip_blocked: true, company: "Vantage Ledger" });
-    for (const view of ["archived", "skipped", "dropped"] as const) {
+    for (const view of ["skipped", "dropped"] as const) {
       expect(filtersQuery("poller", { ...words, view })).toEqual({ ...filtersQuery("poller", { ...NO_FILTERS, view }), q: "vantage" });
     }
-    expect(filtersQuery("poller", { ...words, view: "archived" }).hide_skip_blocked).toBe(true);
+    expect(filtersQuery("poller", { ...words, view: "archived" })).toEqual({ added_by: "poller", q: "vantage" });
+    expect(filtersQuery("poller", { ...NO_FILTERS, view: "archived" })).toEqual({ added_by: "poller", hide_skip_blocked: true });
     expect(filtersQuery("poller", { ...words, view: "dropped" }).hide_skip_blocked).toBeUndefined();
   });
 
@@ -134,10 +135,13 @@ describe("a row", () => {
 describe("the last poll's line", () => {
   it("reads each case", () => {
     const poll = { finished_at: "2026-11-25T09:12:00Z", polled: 31, new: 1240, gate_1: { blocked: 3, skipped: 815, passed: 422 } };
-    expect(lastPollWords({ last_poll: null })).toBe("No poll has run yet.");
-    expect(lastPollWords({ last_poll: poll })).toMatch(/^Last poll Nov 25 at .*: 31 companies polled, 1,240 new postings, 422 passed the free rules\.$/);
-    expect(lastPollWords({ last_poll: { ...poll, polled: 1, new: 1, gate_1: null } }))
+    const now = new Date("2026-11-25T20:00:00Z");
+    expect(lastPollWords({ last_poll: null }, now)).toBe("No poll has run yet.");
+    expect(lastPollWords({ last_poll: poll }, now)).toMatch(/^Last poll Nov 25 at .*: 31 companies polled, 1,240 new postings, 422 passed the free rules\.$/);
+    expect(lastPollWords({ last_poll: { ...poll, polled: 1, new: 1, gate_1: null } }, now))
       .toMatch(/: 1 company polled, 1 new posting; gate 1 runs with their triage\.$/);
+    // a poll of last year says its year (issue 2360)
+    expect(lastPollWords({ last_poll: poll }, new Date("2027-01-02T20:00:00Z"))).toMatch(/^Last poll Nov 25, 2026 at .*: 31 companies polled, /);
   });
 });
 

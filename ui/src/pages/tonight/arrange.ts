@@ -40,6 +40,18 @@ export function rememberOrder(order: TonightOrder): void {
   }
 }
 
+/** What the lanes were left with, kept on the page's entry of the browser's history (frame/left.ts, issue 2373). */
+export interface Left {
+  readonly order: TonightOrder;
+  readonly words: string;
+}
+
+/** What an entry holds, or null when it holds nothing this build can read. */
+export function leftOf(value: unknown): Left | null {
+  const { order, words } = (value ?? {}) as Partial<Left>;
+  return isOrder(order) && typeof words === "string" ? { order, words } : null;
+}
+
 /** GET /api/tonight's query for an order and words: nothing for the queue's order with no words, so the plain read
  * keeps its own key. */
 export function tonightQuery(order: TonightOrder, words: string): { sort?: TonightOrder; q?: string } {

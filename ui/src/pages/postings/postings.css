@@ -1,7 +1,8 @@
 /* Implements docs/architecture.md §6 (Proof, the new interface: Postings; docs/console/postings.md). Postings' layout,
-   from the prototype's css/app.css (the plan's §4.2 and §10): every column at 1280 px and wider; from 761 to 1279 px
-   Updated and Link fold away and Sort by stands for Updated's header; at 760 px and narrower each row is a card and the
-   chips fold into "Filters (2 on)". A row is two lines high; a role and a reason wrap to two lines before they are cut;
+   from the prototype's css/app.css (the plan's §4.2 and §10): every column at 1440 px and wider; where the
+   width isn't there Link folds away first, then Updated, then Added (issue 2370), and Sort by stands for the dates'
+   headers; at 860 px and narrower, a phone held sideways included, each row is a card and the chips fold into
+   "Filters (2 on)". A row is two lines high; a role and a reason wrap to two lines before they are cut;
    a ticked row keeps its color under the pointer; a listed company's row is marked only by its Priority tag, in the priority color of tokens.css; and nothing
    is wider than the window at any width. The row's Job page, CV and Questions under its actions, beside them on a card
    (issues 1091 and 1092), and the page's review under the fit (issue 1092). Issue 1081: every cell's text wraps inside
@@ -36,22 +37,28 @@
 
 /* ---------- the table ---------- */
 .ps-wrap { min-width: 0; }
-@media (min-width: 761px) {                          /* every column's share; Why takes what folds away */
+/* Tick, Fit, Verdict and the dates are as wide as what they hold, the same in every month; the rest share what is left.
+   The shares add up to more than is left on purpose: a table with too little gives the spare width to the fixed ones. */
+@media (min-width: 861px) {
   .ps-tbl { table-layout: fixed; }
-  .ps-tbl th.c-tick { width: 3%; }
-  .ps-h-company { width: 10%; }
-  .ps-h-role { width: 14%; }
-  .ps-h-fit { width: 9%; }
-  .ps-h-why { width: 14%; }
-  .ps-h-verdict { width: 7%; }
-  .ps-h-state { width: 9%; }                          /* "discovered" on one line, a long state wrapped (issue 1081) */
-  .ps-h-added, .ps-h-updated { width: 6%; }
-  .ps-h-link { width: 6%; }
-  .ps-tbl th.ps-acts { width: 16%; }
+  .ps-tbl th.c-tick { width: 32px; }
+  .ps-h-company { width: 12%; }
+  .ps-h-role { width: 17%; }
+  .ps-h-fit { width: 102px; }                         /* "100%" whole beside its bar */
+  .ps-h-why { width: 17%; }
+  .ps-h-verdict { width: 88px; }                      /* "Consider" whole in its pill (issue 2360) */
+  .ps-h-state { width: 11%; }                         /* "discovered" on one line, a long state wrapped (issue 1081) */
+  .ps-h-added, .ps-h-updated { width: 64px; }         /* "Nov 24,": another year's goes on the line below (issue 2360) */
+  .ps-h-link { width: 7%; }
+  .ps-tbl th.ps-acts { width: 19.5%; }
   .ps-fit .unit { display: none; }
-  .ps-fit { padding-right: var(--sp-4); }
+  .ps-tbl .ps-fit, .ps-tbl .ps-verdict, .ps-tbl .ps-date { padding-right: var(--sp-4); }
 }
-@media (min-width: 761px) {
+@media (min-width: 861px) {
+  .ps-role .tag, .ps-co .tag { height: auto; white-space: normal; }   /* "closed Nov 24, 2026" wraps in Role (issue 2360),
+                                                         "requires citizenship" in Company */
+  .ps-title-line { flex-wrap: wrap; }                 /* and goes under a title it would squeeze (issue 2370) */
+  .ps-title-line .ps-title:has(+ .note-mark) { max-width: calc(100% - 24px); }    /* the note's mark stays beside it */
   .ps-act-row { flex-wrap: wrap; }                    /* never past the table's edge (issue 1081) */
 }
 .ps-tbl th { vertical-align: bottom; }
@@ -69,7 +76,8 @@
 .ps-check { display: block; font-size: var(--t-xs); color: var(--ink-2); }   /* the check's word after the fit (issue 931) */
 .ps-card-fit .ps-check { display: inline; margin-left: var(--sp-6); }
 .ps-role { min-width: 0; }
-.ps-title-line { display: flex; align-items: baseline; min-width: 0; }
+.ps-title-line { display: flex; align-items: baseline; column-gap: var(--sp-6); min-width: 0; }
+.ps-row .ps-title-line .tag, .ps-title-line .note-mark { margin-left: 0; }
 .ps-title-line .ps-title { min-width: 0; }
 .ps-title { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
             overflow-wrap: anywhere; }
@@ -79,7 +87,7 @@
 .ps-why-text { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
                color: var(--ink-2); overflow-wrap: anywhere; }
 .ps-state { color: var(--ink-2); overflow-wrap: break-word; }             /* wraps in its column (issue 1081) */
-.ps-date { color: var(--ink-2); white-space: nowrap; }
+.ps-date { color: var(--ink-2); }
 .ps-fit, .ps-verdict { white-space: nowrap; }
 .ps-fit .ps-check { white-space: normal; overflow-wrap: anywhere; }
 .ps-verdict .pill { max-width: 100%; white-space: normal; height: auto; }
@@ -100,14 +108,32 @@
 .ps-pageno { padding: 0 var(--sp-4); }
 .ps-size { width: auto; }
 
-/* ---------- 761 to 1279 px: Updated and Link fold into the drawer; Sort by holds Updated's order ---------- */
+/* ---------- the columns that fold into the drawer, the least needed first (issue 2370): Link under 1440 px, Updated
+   under 1280, and Added where the table is under 900 px wide, which is twice, since the menu's names come back at
+   1100 px. Sort by holds the dates' orders ---------- */
+@media (max-width: 1439px) {
+  .ps-fold-link { display: none; }
+}
 @media (max-width: 1279px) {
-  .ps-fold { display: none; }
+  .ps-fold-updated { display: none; }
   .ps-sortby { display: flex; }
 }
+@media (max-width: 999px), (min-width: 1100px) and (max-width: 1199px) {
+  .ps-fold-added { display: none; }
+}
 
-/* ---------- a phone: cards, Sort by and the Filters fold ---------- */
-@media (max-width: 760px) {
+/* ---------- 861 to 1279 px: State and the row's buttons keep the room they need, and Company its tags ---------- */
+@media (min-width: 861px) and (max-width: 1279px) {
+  .ps-h-company { width: 15%; }
+  .ps-h-role { width: 20%; }
+  .ps-h-why { width: 16%; }
+  .ps-h-state { width: 84px; }
+  .ps-tbl th.ps-acts { width: 146px; }
+  .ps-co .tag { margin-left: 0; }
+}
+
+/* ---------- a phone, upright or sideways (issue 2370): cards, Sort by and the Filters fold ---------- */
+@media (max-width: 860px) {
   .ps-search { max-width: none; flex-basis: 100%; }
   .ps-bulk { justify-content: flex-start; }
   .ps-chips-wide { display: none; }
@@ -140,6 +166,17 @@
   .ps-selall { display: flex; border-bottom: 1px solid var(--line-soft); }
   .ps-tbl .skel-row td { padding: var(--sp-4) 0; }
   .ps-foot { justify-content: flex-start; }
+
+  /* a phone's targets, as kit.css sizes them at 760 px and narrower */
+  .ps-page .btn, .ps-page .chip, .ps-page .seg [role="tab"] { min-height: 40px; }
+  .ps-page .btn.sm { font-size: var(--t-sm); }
+  .ps-page .btn.sm:not(.icon) { padding: 0 var(--sp-12); }
+  .ps-page .btn.icon { width: 40px; }
+  .ps-page .seg [role="tab"] { padding: 0 var(--sp-10); }
+  .ps-page .input { min-height: 42px; font-size: 16px; }
+  .ps-page details.fold > summary { min-height: 40px; }
+  .ps-page .tick { min-width: 40px; min-height: 40px; margin: -9px; padding: 0; }     /* the box whole in its cell */
+  .ps-page .tick input { width: 22px; height: 22px; }
 }
 
 /* ---------- the posting's drawer (issue 479): a row's role opens it ---------- */

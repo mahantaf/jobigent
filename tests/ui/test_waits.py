@@ -95,12 +95,21 @@ def test_a_page_whose_tab_was_hidden_meanwhile_is_not_sent(harness):  # noqa: F8
     h.open("#/settings")
     settled(h)
     h.waited.clear()
-    hold(h, "/api/postings?")
+    held = []
+
+    def asked(url: str) -> bool:
+        return "/api/postings?" in url
+    h.page.route(asked, lambda route: held.append(route))   # answered only once the tab was hidden
     h.page.evaluate("location.hash = '#/postings'")
     h.page.wait_for_selector("#view [data-table][aria-busy]")
     h.page.evaluate("""() => { let state = 'hidden';
         Object.defineProperty(document, 'visibilityState', {configurable: true, get: () => state});
         document.dispatchEvent(new Event('visibilitychange')); state = 'visible'; }""")
+    h.page.wait_for_timeout(HELD * 1000)             # long enough to be sent, had the tab not been hidden
+    assert held, "no rows were asked for: the test held nothing"
+    h.page.unroute(asked)
+    for route in held:
+        h._handle(route)
     h.page.wait_for_selector(ROWS)
     settled(h)
     assert h.waited == []

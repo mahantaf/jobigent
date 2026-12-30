@@ -51,6 +51,10 @@ def test_the_fixtures_stand_for_every_next_step_and_the_header_draws_each():
 @pytest.mark.parametrize("path", JOBS, ids=lambda p: p.name)
 def test_each_job_fixture_holds_the_shape_history_reads(path):
     data = loaded(path)
+    if data["state"] == "waiting":                           # a job waiting for its batch, read for its line (issue 2079)
+        assert set(data) == {"id", "kind", "state", "shown", "kind_said", "kind_title_said", "posting", "batch"}
+        assert data["shown"] is None and data["batch"]["said"] == plain.batch_wait_said(sent=True, asked=False)
+        return
     assert set(data) - {"result"} == {"id", "kind", "state", "shown"}
     shown = data["shown"]
     if shown is None:                                        # a parked fill's job, read for its result (issue 473)

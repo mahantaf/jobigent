@@ -484,14 +484,23 @@ def expand(calls: Calls, items: list[dict], at: dict, splits: dict, view: dict, 
 def split_line(calls: Calls, line: str) -> tuple[list[str], list[str], dict]:
     """A line's verbatim pieces, flags, and each piece's own section answer ({piece: {section, section_quote}}): pieces not
     in the line dropped and flagged; each sentence no piece covers asked alone, its pieces kept when verbatim, else
-    flagged."""
+    flagged. A reply stopped at its length is one that can't be read (issue 2322): the whole line's asks nothing more, so
+    the line stays one item, and a sentence's leaves that sentence flagged. Every other stop parks the job."""
     flags: list[str] = []
     answers: dict = {}
+    cut = False                                      # the last reply was stopped at its length
 
     def ask(text: str) -> list[str]:
+        nonlocal cut
         try:
             got = calls.ask("requirement_split", SplitReply, line=text)
         except UNPARSED:
+            flags.append("split_unparsed")
+            return []
+        except jobs.NeedsInput as stop:
+            if stop.reason != "max_tokens":          # a cap, the budget, a refusal: the job parks
+                raise
+            cut = True
             flags.append("split_unparsed")
             return []
         kept = [p["text"] for p in got.fields["items"] if sections.verbatim(p["text"], text)]
@@ -503,6 +512,8 @@ def split_line(calls: Calls, line: str) -> tuple[list[str], list[str], dict]:
         return kept
 
     pieces = ask(line)
+    if cut:
+        return pieces, flags, answers
     for sentence in sections.sentences(line):
         if not sections.covered(sentence, pieces):
             more = ask(sentence)

@@ -1,0 +1,8 @@
+/* Implements docs/architecture.md §6 (Proof, the new interface: The kit, A job waiting for its batch; issue 2079): the
+   line and its Now, wrapping inside whatever column holds it; and Tailor selected's Select all beside it in a list's
+   heading. */
+.batch-wait { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-8); min-width: 0;
+              font-size: var(--t-sm); color: var(--ink-2); white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 860px) {
+  .batch-wait .btn.sm { min-height: 44px; }
+}

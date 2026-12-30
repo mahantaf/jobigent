@@ -38,7 +38,7 @@ import time
 import traceback
 from contextlib import asynccontextmanager, closing
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from urllib.parse import parse_qs, quote, urlsplit, urlunsplit
 
 from fastapi import Body as FastBody
@@ -1654,6 +1654,24 @@ class TriageAllIn(Body):
         return self
 
 
+TAILOR_MANY = 50                                     # the most postings one /api/tailor-all takes (issue 2078, §5)
+TOO_MANY = f"posting_ids names more than {TAILOR_MANY} postings; tailor at most {TAILOR_MANY} at once"
+
+
+class TailorAllIn(Body):
+    # the ticked postings (issue 2078, §5), each an integer SQLite holds, so none fails with some queued (issue 2420)
+    posting_ids: list[Annotated[StrictInt, Field(ge=-2**63, lt=2**63)]]
+    now: StrictBool | None = None                    # as Paid's, for every tailor it queues (issue 2077)
+
+    @model_validator(mode="after")
+    def some(self):
+        if not self.posting_ids:
+            raise ValueError("posting_ids names no posting to tailor")
+        if len(self.posting_ids) > TAILOR_MANY:
+            raise ValueError(TOO_MANY)
+        return self
+
+
 def posting_filters(state: Literal[db.POSTING_STATES] | None = None, verdict: Literal[db.VERDICT_VALUES] | None = None,
                     company: str | None = None, q: str | None = None, just_under: bool = False,
                     decided_by: Literal[db.GROUP_VALUES["decided_by"]] | None = None,
@@ -1858,6 +1876,24 @@ def select(conn, posting: dict, variant: str | None, *, states: tuple = TAILORAB
     picked = None if posting["state"] == "queued" and not cleared_archive else \
         {"state": posting["state"], **({"archived_at": cleared_archive} if cleared_archive else {})}
     posting_id = posting["id"]
+    pending = refuse_untailorable(conn, posting, variant, states)
+    if variant:
+        db.update(conn, "posting", posting_id, {"variant": variant})
+    db.update(conn, "posting", posting_id, {"state": "queued"})
+    if pending:
+        raise_priority(conn, pending["id"])
+        mark_chain(conn, pending["id"])              # a waiting tailor ends with its review too (§2.1, The chain)
+        return pending["id"]
+    refuse_past_tailor_limit(conn)                   # a lifted one above counts as none (issue 538)
+    return jobs.enqueue(conn, "tailor_resume", {"posting_id": posting_id, db.CHAIN: True, **({"skip_knockout": True} if anyway else {}),
+                                                **({db.PICKED_FROM: picked} if picked else {})},
+                        priority=CONSOLE_PRIORITY)
+
+
+def refuse_untailorable(conn, posting: dict, variant: str | None, states: tuple) -> dict | None:
+    """select's refusals but the minute's limit, writing nothing, so GET /api/tailor-all says them ahead (§5, issue
+    2078). The posting's pending tailor, which select lifts, or None."""
+    posting_id = posting["id"]
     refuse_archived(posting)
     refuse_unfilled(conn, posting)
     if posting["state"] not in states:
@@ -1872,25 +1908,16 @@ def select(conn, posting: dict, variant: str | None, *, states: tuple = TAILORAB
         raise HTTPException(409, "This posting's tailor job is parked; run it again.")
     if pending and pending["state"] == "running" and variant and variant != posting["variant"]:
         raise HTTPException(409, f"This posting is being tailored now, as variant {posting['variant']}.")
-    if variant:
-        db.update(conn, "posting", posting_id, {"variant": variant})
-    db.update(conn, "posting", posting_id, {"state": "queued"})
-    if pending:
-        raise_priority(conn, pending["id"])
-        mark_chain(conn, pending["id"])              # a waiting tailor ends with its review too (§2.1, The chain)
-        return pending["id"]
-    refuse_past_tailor_limit(conn)                   # a lifted one above counts as none (issue 538)
-    return jobs.enqueue(conn, "tailor_resume", {"posting_id": posting_id, db.CHAIN: True, **({"skip_knockout": True} if anyway else {}),
-                                                **({db.PICKED_FROM: picked} if picked else {})},
-                        priority=CONSOLE_PRIORITY)
+    return pending
 
 
 TAILOR_LIMIT = ("{queued} tailors were queued in the last minute, and policy.tailors_per_minute allows {limit}. "
                 "Nothing was queued; wait a minute, then tailor again.")   # §5, issue 538
+TAILOR_LIMIT_LISTED = "Over the limit of {limit} tailors a minute; tailor it in a minute."   # one of a list (issue 2420)
 
 
 def tailors_last_minute(conn) -> int:
-    """The tailor jobs POST /api/tailor, tailor-anyway and a pasted posting queued in the last 60 seconds (§5, issue
+    """The tailor jobs POST /api/tailor, tailor-all, tailor-anyway and a pasted posting queued in the last 60 seconds (§5, issue
     538): `select`'s, tailor_resume at CONSOLE_PRIORITY with no parent; triage's own successors have one."""
     return conn.execute(f"""SELECT COUNT(*) FROM job WHERE kind = 'tailor_resume' AND parent_job_id IS NULL
                             AND priority = ? AND created_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-60 seconds')""",
@@ -1917,6 +1944,94 @@ def tailorable(conn, posting: dict) -> tuple:
     if pending := db.pending_triage(conn, posting["id"]):
         raise HTTPException(409, TRIAGE_PENDING.format(job=pending["id"]))
     return (*TAILORABLE, "discovered")
+
+
+def listed_states(conn, posting: dict) -> tuple:
+    """A posting's states for the list's tailor (§5, issue 2078), as the single route's, once nothing refuses it: the
+    single route's refusals, and a tailor still to finish, which that route lifts and a list never touches."""
+    states = tailorable(conn, posting)
+    if refuse_untailorable(conn, posting, None, states):
+        refuse_while_tailoring(conn, posting["id"])
+    return states
+
+
+def left_out(conn, posting_id: int, said: str) -> dict:
+    """A posting the list's tailor refused, by name: {id, company, title, said}, the names null for an unknown id."""
+    row = conn.execute("SELECT c.name, p.title FROM posting p LEFT JOIN company c ON c.id = p.company_id WHERE p.id = ?",
+                       (posting_id,)).fetchone()
+    return {"id": posting_id, "company": row and row[0], "title": row and row[1], "said": said}
+
+
+def tailor_all(conn, posting_ids: list[int], now: bool | None = None) -> dict:
+    """POST /api/tailor-all (issue 2078, §5): each posting through POST /api/tailor's own rule (select), with its own
+    version, in one transaction a posting, so one refused changes nothing of the others. An id named twice is tried
+    once, and a posting whose tailor is pending is refused, never lifted. policy.tailors_per_minute holds as it does for
+    single tailors. With `now` each goes at once (at_once). {queued, job_ids, refused}."""
+    job_ids, refused = [], []
+    for posting_id in dict.fromkeys(posting_ids):
+        try:
+            with db.transaction(conn):
+                posting = db.get(conn, "posting", posting_id)
+                job_id = select(conn, posting, None, states=listed_states(conn, posting))
+                at_once(conn, job_id, now)
+        except HTTPException as e:
+            said = TAILOR_LIMIT_LISTED.format(limit=llm.tailors_per_minute()) if e.status_code == 429 else e.detail
+            refused.append(left_out(conn, posting_id, said))   # the limit's own sentence says nothing was queued
+        except db.MissingRow:
+            refused.append(left_out(conn, posting_id, GONE_ROW))
+        else:
+            job_ids.append(job_id)
+    return {"queued": len(job_ids), "job_ids": job_ids, "refused": refused}
+
+
+def tailor_all_forecast(conn, posting_ids: list[int]) -> dict:
+    """GET /api/tailor-all (issue 2078, §5): what POST /api/tailor-all would do with these postings, writing and
+    spending nothing: the ones it would tailor, the ones left out and why, the range for all of them at each price, and
+    what is left of today's budget."""
+    go, out = [], []
+    limit, recent = llm.tailors_per_minute(), tailors_last_minute(conn)
+    for posting_id in dict.fromkeys(posting_ids):
+        try:
+            listed_states(conn, db.get(conn, "posting", posting_id))
+        except HTTPException as e:
+            out.append(left_out(conn, posting_id, e.detail))
+        except db.MissingRow:
+            out.append(left_out(conn, posting_id, GONE_ROW))
+        else:
+            if recent + len(go) >= limit:   # the ones before it in the list fill the minute (issue 538)
+                out.append(left_out(conn, posting_id, TAILOR_LIMIT_LISTED.format(limit=limit)))
+            else:
+                go.append(posting_id)
+    pol = llm.policy()
+    budget = llm.budget(conn, pol)                   # a console job's room: the ceiling and its overdraft (§2.1, Budget)
+    left = max(0.0, budget["ceiling"] + budget["overdraft"] - budget["spent"] - llm.outstanding(conn, None))
+    full = db.estimates(conn, ("tailor_resume",))["tailor_resume"]
+    return {"postings": len(go), "posting_ids": go, "left_out": out, "left": round(left, 6),
+            "half": tailor_price(len(go), full["half"], left), "full": tailor_price(len(go), full, left)}
+
+
+def tailor_price(postings: int, estimate: dict, left: float) -> dict:
+    """The list's price from one tailor's estimate (issue 2078, §5): {low, high, wait, said}, the range times the
+    postings, how many would wait for tomorrow, those past what is `left` at the usual cost, and the budget's sentence.
+    The first three are null while no tailor has run."""
+    cost = estimate["cost"]
+    wait = None if cost is None else 0 if cost <= 0 else max(0, postings - int(left / cost + 1e-9))
+    low, high = (None if estimate[k] is None else round(estimate[k] * postings, 6) for k in ("low", "high"))
+    return {"low": low, "high": high, "wait": wait, "said": budget_left_said(postings, wait, left)}
+
+
+def budget_left_said(postings: int, wait: int | None, left: float) -> str:
+    """What today's budget holds for a list of tailors, as one sentence (issue 2078, §5)."""
+    holds = f"{plain.money(left)} is left of today's budget" if left >= 0.005 else "Nothing is left of today's budget"
+    if not postings:
+        return f"{holds}."
+    if wait is None:
+        return f"{holds}. No tailor has run yet, so how many it covers isn't known."
+    if not wait:
+        return f"{holds}, enough for {'it' if postings == 1 else f'all {postings}'}."
+    if wait == postings:
+        return f"{holds}, so {'it' if postings == 1 else f'all {postings}'} would wait for tomorrow."
+    return f"{holds}, so about {wait} of the {postings} would wait for tomorrow."
 
 
 def tailor_anyway(conn, posting: dict) -> int:
@@ -4508,7 +4623,9 @@ def waited_line(w: WaitedIn, when: str | None = None) -> str:
             f"bytes={w.bytes}")
 
 
-BROKE = "Something broke while loading this. Try again; it is noted."   # a 500's words, as ui/src/api/client.ts says them
+BROKE = "Something broke while loading this. Try again; it is noted."   # a read's 500, as ui/src/api/client.ts says it
+# A change's 500 (issue 2378): it may have gone through before the error, so it never says to try again.
+BROKE_WRITE = "Something broke, so this may not have been done. Look before you press it again; it is noted."
 PACKAGE = Path(__file__).resolve().parent            # src/jobagent, whose frames an error's line names
 
 
@@ -4648,7 +4765,8 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
         """The server still raises it once this has answered, so its traceback reaches the journal as before."""
         error_id = secrets.token_hex(4)
         log_change(error_line(matched(app, request.scope)[0], e, error_id))
-        return JSONResponse({"detail": BROKE, "error_id": error_id}, status_code=500)
+        said = BROKE_WRITE if request.method in CHANGING else BROKE
+        return JSONResponse({"detail": said, "error_id": error_id}, status_code=500)
 
     @app.get("/")
     def console_page():
@@ -5131,6 +5249,22 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
         name_ids(request, posting_id=reply["posting_id"], job_id=reply["job_id"])
         return reply
 
+    @app.get("/api/tailor-all", responses=contract.responses("/api/tailor-all"))
+    def tailor_all_question(posting_ids: str = Query(pattern=r"^\d{1,18}(,\d{1,18})*$")):   # "12,15,31" (issue 2078, §5)
+        ids = [int(n) for n in posting_ids.split(",")]
+        if len(ids) > TAILOR_MANY:
+            raise HTTPException(422, TOO_MANY)
+        with connect() as conn:
+            return tailor_all_forecast(conn, ids)
+
+    @app.post("/api/tailor-all")
+    def tailor_all_route(body: TailorAllIn, request: Request):
+        name_ids(request, posting_ids=",".join(map(str, body.posting_ids)))   # the change log's (issue 538)
+        with connect() as conn:                   # many at once, one transaction a posting (issue 2078, §5)
+            reply = tailor_all(conn, body.posting_ids, body.now)
+        name_ids(request, job_ids=",".join(map(str, reply["job_ids"])) or None)
+        return reply
+
     @app.post("/api/postings/{posting_id}/tailor-anyway")
     def tailor_anyway_route(posting_id: int, request: Request, body: Paid | None = None):
         with connect() as conn:
@@ -5162,6 +5296,8 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
         if line := review_agent.deleted_refusal(conn, posting):   # a bullet the bank has since deleted (issue #65)
             raise HTTPException(409, {"message": line, "way_out": "tailor_again"})   # the console's Tailor again (Nov 14)
         pending = db.pending_review(conn, posting["id"])
+        if pending and db.reviews_older_page(conn, posting["id"], pending["id"]):
+            pending = None                       # it writes nothing on the page that landed since: this one gets its own (issue 2323)
         if pending and pending["state"] == "needs_input":
             raise HTTPException(409, "This posting's review job is parked; run it again.")
         asking = bool(pending) and bool((db.get(conn, "job", pending["id"])["payload"] or {}).get(review_agent.FIXES_ONLY))
@@ -5218,12 +5354,16 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
                 payload = {"posting_id": posting["id"], **({} if body.fixes is None else {"fixes": body.fixes}),
                            **({"change": change} if change else {})}
                 if pending and not waiting:
+                    if pending["state"] == "running":    # it read its ticks and words as it started: other ones are refused, never
+                        read = db.get(conn, "job", pending["id"])["payload"]   # dropped in silence (issue 2323)
+                        if any(read.get(k) != payload.get(k) for k in ("fixes", "change")):
+                            raise HTTPException(409, plain.refusal("This page can't be revised", "revise_running"))
                     if pending["state"] == "waiting":    # mid-run, its call stored for a batch or in one (§2.1, issue 2077)
                         db.drop_pending(conn, pending["id"])
                         if db.request_out(conn, job_id=pending["id"]):   # in a batch, paid for: it can't take these words
                             raise HTTPException(409, plain.refusal("This page can't be revised", "revise_running"))
                         jobs.wake(conn, pending["id"])   # not sent yet: it runs again from these ticks and words
-                    if pending["state"] in ("queued", "held", "waiting"):   # your latest ticks; a running job keeps the ones it read
+                    if pending["state"] in ("queued", "held", "waiting"):   # your latest ticks and words
                         db.update(conn, "job", pending["id"], {"payload": payload})
                     raise_priority(conn, pending["id"])
                     return {"job_id": pending["id"]}

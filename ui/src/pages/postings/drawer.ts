@@ -61,7 +61,7 @@ export function decidedWords(p: Pick<PostingDetail, "decided_by" | "state" | "tr
   return null;
 }
 
-/** The dates the table folds away from 761 to 1279 px: added, and updated with what the activity was. */
+/** The dates the table folds away where the width isn't there: added, and updated with what the activity was. */
 export function datesWords(p: Pick<PostingDetail, "first_seen" | "last_activity_at" | "last_activity_said">): string {
   const added = `Added ${shortDate(p.first_seen)}`;
   if (!p.last_activity_at) return `${added}.`;

@@ -1907,9 +1907,14 @@ def company_by_name(conn: sqlite3.Connection, name: str) -> dict | None:
 
 
 def company_by_slug(conn: sqlite3.Connection, ats: str, slug: str) -> dict | None:
-    """Slugs match case-insensitively (§5)."""
+    """Slugs match case-insensitively (§5). An Ashby name with a space, asked for as `%20` (ats.ashby_board), is also the
+    company's stored with a `+` or a bare space, as links were once kept (issue 2349)."""
     found = conn.execute("SELECT id FROM company WHERE user_id = 1 AND ats = ? AND ats_slug = ? COLLATE NOCASE"
                          " ORDER BY id LIMIT 1", (ats, slug)).fetchone()
+    if found is None and ats == "ashby" and "%20" in slug:
+        found = conn.execute("SELECT id FROM company WHERE user_id = 1 AND ats = ?"
+                             " AND replace(replace(ats_slug, ' ', '%20'), '+', '%20') = ? COLLATE NOCASE"
+                             " ORDER BY id LIMIT 1", (ats, slug)).fetchone()
     return get(conn, "company", found["id"]) if found else None
 
 
@@ -2928,6 +2933,17 @@ def pending_review(conn: sqlite3.Connection, posting_id: int) -> dict | None:
     return found if found and found["state"] in PENDING else None
 
 
+def reviews_older_page(conn: sqlite3.Connection, posting_id: int, job_id: int) -> bool:
+    """Did this review start on a page the posting's current one has since replaced (§5; issue 2323)? A review reads its
+    page as it starts and writes nothing once another landed (`resume_changed`, §2.6). True only for a running job, when
+    the job that landed the current page finished after it started; one not running reads the page it finds."""
+    return conn.execute("""SELECT 1 FROM job r JOIN job l ON l.kind IN ('tailor_resume', 'revise_resume') AND l.state = 'done'
+                             AND json_extract(l.payload, '$.posting_id') = ? AND l.finished_at > r.started_at
+                           WHERE r.id = ? AND r.state = 'running' AND json_extract(l.result, '$.resume_path') =
+                             (SELECT resume_path FROM application WHERE posting_id = ? AND submitted_at IS NULL
+                              ORDER BY id DESC LIMIT 1) LIMIT 1""", (posting_id, job_id, posting_id)).fetchone() is not None
+
+
 def parked_reviews(conn: sqlite3.Connection, ids) -> set[int]:
     """The postings among `ids` whose newest review_resume job is parked, which POST /api/review refuses (pending_review's
     rule, in one query; issue 2146, §5)."""
@@ -3668,15 +3684,36 @@ def waits_for_night_sql(job: str) -> str:
                          AND o.state IN ('pending', 'sent'))), {job}.overnight)"""
 
 
+# What a waiting job waits for, as batch_wait reads it, for a list's rows in their one statement (issue 2079): its open
+# request, {since, sent, block}, and the lead batches in flight, {block: sent_at}, by which pending_job says whether it is
+# held (llm.held). The state and the time come from its indexes, and the block, which stands past the request's whole text,
+# is read only while a lead is in flight, so a list full of waiting jobs opens no text.
+_LEADS = """(SELECT json_group_object(lead, at) FROM (SELECT lead, MAX(sent_at) AS at FROM batch
+             WHERE state = 'sent' AND lead IS NOT NULL GROUP BY lead))"""
+
+
+def waits_for_sql(job: str) -> str:
+    return f"""(SELECT json_object('since', (SELECT s.stored_at FROM batch_request s INDEXED BY batch_request_stored
+                                            WHERE s.job_id = {job}.id AND s.id = r.id),
+                                  'sent', r.sent,
+                                  'block', CASE WHEN NOT r.sent AND {_LEADS} != '{{}}'
+                                                THEN (SELECT b.block FROM batch_request b WHERE b.id = r.id) END)
+                FROM (SELECT COALESCE(MIN(CASE WHEN o.state = 'sent' THEN o.id END), MIN(o.id)) AS id, MAX(o.state = 'sent') AS sent
+                      FROM batch_request o INDEXED BY batch_request_job
+                      WHERE o.job_id = {job}.id AND o.state IN ('pending', 'sent') HAVING COUNT(*) > 0) r)"""
+
+
 # The posting's job you could cancel now (#23, §5): its running job, else its newest queued or held one; a running form
 # fill is never cancelled (jobs.NOT_STOPPED), so it is left out and never hides a queued job behind it. Only the shapes
 # read it (posting, _SHOWN_LISTED), never the list's filters and counts (_LEAN), so the set's one pass stays as it was.
 def _pending_job(among: str | None = None) -> str:
     return f"""SELECT posting_id, id AS pending_id, kind AS pending_kind, state AS pending_state,
                          cancel_requested_at AS pending_cancel, overnight AS pending_overnight,
-                         CASE WHEN state = 'waiting' THEN {waits_for_night_sql('j')} END AS pending_night FROM (
+                         CASE WHEN state = 'waiting' THEN {waits_for_night_sql('j')} END AS pending_night,
+                         CASE WHEN state = 'waiting' THEN {waits_for_sql('j')} END AS pending_wait,
+                         CASE WHEN state = 'waiting' THEN {_LEADS} END AS pending_leads, at_once AS pending_at_once FROM (
       SELECT CAST(json_extract(payload, '$.posting_id') AS INTEGER) AS posting_id, id, kind, state, cancel_requested_at,
-             overnight,
+             overnight, at_once,
              ROW_NUMBER() OVER (PARTITION BY json_extract(payload, '$.posting_id')
                                 ORDER BY state = 'running' DESC, id DESC) AS n
       FROM job WHERE state IN ('queued', 'held', 'waiting', 'running') AND json_extract(payload, '$.posting_id') IS NOT NULL
@@ -3685,12 +3722,11 @@ def _pending_job(among: str | None = None) -> str:
 
 _PENDING_JOB = _pending_job()
 PENDING_HELPERS = ("pending_id", "pending_kind", "pending_state", "pending_cancel", "pending_overnight",
-                   "pending_night")   # read by pending_job and posting_said, never shown
+                   "pending_night", "pending_wait", "pending_leads", "pending_at_once")   # read by pending_job and posting_said, never shown
 
 
 def _with_pending(sql: str, among: str | None = None) -> str:
-    return (sql.replace(" FROM posting p ", ", pj.pending_id, pj.pending_kind, pj.pending_state, pj.pending_cancel,"
-                        " pj.pending_overnight, pj.pending_night FROM posting p ", 1)
+    return (sql.replace(" FROM posting p ", "".join(f", pj.{c}" for c in PENDING_HELPERS) + " FROM posting p ", 1)
             + f" LEFT JOIN ({_pending_job(among)}) pj ON pj.posting_id = p.id")
 
 
@@ -3825,16 +3861,24 @@ def company_full_archived(p: dict) -> bool:
 
 
 def pending_job(p: dict) -> dict | None:
-    """The posting's job you could cancel now (#23, §5): {id, kind, state, stopping, night, night_said}, its running
+    """The posting's job you could cancel now (#23, §5): {id, kind, state, stopping, night, night_said, batch}, its running
     job, else its newest queued or held one, `stopping` true once you asked a running one to stop; `night` true for a
     job queued for the night run, which no worker has claimed, and `night_said` its words, "Waiting for the night run"
-    (issue 945, §2.1, Overnight); None when it has none."""
+    (issue 945, §2.1, Overnight); `batch` what a waiting one waits for, as batch_wait gives it, else None (issue 2079);
+    None when it has none."""
     if p.get("pending_id") is None:
         return None
+    batch = None
+    if p.get("pending_wait"):
+        from jobagent import llm                      # llm imports this module: on use
+        wait = json.loads(p["pending_wait"])
+        lead_sent = json.loads(p["pending_leads"]).get(wait["block"])
+        batch = _batch_state(p["pending_kind"], wait["since"], sent=bool(wait["sent"]), asked=bool(p["pending_at_once"]),
+                             held=lead_sent is not None and lead_sent > llm.held_since())
     night = p["pending_state"] == "queued" and bool(p.get("pending_overnight"))
     return {"id": p["pending_id"], "kind": p["pending_kind"], **plain.kind_said(p["pending_kind"]),
             "state": p["pending_state"], "stopping": p["pending_cancel"] is not None,
-            "night": night, "night_said": plain.NIGHT_WAITS if night else None}
+            "night": night, "night_said": plain.NIGHT_WAITS if night else None, "batch": batch}
 
 
 # What a posting's last activity was (§5, UI 1), in the order that wins a tie: the later one.
@@ -4858,25 +4902,22 @@ def costs(conn: sqlite3.Connection, days: int) -> dict:
     COST_WINDOWS."""
     if days not in COST_WINDOWS:
         raise ValueError(f"days must be one of {', '.join(map(str, COST_WINDOWS))}")
-    rows = conn.execute(
-        f"""SELECT j.kind, {_POSTING_OF} AS posting_id, SUM({_CALL_COST}) AS cost
-            FROM llm_call l INDEXED BY llm_call_spent JOIN job j ON j.id = l.job_id
-            WHERE l.created_at >= strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?) AND j.kind IN ({_STEP_KINDS})
+    since = _ago(conn, days * 24)                  # read once: SQLite reads 'now' anew for each statement (issue 2331)
+    rows = conn.execute(                           # and its calls in one query, a row a job, so a step's cost and its
+        f"""SELECT j.kind, j.id AS job_id, {_POSTING_OF} AS posting_id, {_QUOTED} AS quoted, SUM({_CALL_COST}) AS cost
+            FROM llm_call l INDEXED BY llm_call_spent JOIN job j ON j.id = l.job_id   -- quoted (issue 410) agree (issue 2425)
+            WHERE l.created_at >= ? AND j.kind IN ({_STEP_KINDS})
               AND {_POSTING_OF} IS NOT NULL
-            GROUP BY j.kind, posting_id""", (f"-{days} days",)).fetchall()
-    quoted = conn.execute(                         # the quoted jobs' calls in the window, each job's own (issue 410)
-        f"""SELECT j.kind, j.id AS job_id, {_QUOTED} AS quoted, SUM({_CALL_COST}) AS cost
-            FROM llm_call l INDEXED BY llm_call_spent JOIN job j ON j.id = l.job_id
-            WHERE l.created_at >= strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?) AND j.kind IN ({_STEP_KINDS})
-              AND {_POSTING_OF} IS NOT NULL AND {_QUOTED} IS NOT NULL
-            GROUP BY j.kind, j.id""", (f"-{days} days",)).fetchall()
+            GROUP BY j.kind, j.id""", (since,)).fetchall()
     steps = []
     for kind, label in COST_STEPS:
-        mine = [r["cost"] for r in rows if r["kind"] == kind]
+        mine = [r for r in rows if r["kind"] == kind]
         if mine:
-            steps.append({"step": kind, "label": label, "postings": len(mine), "cost": round(sum(mine), 6),
-                          "median": round(statistics.median(mine), 6),
-                          **quoted_step([r for r in quoted if r["kind"] == kind])})
+            spent: dict = {}                                           # a posting's cost: its jobs' together
+            for r in mine:
+                spent[r["posting_id"]] = spent.get(r["posting_id"], 0) + r["cost"]
+            steps.append({"step": kind, "label": label, "postings": len(spent), "cost": round(sum(spent.values()), 6),
+                          "median": round(statistics.median(spent.values()), 6), **quoted_step(mine)})
     tailored = sorted({r["posting_id"] for r in rows if r["kind"] == "tailor_resume"})   # a review runs only when asked (issue 2066)
     each = {r["posting_id"]: r["cost"] for r in conn.execute(      # a tailored posting's whole cost, whenever it was spent
         f"""SELECT {_POSTING_OF} AS posting_id, SUM({_CALL_COST}) AS cost   -- its jobs, then their calls (issue 1828)
@@ -5931,15 +5972,21 @@ def batch_wait(conn: sqlite3.Connection, job: dict) -> dict | None:
     when its request was stored, `sent` whether a batch already holds it, `can_go` whether Now (POST /api/jobs/:id/now)
     would change anything, false once he pressed it; None with no request out. `said` says when the request is held for
     the first page's batch (llm.held; issue 2175)."""
-    from jobagent import jobs, llm                   # both import this module: on use
+    from jobagent import llm                         # llm imports this module: on use
     found = conn.execute(f"""SELECT stored_at, state = 'sent' AS sent, {llm.held()} AS held FROM batch_request r
                              WHERE job_id = ? AND state IN ('pending', 'sent')
                              ORDER BY state = 'sent' DESC, id LIMIT 1""", (job["id"],)).fetchone()
     if found is None:
         return None
-    sent, asked = bool(found["sent"]), bool(job.get("at_once"))
-    first = None if not found["held"] else "page" if job["kind"] in jobs.PAGE_KINDS else "posting"
-    return {"since": found["stored_at"], "sent": sent, "can_go": not asked,
+    return _batch_state(job["kind"], found["stored_at"], sent=bool(found["sent"]), asked=bool(job.get("at_once")),
+                        held=bool(found["held"]))
+
+
+def _batch_state(kind: str, since: str, *, sent: bool, asked: bool, held: bool) -> dict:
+    """batch_wait's reply, for a job by itself and for a posting's pending one (pending_job)."""
+    from jobagent import jobs                        # jobs imports this module: on use
+    first = None if not held else "page" if kind in jobs.PAGE_KINDS else "posting"
+    return {"since": since, "sent": sent, "can_go": not asked,
             "said": plain.batch_wait_said(sent=sent, asked=asked, held_for=first)}
 
 

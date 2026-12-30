@@ -90,6 +90,7 @@ afterEach(() => {
   box?.remove();
   root = null;
   box = null;
+  window.localStorage.clear();                           // what a test typed and didn't save (issue 2368)
   vi.unstubAllGlobals();
   document.querySelectorAll("dialog").forEach((d) => d.remove());
 });

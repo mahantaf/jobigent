@@ -580,7 +580,8 @@
         "state": "running",
         "stopping": false,
         "night": false,
-        "night_said": null
+        "night_said": null,
+        "batch": null
       },
       "triage_pending_said": null,
       "last_activity_said": "Triaged",
@@ -688,7 +689,8 @@
         "state": "running",
         "stopping": false,
         "night": false,
-        "night_said": null
+        "night_said": null,
+        "batch": null
       },
       "triage_pending_said": null,
       "last_activity_said": "Triaged",
@@ -796,7 +798,8 @@
         "state": "queued",
         "stopping": false,
         "night": false,
-        "night_said": null
+        "night_said": null,
+        "batch": null
       },
       "triage_pending_said": "Waits for tonight's run, from 10:00 PM.",
       "last_activity_said": "Added",

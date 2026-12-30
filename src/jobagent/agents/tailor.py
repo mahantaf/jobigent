@@ -3952,9 +3952,14 @@ def revise_busy(conn: sqlite3.Connection, posting_id: int) -> str | None:
 
 def shown_with(corpus: Corpus, reply: dict | None = None):
     """(names, role_of, find) for a view of a page: what IDs mean, the role a bullet prints under, and the
-    one bullet a fix's target means, from the page's reply when there is one, else the bank (§6)."""
+    one bullet a fix's target means, from the page's reply when there is one, else the bank (§6). A bullet the bank has
+    deleted since reads by the rewrite the reply kept, else as one the bank no longer holds, and no target means it (issue 2319)."""
     names = view_names(corpus, reply)
-    pool = [(b["id"], printed(corpus, b)) for b in reply["bullets"]] if reply else list(names.bullets.items())
+    kept = (reply or {}).get("bullets") or []
+    lost = {b["id"]: b.get("rewrite") for b in kept if b["id"] not in corpus.bank}
+    names.bullets.update({bid: text for bid, text in lost.items() if text})
+    names.gone = frozenset(bid for bid, text in lost.items() if not text)
+    pool = [(b["id"], names.bullets[b["id"]]) for b in kept if b["id"] not in names.gone] if reply else list(names.bullets.items())
     return names, printed_role(corpus), lambda target: review.target_bullet(target, pool)
 
 

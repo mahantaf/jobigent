@@ -6,7 +6,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useState } from "react";
-import { SAMPLE_WRITE, UNREACHABLE, send } from "../../api/client";
+import { ApiError, SAMPLE_WRITE, UNREACHABLE, send } from "../../api/client";
 import { queryOptions } from "../../api/queries";
 import { Button } from "../../kit/Button";
 import { Chip } from "../../kit/Chip";
@@ -43,11 +43,12 @@ export function DateField({ label, value, onChange, error }: {
 export type Wrote = (row: AppRow) => void;
 
 /** A write from a dialog: its reply, or its refusal as a sentence; sample mode closes and says nothing was sent. */
-async function attempt<T>(go: () => Promise<T>): Promise<{ ok: true; reply: T } | { ok: false; said: string; sample: boolean }> {
+async function attempt<T>(go: () => Promise<T>): Promise<{ ok: true; reply: T } | { ok: false; said: string; sample: boolean; maybe: boolean }> {
   try {
     return { ok: true, reply: await go() };
   } catch (e) {
-    return { ok: false, said: said(e), sample: said(e) === SAMPLE_WRITE };
+    return { ok: false, said: said(e), sample: said(e) === SAMPLE_WRITE,
+             maybe: e instanceof ApiError && e.maybeDone };
   }
 }
 
@@ -199,11 +200,11 @@ export function RecordDialog({ row, open, onClose, wrote, unsend }: {
       const how = await attempt(() => send("put", "/api/applications/{application_id}/call", {
         path: { application_id: row.id }, body: { call: chosen } }) as Promise<AppRow>);
       if (how.ok) sent = how.reply;
-      else refused = how.said;
+      else refused = how.maybe ? `How it went out: ${how.said}` : `How it went out wasn't saved: ${how.said}`;
     }
     onClose();
     wrote(sent);
-    if (refused !== null) toast(`${recordedWords(row.company)} How it went out wasn't saved: ${refused}`);
+    if (refused !== null) toast(`${recordedWords(row.company)} ${refused}`);
     else toast(recordedWords(row.company), { undo: true, action: { label: "It wasn't sent", run: () => unsend(sent) } });
   };
   return (

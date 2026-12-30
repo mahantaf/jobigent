@@ -201,6 +201,23 @@ def posting_url(ats: str, slug: str, job_id) -> str:
     return BOARDS[ats].posting_url(slug, job_id)
 
 
+def ashby_board(name: str) -> str:
+    """An Ashby board's name as the pipeline writes it (§2.2, issue 2349): a space, `+` and `%20` are one board, written
+    `%20`; every other character and escape as given."""
+    return re.sub(r"[ +]", "%20", name)
+
+
+def _embedded(path: list[str], query: dict) -> tuple[str, str, str | None] | None:
+    """What a Greenhouse `/embed/...` address names, `path` what follows `embed`, lowercased (§5, issue 2349): the job of
+    `job_app` with `for` and a numeric `token`, the board of `job_board` with `for`, else None."""
+    slug, token = (query.get(key, [""])[0].strip() for key in ("for", "token"))
+    if not re.fullmatch(SLUG, slug):
+        return None
+    if path == ["job_app"] and token.isascii() and token.isdigit():
+        return "greenhouse", slug, token
+    return ("greenhouse", slug, None) if path == ["job_board"] else None
+
+
 def recognize(url: str) -> tuple[str, str, str | None] | None:
     """(ats, slug, job_id) for one of the three ATS posting shapes, a YC job page or a search platform's job page, job_id
     None for a board URL (a YC company's page or its jobs page, a platform's search link), or None for anything else.
@@ -218,7 +235,9 @@ def recognize(url: str) -> tuple[str, str, str | None] | None:
     (issue 420); a Salesforce one `/company/careers/jobs/{id}/{slug}/` on www.salesforce.com, slug `www.salesforce.com`,
     and a Snap one `/job?id={id}` on careers.snap.com, slug `careers.snap.com` (issue 416); a SuccessFactors one `/job/{slug}/{id}/` on careers.sap.com or jobs.sap.com, slug `careers.sap.com`
     (issue 418); a TalentBrew one `[/{lang}]/job/{place}/{title}/{org}/{id}` on any host, slug its host, id `{org}/{id}`
-    (issue 421). Drops the query, the
+    (issue 421). A Greenhouse form opened by itself, `/embed/job_app?for={slug}&token={id}`, is that job, and
+    `/embed/job_board?for={slug}` its board; any other `embed` address is None (issue 2349). An Ashby slug comes back
+    with each space of its name as `%20` (ashby_board). Drops the query, the
     fragment, a trailing /, Lever's /apply and Ashby's /application; accepts
     boards.greenhouse.io and gh_jid= (§5).
     A path with anything but printable ASCII in it is none of the three shapes.
@@ -231,7 +250,7 @@ def recognize(url: str) -> tuple[str, str, str | None] | None:
         return None
     if host in ("job-boards.greenhouse.io", "boards.greenhouse.io"):
         if segs[0].lower() == "embed":
-            return None
+            return _embedded([s.lower() for s in segs[1:]], parse_qs(parts.query))
         if len(segs) == 3 and segs[1].lower() == "jobs" and segs[2].isdigit():
             return "greenhouse", segs[0], segs[2]
         jid = parse_qs(parts.query).get("gh_jid", [""])[0]
@@ -248,7 +267,7 @@ def recognize(url: str) -> tuple[str, str, str | None] | None:
         if len(segs) == 3 and segs[2].lower() == "application":   # the link after clicking Apply (§5)
             segs = segs[:2]
         if len(segs) <= 2:
-            return "ashby", segs[0], segs[1] if len(segs) == 2 else None
+            return "ashby", ashby_board(segs[0]), segs[1] if len(segs) == 2 else None
         return None
     if host in ycombinator.HOSTS and len(segs) >= 2 and segs[0].lower() == "companies":   # §5, issue 180
         if len(segs) == 2 or (len(segs) == 3 and segs[2].lower() == "jobs"):
@@ -270,27 +289,61 @@ def platform_of(link: str, default: str | None = None):
 
 
 SLUG = r"([A-Za-z0-9][A-Za-z0-9_.-]*)"
+# An escape inside an Ashby board's name: any but those that end a name in an encoded link (/ ? # quotes < > \\ controls)
+ESCAPE = r"%(?!2F|3F|23|22|3C|3E|5C|[01])[0-9A-F]{2}"
+ASHBY_SLUG = rf"((?:[A-Za-z0-9]|{ESCAPE})(?:[A-Za-z0-9_.+-]|{ESCAPE})*)"
+# A name written with bare spaces is read whole only where its link's end is known: a link that opens a quoted value, or
+# the whole text. In running text ("jobs.ashbyhq.com/acme for our roles") a space ends the name.
+ASHBY_SPACED = (r"(?:(?<=[\"'])|\A)(?:https?:)?//jobs\.ashbyhq\.com/"
+                rf"((?:[A-Za-z0-9]|{ESCAPE})(?:[A-Za-z0-9_.+ -]|{ESCAPE})*)(?=[/?#\"'\\]|\Z)")
 FINGERPRINTS = [                                     # §2.2 stage 2; fingerprints() returns matches in page order
     ("greenhouse", re.compile(r"boards\.greenhouse\.io/(?!embed\b)" + SLUG, re.I)),
     ("greenhouse", re.compile(r"job-boards\.greenhouse\.io/(?!embed\b)" + SLUG, re.I)),
     ("greenhouse", re.compile(r"boards-api\.greenhouse\.io/v1/boards/" + SLUG, re.I)),
     ("greenhouse", re.compile(r"greenhouse\.io/embed/job_board\?for=" + SLUG, re.I)),
     ("lever", re.compile(r"jobs\.lever\.co/" + SLUG, re.I)),
-    ("ashby", re.compile(r"jobs\.ashbyhq\.com/" + SLUG, re.I)),
+    ("ashby", re.compile(rf"{ASHBY_SPACED}|jobs\.ashbyhq\.com/{ASHBY_SLUG}", re.I)),   # its escapes kept (issue 2349)
     ("ycombinator", re.compile(r"(?<![\w.-])(?:www\.)?ycombinator\.com/companies/" + SLUG, re.I)),   # issue 180
 ]
+
+
+ASHBY_PLAIN = re.compile(r"jobs\.ashbyhq\.com/" + ASHBY_SLUG, re.I)
+# The run stops where the name does, at its %2F, so a long run of encoded links is read in linear time (issue 2434)
+ASHBY_ENCODED = re.compile(rf"(jobs\.ashbyhq\.com%2F(?:[A-Za-z0-9_.-]|{ESCAPE})*)\+", re.I)
+
+
+CLOSING = re.compile(r"(?:[. +]|02%)*")               # an Ashby name's closing full stops and spaces, a + one of them, read backward
+
+
+def _named(ats: str, slug: str) -> str:
+    """A slug a page's text gives, without what follows it: a closing full stop, and an Ashby name's closing spaces, in
+    linear time (issue 2441). Empty when nothing else is left."""
+    if ats != "ashby":
+        return slug.rstrip(".")
+    return ashby_board(slug[:len(slug) - CLOSING.match(slug[::-1]).end()])
+
+
+def _names(ats: str, slug: str) -> list[str]:
+    """The names a match may give, the likelier first: an Ashby name read with bare spaces whole, then up to its first
+    one, since a quoted text may open with a link and go on in words (issue 2434)."""
+    return [_named(ats, slug), *([_named(ats, slug.split(" ")[0])] if ats == "ashby" and " " in slug else [])]
 
 
 def fingerprints(page: str) -> list[tuple[str, str]]:
     """Every (ats, slug) a careers page names, in order of first appearance, without
     repeats, a YC company page after every ATS board (§2.2, issue 180). Hosts match in any case, and a URL written
-    JSON-escaped (\\/) or percent-encoded counts as written plainly."""
-    page = unquote(html.unescape(page).replace("\\/", "/"))
-    found = sorted((ats == "ycombinator", m.start(), ats, m[1].rstrip("."))
-                   for ats, rx in FINGERPRINTS for m in rx.finditer(page))
+    JSON-escaped (\\/) or percent-encoded counts as written plainly. An Ashby board keeps its whole name, escapes
+    included, as recognize gives it (ashby_board, issue 2349); one with bare spaces is followed by its first word
+    (_names). A name that comes out empty names no board and is left out (issue 2441)."""
+    page = html.unescape(page).replace("\\/", "/")
+    page = ASHBY_ENCODED.sub(r"\1 ", page)             # a + in an encoded link is a space of the text around it
+    page = unquote(ASHBY_PLAIN.sub(lambda m: m[0].replace("%", "%25"), page))   # a plain link's escapes are its name's
+    found = sorted((ats == "ycombinator", m.start(), ats, rank, name)
+                   for ats, rx in FINGERPRINTS for m in rx.finditer(page)
+                   for rank, name in enumerate(_names(ats, m[m.lastindex])))
     out = []
-    for _, _, ats, slug in found:
-        if (ats, slug) not in out:
+    for *_, ats, _, slug in found:
+        if slug and (ats, slug) not in out:
             out.append((ats, slug))
     return out
 

@@ -3304,14 +3304,27 @@ MENU_JS = r"""([sel, before]) => {
   if (!boxes.length) boxes = shownBoxes.filter(b => !before.includes(path(b)));
   return [...new Set(boxes.flatMap(b => [...b.querySelectorAll('[role=option]')]).map(o => (o.innerText || '').replace(/\s+/g, ' ').trim()).filter(Boolean))]; }"""
 
+# The first Apply button or Application tab shown on the page, by its whole text.
+APPLY_FIND_JS = r"""(pattern) => { const rx = new RegExp(pattern, 'i');
+  return [...document.querySelectorAll('a, button, [role=button], [role=tab]')]
+    .find(e => e.getClientRects().length && rx.test((e.innerText || e.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim())) || null; }"""
+
 # The one Apply button or Application tab on a page with no form, by its whole text: its selector, and its link if it has one.
-APPLY_JS = r"""(pattern) => { const rx = new RegExp(pattern, 'i');
+APPLY_JS = r"""(pattern) => {
   const path = e => { const out = []; for (let n = e; n && n.nodeType === 1 && n !== document.documentElement; n = n.parentElement) {
       let i = 1; for (let s = n.previousElementSibling; s; s = s.previousElementSibling) i++; out.unshift(`${n.tagName.toLowerCase()}:nth-child(${i})`); }
     return 'html > ' + out.join(' > '); };
-  const hit = [...document.querySelectorAll('a, button, [role=button], [role=tab]')]
-    .find(e => e.getClientRects().length && rx.test((e.innerText || e.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim()));
+  const hit = (""" + APPLY_FIND_JS + r""")(pattern);
   return hit ? {path: path(hit), href: hit.tagName === 'A' && /^https?:/i.test(hit.href) ? hit.href : null} : null; }"""
+
+# What click_apply holds: the button at the path, and whether a click has reached the button it holds. Then the button to
+# click: the one held while it is on the page, else the Apply button there now.
+APPLY_HELD_JS = r"""path => { const held = {button: document.querySelector(path), clicked: false};
+  window.addEventListener('click', e => { if (held.button && e.composedPath().includes(held.button)) held.clicked = true; }, true);
+  return held; }"""
+APPLY_HOLD_JS = r"""(held, pattern) => {
+  if (!held.button || !held.button.isConnected) held.button = (""" + APPLY_FIND_JS + r""")(pattern);
+  return held.button; }"""
 
 
 def read_page(url: str) -> dict:
@@ -3336,7 +3349,7 @@ def read_page(url: str) -> dict:
 def page_form(page) -> dict:
     """What read_page finds on a loaded page, in order: a challenge; a sign in wall (a site whose forms sit behind an
     account, or a visible password box), checked before each look and again when no form is found; the application form
-    (else one Apply click and a second look; a search, filter or sign in form is never it, is_application); the earlier
+    (else one Apply click, click_apply, and a second look; a search, filter or sign in form is never it, is_application); the earlier
     steps; then the fields, each sorted by the same rules as a form read as data."""
     if challenged(page):
         return not_read(CHALLENGE)
@@ -3349,8 +3362,7 @@ def page_form(page) -> dict:
             if target["href"]:
                 page.goto(target["href"], wait_until="domcontentloaded", timeout=45_000)
             else:
-                apply_button = page.locator(target["path"]).first
-                apply_button.click(timeout=PAGE_MS)
+                click_apply(page, target["path"])
             if challenged(page):
                 return not_read(CHALLENGE)
             if signed_in_only(page):                  # Apply led to a sign in: still never read as the form (fix round 2)
@@ -3372,6 +3384,35 @@ def page_form(page) -> dict:
         names.add(name)
         fields.append(page_form_field({**raw, "name": name}))
     return {"source": "page", "fields": fields} if fields else not_read(NO_FORM)
+
+
+def click_apply(page, path: str) -> None:
+    """The one click on Apply (§2.7, The form reader). A page that replaces its button has the new one looked up and clicked
+    instead (issue 2445). One that can't land in PAGE_MS, a pop-up lying over the button, is made once in the page itself, by
+    the button's own click(), so nothing on the pop-up is closed, accepted or answered. One that landed before Playwright's
+    time ran out is never made again, and a button that is gone gets none; the look goes on either way (issue 2334)."""
+    import time
+    deadline = time.monotonic() + PAGE_MS / 1000
+    try:
+        held = page.main_frame.evaluate_handle(APPLY_HELD_JS, path)
+        while (left := (deadline - time.monotonic()) * 1000) > 0:
+            button = held.evaluate_handle(APPLY_HOLD_JS, APPLY.pattern).as_element()
+            if button is None:                        # gone, or between two copies of it
+                page.wait_for_timeout(min(50, left))
+                continue
+            try:
+                button.click(timeout=max(1, left))
+                return                                # made, whether or not the page let the listener see it (issue 2452)
+            except Exception:                         # covered, or replaced while the click waited
+                pass
+            if held.evaluate("held => held.clicked"):     # it landed, then ran out of time
+                return
+        if held.evaluate("(held, pattern) => { const e = (" + APPLY_HOLD_JS + ")(held, pattern); if (e) e.click(); return !!e; }",
+                         APPLY.pattern):
+            page.wait_for_timeout(300)                # a click made in the page waits for no page it opens, as Playwright's does
+            page.wait_for_load_state("domcontentloaded", timeout=PAGE_MS)
+    except Exception:                                 # the page is already on its way to another
+        pass
 
 
 def is_application(read: dict) -> bool:

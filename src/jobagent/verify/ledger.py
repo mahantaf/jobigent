@@ -241,9 +241,10 @@ def printed(fact, project):
 
 def fact_holds(value, text):
     """Does a printed fact's text hold the held value? A bare number, in any
-
-left out of the public code: the working candidate's own material
-"""
+    decimal form, counts unless the token right after it, past one space or
+    hyphen, is an unrelated unit, compared ignoring case and a trailing s,
+    or "per cent": "15 minutes", "15%" and "15 per cent" pass, "15 developers", "15.0 developers",
+    "15-person team" and "team of 15" fail. Any other value as holds() reads it."""
     if not BARE.fullmatch(value):
         return holds(value, text)
     for m in re.finditer(number(value), text):

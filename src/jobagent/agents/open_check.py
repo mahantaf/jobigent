@@ -39,7 +39,7 @@ itself, Jev's, is never made here (§2.1, Lanes).
 import datetime as dt
 import sys
 import time
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from jobagent import ats, db, deadline, jobs
 from jobagent.agents import poll
@@ -271,10 +271,11 @@ def by_status(status: int) -> tuple[str, str, bool]:
 
 
 def ashby_read(client, slug: str, job_id: str) -> tuple[str, str, bool]:
-    """Ashby's own posting call (the one its page makes): a posting it knows is open, `jobPosting` null is closed."""
+    """Ashby's own posting call (the one its page makes): a posting it knows is open, `jobPosting` null is closed.
+    The board's name is sent as words, its link's escapes decoded, or Ashby knows none of its postings (issue 2349)."""
     status, body = sites.fetch(client, ashby.FORM_API, platform=_SELF, limit=ats.PAGE_LIMIT, post={
         "operationName": "ApiJobPosting", "query": ASHBY_QUERY,
-        "variables": {"organizationHostedJobsPageName": slug, "jobPostingId": job_id}})
+        "variables": {"organizationHostedJobsPageName": unquote(slug), "jobPostingId": job_id}})
     data = sites.as_json(status, body, "posting")
     posting = (data.get("data") or {}).get("jobPosting") if isinstance(data, dict) else None
     if isinstance(data, dict) and isinstance(data.get("data"), dict) and posting is None:

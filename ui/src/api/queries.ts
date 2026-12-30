@@ -7,7 +7,7 @@
 // Postings' and Applications' filters, sort and page) in its key, a late reply dropped, and one place that asks again after an action.
 
 import { type Mutation, MutationCache, QueryClient, type QueryKey } from "@tanstack/react-query";
-import { get, type GetPath, type Reply } from "./client";
+import { get, type GetPath, onMaybeDone, type Reply } from "./client";
 
 /** Where a query's timer runs: always, on Activity or Tonight only, while an ask for fixes runs, while the live view is
  * open, while one of the application's jobs runs or a fill is open, or while an item of the opened notification is worked
@@ -106,7 +106,8 @@ export function writeLanded(mutation: Mutation<unknown, unknown, unknown>): bool
 }
 
 /** The one query client. Every reply is kept by key; nothing retries by itself, since the next timer or focus asks
- * again; and every action settled, through any mutation, asks again for each query whose entry says so. */
+ * again; and every action settled, through any mutation, asks again for each query whose entry says so, as does every
+ * write that failed and may have gone through, a mutation or not (issue 2378). */
 export function makeQueryClient(): QueryClient {
   const client: QueryClient = new QueryClient({
     defaultOptions: {
@@ -119,6 +120,7 @@ export function makeQueryClient(): QueryClient {
       onSettled: () => afterAction(client),
     }),
   });
+  onMaybeDone(() => void afterAction(client));
   return client;
 }
 

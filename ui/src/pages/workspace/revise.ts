@@ -143,6 +143,10 @@ export const CHANGE_PLACEHOLDER = "What to change on this page, in your words";
 export const CHANGE_HINT =
   "Your words never add a fact: the page is built from the bank, and a change it can't follow is refused in plain words.";
 export const NOT_MADE = "Your change was not made";
+/** A send refused because a revise ran, which ended by the read after the refusal. */
+export const RAN_OUT = "A revise of this page was just ending, so your change wasn't sent.";
+/** After RAN_OUT, only when that read still takes his change. */
+export const SEND_AGAIN = "Send it again.";
 export const REMEMBERED = "Ticked as you last sent them from this page.";
 export const FIXES_HEAD = "Fixes to send";
 export const OTHER_HEAD = "Other changes you can make";
@@ -209,4 +213,6 @@ export function askLines(fixes: Fixes, rows: number, change: string): string[] {
 export interface Refusal {
   readonly said: string;
   readonly tailorAgain: boolean;
+  /** The send may have gone through all the same: its sentence says so, with no "Your change was not made" over it. */
+  readonly maybeDone?: boolean;
 }

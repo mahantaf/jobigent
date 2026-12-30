@@ -4,6 +4,7 @@
 // every page (frame/, issue 461), with his theme set from what this browser kept before anything draws; and the launch
 // screen faded once the first page has drawn (frame/launch.ts, The installable app, issue 486). While the first
 // page's chunk loads the router draws the same frame, starting, so the frame and the top bar show at once (issue 670).
+// Issue 2365: a page that breaks, or whose files can't be loaded, says so inside the frame (frame/Broken.tsx).
 // `#/tonight/posting/:id` is Tonight with a posting's drawer over it (issue 892).
 
 import "./tokens.css";
@@ -15,24 +16,26 @@ import { createHashRouter, Link, Navigate, RouterProvider, type RouteObject } fr
 import { inSample } from "./api/client";
 import { makeQueryClient } from "./api/queries";
 import { NAME } from "./brand";
+import { Broken } from "./frame/Broken";
+import { files, watchStyles } from "./frame/files";
 import { Frame } from "./frame/Frame";
 import { endLaunch } from "./frame/launch";
 import { applyPick, readPick } from "./frame/theme";
 
 /** Every address of the plan's §3 and the folder under pages/ that draws it, each loaded as a chunk of its own. */
 const ROUTES: RouteObject[] = [
-  { path: "tonight", lazy: () => import("./pages/tonight") },
-  { path: "tonight/posting/:id", lazy: () => import("./pages/tonight") },
-  { path: "postings", lazy: () => import("./pages/postings") },
-  { path: "postings/:id", lazy: () => import("./pages/postings") },
-  { path: "applications", lazy: () => import("./pages/applications") },
-  { path: "page/:applicationId/:tab", lazy: () => import("./pages/workspace") },
-  { path: "insights/:tab", lazy: () => import("./pages/insights") },
-  { path: "activity", lazy: () => import("./pages/activity") },
-  { path: "notifications", lazy: () => import("./pages/notifications") },
-  { path: "you", lazy: () => import("./pages/you") },
-  { path: "settings", lazy: () => import("./pages/settings") },
-  { path: "kit", lazy: () => import("./pages/kit") },
+  { path: "tonight", lazy: files("pages/tonight/index.tsx", () => import("./pages/tonight")) },
+  { path: "tonight/posting/:id", lazy: files("pages/tonight/index.tsx", () => import("./pages/tonight")) },
+  { path: "postings", lazy: files("pages/postings/index.tsx", () => import("./pages/postings")) },
+  { path: "postings/:id", lazy: files("pages/postings/index.tsx", () => import("./pages/postings")) },
+  { path: "applications", lazy: files("pages/applications/index.tsx", () => import("./pages/applications")) },
+  { path: "page/:applicationId/:tab", lazy: files("pages/workspace/index.tsx", () => import("./pages/workspace")) },
+  { path: "insights/:tab", lazy: files("pages/insights/index.tsx", () => import("./pages/insights")) },
+  { path: "activity", lazy: files("pages/activity/index.tsx", () => import("./pages/activity")) },
+  { path: "notifications", lazy: files("pages/notifications/index.tsx", () => import("./pages/notifications")) },
+  { path: "you", lazy: files("pages/you/index.tsx", () => import("./pages/you")) },
+  { path: "settings", lazy: files("pages/settings/index.tsx", () => import("./pages/settings")) },
+  { path: "kit", lazy: files("pages/kit/index.tsx", () => import("./pages/kit")) },
 ];
 
 /** The extension's link to a posting, `/#posting=<id>`, made the posting's own address before the router reads it;
@@ -57,12 +60,20 @@ document.title = NAME;
 applyPick(readPick());
 if (inSample()) document.documentElement.setAttribute("data-sample", "");
 fromExtension();
+watchStyles();
 const router = createHashRouter([
   {
     path: "/",
     element: <Frame />,
     hydrateFallbackElement: <Frame starting />,
-    children: [{ index: true, element: <Navigate to="/tonight" replace /> }, ...ROUTES, { path: "*", element: <NoSuchPage /> }],
+    errorElement: <main><Broken /></main>,             // the frame itself broke: its words alone, never a stack trace
+    children: [
+      { index: true, element: <Navigate to="/tonight" replace /> },
+      // The error element is on a route around the pages, not on each: the router never draws the error element of a
+      // route whose own code hasn't loaded.
+      { errorElement: <Broken />, children: ROUTES },
+      { path: "*", element: <NoSuchPage /> },
+    ],
   },
 ]);
 const queries = makeQueryClient();

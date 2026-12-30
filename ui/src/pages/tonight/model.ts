@@ -7,6 +7,7 @@
 import type { components } from "../../api/schema";
 import { type Progress, tailorProgress, unknownProgress } from "../../kit/Progress";
 import { localTime } from "../../kit/time";
+import { verdictWord } from "../../kit/verdict";
 import { readFailed } from "../postings/LinkRead";
 import { offersAnyway } from "../postings/model";
 
@@ -169,15 +170,14 @@ export function rowView(row: Row, jobs: ReadonlyMap<number, RunningJob> = new Ma
   return { at, busy: null, queued: null, next: "Revise", button: "Revise", spends: false };
 }
 
-/** A row's review in plain words (issue 669): "page 78.4", then the verdict, a code with no words read with its
- * underscores as spaces, and "projected" and "borderline" where they apply, each a word after a comma, never a tag:
+/** A row's review in plain words (issue 669): "page 78.4", then the verdict's word, hold for a park (kit/verdict.ts), and "projected" and "borderline" where they apply, each a word after a comma, never a tag:
  * "page 92.5, send", "page 74.0, revise, borderline". No review and no projected score: null, and a page's row says
  * "Not reviewed" with Review and its price (NotReviewed.tsx, issue 2019). */
 export function reviewWords(row: Row): { score: string; after: string[] } | null {
   if (row.review_score === null && row.review_projected === null) return null;
   const score = (row.review_score ?? row.review_projected ?? 0).toFixed(1);
   const after: string[] = [];
-  if (row.review_verdict !== null) after.push(row.review_verdict.replaceAll("_", " "));
+  if (row.review_verdict !== null) after.push(verdictWord(row.review_verdict));
   if (row.review_projected !== null && row.review_score === null) after.push("projected");
   if (row.review_borderline) after.push("borderline");
   return { score, after };

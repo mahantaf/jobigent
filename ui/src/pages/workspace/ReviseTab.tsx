@@ -6,10 +6,15 @@
 // for fixes in its two forms, its progress while it runs, GET /api/applications/{application_id}/fixes read every 3 s
 // until the fixes land. A refused send comes back above the box, "Your change was not made" and the route's sentence,
 // his words still in it, with Tailor again when that is the way out; so does a change the tailor couldn't follow
-// (`change_refused`). His ticks and his words are the page's own state, kept while the rows stay the same, so a
-// refresh moves no tick and no typed text.
+// (`change_refused`). When the refusal is that a revise already runs, the tab reads that state at once, so the reason
+// and his words in their box show under the progress, and stay his until he sends them (issue 2323): the box after a
+// change of tab too, and the reason only until that revise ends (issue 2364), or, when it ended before the tab was
+// read again, a toast in its place (issue 2392), which says to send it again only when the tab still takes a change
+// (issue 2405). A send that may have gone through shows its sentence alone, with no "Your change was not made". His
+// ticks and his words are the page's own state, kept while the rows stay the same, so a refresh moves no tick and no
+// typed text.
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, SAMPLE_WRITE, inSample } from "../../api/client";
 import { queryOptions } from "../../api/queries";
@@ -23,32 +28,45 @@ import { pageScore } from "./review";
 import {
   ASK_GO, ASK_LINE, ASK_NOT_SEND, ASK_NOT_SEND_LINE, ASK_SEND, ASKED, ASKING, CHANGE_HINT, CHANGE_LABEL,
   CHANGE_PLACEHOLDER, FIXES_HEAD, FREE, FREE_SAID, type Fixes, GAPS_HEAD, NO_PAGE, NOT_MADE, OTHER_HEAD, OTHER_LINE,
-  PROJECTED_HEAD, QUEUED, REMEMBERED, type Refusal, type Row, RUNNING, RUNNING_OUT, SEND, STILL_GOES, TICKS_DIFFER,
-  WHY_WANT, askFixesTitle, askForm, askLines, askTitle, cantRun, nothingSent, nothingToTick, reviseBody, rowsKey,
+  PROJECTED_HEAD, QUEUED, RAN_OUT, REMEMBERED, type Refusal, type Row, RUNNING, RUNNING_OUT, SEND, SEND_AGAIN, STILL_GOES,
+  TICKS_DIFFER, WHY_WANT, askFixesTitle, askForm, askLines, askTitle, cantRun, nothingSent, nothingToTick, reviseBody, rowsKey,
   rowsOf, stateOf, structural, takesWords, ticked, ticksDiffer, ticksOf, waitingLine,
 } from "./revise";
 import { TailorAsk } from "./TailorAsk";
 
 /** His ticks and words per application, kept while the rows they were made on stay the same, so changing tab or a
- * refresh never loses them. */
-const KEPT = new Map<number, { key: string; ticks: boolean[]; change: string }>();
+ * refresh never loses them. `refused`: the route refused these words, so new rows never replace them. */
+const KEPT = new Map<number, { key: string; ticks: boolean[]; change: string; refused?: boolean }>();
 
 function useKept(id: number, fixes: Fixes) {
   const key = rowsKey(fixes);
   const [kept, setKept] = useState(() => {
     const was = KEPT.get(id);
-    return was !== undefined && was.key === key ? was : { key, ticks: ticksOf(fixes), change: fixes.change ?? "" };
+    if (was !== undefined && was.key === key) return was;
+    return was?.refused ? { ...was, key, ticks: ticksOf(fixes) } : { key, ticks: ticksOf(fixes), change: fixes.change ?? "" };
   });
-  const now = kept.key === key ? kept : { key, ticks: ticksOf(fixes), change: kept.change };
+  const now = kept.key === key ? kept : { ...kept, key, ticks: ticksOf(fixes) };
   useEffect(() => {
     KEPT.set(id, now);
     if (now !== kept) setKept(now);
   }, [id, now, kept]);
   return {
-    ticks: now.ticks, change: now.change,
+    ticks: now.ticks, change: now.change, refused: now.refused === true,
     tick: (at: number, on: boolean) => setKept({ ...now, ticks: now.ticks.map((t, i) => (i === at ? on : t)) }),
     write: (change: string) => setKept({ ...now, change }),
+    refuse: (refused: boolean) => setKept((k) => ({ ...k, refused })),
   };
+}
+
+/** What the route's 409 says when a revise already runs (`plain.REFUSED_WORDS`, revise_running): it sends no code. */
+const REVISE_RUNS = "a revise of this page is running";
+
+/** The fixes of the page's read, asked again after a refusal and landed, when they say no revise runs; else null. A
+ * failed read stays invalidated. */
+function noneRuns(client: QueryClient, id: number): Fixes | null {
+  const state = client.getQueryState<Read>(queryOptions("application", { applicationId: id }).queryKey);
+  if (state?.data === undefined || state.isInvalidated || state.data.fixes.revising != null) return null;
+  return state.data.fixes;
 }
 
 /** One row: its tick, what it does and where, the bullet folded to its full text (both bullets of a swap, before and
@@ -73,8 +91,8 @@ function FixLine({ item, on, onTick }: { readonly item: Row; readonly on: boolea
   );
 }
 
-function Refused({ said, tailorAgain, onTailor, sent }: {
-  readonly said: string; readonly tailorAgain: boolean; readonly onTailor: () => void; readonly sent: boolean;
+function Refused({ said, tailorAgain, maybeDone = false, onTailor, sent }: {
+  readonly said: string; readonly tailorAgain: boolean; readonly maybeDone?: boolean; readonly onTailor: () => void; readonly sent: boolean;
 }) {
   const at = useRef<HTMLDivElement>(null);
   useEffect(() => {                                   // a send just refused: in sight, so it never seems lost (issue #65)
@@ -82,7 +100,7 @@ function Refused({ said, tailorAgain, onTailor, sent }: {
   }, [sent, said]);
   return (
     <div className="ws-said-block" role="alert" data-not-made="" ref={at}>
-      <p className="ws-said stop"><b>{NOT_MADE}</b></p>
+      {maybeDone ? null : <p className="ws-said stop"><b>{NOT_MADE}</b></p>}
       <p data-reason="">{said}</p>
       {tailorAgain ? (
         <div className="ws-row"><Button kind="outlined" paid size="sm" onClick={onTailor} data-tailor-again="">Tailor again</Button></div>
@@ -104,7 +122,7 @@ export function ReviseTab({ read }: { readonly read: Read }) {
     void client.invalidateQueries({ queryKey: ["applications", "one", read.id] });
   }, [landed, client, read.id]);
 
-  const { ticks, change, tick, write } = useKept(read.id, fixes);
+  const { ticks, change, refused, tick, write, refuse } = useKept(read.id, fixes);
   const [sending, setSending] = useState(false);
   const [asking, setAsking] = useState(false);
   const [tailoring, setTailoring] = useState(false);
@@ -117,10 +135,26 @@ export function ReviseTab({ read }: { readonly read: Read }) {
       if (event.type !== "updated" || event.action.type !== "error") return;
       const e = event.mutation.state.error;
       if (e instanceof ApiError && e.message === SAMPLE_WRITE && inSample()) return;
-      setRefusal({ said: e instanceof Error ? e.message : String(e), tailorAgain: e instanceof ApiError && e.data.way_out === "tailor_again" });
+      const why = e instanceof Error ? e.message : String(e);
+      const ended = why.includes(REVISE_RUNS) ? noneRuns(client, read.id) : null;
+      if (ended) toast(takesWords(ended) ? `${RAN_OUT} ${SEND_AGAIN}` : RAN_OUT);   // it ended before the read after it
+      else setRefusal({ said: why, tailorAgain: e instanceof ApiError && e.data.way_out === "tailor_again",
+                        maybeDone: e instanceof ApiError && e.maybeDone });
+      refuse(true);
       setSending(false);
     });
-  }, [sending, client]);
+  }, [sending, client, read.id]);
+
+  const revising = fixes.revising != null;
+  const ran = useRef(revising);
+  useEffect(() => {                                   // that revise ended: a refusal because it ran is over, his words stay
+    if (ran.current && !revising) setRefusal((r) => (r?.said.includes(REVISE_RUNS) ? null : r));
+    ran.current = revising;
+  }, [revising]);
+  const { dataUpdatedAt } = useQuery({ ...queryOptions("application", { applicationId: read.id }), enabled: false });
+  useEffect(() => {                                   // the same, when this tab never saw that revise running (issue 2392)
+    if (refusal?.said.includes(REVISE_RUNS) && noneRuns(client, read.id)) setRefusal(null);
+  }, [refusal, dataUpdatedAt, client, read.id]);
 
   const state = stateOf(read, fixes, asked);
   const { send, other } = useMemo(() => rowsOf(fixes), [fixes]);
@@ -130,6 +164,15 @@ export function ReviseTab({ read }: { readonly read: Read }) {
   const words = takesWords(fixes);
   const ticking = (fixes.rows ?? []).length > 0;
   const form = askForm(fixes);
+
+  const changeBox = (
+    <div className="ws-block" data-change="">
+      <Field as="textarea" label={CHANGE_LABEL} value={change} rows={3} placeholder={CHANGE_PLACEHOLDER} hint={CHANGE_HINT}
+             onChange={(v) => { write(v); setEmpty(null); }} />
+    </div>
+  );
+  const refusedBox = (said: Refusal | null) => said
+    ? <Refused said={said.said} tailorAgain={said.tailorAgain} maybeDone={said.maybeDone === true} onTailor={() => setTailoring(true)} sent={refusal !== null} /> : null;
 
   const tailorAsk = <TailorAsk read={read} open={tailoring} onClose={() => setTailoring(false)} />;
   const body = (inner: ReactNode) => (
@@ -144,6 +187,7 @@ export function ReviseTab({ read }: { readonly read: Read }) {
         <div data-revising="">
           <Job progress={unknownProgress(RUNNING, "Revising")} />
           <p className="soft xs">{RUNNING_OUT}</p>
+          {refusal || refused ? <>{refusedBox(refusal)}{changeBox}</> : null}
         </div>,
       );
     case "closed":
@@ -181,13 +225,8 @@ export function ReviseTab({ read }: { readonly read: Read }) {
         </div>
       ) : null}
       {waiting ? <p className="ws-said" data-waiting="">{waiting}</p> : null}
-      {said ? <Refused said={said.said} tailorAgain={said.tailorAgain} onTailor={() => setTailoring(true)} sent={refusal !== null} /> : null}
-      {words ? (
-        <div className="ws-block" data-change="">
-          <Field as="textarea" label={CHANGE_LABEL} value={change} rows={3} placeholder={CHANGE_PLACEHOLDER} hint={CHANGE_HINT}
-                 onChange={(v) => { write(v); setEmpty(null); }} />
-        </div>
-      ) : null}
+      {refusedBox(said)}
+      {words ? changeBox : null}
       {form !== null && state.state !== "asking" ? (
         <div className="ws-said-block" data-ask-fixes={form}>
           <p>{form === "send" ? ASK_SEND : ASK_NOT_SEND}</p>
@@ -241,7 +280,7 @@ export function ReviseTab({ read }: { readonly read: Read }) {
       ) : null}
       <Ask open={sending} onClose={() => setSending(false)} action="revise" body={reviseBody(read, fixes, ticks, change)}
            title={askTitle(read)} go={SEND} lines={askLines(fixes, rows, change)} {...(free ? { free: FREE } : {})}
-           onDone={() => toast(QUEUED)} data-k="ask" />
+           onDone={() => { refuse(false); toast(QUEUED); }} data-k="ask" />
       <Ask open={asking} onClose={() => setAsking(false)} action="review" kind="review_fixes"
            body={{ posting_id: read.posting_id, fixes_only: true }} title={askFixesTitle(read)} go={ASK_GO}
            lines={[form === "not-send" ? ASK_NOT_SEND_LINE : ASK_LINE]}

@@ -2,7 +2,7 @@
 Issue 463: the paid-call test (docs/architecture.md §6, Proof, the new interface: The kit, The paid question; the
 plan's §12.6). A paid call is reachable only through the Ask: the routes that spend are every write route whose body
 takes the quote shown, `quoted` (issue 410), read from ui/src/api/schema.ts, and Triage all and Triage selected's
-POST /api/triage-all, which enqueues triages and takes no quote, and Send to the model's POST
+POST /api/triage-all, which enqueues triages and takes no quote, POST /api/tailor-all, the same for tailors (issue 2078), and Send to the model's POST
 /api/postings/{posting_id}/override, which queues a triage and takes none (issue 479); ui/src/kit/paid.ts's PAID names exactly those; and no file under ui/src/ but schema.ts and paid.ts names one of them, as a string or a template, and none but
 ui/src/kit/Ask.tsx imports PAID. A write planted to skip the Ask fails it. In the default run: no build and no node.
 """
@@ -20,6 +20,8 @@ ASK = SRC / "kit" / "Ask.tsx"
 NAMES = {"api/schema.ts", "kit/paid.ts"}                 # the files that may name a paid route
 SUFFIXES = {".ts", ".tsx"}
 UNQUOTED = {("POST", "/api/triage-all"),               # spends, in the plan's §4.9 list, and takes no quote
+            ("POST", "/api/tailor-all"),               # the same for tailors (issue 2078)
+            ("POST", "/api/jobs/{job_id}/now"),        # a waiting job on at the full price: no body (issue 2079)
             ("POST", "/api/postings/{posting_id}/override"),            # Send to the model: queues a triage (479)
             ("POST", "/api/applications/{application_id}/form/paste"),   # a draft's call, from the pasted questions
             ("POST", "/api/applications/{application_id}/form/add")}     # and from his own (issue 473)
@@ -27,10 +29,15 @@ UNQUOTED = {("POST", "/api/triage-all"),               # spends, in the plan's �
 
 def paid_routes(schema: str | None = None) -> set[tuple[str, str]]:
     """Every (METHOD, path) of schema.ts whose request body's model takes `quoted`, and UNQUOTED."""
+    return routes_taking("quoted", schema) | UNQUOTED
+
+
+def routes_taking(field: str, schema: str | None = None) -> set[tuple[str, str]]:
+    """Every (METHOD, path) of schema.ts whose request body's model takes `field`."""
     schema = SCHEMA.read_text(encoding="utf-8") if schema is None else schema
     components = schema[schema.index("export interface components"):]
-    quoting = {name for name, body in re.findall(r"\n    (\w+): \{\n((?:      .*\n)*?)    \};", components)
-               if re.search(r"^\s+quoted\?:", body, re.M)}
+    taking = {name for name, body in re.findall(r"\n    (\w+): \{\n((?:      .*\n)*?)    \};", components)
+               if re.search(rf"^\s+{field}\?:", body, re.M)}
     operations = schema[schema.index("export interface operations"):]
     paths = schema[schema.index("export interface paths"):schema.index("export interface operations")]
     found = set()
@@ -40,9 +47,9 @@ def paid_routes(schema: str | None = None) -> set[tuple[str, str]]:
             body = operations[start:operations.index("\n  };", start)]
             model = re.search(r'requestBody\??: \{\s*content: \{\s*"application/json": components\["schemas"\]\["(\w+)"\]',
                               body)
-            if model and model.group(1) in quoting:
+            if model and model.group(1) in taking:
                 found.add((method.upper(), path))
-    return found | UNQUOTED
+    return found
 
 
 def table(text: str | None = None) -> set[tuple[str, str]]:
@@ -87,6 +94,15 @@ def test_the_routes_that_spend_are_read_from_the_schema():
 def test_paid_ts_names_every_route_that_spends_and_no_other():
     assert table() == paid_routes(), (f"paid.ts lacks {sorted(paid_routes() - table())}, "
                                       f"and holds {sorted(table() - paid_routes())} that take no quote")
+
+
+def test_paid_ts_says_which_routes_take_no_now():
+    """With half price on, a route whose body takes no `now` has the batch's button alone (issue 2079)."""
+    text = PAID_TS.read_text(encoding="utf-8")
+    block = text[text.index("export const PAID"):]
+    block = block[:block.index("} as const")]
+    without = {(m.upper(), p) for m, p, rest in re.findall(r'method: "(\w+)", path: "([^"]+)"(.*)', block) if "now: false" in rest}
+    assert table() - without == table() & routes_taking("now")
 
 
 def test_a_paid_call_is_reachable_only_through_the_ask():

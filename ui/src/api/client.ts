@@ -3,7 +3,9 @@
 // planned.ts for a route or field not served yet. Every POST, PUT, PATCH and DELETE sends Content-Type
 // application/json, with a body or with {}. A refusal becomes one sentence; a planned route that answers 404 says it isn't connected yet; a
 // request nothing answered at all says the server can't be reached and asks whether Tailscale is on (issue 486); a 500
-// says something broke and is noted, since the API answered it and logged it (issue 1913); and
+// says something broke and is noted, since the API answered it and logged it (issue 1913); a write that either happened
+// to, or that a proxy answered for the API with a 502 or 504 (issue 2392), may have gone through, so it says to look
+// first and the page's data is read again (issue 2378); and
 // anything else that fails says the API isn't answering; nothing falls back to sample data. In sample mode, `?sample`
 // in the built app's address or `npm run dev`, it sends nothing: every read answers from its fixture under ui/sample/,
 // loaded as a lazy chunk only then, and every write says nothing was sent (§6, Sample data). A page's PDF is the one
@@ -18,9 +20,14 @@ export const UNREACHABLE = "The API isn't answering.";
 /** What a 500 says: the API answered, and its log has the error (§5, The error log; issue 1913). The API's own words,
  * said here too for a 500 that carries none. */
 export const BROKE = "Something broke while loading this. Try again; it is noted.";
+/** What a write's 500 says: it may have gone through before the error (issue 2378). The API's own words too. */
+export const BROKE_WRITE = "Something broke, so this may not have been done. Look before you press it again; it is noted.";
 /** What a request says when nothing answered it at all, status 0: from the phone, Tailscale is off (§6, The installable
  * app; the plan's §10.1). */
 export const NO_SERVER = "Can't reach the server. Is Tailscale on?";
+/** What a write whose connection dropped, or that a proxy answered for the API, adds after its line: the API may have
+ * done it (issues 2378 and 2392). */
+export const MAYBE_DONE = "It may have gone through: look before you press it again.";
 /** What a planned route says while the API answers it 404: its issue hasn't merged (§6, Routes not served yet). */
 export const NOT_CONNECTED = "This part isn't connected to the API yet.";
 /** What every write says in sample mode, where nothing is sent and nothing changes (§6, Sample data). */
@@ -66,10 +73,12 @@ export type Ask<P, M extends Method = "get"> = { signal?: AbortSignal; keepalive
   (IsPlanned<P, M> extends true ? PlannedAsk<P, M> : SchemaAsk<P, M>);
 
 /** A request that failed: its one sentence, the status (0 when nothing answered, SAMPLE_STATUS in
- * sample mode), and a refusal's other keys. */
+ * sample mode), a refusal's other keys, and whether it is a write that may have gone through all the same, so words
+ * beside its sentence never say it wasn't done (issue 2392). */
 export class ApiError extends Error {
   readonly status: number;
   readonly data: Readonly<Record<string, unknown>>;
+  maybeDone = false;
 
   constructor(message: string, status: number, data: Record<string, unknown> = {}) {
     super(message);
@@ -93,9 +102,9 @@ function firstError(errors: unknown[]): string | null {
 }
 
 /** The one sentence for a reply that isn't a success: a string `detail` as it is; a dict's `message`, the rest of the
- * dict kept as `data` (confirm, postings, way_out); a 422's list by its first entry; a 500 with none of these, BROKE;
- * anything else, UNREACHABLE. A 500's `error_id`, the id its line in the API's log has, is kept as `data`. */
-export function refusal(status: number, body: unknown): ApiError {
+ * dict kept as `data` (confirm, postings, way_out); a 422's list by its first entry; a 500 with none of these, BROKE,
+ * or BROKE_WRITE for a write; anything else, UNREACHABLE. A 500's `error_id`, the id its line in the API's log has, is kept as `data`. */
+export function refusal(status: number, body: unknown, method: Method = "get"): ApiError {
   const detail = isObject(body) ? body.detail : undefined;
   const noted = isObject(body) && typeof body.error_id === "string" ? { error_id: body.error_id } : {};
   if (typeof detail === "string" && detail) return new ApiError(detail, status, noted);
@@ -107,7 +116,7 @@ export function refusal(status: number, body: unknown): ApiError {
     const said = firstError(detail);
     if (said !== null) return new ApiError(said, status);
   }
-  return new ApiError(status === 500 ? BROKE : UNREACHABLE, status, noted);
+  return new ApiError(status !== 500 ? UNREACHABLE : method === "get" ? BROKE : BROKE_WRITE, status, noted);
 }
 
 /** The address a request asks for: its path's values filled in, each encoded, and its query; always under /api/. */
@@ -169,7 +178,31 @@ async function fromSample(method: Method, path: string, values?: Record<string, 
 /** A reply that isn't a success, as one sentence: a planned route's 404 says it isn't connected yet. */
 function answered(method: Method, path: string, status: number, body: unknown): ApiError {
   if (status === 404 && plannedBy(path, method) !== null) return new ApiError(NOT_CONNECTED, 404);
-  return refusal(status, body);
+  return refusal(status, body, method);
+}
+
+// --------------------------------------------------------------- a write that may have gone through (issue 2378)
+
+const PROXY = new Set([502, 504]);                     // tailscale serve's own, when the API died or was too slow (issue 2392)
+const BY_ITSELF = "/api/waited";                       // Proof's own report of a wait: no press of his, nothing to look at
+let readAgain: (() => void) | null = null;
+
+/** What reads the page's data again after a write that may have gone through: the query client's afterAction, set by
+ * makeQueryClient, so it holds for every write, through a mutation or not. */
+export function onMaybeDone(run: () => void): void {
+  readAgain = run;
+}
+
+/** A write's failure that leaves it unknown whether it was done: the page's data is read again, then it is thrown. */
+function maybeDone(path: string, error: ApiError): ApiError {
+  error.maybeDone = true;
+  if (path !== BY_ITSELF) readAgain?.();
+  return error;
+}
+
+/** A dropped connection as one sentence: a read's is its line alone, a write's adds the doubt. */
+function dropped(method: Method, path: string, line: string, status: number): ApiError {
+  return method === "get" ? new ApiError(line, status) : maybeDone(path, new ApiError(`${line} ${MAYBE_DONE}`, status));
 }
 
 async function request(method: Method, path: string, ask: { path?: unknown; query?: unknown; body?: unknown; keepalive?: boolean;
@@ -194,7 +227,7 @@ async function request(method: Method, path: string, ask: { path?: unknown; quer
     reply = await fetch(url, init);
   } catch (e) {
     if (ask.signal?.aborted) throw e;                  // the caller let go of it: no sentence to show
-    throw new ApiError(NO_SERVER, 0);
+    throw dropped(method, path, NO_SERVER, 0);
   }
   if (pdf && reply.ok) {
     try {
@@ -210,8 +243,13 @@ async function request(method: Method, path: string, ask: { path?: unknown; quer
   } catch {
     body = undefined;
   }
-  if (!reply.ok) throw answered(method, path, reply.status, body);
-  if (body === undefined) throw new ApiError(UNREACHABLE, reply.status);
+  const its = isObject(body) && "detail" in body;      // the API's own words, never a proxy's
+  if (method !== "get" && PROXY.has(reply.status) && !its) throw dropped(method, path, UNREACHABLE, reply.status);
+  if (!reply.ok) {
+    const error = answered(method, path, reply.status, body);
+    throw method !== "get" && reply.status === 500 ? maybeDone(path, error) : error;
+  }
+  if (body === undefined) throw dropped(method, path, UNREACHABLE, reply.status);   // cut off on its way back
   return body;
 }
 

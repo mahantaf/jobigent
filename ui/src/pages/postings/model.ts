@@ -1,8 +1,8 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Postings; docs/console/postings.md). Postings' rules
 // with no React (the plan's R2, §4.2 and §17.5): the four tabs and the one remembered; the toolbar's state and the
 // query it makes of GET /api/postings, every list asked with hide_skip_blocked but the Skipped by rules view, the
-// Dropped by you view (issue 1686) and the live view while the search box holds words, which finds a rejected posting
-// too (issue 1441); the
+// Dropped by you view (issue 1686) and, while the search box holds words, the live view, which finds a rejected posting
+// too (issue 1441), and Archived (issue 2336); the
 // chips' and More filters' values in words, a zero not drawn but the pressed one, company largest first and the first
 // 10 until expanded; the columns, their first-click order and Sort by; and each row's words and what it may offer: no
 // tick, Archive or menu item on an applied posting or one with a sent application; the check's word after a fit, and a
@@ -119,27 +119,30 @@ export function filtersOn(f: Filters): number {
     + (f.note ? 1 : 0);
 }
 
-/** The filters as he left them, less a pressed Skip or Blocked the live view can't match: it leaves both out but while the
- * search box holds words, so with the words gone the chip would hold the list at no rows (issue 1554). */
+/** The live view and Archived leave the skipped and blocked out with no words in the search, and list them with words. */
+const wordsShowSkips = (view: View): boolean => view === "live" || view === "archived";
+
+/** The filters as he left them, less a pressed Skip or Blocked the view can't match: the live view and Archived leave both
+ * out but while the search box holds words, so with the words gone the chip would hold the list at no rows (issue 1554). */
 export function matchable(f: Filters): Filters {
-  const hidden = f.view === "live" && !f.q.trim() && (f.verdict === "skip" || f.verdict === "blocked");
+  const hidden = wordsShowSkips(f.view) && !f.q.trim() && (f.verdict === "skip" || f.verdict === "blocked");
   return hidden ? { ...f, verdict: null } : f;
 }
 
 /** The filters with new words in the search. As the words go, a pressed Skipped or dropped goes with them on the live
- * view, which then hides the skipped and blocked again (issue 1958). Only then: with no words the chip can still be
- * pressed, for what he dropped by hand, so `matchable` never releases it. */
+ * view and Archived, which then hide the skipped and blocked again (issue 1958). Only then: with no words the chip can
+ * still be pressed, for what he dropped by hand, so `matchable` never releases it. */
 export function searchedFor(f: Filters, q: string): Filters {
   const next = matchable({ ...f, q });
-  if (f.view !== "live" || !f.q.trim() || q.trim() || f.facets.state !== "rejected") return next;
+  if (!wordsShowSkips(f.view) || !f.q.trim() || q.trim() || f.facets.state !== "rejected") return next;
   const { state: _gone, ...facets } = next.facets;
   return { ...next, facets };
 }
 
 /** The filters GET /api/postings and GET /api/triage-all take for a tab and its toolbar. Every list is asked with
- * hide_skip_blocked (§6, issue 396), but Skipped by rules, which asks for gate 1's skips alone, and the live view while
- * the search box holds words, so a search finds a rejected posting too (issue 1441), and Dropped by you, which asks for
- * what a Skip of his rejected, whatever its verdict (`dropped`, issue 1686). */
+ * hide_skip_blocked (§6, issue 396), but Skipped by rules, which asks for gate 1's skips alone, and the live view
+ * and Archived while the search box holds words, so a search finds a rejected posting too (issues 1441 and 2336), and
+ * Dropped by you, which asks for what a Skip of his rejected, whatever its verdict (`dropped`, issue 1686). */
 export function filtersQuery(tab: Exclude<Tab, "rules">, f: Filters): PostingsQuery {
   const query: PostingsQuery = tab === "all" ? {} : { added_by: tab };
   const q = f.q.trim();
@@ -153,7 +156,7 @@ export function filtersQuery(tab: Exclude<Tab, "rules">, f: Filters): PostingsQu
     query.verdict = "skip";
   } else if (f.view === "dropped") {
     query.dropped = true;
-  } else if (f.view !== "live" || !q) {
+  } else if (!q) {
     query.hide_skip_blocked = true;
   }
   if (f.note) query.has_note = true;
@@ -258,7 +261,7 @@ export interface ColumnSpec {
   readonly label: string;
   /** The sort its header asks for, or none. */
   readonly sort?: PostingSort;
-  /** Folded into the drawer from 761 to 1279 px. */
+  /** Folded into the drawer where the width isn't there, by postings.css's `ps-fold-<key>` (issue 2370). */
   readonly folds?: boolean;
 }
 
@@ -269,7 +272,7 @@ export const COLUMNS: readonly ColumnSpec[] = [
   { key: "why", label: "Why" },
   { key: "verdict", label: "Verdict", sort: "verdict" },
   { key: "state", label: "State", sort: "state" },
-  { key: "added", label: "Added", sort: "added" },
+  { key: "added", label: "Added", sort: "added", folds: true },
   { key: "updated", label: "Updated", sort: "updated", folds: true },
   { key: "link", label: "Link", folds: true },
 ];
@@ -293,7 +296,7 @@ export function ariaSort(order: Order, sort: PostingSort): "ascending" | "descen
   return order.dir === "asc" ? "ascending" : "descending";
 }
 
-/** Sort by, the select that stands for the headers on a phone and for Updated's from 761 to 1279 px. */
+/** Sort by, the select that stands for the headers on a phone and for a folded date's under 1280 px. */
 export const SORT_BY: readonly { readonly value: string; readonly label: string; readonly order: Order }[] = [
   { value: "fit-desc", label: "Fit, best first", order: { sort: "fit", dir: "desc" } },        // fit first (issue 1081)
   { value: "fit-asc", label: "Fit, lowest first", order: { sort: "fit", dir: "asc" } },
@@ -508,12 +511,12 @@ export function fullDate(at: string | null): string {
 }
 
 /** The last poll's line, over Found for you and All, from `last_poll` (§6, issues 171 and 1934). */
-export function lastPollWords(page: Pick<PostingsPage, "last_poll"> | undefined): string | null {
+export function lastPollWords(page: Pick<PostingsPage, "last_poll"> | undefined, now: Date = new Date()): string | null {
   if (page === undefined) return null;
   const poll = page.last_poll;
   if (poll === null) return "No poll has run yet.";
   const n = (x: number) => x.toLocaleString("en-US");
-  const when = `${shortDate(poll.finished_at)} at ${localTime(poll.finished_at, { hour: "numeric", minute: "2-digit" }) ?? ""}`;
+  const when = `${shortDate(poll.finished_at, now)} at ${localTime(poll.finished_at, { hour: "numeric", minute: "2-digit" }) ?? ""}`;
   const head = `Last poll ${when}: ${n(poll.polled)} ${poll.polled === 1 ? "company" : "companies"} polled, ` +
     `${n(poll.new)} new ${poll.new === 1 ? "posting" : "postings"}`;
   return poll.gate_1 === null ? `${head}; gate 1 runs with their triage.` : `${head}, ${n(poll.gate_1.passed)} passed the free rules.`;

@@ -280,6 +280,7 @@ export function TriageSelected({ rows, onDone }: { readonly rows: readonly Posti
       <Button kind="outlined" paid onClick={() => setOpen(true)} data-act="triage-selected">{`Triage selected (${n})`}</Button>
       <Ask open={open} onClose={() => setOpen(false)} action="triage-all" body={{ posting_ids: ids }}
            title={`Triage ${plural(n, "posting", "postings")}?`} go={n > 1 ? "Triage all" : "Triage"}
+           {...(n > 1 ? { many: "each" as const } : {})}
            lines={[`${plural(n, "posting", "postings")} you ticked, none with a triage in line.`,
                    "The free rules run first: a posting they stop costs nothing.",
                    "Each one that reaches the model costs about the price below."]}
@@ -345,7 +346,7 @@ export function TriageAll({ n, filters }: { readonly n: number; readonly filters
       {question !== null ? (
         <Ask open={open} onClose={() => setOpen(false)} action="triage-all" body={{ posting_ids: question.posting_ids }}
              title={`Triage ${plural(question.postings, "posting", "postings")}?`}
-             go={question.postings > 1 ? "Triage all" : "Triage"}
+             go={question.postings > 1 ? "Triage all" : "Triage"} {...(question.postings > 1 ? { many: "each" as const } : {})}
              lines={triageAllLines(question, "the filters show that no model has read")}
              onDone={(reply) => {
                toast(queuedWords(reply));

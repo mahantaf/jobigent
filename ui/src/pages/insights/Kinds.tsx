@@ -79,7 +79,7 @@ function usePile(stats: RoleStats, source: Source) {
          title={pileTitle(asking.forecast)} lines={pileLines(asking.forecast, asking.name)} go="Triage"
          body={{ posting_ids: asking.forecast.posting_ids }}
          {...(asking.forecast.model === 0 ? { free: NONE_TO_MODEL } : {})}
-         price={(estimate) => pileQuote(estimate, asking.forecast.model)}
+         price={(estimate) => pileQuote(estimate, asking.forecast.model)} {...(asking.forecast.model > 1 ? { many: "total" as const } : {})}
          onDone={(reply) => toast(queuedWords(reply))} />
   ) : null;
   return { ask, askKind, busy, dialog };

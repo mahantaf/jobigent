@@ -239,6 +239,12 @@ export interface paths {
     /** Tailor */
     post: operations["tailor_api_tailor_post"];
   };
+  "/api/tailor-all": {
+    /** Tailor All Question */
+    get: operations["tailor_all_question_api_tailor_all_get"];
+    /** Tailor All Route */
+    post: operations["tailor_all_route_api_tailor_all_post"];
+  };
   "/api/postings/{posting_id}/tailor-anyway": {
     /** Tailor Anyway Route */
     post: operations["tailor_anyway_route_api_postings__posting_id__tailor_anyway_post"];
@@ -3140,6 +3146,7 @@ export interface components {
       night: boolean;
       /** Night Said */
       night_said: string | null;
+      batch: components["schemas"]["BatchWait"] | null;
     };
     /**
      * PlaceSaid
@@ -4807,6 +4814,45 @@ export interface components {
       fields?: number;
     };
     /**
+     * TailorAllForecast
+     * @description GET /api/tailor-all: what tailoring these postings would queue, before anything is spent; `left`, the dollars left
+     * of today's budget for the console's jobs.
+     */
+    TailorAllForecast: {
+      /** Postings */
+      postings: number;
+      /** Posting Ids */
+      posting_ids: number[];
+      /** Left Out */
+      left_out: components["schemas"]["TailorLeftOut"][];
+      /** Left */
+      left: number;
+      half: components["schemas"]["TailorAllPrice"];
+      full: components["schemas"]["TailorAllPrice"];
+    };
+    /** TailorAllIn */
+    TailorAllIn: {
+      /** Posting Ids */
+      posting_ids: number[];
+      /** Now */
+      now?: boolean | null;
+    };
+    /**
+     * TailorAllPrice
+     * @description The whole list at one price: the range, null while no tailor has run, how many would wait for tomorrow's budget,
+     * null then too, and the budget's sentence.
+     */
+    TailorAllPrice: {
+      /** Low */
+      low: number | null;
+      /** High */
+      high: number | null;
+      /** Wait */
+      wait: number | null;
+      /** Said */
+      said: string;
+    };
+    /**
      * TailorIn
      * @description {posting_id, variant?} or a paste, {jd_text, company_name, title, location?, variant?} (§5).
      */
@@ -4826,6 +4872,20 @@ export interface components {
       title?: string | null;
       /** Location */
       location?: string | null;
+    };
+    /**
+     * TailorLeftOut
+     * @description A posting the list's tailor leaves out, by name (null for an unknown id), and the single route's words for why.
+     */
+    TailorLeftOut: {
+      /** Id */
+      id: number;
+      /** Company */
+      company: string | null;
+      /** Title */
+      title: string | null;
+      /** Said */
+      said: string;
     };
     /**
      * Tonight
@@ -6603,6 +6663,50 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["TailorIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Tailor All Question */
+  tailor_all_question_api_tailor_all_get: {
+    parameters: {
+      query: {
+        posting_ids: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["TailorAllForecast"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Tailor All Route */
+  tailor_all_route_api_tailor_all_post: {
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TailorAllIn"];
       };
     };
     responses: {

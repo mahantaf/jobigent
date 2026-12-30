@@ -173,3 +173,14 @@
   .tn-arrange label { flex: 1 1 100%; }
   .tn-arrange .input, .tn-arrange input.input { flex: 1 1 auto; max-width: none; font-size: 16px; }
 }
+
+/* Issue 2079: a row's tick before its company, and a list's Tailor selected and Select all at its heading's right. */
+.tn-tick { flex: none; }
+.tn-ticks { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-6) var(--sp-12); }
+.tn-selall { display: inline-flex; align-items: center; gap: var(--sp-8); min-height: 30px; font-size: var(--t-sm);
+             color: var(--ink-2); cursor: pointer; }
+.tn-selall input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+@media (max-width: 760px) {
+  .tn-selall { min-height: 44px; }
+  .tn-selall input { width: 22px; height: 22px; }
+}

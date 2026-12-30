@@ -9,7 +9,7 @@
 import { PRIORITY_HOVER } from "../../kit/Marks";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { get } from "../../api/client";
 import { queryOptions } from "../../api/queries";
 import { Button } from "../../kit/Button";
@@ -30,6 +30,7 @@ interface More {
 const OPEN_ROW = followTitle("a[data-open-posting]");
 
 function RuleRow({ row }: { row: Gate1Row }) {
+  const { search } = useLocation();                    // the address's words stay, so Back is the same list (issue 2409)
   const links = linksOf(row);
   const sent = row.state === "discovered";
   return (
@@ -37,7 +38,7 @@ function RuleRow({ row }: { row: Gate1Row }) {
       <div className="pr-main">
         <span className="pr-co">{row.company ?? "No company"}</span>
         {row.by_hand_priority !== undefined ? <span className="tag prio" title={PRIORITY_HOVER}>{`Priority ${row.by_hand_priority}`}</span> : null}
-        <Link to={`/postings/${row.id}`} state={FROM_ROW} className="pr-title" data-open-posting={row.id}>
+        <Link to={{ pathname: `/postings/${row.id}`, search }} state={FROM_ROW} className="pr-title" data-open-posting={row.id}>
           {row.title ?? "No title"}
         </Link>
         <span className="pr-loc">{row.location ?? "No location"}</span>

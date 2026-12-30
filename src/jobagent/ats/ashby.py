@@ -4,6 +4,8 @@ Ashby adapter: the board response to the canonical shape
 (§2.7, The form reader): the call Ashby's own page makes, its JSON never leaving this module.
 """
 
+from urllib.parse import unquote
+
 from jobagent import ats
 
 BOARD = "https://api.ashbyhq.com/posting-api/job-board/{slug}?includeCompensation=true"
@@ -55,12 +57,13 @@ def application_url(slug: str, job_id) -> str:
 
 def form_fetch(slug: str, job_id: str, client=None) -> dict | None:
     """The posting with its application form, as Ashby's page asks for it; None when Ashby knows no such posting (closed,
-    or never there). A non-200 or a reply that isn't the expected JSON raises (ats.client's timeout and User-Agent)."""
+    or never there). The board's name is sent as words, `Acme Inc` for the link's `Acme%20Inc`: Ashby decodes no escape in
+    a JSON value, and answers null (issue 2349). A non-200 or a reply that isn't the expected JSON raises (ats.client's timeout and User-Agent)."""
     own = client is None
     client = client or ats.client()
     try:
         r = client.post(FORM_API, json={"operationName": "ApiJobPosting", "query": FORM_QUERY,
-                                        "variables": {"organizationHostedJobsPageName": slug, "jobPostingId": job_id}})
+                                        "variables": {"organizationHostedJobsPageName": unquote(slug), "jobPostingId": job_id}})
         r.raise_for_status()
         return r.json()["data"]["jobPosting"]
     finally:

@@ -2432,13 +2432,18 @@ def day_open(conn: sqlite3.Connection, pol: dict, job_id: int | None) -> bool:
     return job["kind"] in jobs.DAY_BATCH_KINDS and not job["overnight"] and not job["at_once"]
 
 
+def held_since() -> str:
+    """A lead batch sent after this still holds its block's other requests (held)."""
+    return _stamp(jobs.clock() - dt.timedelta(minutes=LEAD_LATE))
+
+
 def held(conn: sqlite3.Connection | None = None) -> str:
     """A pending request held for its block's lead, as SQL (`r` the batch_request row): not sent, and not starting a
     round's clock, while a lead batch of the same block is in flight, not canceled and sent less than LEAD_LATE minutes
     ago (§2.1, Batches, day and night; issue 2175). A round gives `conn`: a block another request's reply has warmed
     since, a late lead's, is held for no longer (issue 2186). A page's read gives none, since no index finds a block's
     replies, and says a request is held until the round that sends it."""
-    since = _stamp(jobs.clock() - dt.timedelta(minutes=LEAD_LATE))
+    since = held_since()
     out = [] if conn is None else [r[0] for r in conn.execute(
         "SELECT DISTINCT lead FROM batch WHERE lead IS NOT NULL AND state = 'sent' AND sent_at > ?", (since,))]
     warm = ", ".join(f"'{block}'" for block in out if _answered(conn, block))

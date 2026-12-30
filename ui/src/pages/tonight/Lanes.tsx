@@ -7,7 +7,8 @@
 // hover, and a company rule that leaves it no place as the rule's tag, its sentence on hover (`place_refused_said`,
 // issue 487). No row draws a flag or a status pill (issue 669): the flags wait where the row opens. A posting with a
 // note of his has the kit's muted note icon after its title, and nothing else (issue 700). The reason and the
-// title wrap before they are cut. A job working on a row shows its progress (§4.15). Rows and cards are keyed, so a refresh
+// title wrap before they are cut. A job working on a row shows its progress (§4.15), one waiting for its batch how long and
+// Now, and a row that offers Tailor has a tick for its list's Tailor selected (issue 2079). Rows and cards are keyed, so a refresh
 // keeps focus, scroll and what is open. Each row's button, Skip and its menu (RowActions.tsx) and its motion as a read
 // moves it (moves.ts) come with issue 467; each row is an item J and K move through. A click anywhere on a row but
 // its button, Skip and its menu opens where Enter on it goes (issue 859): the posting's drawer over Tonight, at
@@ -18,9 +19,11 @@
 // page isn't read yet says it is being read, or Failed, why, Retry and Paste the description (postings/LinkRead.tsx,
 // issue 1706), and goes by its link while it has no title.
 
-import { type ReactNode, memo, useLayoutEffect, useRef } from "react";
+import { type ReactNode, memo, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
+import { RowBatchWait } from "../../kit/BatchWait";
 import { Button, type Kind } from "../../kit/Button";
+import { TailorSelected } from "../../kit/TailorSelected";
 import { Fit, Tag, PRIORITY_HOVER } from "../../kit/Marks";
 import { NoteMark } from "../../kit/Notes";
 import { Job } from "../../kit/Progress";
@@ -38,7 +41,7 @@ import { useOpenAdd } from "../../add/Add";
 import { type Drawn, arrive, followRow, heldBy, landedFlash } from "./moves";
 import { LiveViewLink, NextStep, RowMenu, SkipButton, useRows } from "./RowActions";
 import { knockoutWords } from "../postings/model";
-import { FROM_TONIGHT, OPENED_HERE, openTo, pageOf, skippable } from "./rows";
+import { FROM_TONIGHT, OPENED_HERE, openTo, pageOf, skippable, tailorable } from "./rows";
 import { RowLinks } from "../postings/RowLinks";
 import { ClosedTag } from "../postings/OpenCheck";
 import { LinkReadActions, LinkReadLine, titleOf } from "../postings/LinkRead";
@@ -176,6 +179,24 @@ interface RowProps {
   readonly drawn: Drawn;
   readonly filled: Filled;
   readonly jobs: ReadonlyMap<number, RunningJob>;
+  /** Its tick for Tailor selected (issue 2079); none on a row that offers no Tailor. */
+  readonly tick: { readonly on: boolean; readonly set: (id: number, on: boolean) => void } | null;
+}
+
+/** The row's tick, before its company. */
+function Tick({ row, tick }: Pick<RowProps, "tick"> & { readonly row: Row }) {
+  if (tick === null) return null;
+  return (
+    <label className="tick tn-tick">
+      <input type="checkbox" checked={tick.on} onChange={(e) => tick.set(row.id, e.target.checked)}
+             aria-label={`Tick ${[row.company, titleOf(row)].filter(Boolean).join(", ")}`} data-tick="" />
+    </label>
+  );
+}
+
+/** A queued job's words, or the line and Now of one that waits for a batch (issue 2079). */
+function Queued({ row, said }: { readonly row: Row; readonly said: string }) {
+  return <RowBatchWait row={row} fallback={<p className="soft" data-queued="">{said}</p>} />;
 }
 
 /** The row's own box: a J and K item, its id for focus to follow, and a ghost inert while it leaves. */
@@ -198,7 +219,7 @@ function Item({ lane, drawn, className, children }: { readonly lane: Lane; reado
 
 /** A row with a page or on its way to one: the track, the review in words, the next step and its button; no flag and
  * no status pill (issue 669). */
-function PageRow({ lane, drawn, filled, jobs }: RowProps) {
+function PageRow({ lane, drawn, filled, jobs }: Omit<RowProps, "tick">) {
   const { row } = drawn;
   const view = rowView(row, jobs);
   const review = reviewWords(row);
@@ -212,7 +233,7 @@ function PageRow({ lane, drawn, filled, jobs }: RowProps) {
       <div className="tn-state">
         <p className="tn-fit" data-fit=""><FitOrNone row={row} /><CheckWord row={row} /></p>
         {view.busy ? <Job progress={view.busy} /> : null}
-        {view.queued ? <p className="soft" data-queued="">{view.queued}</p> : null}
+        {view.queued ? <Queued row={row} said={view.queued} /> : null}
         {view.busy || view.queued ? null : (
           <>
             {review ? (
@@ -239,14 +260,14 @@ function PageRow({ lane, drawn, filled, jobs }: RowProps) {
 }
 
 /** A posting with no page: its fit and its reason on two lines, Tailor and Skip; one not read yet says so. */
-function PostRow({ lane, drawn, filled, jobs }: RowProps) {
+function PostRow({ lane, drawn, filled, jobs, tick }: RowProps) {
   const { row } = drawn;
   const view = rowView(row, jobs);
   const reason = ruledOut(row) ? row.triage_rationale : row.verdict_line ?? row.triage_rationale;   // why it was skipped (issue 1678)
   return (
     <Item lane={lane} drawn={drawn} className="tn-item post">
       <div className="tn-who">
-        <div className="tn-co"><Tags priority={row.by_hand_priority} yours={row.added_by === "you"} /><span>{row.company}</span></div>
+        <div className="tn-co"><Tick row={row} tick={tick} /><Tags priority={row.by_hand_priority} yours={row.added_by === "you"} /><span>{row.company}</span></div>
         <Title row={row} />
       </div>
       <div className="tn-trk">
@@ -255,7 +276,7 @@ function PostRow({ lane, drawn, filled, jobs }: RowProps) {
       <div className="tn-state">
         <LinkReadLine row={row} />
         {view.busy ? <Job progress={view.busy} /> : null}
-        {view.queued ? <p className="soft">{view.queued}</p> : null}
+        {view.queued ? <Queued row={row} said={view.queued} /> : null}
         {!view.busy && !view.queued && reason ? <p className="tn-reason soft" title={reason}>{reason}</p> : null}
         {!view.busy && !view.queued && (row.place_refused_said || knockoutWords(row).length) ? (
           <div className="tn-marks">
@@ -278,19 +299,48 @@ function PostRow({ lane, drawn, filled, jobs }: RowProps) {
   );
 }
 
+/** A list's Select all and Tailor selected, at its heading's right (issue 2079). */
+function Ticks({ lane, all, on, onAll }: { readonly lane: Lane; readonly all: readonly number[]; readonly on: readonly number[];
+                                          readonly onAll: (ids: ReadonlySet<number>) => void }) {
+  return (
+    <span className="tn-ticks" data-ticks={lane}>
+      <TailorSelected ids={on} size="sm" onDone={() => onAll(new Set())} />
+      <label className="tn-selall">
+        <input type="checkbox" checked={on.length === all.length} aria-label={`Select all in ${LANE_TITLES[lane]}`}
+               ref={(el) => {
+                 if (el) el.indeterminate = on.length > 0 && on.length < all.length;
+               }}
+               onChange={(e) => onAll(new Set(e.target.checked ? all : []))} data-select-all="" />
+        <span aria-hidden="true">Select all</span>
+      </label>
+    </span>
+  );
+}
+
 /** A lane. Memoized: a read that changes none of its props, the spend's after an action, redraws none of its rows. */
 export const LaneSection = memo(function LaneSection({ lane, rows, count, filled, jobs }: LaneProps) {
   const staying = rows.filter((d) => !d.leaving).length;
+  const [ticked, setTicked] = useState<ReadonlySet<number>>(new Set());
+  const tickable = rows.filter((d) => !d.leaving && !pageShaped(d.row) && tailorable(rowView(d.row, jobs))).map((d) => d.row.id);
+  const on = tickable.filter((id) => ticked.has(id));    // a tick whose row left the list, or offers no Tailor now, counts for nothing
+  const set = (id: number, tick: boolean) => setTicked((was) => {
+    const next = new Set([...was].filter((t) => tickable.includes(t)));
+    if (tick) next.add(id);
+    else next.delete(id);
+    return next;
+  });
   if (rows.length === 0 && lane !== "ready") return null;
   return (
-    <Section id={lane} title={LANE_TITLES[lane]} n={count ?? staying} hint={LANE_HINTS[lane]}>
+    <Section id={lane} title={LANE_TITLES[lane]} n={count ?? staying} hint={LANE_HINTS[lane]}
+             aside={tickable.length ? <Ticks lane={lane} all={tickable} on={on} onAll={setTicked} /> : null}>
       {staying === 0 && rows.length === 0 ? (
         <div className="tn-list tn-empty"><p><b>Nothing is ready to send yet.</b> A page lands here once it passes every check.</p></div>
       ) : (
         <ul className="tn-list">
           {rows.map((d) => (pageShaped(d.row)
             ? <PageRow key={d.key} lane={lane} drawn={d} filled={filled} jobs={jobs} />
-            : <PostRow key={d.key} lane={lane} drawn={d} filled={filled} jobs={jobs} />))}
+            : <PostRow key={d.key} lane={lane} drawn={d} filled={filled} jobs={jobs}
+                       tick={tickable.includes(d.row.id) ? { on: ticked.has(d.row.id), set } : null} />))}
         </ul>
       )}
     </Section>

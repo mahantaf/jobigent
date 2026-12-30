@@ -35,7 +35,7 @@ describe("This is wrong", () => {
     type(page, "Too long");
     await click(`${DIALOG} [data-go]`);
     await page.until(() => page.text(`${DIALOG} [data-error]`) === "A note is at most 4000 characters.");
-    await click([...page.all(`${DIALOG} .dlg-foot button`)].find((b) => b.textContent === "Cancel")!);
+    await click(`${DIALOG} [aria-label=Close]`);                            // Cancel drops his text (issue 2369)
     await page.until(() => page.all(DIALOG).length === 0);
     await click(WRONG);
     await page.until(() => page.all(DIALOG).length === 1);

@@ -27,8 +27,9 @@
          border-radius: var(--r-ctl); max-height: 420px; overflow-y: auto; line-height: 1.55; overflow-wrap: anywhere; }
 .pd-foot { display: flex; flex-wrap: wrap; gap: var(--sp-8); }
 .pd-full, .pd-site { flex: none; white-space: nowrap; }
-/* Open full page and Go to job posting beside the heading, one under the other when the head is narrow (issue 998). */
-.pd-head-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-6); flex: 0 1 auto; min-width: 0; }
+/* Open full page and Go to job posting beside the heading, one under the other when the head is narrow (issue 998), never
+   narrower than the wider of the two, so neither is drawn over a long title (issue 2376). */
+.pd-head-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-6); flex: 0 1 auto; min-width: min-content; }
 .pd-site { text-decoration: none; }
 /* The page's buttons and its review's comments (issue 998). */
 .pd-page-acts { display: flex; flex-wrap: wrap; gap: var(--sp-8); }

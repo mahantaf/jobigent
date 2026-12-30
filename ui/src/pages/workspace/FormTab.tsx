@@ -16,7 +16,8 @@
 // form's draft hasn't started, which they join at no call of their own (issue 893), and Remove on one he added; then,
 // folded, what was answered from what he already said and everything that gets filled. Under a draft of the
 // whole-text writer, its report, the flags left and its folds of how it was built (Built.tsx, issue 1169). A sent
-// application shows all of it with no controls. Typed text, an open fold and an open note box survive every refresh.
+// application shows all of it with no controls. An open fold and an open note box survive every refresh, and what he
+// types and hasn't saved is kept in this browser until it is saved, sent or cancelled (`useKept`, issue 2368).
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
@@ -31,12 +32,12 @@ import { Pill } from "../../kit/Marks";
 import { type PaidAction, quoteOf } from "../../kit/paid";
 import { toast } from "../../kit/Toast";
 import {
-  ADD_HELP, ADD_JOINS_FREE, ADD_TITLE, ADDED_BY_YOU, ASKS_ABOUT, AT_SUBMIT, AT_SUBMIT_LINE, COVER_TICK, DIDNT_PASS,
+  ADD_BOX, ADD_HELP, ADD_JOINS_FREE, ADD_REQUIRED, ADD_TITLE, ADDED_BY_YOU, ASKS_ABOUT, AT_SUBMIT, AT_SUBMIT_LINE, COVER_TICK, DIDNT_PASS,
   DRAFT_CONFIRM, DRAFTING, EARLIER, EDIT_SAVED, EARLIER_BACK, EARLIER_PAGE, EDIT_LINE, FILLED, FLAGGED_LINE, FOR_YOU, FOR_YOU_LINE,
-  FROM_SAID, NO_ADDED, NO_QUESTIONS, NOT_DRAFTED, NOTE_LABEL, NOTE_LONG, NOTHING_TO_DO, PASTE_LABEL,
+  FROM_SAID, NO_ADDED, NO_QUESTIONS, NOT_DRAFTED, NOTE_LABEL, NOTE_LONG, NOTHING_TO_DO, PASTE_BOX, PASTE_COVER, PASTE_LABEL,
   READING, REDRAFT_CONFIRM, REDRAFT_NOTE_MAX, REDRAFTING, REMOVED, REQUIRED_TICK, SAVE_EDIT, USE_EARLIER, WRITTEN,
-  YOURS_TO_DO, type Asked, type Draft, addHeld, addLines, asked, boxText, busy, bySection, draftLines, drafts, filledList, fromSaid, headLine,
-  held, joins, joinsAfter, liveCount, open, parkedFields, parkedFill, parkedLine, pendingLine, redoes, suggestionOf, withoutParked,
+  YOURS_TO_DO, type Asked, type Draft, addHeld, addLines, answerBox, asked, boxText, busy, bySection, draftLines, drafts, dropKept, filledList,
+  fromSaid, headLine, held, joins, joinsAfter, keptOf, liveCount, noteBox, open, parkedFields, parkedFill, parkedLine, pendingLine, redoes, suggestionOf, withoutParked,
 } from "./form";
 import {
   BLANK, COPIED, COPY_FAILED, LINK_LINE, WITHDRAWN, WITHDRAWN_LINE, YC_LINE, YC_TITLE, YOURS_TITLE, YOUR_ANSWER,
@@ -46,7 +47,7 @@ import {
 import { Built } from "./Built";
 import { FormLine } from "./FormLine";
 import type { Read } from "./model";
-import { ParkedAnswers, WordingOffer } from "./ParkedAnswers";
+import { ParkedAnswers, Unsaved, WordingOffer, useKept } from "./ParkedAnswers";
 
 export { NOT_DRAFTED };
 
@@ -85,18 +86,6 @@ function useWrite() {
   };
 }
 
-/** Text he types into a box that a refresh may also hold: the server's text until he types, then his, which no refresh
- * replaces; a new server text he hasn't changed comes in. */
-function useTyped(server: string): [string, (v: string) => void, boolean] {
-  const [text, setText] = useState(server);
-  const [base, setBase] = useState(server);
-  if (server !== base) {                            // a new read: untouched text follows it, typed text stays his
-    setBase(server);
-    if (text === base) setText(server);
-  }
-  return [text, setText, text !== base];
-}
-
 // --------------------------------------------------------------- the pieces issue 713 drew
 
 /** The empty box of a "Yours to answer" card or a question not drafted: what he types is his text, saved as he typed it
@@ -104,7 +93,8 @@ function useTyped(server: string): [string, (v: string) => void, boolean] {
  * box. */
 function YoursBox({ read, q }: { readonly read: Read; readonly q: WrittenQuestion }) {
   const write = useWrite();
-  const [text, setText] = useTyped(q.edit?.text ?? "");
+  const box = useKept(read.id, answerBox(q), q.edit?.text ?? "");
+  const text = box.text;
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   if (!open(read)) {
@@ -116,17 +106,19 @@ function YoursBox({ read, q }: { readonly read: Read; readonly q: WrittenQuestio
       return;
     }
     setSaving(true);
-    await write(() => send("post", "/api/applications/{application_id}/form/answer",
-                           { path: { application_id: read.id }, body: { question: q.name, answer: text } }),
-                EDIT_SAVED, setError);
+    const taken = await write(() => send("post", "/api/applications/{application_id}/form/answer",
+                                         { path: { application_id: read.id }, body: { question: q.name, answer: text } }),
+                              EDIT_SAVED, setError);
+    if (taken) box.save(text);
     setSaving(false);
   };
   return (
     <div className="ws-box" data-box="">
-      <Field as="textarea" label={`${YOUR_ANSWER}: ${q.label}`} value={text} onChange={setText} rows={4} error={error} />
+      <Field as="textarea" label={`${YOUR_ANSWER}: ${q.label}`} value={text} onChange={box.type} rows={4} error={error} />
+      <Unsaved scope={read.id} box={answerBox(q)} now={box.now} label={q.label} />
       <div className="ws-row">
         <Button kind="outlined" size="sm" onClick={save} disabled={saving} data-save="">Save</Button>
-        {q.edit_said ? <span className="xs soft" data-saved="">{q.edit_said}</span> : null}
+        {q.edit_said && !box.unsaved ? <span className="xs soft" data-saved="">{q.edit_said}</span> : null}
       </div>
     </div>
   );
@@ -242,13 +234,16 @@ function Remove({ read, name, label }: { readonly read: Read; readonly name: str
   const write = useWrite();
   const [error, setError] = useState<string | null>(null);
   if (!open(read)) return null;
-  const remove = () => write(
-    () => send("delete", "/api/applications/{application_id}/form/fields/{key}",
-               { path: { application_id: read.id, key: name } }),
-    REMOVED, (e) => {
+  const remove = async () => {
+    const gone = await write(() => send("delete", "/api/applications/{application_id}/form/fields/{key}",
+                                        { path: { application_id: read.id, key: name } }), REMOVED, (e) => {
       setError(e);
       toast(e);
     });
+    if (!gone) return;
+    dropKept(read.id, answerBox({ name, label }));
+    dropKept(read.id, noteBox({ name, label }));
+  };
   return (
     <Button kind="quiet" size="sm" onClick={remove} disabled={held(read)} aria-label={`Remove ${label}`}
             data-remove={name} title={error ?? undefined}>Remove</Button>
@@ -357,10 +352,8 @@ function YoursToDo({ read, yours: all }: { readonly read: Read; readonly yours: 
 // --------------------------------------------------------------- Written answers to read
 
 /** A draft's box, his to edit: its live count against the limit, Save your edit, and "Your edit is saved". */
-function EditBox({ read, q, text, setText, dirty }: {
-  readonly read: Read; readonly q: Draft; readonly text: string; readonly setText: (v: string) => void;
-  readonly dirty: boolean;
-}) {
+function EditBox({ read, q, box }: { readonly read: Read; readonly q: Draft; readonly box: ReturnType<typeof useKept> }) {
+  const { text, unsaved } = box;
   const write = useWrite();
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -371,21 +364,23 @@ function EditBox({ read, q, text, setText, dirty }: {
       return;
     }
     setSaving(true);
-    await write(() => send("post", "/api/applications/{application_id}/form/answer",
-                           { path: { application_id: read.id }, body: { question: q.name, answer: text } }),
-                EDIT_SAVED, setError);
+    const taken = await write(() => send("post", "/api/applications/{application_id}/form/answer",
+                                         { path: { application_id: read.id }, body: { question: q.name, answer: text } }),
+                              EDIT_SAVED, setError);
+    if (taken) box.save(text);
     setSaving(false);
   };
   return (
     <div className="ws-box" data-box="">
-      <Field as="textarea" label={`${YOUR_ANSWER}: ${q.label}`} value={text} onChange={setText} rows={7} error={error} />
+      <Field as="textarea" label={`${YOUR_ANSWER}: ${q.label}`} value={text} onChange={box.type} rows={7} error={error} />
       <div className="ws-row xs">
         <span className="soft" data-count="" data-over={count.over ? "" : undefined} aria-live="polite">{count.said}</span>
         <span className="soft" data-limit="">{q.limit}</span>
       </div>
+      <Unsaved scope={read.id} box={answerBox(q)} now={box.now} label={q.label} />
       <div className="ws-row">
-        <Button kind="outlined" size="sm" onClick={save} disabled={saving || !dirty} data-save-edit="">{SAVE_EDIT}</Button>
-        {q.edit_said && !dirty ? <span className="xs soft" data-saved="">{q.edit_said}</span> : null}
+        <Button kind="outlined" size="sm" onClick={save} disabled={saving || !unsaved} data-save-edit="">{SAVE_EDIT}</Button>
+        {q.edit_said && !unsaved ? <span className="xs soft" data-saved="">{q.edit_said}</span> : null}
       </div>
     </div>
   );
@@ -393,7 +388,8 @@ function EditBox({ read, q, text, setText, dirty }: {
 
 /** Redraft's note box: his note, up to 500 characters, and Redraft this answer, which asks first. */
 function RedraftBox({ read, q, ask }: { readonly read: Read; readonly q: Draft; readonly ask: AskFor }) {
-  const [note, setNote] = useState("");
+  const box = useKept(read.id, noteBox(q), "");
+  const note = box.text;
   const [error, setError] = useState<string | null>(null);
   const go = () => {
     const n = note.trim();
@@ -404,12 +400,13 @@ function RedraftBox({ read, q, ask }: { readonly read: Read; readonly q: Draft; 
     ask({ action: "redraft", body: { key: q.name, note: n, replace_edit: !!q.edit }, go: "Redraft",
           title: `Redraft "${q.label}" for ${read.company ?? "this application"}?`,
           lines: [REDRAFT_CONFIRM, ...(q.edit && q.redraft_said ? [q.redraft_said] : []), ...(n ? [`Your note: ${n}`] : [])],
-          done: () => REDRAFTING });
+          done: () => REDRAFTING, after: box.drop });
   };
   return (
     <div className="ws-box" data-redraft-box="">
-      <Field as="textarea" label={NOTE_LABEL} value={note} onChange={setNote} rows={2} error={error}
+      <Field as="textarea" label={NOTE_LABEL} value={note} onChange={box.type} rows={2} error={error}
              hint={`Up to ${REDRAFT_NOTE_MAX} characters.`} />
+      <Unsaved scope={read.id} box={noteBox(q)} now="" label={NOTE_LABEL} />
       <div className="ws-row">
         <Button kind="outlined" paid size="sm" onClick={go} disabled={held(read)} data-redraft-go="">Redraft this answer</Button>
       </div>
@@ -420,8 +417,8 @@ function RedraftBox({ read, q, ask }: { readonly read: Read; readonly q: Draft; 
 function WrittenCard({ read, q, ask }: { readonly read: Read; readonly q: Draft; readonly ask: AskFor }) {
   const id = useId();
   const write = useWrite();
-  const [text, setText, dirty] = useTyped(boxText(q));
-  const [noting, setNoting] = useState(false);
+  const box = useKept(read.id, answerBox(q), boxText(q));
+  const [noting, setNoting] = useState(() => keptOf(read.id, noteBox(q)) !== null);   // a kept note opens its box
   const editing = open(read);
   const redo = redoes(read);
   const earlier = async () => {
@@ -439,7 +436,7 @@ function WrittenCard({ read, q, ask }: { readonly read: Read; readonly q: Draft;
         </span>
       </div>
       <Mark q={q} />
-      {editing ? <EditBox read={read} q={q} text={text} setText={setText} dirty={dirty} /> : (
+      {editing ? <EditBox read={read} q={q} box={box} /> : (
         <>
           <div className="ws-answer" data-text="">{boxText(q)}</div>
           <div className="ws-row xs soft">
@@ -449,7 +446,7 @@ function WrittenCard({ read, q, ask }: { readonly read: Read; readonly q: Draft;
         </>
       )}
       <div className="ws-row">
-        <Button kind="outlined" size="sm" onClick={() => copyOut(editing ? text : boxText(q))} data-copy="">Copy</Button>
+        <Button kind="outlined" size="sm" onClick={() => copyOut(editing ? box.text : boxText(q))} data-copy="">Copy</Button>
         {redo ? (
           <Button kind="outlined" size="sm" onClick={() => setNoting(!noting)} aria-expanded={noting}
                   disabled={held(read)} data-redraft="">Redraft</Button>
@@ -512,8 +509,10 @@ function Tick({ label, on, set, name }: { readonly label: string; readonly on: b
 
 function Acts({ read, ask }: { readonly read: Read; readonly ask: AskFor }) {
   const write = useWrite();
-  const [questions, setQuestions] = useState("");
-  const [cover, setCover] = useState(false);
+  const pasted = useKept(read.id, PASTE_BOX, "");
+  const questions = pasted.text;
+  const ticked = useKept(read.id, PASTE_COVER, "");              // the tick is part of the pasted form, kept with it
+  const cover = ticked.text !== "";
   const [error, setError] = useState<string | null>(null);
   const f = read.form;
   const pasting = f.can_paste && !f.sent && f.source !== "greenhouse";
@@ -527,7 +526,10 @@ function Acts({ read, ask }: { readonly read: Read; readonly ask: AskFor }) {
     const title = `Draft the answers for ${company}?`;
     if (pasting && questions.trim()) {
       ask({ action: "paste", body: { questions, cover_letter: cover }, title, go: draftLabel, lines: [DRAFT_CONFIRM],
-            done: () => DRAFTING, after: () => setQuestions("") });
+            done: () => DRAFTING, after: () => {
+              pasted.drop();
+              ticked.drop();
+            } });
       return;
     }
     if (!drafts(read).length) {
@@ -540,9 +542,10 @@ function Acts({ read, ask }: { readonly read: Read; readonly ask: AskFor }) {
     <div className="ws-block" data-form-acts="">
       {pasting ? (
         <div className="ws-box" data-paste="">
-          <Field as="textarea" label={PASTE_LABEL} value={questions} onChange={setQuestions} rows={4}
+          <Field as="textarea" label={PASTE_LABEL} value={questions} onChange={pasted.type} rows={4}
                  placeholder="One question per line" />
-          <Tick label={COVER_TICK} on={cover} set={setCover} name="cover" />
+          <Unsaved scope={read.id} box={PASTE_BOX} now="" label={PASTE_LABEL} onCancel={ticked.drop} />
+          <Tick label={COVER_TICK} on={cover} set={(on) => ticked.type(on ? "yes" : "")} name="cover" />
         </div>
       ) : null}
       <div className="ws-row">
@@ -556,10 +559,14 @@ function Acts({ read, ask }: { readonly read: Read; readonly ask: AskFor }) {
   );
 }
 
+const OWN_LABEL = "Your own questions";
+
 function AddOwn({ read, ask }: { readonly read: Read; readonly ask: AskFor }) {
   const id = useId();
-  const [questions, setQuestions] = useState("");
-  const [required, setRequired] = useState(false);
+  const own = useKept(read.id, ADD_BOX, "");
+  const questions = own.text;
+  const ticked = useKept(read.id, ADD_REQUIRED, "");
+  const required = ticked.text !== "";
   const [error, setError] = useState<string | null>(null);
   const add = () => {
     if (!questions.trim()) {
@@ -573,16 +580,20 @@ function AddOwn({ read, ask }: { readonly read: Read; readonly ask: AskFor }) {
             const r = (reply ?? {}) as { said?: string | null; job_id?: number | null };
             return r.said || (r.job_id ? "Drafting your questions." : "Added.");
           },
-          after: () => setQuestions("") });
+          after: () => {
+            own.drop();
+            ticked.drop();
+          } });
   };
   return (
     <section className="ws-block" data-add="" aria-labelledby={id}>
       <h2 id={id} className="h-block">{ADD_TITLE}</h2>
       <p className="xs soft">{ADD_HELP}</p>
-      <Field as="textarea" label="Your own questions" value={questions} onChange={setQuestions} rows={3} error={error}
+      <Field as="textarea" label={OWN_LABEL} value={questions} onChange={own.type} rows={3} error={error}
              placeholder="One question per line" />
+      <Unsaved scope={read.id} box={ADD_BOX} now="" label={OWN_LABEL} onCancel={ticked.drop} />
       <div className="ws-row">
-        <Tick label={REQUIRED_TICK} on={required} set={setRequired} name="required" />
+        <Tick label={REQUIRED_TICK} on={required} set={(on) => ticked.type(on ? "yes" : "")} name="required" />
         <Button kind="outlined" paid size="sm" onClick={add} disabled={addHeld(read)} data-add-go="">
           Add and draft</Button>
       </div>
