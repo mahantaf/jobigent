@@ -619,7 +619,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_compare_testmon_reads.py`: fails on the example data (tests/test_compare_testmon_reads.py)
 - `tests/test_conftest.py`: fails on the example data (tests/test_conftest.py::test_the_browser_launchers_are_patched_in_every_test_process)
 - `tests/test_connection_notice_2143.py`: fails on the example data (tests/test_connection_notice_2143.py)
-- `tests/test_console_batch_wait_2458.py`: fails on the example data (tests/test_console_batch_wait_2458.py)
+- `tests/test_console_batch_wait.py`: fails on the example data (tests/test_console_batch_wait.py)
 - `tests/test_console_night_bar.py`: fails on the example data (tests/test_console_night_bar.py)
 - `tests/test_console_reads_309.py`: holds his own text
 - `tests/test_console_words_407.py`: fails on the example data (tests/test_console_words_407.py)
