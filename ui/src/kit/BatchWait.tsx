@@ -2,9 +2,10 @@
 // issues 2079 and 2456). A job waiting for a batch at half price (§2.1, Batches, day and night) is working, and says so
 // wherever a page shows it: the working mark, and the API's line, "Triaging, in a batch: sent 1 minute ago, usually 2 to
 // 4", or its short one where the row says the work beside it; the rest on hover; and Now, which asks through the Ask with
-// its kind's full price, Ask for fixes' own for a review that is one (`asking`, issue 2497), sends
-// POST /api/jobs/{job_id}/now and toasts the reply's words, and stays open when the line goes (AskHost, issue 2420). Once
-// he pressed it there is no Now.
+// its kind's full price, Ask for fixes' own price and name for a review that is one (`asking`, issues 2497 and 2500), whose
+// line opens with "Fixes", not "Reviewing", as the classic console's does (issue 2504), sends POST
+// /api/jobs/{job_id}/now and toasts the reply's words, and stays open when the line goes (AskHost, issue 2420). Once he
+// pressed it there is no Now.
 // `BatchWaitLine` draws a job already read. `RowBatchWait` draws a listed posting's from its row, whose `pending_job` holds
 // the same `batch`, so a list asks nothing for its rows, and its own read is asked again while a job on it moves
 // (`readAgainMs`); `BatchWait` reads GET /api/jobs/{job_id}, for the workspace alone.
@@ -42,7 +43,8 @@ export function BatchWaitLine({ job, batch, short = false }: { readonly job: Wai
                                                                 /** The short line, where the work is said beside it. */
                                                                 readonly short?: boolean }) {
   const client = useQueryClient();
-  const what = `the ${job.kind_said ?? "job"}${job.posting?.company ? ` for ${job.posting.company}` : ""}`;
+  const what = `the ${job.asking ? "fixes" : job.kind_said ?? "job"}${job.posting?.company ? ` for ${job.posting.company}` : ""}`;
+  const line = job.asking ? batch.line.replace(/^Reviewing\b/, "Fixes") : batch.line;
   const ask = () => openAsk({
     action: "now", kind: job.asking ? "review_fixes" : job.kind as PaidKind, values: { job_id: job.id }, title: `Go on with ${what} now?`,
     lines: [batch.said], go: "Now", "data-k": "ask-now",
@@ -53,9 +55,9 @@ export function BatchWaitLine({ job, batch, short = false }: { readonly job: Wai
   });
   return (
     <div className="batch-wait" data-batch-wait={job.id}>
-      <span className="batch-said" title={short ? `${batch.line}. ${batch.said}` : batch.said}>
+      <span className="batch-said" title={short ? `${line}. ${batch.said}` : batch.said}>
         <i className="dot busy" aria-hidden="true" />
-        {short ? batch.short : batch.line}
+        {short ? batch.short : line}
       </span>
       {batch.can_go ? (
         <Button kind="outlined" paid size="sm" onClick={ask} aria-label={`Now: ${what}`} data-batch-now="">Now</Button>
