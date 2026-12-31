@@ -1,9 +1,9 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Activity; docs/console/activity.md). Working now: each
 // lane and each triage slot by its name, its state, and its job; a running job's line with Cancel last, through its
 // question (the billed line, Keep it running and Cancel job, its refusal above its buttons), "Stopping" once asked and
-// no Cancel for a running form fill; a worker that looks stopped and why, with its log file's name; the night's batch
-// line under the main lane, and the jobs it counts, listed as working with the lanes, each with Now (issues 2079 and 2456);
-// and the submit window's note.
+// no Cancel for a running form fill; a worker that looks stopped and why, with its log file's name; above the lanes,
+// what is out in batches, and a free worker's line while any is, both in the API's words (issue 2459); under them the jobs
+// in a batch, listed as working, each with Now (issues 2079 and 2456); and the submit window's note.
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -16,7 +16,7 @@ import { Pill, type Tone, PRIORITY_HOVER } from "../../kit/Marks";
 import { toast } from "../../kit/Toast";
 import { CANCEL_BILLED, STOPPING_HINT, cancelledWords } from "../tonight/rows";
 import {
-  type ActivityRead, type RunningJob, type Worker, NOT_STOPPED, batchLine, cancelTitle, claimLine, laneDoes, laneName,
+  type ActivityRead, type RunningJob, type Worker, NOT_STOPPED, cancelTitle, claimLine, laneDoes, laneName,
   logLine, looksStopped, postingWords, runningLine, stateWord, workerKey, workerLine, workers,
 } from "./model";
 
@@ -30,12 +30,13 @@ interface LaneProps {
   readonly worker: Worker;
   readonly asked: ReadonlySet<number>;
   readonly onCancel: (job: RunningJob) => void;
-  readonly extra?: readonly string[];
+  /** What it says when it has nothing to claim while jobs are in a batch (`batch.free`). */
+  readonly free: string | null;
 }
 
-function Lane({ worker: w, asked, onCancel, extra = [] }: LaneProps) {
-  const word = stateWord(w);
-  const line = workerLine(w);
+function Lane({ worker: w, asked, onCancel, free }: LaneProps) {
+  const word = stateWord(w, free);
+  const line = workerLine(w, undefined, free);
   const log = logLine(w);
   return (
     <li className="ac-lane" data-worker={workerKey(w)} data-state={w.state} data-stopped={looksStopped(w) || undefined}>
@@ -65,7 +66,6 @@ function Lane({ worker: w, asked, onCancel, extra = [] }: LaneProps) {
       {line ? <p className="ac-lane-line" data-line="">{line}</p> : null}
       {log ? <p className="ac-log" data-log="">{log}</p> : null}
       <p className="ac-claim">{claimLine(w)}</p>
-      {extra.map((x) => <p key={x} className="ac-claim" data-extra="">{x}</p>)}
     </li>
   );
 }
@@ -122,7 +122,6 @@ export function WorkingNow({ activity }: { readonly activity: ActivityRead }) {
     toast(cancelledWords(true));
     void afterAction(client);
   };
-  const batch = batchLine(activity.batch);
   return (
     <section className="tn-panel ac-panel" aria-labelledby="ac-h-working" data-section="working">
       <div className="tn-panel-hd">
@@ -130,10 +129,10 @@ export function WorkingNow({ activity }: { readonly activity: ActivityRead }) {
         <span className="ac-note">Checked every 5 seconds</span>
       </div>
       <div className="tn-panel-bd">
+        {activity.batch.out ? <p className="ac-out" data-batches-out="">{activity.batch.out}</p> : null}
         <ul className="ac-lanes">
           {workers(activity).map((w) => (
-            <Lane key={workerKey(w)} worker={w} asked={asked} onCancel={ask}
-                  extra={w.lane === "main" && batch ? [batch] : []} />
+            <Lane key={workerKey(w)} worker={w} asked={asked} onCancel={ask} free={activity.batch.free} />
           ))}
         </ul>
         <InBatch batch={activity.batch} />

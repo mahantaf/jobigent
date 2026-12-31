@@ -416,6 +416,39 @@ def batch_works(kinds: list[str], count_: int) -> str:
     return count(count_, "job") if " " in doing else f"{capital(doing)} {count_}"
 
 
+def batches_out(*, sent: int, night: int, waiting: int, waiting_night: int, batches: int, last=None, now=None) -> dict:
+    """What the jobs in batches say of themselves on Activity's Worker panel (issue 2459, §6): `out`, its first line, "3 jobs
+    are in 2 batches at half price, the last sent 2:30 PM", and `free`, what a worker with nothing to claim says meanwhile,
+    "Free: 3 jobs are in a batch"; both None with none. `sent` jobs are in one of the `batches`, `night` of them the
+    night's, the newest sent at `last`; of the `waiting`, the rest go in the next, all of them the night's when
+    `waiting_night` says so. The time is in his clock, with its day when it isn't today's."""
+    if not waiting:
+        return {"out": None, "free": None}
+    rest, some = waiting - sent, lambda n: f"{count(n, 'job')} {'is' if n == 1 else 'are'} in"
+    goes = "the night's next batch" if rest and waiting_night - night == rest else "the next batch"
+    if not sent:
+        line = f"{count(rest, 'job')} {'goes' if rest == 1 else 'go'} in {goes}"
+        return {"out": f"{line} at half price", "free": f"Free: {line}"}
+    batches = min(batches, sent)                     # one whose jobs were all dismissed is still out, and holds none of these
+    if night == sent:
+        held = "the night's batch" if batches < 2 else f"{batches} of the night's batches"
+    else:
+        held = "a batch" if batches < 2 else count(batches, "batch", "batches")
+    who = some(sent) if night in (0, sent) else f"{count(sent, 'job')}, {night} of them the night's, are in"
+    at = sent_at_said(last, now)
+    when = f", {'the last ' if batches > 1 else ''}sent {at}" if at else ""
+    more = f"; {rest} more {'goes' if rest == 1 else 'go'} in {goes}" if rest else ""
+    return {"out": f"{who} {held} at half price{when}{more}", "free": f"Free: {some(sent)} a batch"}
+
+
+def sent_at_said(at, now) -> str | None:
+    """A past time in his clock: "2:30 PM" today, else with its day as when_said gives it; None for no time."""
+    said, today = when_said(at, now), when_said(now, now)
+    if said and today and said.split()[0] == today.split()[0]:   # when_said names a day within the week by its name alone
+        return " ".join(said.split()[-2:])
+    return said
+
+
 STOPPED_ON_ERROR = "it stopped on an error; its log says why"
 
 

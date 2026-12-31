@@ -599,6 +599,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_calibration_v2.py`: holds his own text
 - `tests/test_calls_in_flight.py`: fails on the example data (tests/test_calls_in_flight.py)
 - `tests/test_cancel.py`: fails on the example data (tests/test_cancel.py)
+- `tests/test_canceled_batch_count.py`: fails on the example data (tests/test_canceled_batch_count.py)
 - `tests/test_cap.py`: holds his own text
 - `tests/test_cells_inside.py`: holds his own text
 - `tests/test_change_log.py`: fails on the example data (tests/test_change_log.py)
@@ -1088,6 +1089,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_work_rules_806.py`: holds his own text
 - `tests/test_workday_394.py`: holds his own text
 - `tests/test_worker.py`: holds his own text
+- `tests/test_worker_panel_words.py`: fails on the example data (tests/test_worker_panel_words.py)
 - `tests/test_workspace_450.py`: holds his own text
 - `tests/test_workspace_reads.py`: holds his own text
 - `tests/test_yc_boards.py`: holds his own text

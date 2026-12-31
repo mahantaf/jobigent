@@ -19,6 +19,7 @@
 
 .ac-lanes, .ac-jobs, .ac-parked { list-style: none; margin: 0; padding: 0; display: grid; min-width: 0; }
 .ac-lanes { gap: var(--sp-14); }
+.ac-out { margin: 0 0 var(--sp-14); font-weight: 600; overflow-wrap: anywhere; }
 .ac-lane { display: grid; gap: var(--sp-4); padding-top: var(--sp-12); border-top: 1px solid var(--line-soft); min-width: 0; }
 .ac-lanes > .ac-lane:first-child { padding-top: 0; border-top: 0; }
 .ac-lane p { margin: 0; overflow-wrap: anywhere; }

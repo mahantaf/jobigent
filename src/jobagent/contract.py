@@ -216,6 +216,8 @@ class Batch(Closed):
     in_flight: int
     sent_at: str | None
     said: str | None                                 # them all in one line, as working (issue 2456); null with none
+    out: str | None                                  # the Worker panel's first line (issue 2459); null with none
+    free: str | None                                 # what a worker with nothing to claim says meanwhile; null with none
     jobs: list["BatchJob"]                           # the oldest of them, at most db.BATCH_JOBS
 
 

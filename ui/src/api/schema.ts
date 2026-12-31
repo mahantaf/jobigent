@@ -885,6 +885,10 @@ export interface components {
       sent_at: string | null;
       /** Said */
       said: string | null;
+      /** Out */
+      out: string | null;
+      /** Free */
+      free: string | null;
       /** Jobs */
       jobs: components["schemas"]["BatchJob"][];
     };

@@ -128,6 +128,8 @@
     "in_flight": 0,
     "sent_at": null,
     "said": null,
+    "out": null,
+    "free": null,
     "jobs": []
   },
   "submit_window": null

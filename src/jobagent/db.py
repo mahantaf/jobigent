@@ -6063,9 +6063,11 @@ BATCH_JOBS = 25                                      # the most jobs in batches 
 def batch_working(conn: sqlite3.Connection, total: int) -> dict:
     """Activity's jobs in a batch, which count as working (§5; issue 2456): `jobs`, the oldest BATCH_JOBS of the `total`
     waiting, each a posting's `pending_job` with its `posting`; and `said`, them all in one line for the frame, by the one
-    sent longest ago, null with none. No request's text is opened but as a list's rows open it (waits_for_sql)."""
+    sent longest ago, null with none; and `out` and `free`, the Worker panel's words (batches_out, issue 2459). No request's
+    text is opened but as a list's rows open it (waits_for_sql)."""
     if not total:
-        return {"jobs": [], "said": None}
+        return {"jobs": [], "said": None, "out": None, "free": None}
+    panel = batches_out(conn)
     out = []
     for r in conn.execute(f"""SELECT j.id AS pending_id, j.kind AS pending_kind, j.state AS pending_state,
                                      j.cancel_requested_at AS pending_cancel, j.overnight AS pending_overnight,
@@ -6080,14 +6082,41 @@ def batch_working(conn: sqlite3.Connection, total: int) -> dict:
             out.append({**job, "posting": None if r["posting_id"] is None else
                         {"id": r["posting_id"], "title": r["title"], "company": r["company"]}})
     if not out:
-        return {"jobs": [], "said": None}
+        return {"jobs": [], "said": None, **panel}
     times = batch_times(conn, [j["batch"] for j in out])
     for job, t in zip(out, times):
         job["batch"].update(plain.batch_line(plain.batch_work(job["kind"]), **t))
     first = max(times, key=lambda t: (t["sent"], t["minutes"]))
     what = (plain.batch_work(out[0]["kind"], (out[0]["posting"] or {}).get("company")) if total == 1
             else plain.batch_works([j["kind"] for j in out], total))
-    return {"jobs": out, "said": plain.batch_line(what, **first, many=total > 1)["line"]}
+    return {"jobs": out, "said": plain.batch_line(what, **first, many=total > 1)["line"], **panel}
+
+
+def batches_out(conn: sqlite3.Connection) -> dict:
+    """The Worker panel's `out` and `free` (plain.batches_out, issue 2459): the waiting jobs, those a batch holds, the
+    night's among both, and the batches in flight of the kinds those are in. One canceled llm.CANCEL_GRACE minutes ago
+    counts only while a waiting job's request is still in it: a worker's next look lets them go at the standard price
+    (issues 2483 and 2486). Read from the requests' indexes and `night_of`, which stands before their texts; `batch_id`
+    stands after them, so it is read only for such a batch, of the requests still out that were stored before its send."""
+    from jobagent import jobs, llm                   # both import this module: on use
+    now = jobs.clock()
+    waiting, waiting_night, sent, night = conn.execute(f"""
+        SELECT count(*), COALESCE(sum(night), 0), COALESCE(sum(sent), 0), COALESCE(sum(night AND sent), 0) FROM (
+            SELECT {waits_for_night_sql('job')} AS night,
+                   EXISTS (SELECT 1 FROM batch_request s WHERE s.job_id = job.id AND s.state = 'sent') AS sent
+            FROM job WHERE state = 'waiting')""").fetchone()
+    grace = (now - dt.timedelta(minutes=llm.CANCEL_GRACE)).strftime(jobs.TIME_FORMAT)
+    batches, last = conn.execute("""
+        SELECT count(*), max(sent_at) FROM batch b
+        WHERE ended_at IS NULL AND ((night_of IS NULL AND ?) OR (night_of IS NOT NULL AND ?))
+          AND CASE WHEN state != 'canceled' OR canceled_at > ? THEN 1 ELSE EXISTS (
+              SELECT 1 FROM job j CROSS JOIN batch_request t INDEXED BY batch_request_stored
+                                  CROSS JOIN batch_request s INDEXED BY batch_request_job
+              WHERE j.state = 'waiting' AND t.job_id = j.id AND t.stored_at <= b.sent_at
+                AND s.job_id = j.id AND s.state = 'sent' AND s.id = t.id AND s.batch_id = b.id) END""",
+                                 (sent > night, night > 0, grace)).fetchone()
+    return plain.batches_out(sent=sent, night=night, waiting=waiting, waiting_night=waiting_night, batches=batches,
+                             last=last, now=now.strftime(jobs.TIME_FORMAT))
 
 
 def jobs_list(conn: sqlite3.Connection, *, state: str | None = None) -> list[dict]:

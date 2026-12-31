@@ -1,6 +1,6 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Activity; docs/console/activity.md). Activity's words as
 // plain functions, no React, each from the API's own numbers and from nothing else (the plan's §4.7 and §17.2): each
-// lane's and triage slot's line, a worker that looks stopped and why with its log file's name; the night's batch line;
+// lane's and triage slot's line, a worker that looks stopped and why with its log file's name, and a free one while jobs are in a batch;
 // last night with its window, its counts, its parked jobs, what the budget or the window didn't reach and what waits
 // for tonight; the backlog in one sentence; the day's budget with its overdraft, its calls and its reset; the cost
 // table's rows with what the question quoted; the application's median; Credit left; Spent each day as the chart kit's
@@ -19,7 +19,6 @@ export type RunningJob = Schemas["RunningJob"];
 export type RecentJob = Schemas["RecentJob"];
 export type Night = Schemas["Night"];
 export type NightCompany = Schemas["NightCompany"];
-export type Batch = Schemas["Batch"];
 export type Backlog = Schemas["Backlog"];
 export type Budget = Schemas["Budget"];
 export type Costs = Schemas["Costs"];
@@ -126,9 +125,11 @@ export function workerKey(w: Pick<Worker, "lane" | "slot">): string {
   return w.lane === "triage" ? (w.slot ?? "triage") : w.lane;
 }
 
-/** The state's word: "not running" for an idle lane with no process, else the state itself. */
-export function stateWord(w: Pick<Worker, "state" | "alive">): string {
-  return w.state === "idle" && !w.alive ? "not running" : w.state;
+/** The state's word: "not running" for an idle lane with no process, "free" for an idle one while jobs are in a batch
+ * (`free`, the API's `batch.free`; issue 2459), else the state itself. */
+export function stateWord(w: Pick<Worker, "state" | "alive">, free: string | null = null): string {
+  if (w.state !== "idle") return w.state;
+  return !w.alive ? "not running" : free ? "free" : "idle";
 }
 
 /** Whether the worker looks stopped: stopped, or no process with nothing to do. */
@@ -136,14 +137,15 @@ export function looksStopped(w: Pick<Worker, "state" | "alive">): boolean {
   return w.state === "stopped" || (w.state === "idle" && !w.alive);
 }
 
-/** A worker's line when it runs nothing: paused, idle, or why it looks stopped (§17.2). Null while it runs. */
-export function workerLine(w: Worker, timeZone?: string): string | null {
+/** A worker's line when it runs nothing: paused, idle, free in the API's words while jobs are in a batch (`free`), or why
+ * it looks stopped (§17.2). Null while it runs. */
+export function workerLine(w: Worker, timeZone?: string, free: string | null = null): string | null {
   if (w.state === "running") return null;
   if (w.state === "paused") {
     return `${w.lane === "triage" ? "Connection errors or a rate limit" : "Connection errors"}: paused until `
       + `${short(w.paused_until, timeZone)}.`;
   }
-  if (w.state === "idle") return w.alive ? "Idle: nothing to claim." : "No worker process is running, and there is nothing to claim.";
+  if (w.state === "idle") return w.alive ? free ?? "Idle: nothing to claim." : "No worker process is running, and there is nothing to claim.";
   if (!w.alive) {
     return "Looks stopped: no worker process is running, with "
       + (w.claimable ? `${count(w.claimable, "job")} it could claim.` : "a job left running.");
@@ -184,18 +186,6 @@ export const NOT_STOPPED: ReadonlySet<string> = new Set(["fill_application"]);
 export function cancelTitle(j: Pick<RunningJob, "kind_said" | "company" | "posting">): string {
   const company = j.posting?.company ?? j.company;
   return `Cancel the ${j.kind_said} job${company ? ` for ${company}` : ""}?`;
-}
-
-/** The main lane's line for jobs waiting on a batch (§17.2), the night's, the next one for day jobs, or how many of them
- * the night's when both wait (issue 2173); null with none. */
-export function batchLine(b: Batch | null | undefined, timeZone?: string): string | null {
-  if (!b || !b.waiting) return null;
-  const flying = b.in_flight
-    ? `: ${count(b.in_flight, "batch", "batches")} in flight, the oldest sent ${short(b.sent_at, timeZone)}`
-    : ": its round goes out shortly";
-  const night = b.waiting - b.day;
-  const which = b.day === 0 ? "the night's batch" : night === 0 ? "the next batch" : `a batch, ${grouped(night)} of them for the night's`;
-  return `${grouped(b.waiting)} ${b.waiting === 1 ? "job waits" : "jobs wait"} for ${which}${flying}.`;
 }
 
 // --------------------------------------------------------------- last night
