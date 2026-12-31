@@ -539,6 +539,8 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_bank_pass.py`: holds his own text
 - `tests/test_bank_revision.py`: holds his own text
 - `tests/test_batch_late_lead.py`: fails on the example data (tests/test_batch_late_lead.py)
+- `tests/test_batch_said_all_fixes.py`: fails on the example data (tests/test_batch_said_all_fixes.py)
+- `tests/test_batch_said_fixes.py`: fails on the example data (tests/test_batch_said_fixes.py)
 - `tests/test_batch_text.py`: fails on the example data (tests/test_batch_text.py)
 - `tests/test_batch_wait_words.py`: fails on the example data (tests/test_batch_wait_words.py)
 - `tests/test_batch_warm_lead.py`: fails on the example data (tests/test_batch_warm_lead.py)

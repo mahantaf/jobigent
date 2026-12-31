@@ -6091,8 +6091,14 @@ def batch_working(conn: sqlite3.Connection, total: int) -> dict:
     for job, t in zip(out, times):
         job["batch"].update(plain.batch_line(plain.batch_work(job["kind"]), **t))
     first = max(times, key=lambda t: (t["sent"], t["minutes"]))
-    what = (plain.batch_work(out[0]["kind"], (out[0]["posting"] or {}).get("company")) if total == 1
-            else plain.batch_works([j["kind"] for j in out], total))
+    fixes = len(out) == total and all(j.get("asking") for j in out)   # each Revise's Ask for fixes, as its row says (2507)
+    if total == 1:
+        company = (out[0]["posting"] or {}).get("company")
+        what = plain.batch_work(out[0]["kind"], company)
+        if fixes:
+            what = "Fixes" + (f" for {company}" if company else "")
+    else:
+        what = f"Fixes {total}" if fixes else plain.batch_works([j["kind"] for j in out], total)   # issue 2511
     return {"jobs": out, "said": plain.batch_line(what, **first, many=total > 1)["line"], **panel}
 
 
