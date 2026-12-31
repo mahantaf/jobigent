@@ -121,7 +121,7 @@ def request(client: httpx.Client, url: str, params: list | None = None, *, platf
         except httpx.TooManyRedirects as e:
             raise ats.BoardError(f"{type(e).__name__}: {e}", answered=True) from e
         except (httpx.HTTPError, httpx.InvalidURL) as e:
-            raise ats.BoardError(f"{type(e).__name__}: {e}", answered=False) from e
+            raise ats.BoardError(f"{type(e).__name__}: {e}", answered=False, status=429 if limited else None) from e
         if response.status_code != 429:
             return response, body
         if limited:

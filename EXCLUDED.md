@@ -78,7 +78,17 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/... (a name holding his details, 164)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 165)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 166)`: named after his work or a company he applied to
+- `tests/... (a name holding his details, 167)`: named after his work or a company he applied to
+- `tests/... (a name holding his details, 168)`: named after his work or a company he applied to
+- `tests/... (a name holding his details, 169)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 17)`: named after his work or a company he applied to
+- `tests/... (a name holding his details, 170)`: named after his work or a company he applied to
+- `tests/... (a name holding his details, 171)`: named after his work or a company he applied to
+- `tests/... (a name holding his details, 172)`: named after his work or a company he applied to
+- `tests/... (a name holding his details, 173)`: named after his work or a company he applied to
+- `tests/... (a name holding his details, 174)`: named after his work or a company he applied to
+- `tests/... (a name holding his details, 175)`: named after his work or a company he applied to
+- `tests/... (a name holding his details, 176)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 18)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 19)`: named after his work or a company he applied to
 - `tests/... (a name holding his details, 2)`: named after his work or a company he applied to
@@ -212,13 +222,8 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/fixtures/ats/talentbrew/job_103689386608.html`: holds his own text
 - `tests/fixtures/ats/talentbrew/job_92060003760.html`: holds his own text
 - `tests/fixtures/ats/workday/approot_broadcom.json`: holds his own text
-- `tests/fixtures/ats/workday/approot_visa.json`: holds his own text
 - `tests/fixtures/ats/workday/details_broadcom_R025622_fullpath.json`: holds his own text
 - `tests/fixtures/ats/workday/details_broadcom_R027730.json`: holds his own text
-- `tests/fixtures/ats/workday/details_visa_REF080665W.json`: holds his own text
-- `tests/fixtures/ats/workday/details_visa_REF090223W.json`: holds his own text
-- `tests/fixtures/ats/workday/visa_page_1.json`: holds his own text
-- `tests/fixtures/ats/workday/visa_page_6.json`: holds his own text
 - `tests/fixtures/ats/ycombinator/retool.html`: holds his own text
 - `tests/fixtures/ats/ycombinator/retool_job.html`: holds his own text
 - `tests/fixtures/candidate.md`: named as one of his config/ files: a copy of his material
@@ -613,6 +618,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_compare_testmon_reads.py`: fails on the example data (tests/test_compare_testmon_reads.py)
 - `tests/test_conftest.py`: fails on the example data (tests/test_conftest.py::test_the_browser_launchers_are_patched_in_every_test_process)
 - `tests/test_connection_notice_2143.py`: fails on the example data (tests/test_connection_notice_2143.py)
+- `tests/test_console_batch_wait_2458.py`: fails on the example data (tests/test_console_batch_wait_2458.py)
 - `tests/test_console_night_bar.py`: fails on the example data (tests/test_console_night_bar.py)
 - `tests/test_console_reads_309.py`: holds his own text
 - `tests/test_console_words_407.py`: fails on the example data (tests/test_console_words_407.py)
@@ -638,7 +644,9 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_description_read.py`: holds his own text
 - `tests/test_design.py`: fails on the example data (tests/test_design.py)
 - `tests/test_discover.py`: holds his own text
+- `tests/test_discover_careers_link.py`: fails on the example data (tests/test_discover_careers_link.py)
 - `tests/test_discover_dropped.py`: holds his own text
+- `tests/test_discover_own_page.py`: fails on the example data (tests/test_discover_own_page.py)
 - `tests/test_discover_retry.py`: holds his own text
 - `tests/test_discover_unread.py`: fails on the example data (tests/test_discover_unread.py)
 - `tests/test_draft_again_quote.py`: fails on the example data (tests/test_draft_again_quote.py)
@@ -1123,6 +1131,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/ui/test_postings.py`: fails on the example data (tests/ui/test_postings.py)
 - `tests/ui/test_postings_478.py`: holds his own text
 - `tests/ui/test_postings_drawer_479.py`: holds his own text
+- `tests/ui/test_postings_drawer_batch.py`: fails on the example data (tests/ui/test_postings_drawer_batch.py)
 - `tests/ui/test_postings_ticks_and_targets.py`: fails on the example data (tests/ui/test_postings_ticks_and_targets.py)
 - `tests/ui/test_row_marks.py`: fails on the example data (tests/ui/test_row_marks.py)
 - `tests/ui/test_rows.py`: fails on the example data (tests/ui/test_rows.py)
@@ -1154,7 +1163,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tools/replay_selection.py`: replays the runner's merges into dev
 - `tools/selection_report.py`: reports the runner's merges into dev
 - `tools/test_times.py`: reads the server's test times
-- `ui/... (a name holding his details, 167)`: named after his work or a company he applied to
+- `ui/... (a name holding his details, 177)`: named after his work or a company he applied to
 - `ui/sample/activity.json`: holds his own text
 - `ui/sample/activity@off.json`: holds his own text
 - `ui/sample/activity@paused.json`: holds his own text
@@ -1205,6 +1214,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `ui/test/add.test.ts`: holds his own text
 - `ui/test/applications-999.test.ts`: holds his own text
 - `ui/test/applications.test.ts`: holds his own text
+- `ui/test/console-1129.test.ts`: holds his own text
 - `ui/test/elsewhere-again.test.ts`: holds his own text
 - `ui/test/elsewhere.test.ts`: holds his own text
 - `ui/test/failed-search.test.ts`: holds his own text
@@ -1243,7 +1253,7 @@ saying "left out of the public code: the working candidate's own material".
 - `src/jobagent/prompts/jev_domain.md`: 2 passages
 - `src/jobagent/prompts/jev_draft.md`: 24 passages
 - `src/jobagent/prompts/jev_evidence.md`: 9 passages
-- `src/jobagent/prompts/jev_fields.md`: 3 passages
+- `src/jobagent/prompts/jev_fields.md`: 4 passages
 - `src/jobagent/prompts/jev_gate.md`: 6 passages
 - `src/jobagent/prompts/jev_interest.md`: 11 passages
 - `src/jobagent/prompts/jev_level.md`: 2 passages

@@ -76,7 +76,7 @@ The voluntary self-identification of disability, offered as options, as a headin
 ## work_authorization
 A yes or no question on whether the applicant is legally authorized, eligible or permitted to work in the United States or in the country where the job is located, and nothing more: "Are you legally authorized to work in the US?". A question that asks which kind of authorization he holds, whose options name citizenship, a visa or a permit, or that asks about sponsorship in the same question, is legal_question.
 ## sponsorship
-A yes or no question on whether the applicant needs, now or in the future, an employer's sponsorship for a work visa, a work permit, employment visa status or employment authorization, and nothing more: "Will you now or in the future require visa sponsorship?", "Will you require the company to commence or sponsor an immigration case in order to employ you?", "require sponsorship for employment visa status (e.g., H-1B visa) or a visa extension". Visa types named only as examples leave it sponsorship. A follow-up that asks which visa or what situation is legal_question.
+[left out of the public code: the working candidate's own material]
 ## resume
 A file field that asks for the applicant's résumé or CV: "Resume/CV", "Resume", "CV". A bare upload label such as "Attach" or "Choose file" is the résumé only when the field or heading beside it says résumé or CV; alone it is none_of_these.
 ## cover_letter

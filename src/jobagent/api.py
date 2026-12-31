@@ -1057,13 +1057,18 @@ def review_items(conn, id_, asked, alarm, now):
 
 def company_done(conn, c: dict, *, refused: bool = False) -> str | None:
     """What became of a company a notification asked about, in one line; None while it still waits. `refused`, one whose
-    careers site refused to be read (issue 2335): with no board found since, its site was read."""
+    careers site refused to be read (issue 2335): with no board found since, its site was read, or, in `needs_review`, its
+    searches gave it up, which can be with no answer from the site at all (issue 2470), or found a board another company
+    holds, whose line it then shows (issue 2474)."""
     if c["status"] == "dormant":
         return f"{c['name']}: you stopped following it"
+    if c["status"] == "needs_review":
+        if refused and discover.says_held(c["review_reason"]):
+            said = c["review_reason"]
+            return f"{c['name']}: {said[:1].lower()}{said[1:].removesuffix('.')}"
+        return f"{c['name']}: couldn't be found" if refused else None
     if refused and not c["ats_slug"]:
         return f"{c['name']}: its careers site no longer refuses, and no jobs board was found"
-    if c["status"] == "needs_review":
-        return None
     return f"{c['name']}: found, {plain.count(db.company_listed(conn, c['id']), 'job')}" if c["ats_slug"] else f"{c['name']}: followed again"
 
 

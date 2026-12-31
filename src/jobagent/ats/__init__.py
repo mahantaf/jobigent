@@ -38,7 +38,7 @@ class BoardError(Exception):
     """A board fetch that failed: a 404, any other status, a body that isn't the
     expected JSON, or no response (a YC page that isn't the expected page, too). `status` is the HTTP status, None when the body
     failed or nothing answered; `answered` is False when no HTTP response came
-    back at all (§2.2, §2.3)."""
+    back at all (§2.2, §2.3), or none after a 429, whose `status` is then 429 (sites.request)."""
 
     def __init__(self, message: str, *, answered: bool, status: int | None = None):
         super().__init__(message)

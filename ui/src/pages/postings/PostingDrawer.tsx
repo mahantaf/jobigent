@@ -386,7 +386,7 @@ function Body({ p, from }: { p: PostingDetail; from: string }) {
       {open ? <p className="pd-line" data-open-check="">{open}</p> : null}
       {p.pending_job?.night ? <p className="pd-line" data-night="">{p.pending_job.night_said}</p> : null}
       <RowBatchWait row={p} />
-      {decided && !p.pending_job?.batch ? <p className="pd-line" data-decided="">{decided}</p> : null}
+      {decided && !(p.triage_pending && p.pending_job?.batch) ? <p className="pd-line" data-decided="">{decided}</p> : null}
       {check ? <p className="pd-line" data-check="">{check}</p> : null}
       {p.verdict_line || (p.triage_rationale && p.decided_by !== null) ? (
         <p className="pd-line" data-why="">{p.verdict_line ?? p.triage_rationale}</p>

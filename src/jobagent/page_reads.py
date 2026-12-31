@@ -97,7 +97,7 @@ PAGES: dict[str, tuple[Read, ...]] = {
                         Read("/api/applications/{application_id}/live"), Read("/api/applications/{application_id}/compare"), ESTIMATES),
     "classic Pipeline": (ACTIVITY, STATS, Read("/api/alarms"), Read("/api/jobs", "state=needs_input"),
                          Read("/api/queue", f"{_LISTED}&sort=place&dir=asc&page=1&size=50"), COSTS, NIGHTLY, SETTINGS),
-    "classic Pipeline, its tick": (ACTIVITY, STATS, NIGHTLY),
+    "classic Pipeline, its tick": (ACTIVITY, STATS, NIGHTLY, Read("/api/jobs", "state=waiting")),   # 25 or fewer wait, or he asked (issue 2458)
     "classic Postings": (Read("/api/postings", f"added_by=you&{_LISTED}&sort=added&dir=desc&page=1&size=50"),
                          Read("/api/postings", f"added_by=poller&{_LISTED}&sort=added&dir=desc&page=1&size=100")),
     "classic Triage all": (Read("/api/triage-all", f"added_by=poller&{_LISTED}"),),

@@ -42,8 +42,9 @@ import { type Theme, switchTheme, useTheme } from "./theme";
 import { Waits } from "./Waits";
 import { anyMoves, frameLine } from "./words";
 
-type Line = ReturnType<typeof frameLine>;
 import "./frame.css";
+
+type Line = ReturnType<typeof frameLine>;
 
 /** "Switch to dark theme" while light shows, and the other way round. */
 function themeWords(theme: Theme): string {

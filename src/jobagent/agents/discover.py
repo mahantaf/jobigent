@@ -62,8 +62,16 @@ CAREERS = SimpleNamespace(GAP=0, RETRY_AFTER=sites.RETRY_AFTER, MAX_WAIT=sites.M
                           sleep=time.sleep)          # a careers page's 429 waits as a search link's; one page, so no pace
 
 
-def scan_careers(url: str, *, client: httpx.Client, yc: bool = True, unread: list | None = None,
-                 failed: list | None = None) -> tuple[tuple[str, str, list[dict]] | None, bool, str]:
+def careers_page(client: httpx.Client, url: str) -> tuple[httpx.Response, bytes] | Exception:
+    """One careers page read, a 429 waited and asked once more (sites.request), or the error its read ended in."""
+    try:
+        return sites.request(client, url, platform=CAREERS, limit=ats.PAGE_LIMIT)
+    except Exception as e:                           # a malformed URL included (§2.2)
+        return e
+
+
+def scan_careers(url: str, *, client: httpx.Client, yc: bool = True, unread: list | None = None, failed: list | None = None,
+                 page: tuple[httpx.Response, bytes] | Exception | None = None) -> tuple[tuple[str, str, list[dict]] | None, bool, str]:
     """Stage 2: probe the ATS boards a URL names, the URL itself first (a board
     URL names its own board, §5), then the page it fetches: its URL after
     redirects, then its text. Returns (hit or None, whether anything answered,
@@ -71,7 +79,9 @@ def scan_careers(url: str, *, client: httpx.Client, yc: bool = True, unread: lis
     A page over PAGE_LIMIT or past the deadline is a miss (§2.2). A YC page is never fetched as a careers page, and a
     YC board named is probed after every ATS board named with it, and not at all with `yc` False, when it is appended
     to `unread` (issue 180). A page that answers UNREAD or 5xx is appended to `failed`, {page, error}: unread, not a miss;
-    a 429 waits and is asked once more first, as a search link's (sites.request, issue 2335)."""
+    a 429 waits and is asked once more first, as a search link's (sites.request, issue 2335), and one whose second try got
+    no answer is unread too. `page`, careers_page's reply when is_search_link has read the URL already: never asked again
+    (issue 2470)."""
     tried, answered = [], False
 
     def first_hit(boards: list[tuple[str, str]]) -> tuple[str, str, list[dict]] | None:
@@ -99,15 +109,18 @@ def scan_careers(url: str, *, client: httpx.Client, yc: bool = True, unread: lis
         if failed is not None:
             failed.append({"page": url, "error": error})
 
-    try:
-        response, body = sites.request(client, url, platform=CAREERS, limit=ats.PAGE_LIMIT)
-    except sites.Stopped as e:                       # a second 429, or a wait too long
-        couldnt_read(str(e))
+    got = careers_page(client, url) if page is None else page
+    if isinstance(got, sites.Stopped):               # a second 429, or a wait too long
+        couldnt_read(str(got))
         return None, True, url
-    except ats.BoardError as e:                      # a redirect loop, a slow or huge page: answers (§2.2)
-        return None, answered or e.answered, url
-    except Exception:                                # any other error, a malformed URL included, is a miss (§2.2)
+    if isinstance(got, ats.BoardError):              # a redirect loop, a slow or huge page: answers (§2.2)
+        if not got.answered and got.status == 429:   # it answered 429, then nothing (issue 2470)
+            couldnt_read(f"HTTP 429, then no answer: {got}")
+            return None, True, url
+        return None, answered or got.answered, url
+    if isinstance(got, Exception):                   # any other error, a malformed URL included, is a miss (§2.2)
         return None, answered, url
+    response, body = got
     final = str(response.url)
     if response.status_code != 200:
         if response.status_code in UNREAD or response.status_code >= 500:
@@ -158,11 +171,49 @@ def refused_days(conn: sqlite3.Connection, company: dict) -> int:
     return last["days"] + (_day(last["finished_at"]) != _day(db.now(conn)))
 
 
+def _same_page(url: str) -> str:
+    """A URL as two of one page compare: its host in lower case, its path without the trailing slash (issue 2474)."""
+    try:
+        parts = urlsplit(url)
+    except ValueError:                               # a malformed one is only itself
+        return url
+    return parts._replace(netloc=parts.netloc.lower(), path=parts.path.rstrip("/")).geturl()
+
+
+def reads_own_page(company: dict, page: str) -> bool:
+    """Is `page` the one the company's searches ask, its `careers_url` or its domain's: a read of another, a link he
+    pasted, says nothing of whether that one still refuses (§2.2, issue 2470). With neither stored, any is."""
+    own = company["careers_url"] or (f"https://{company['domain']}" if company["domain"] else None)
+    return own is None or _same_page(page) == _same_page(own)
+
+
+def keep_link(conn: sqlite3.Connection, company: dict, link: str, job_id: int) -> bool:
+    """An unread link kept as the company's `careers_url`, so the scheduled searches ask it again; whether it changed. Not
+    over one stored since this try read the company, nor over one a newer search kept, `link_kept` in its result: a
+    scheduled search that waited behind the link he pasted holds the old one (§2.2, issue 2470)."""
+    stored = db.get(conn, "company", company["id"])["careers_url"]
+    if link == stored or stored != company["careers_url"] or conn.execute(
+            """SELECT 1 FROM job WHERE kind = 'discover_company' AND state = 'done' AND id > ?
+                 AND json_extract(payload, '$.name') = ? COLLATE NOCASE AND json_extract(result, '$.link_kept') LIMIT 1""",
+            (job_id, company["name"])).fetchone():
+        return False
+    db.update(conn, "company", company["id"], {"careers_url": link})
+    return True
+
+
 def held_said(holder: dict) -> str:
     """Why a board found is not this company's: another holds it, followed or, `dormant`, read by no poll (#2090)."""
     if holder["status"] == "dormant":
         return f"Its jobs board belongs to {holder['name']}, which isn't checked for new jobs."
     return plain.held_said(holder["name"])
+
+
+HELD_SAID = tuple(held_said({"status": status, "name": "\0"}).partition("\0")[0] for status in ("dormant", "active"))
+
+
+def says_held(reason: str | None) -> bool:
+    """Is a `review_reason` one of held_said's: its board was found, and is another company's (issue 2474)."""
+    return (reason or "").startswith(HELD_SAID)
 
 
 def let_go_since(conn: sqlite3.Connection, company: dict) -> bool:
@@ -182,7 +233,8 @@ def discover_company(payload: dict, *, conn: sqlite3.Connection, job_id: int) ->
     if company["status"] == "dormant" and company["review_reason"] == plain.DROPPED_REASON:
         return {"company_id": company["id"], "resolved": False, "stages": [], "reason": "dropped"}
     link = (payload.get("url") or "").strip()
-    if link and is_search_link(link):                # never to stage 1's probe (issue 373)
+    asked: list = []                                 # his link's page, when telling what it is read it
+    if link and is_search_link(link, asked):         # never to stage 1's probe (issue 373)
         return add_search(conn, company, link)
     moving = bool(company["ats_slug"] and link and company["empty_streak"])   # his link for a board that lists nothing (issue 2073)
     if company["ats_slug"] and not moving:
@@ -203,7 +255,8 @@ def discover_company(payload: dict, *, conn: sqlite3.Connection, job_id: int) ->
         try:
             if page:
                 stages.append("careers_scan")
-                hit, ok, scanned = scan_careers(page, client=client, yc=stopped is None, unread=unread, failed=failed)
+                hit, ok, scanned = scan_careers(page, client=client, yc=stopped is None, unread=unread, failed=failed,
+                                                page=asked[0] if asked else None)
                 answered |= ok
                 page_read = ok and not failed
                 method = "careers_scan"
@@ -224,17 +277,17 @@ def discover_company(payload: dict, *, conn: sqlite3.Connection, job_id: int) ->
         raise RuntimeError(f"discovery of {name!r}: no request got an answer, so the attempt is not counted (§2.2)")
     if let_go_since(conn, company):
         return {"company_id": company["id"], "resolved": False, "stages": stages, "reason": "dropped"}
-    if page_read and not moving and company["review_reason"] in UNREAD_SAID:   # a read went through: it refuses no more
+    if page_read and not moving and company["review_reason"] in UNREAD_SAID and reads_own_page(company, link or page):
+        # a read of its own page went through: it refuses no more
         db.update(conn, "company", company["id"], db.NOT_IN_REVIEW)
     if hit is None and failed:                       # its careers page couldn't be read: not counted, its state kept (issue 2335)
         days = None if moving else refused_days(conn, company)   # a silent board has its own notification
         if moving or company["status"] != "dormant":   # review_at on one a paste left dormant would read as let go (db.follow)
             db.note_review(conn, company["id"], plain.SITE_REFUSES if days is not None and days >= REFUSED_DAYS else
                            LINK_UNREAD if link or company["careers_url"] else PAGE_UNREAD)
-        if link and not moving:                      # kept, so the scheduled searches ask his link again
-            db.update(conn, "company", company["id"], {"careers_url": link})
+        kept = bool(link) and not moving and keep_link(conn, company, link, job_id)
         return {"company_id": company["id"], "resolved": False, "stages": stages, "reason": "page_unread", "failed": failed,
-                **({"refused_days": days} if days is not None else {})}
+                **({"refused_days": days} if days is not None else {}), **({"link_kept": True} if kept else {})}
     if hit is None and moving:                       # its board stays, and so does its alarm (issue 2073)
         if not unread:
             db.note_review(conn, company["id"], plain.NO_BOARD_AT_LINK)
@@ -275,18 +328,22 @@ def discover_company(payload: dict, *, conn: sqlite3.Connection, job_id: int) ->
             "enqueue": _triage(conn, company_id=company["id"], placed=True)}
 
 
-def is_search_link(url: str) -> bool:
+def is_search_link(url: str, asked: list | None = None) -> bool:
     """A search platform's search link (§2.2): known from its URL (ats.platform_of), or a `/careers` page whose own
-    text names an Eightfold site (one fetch, as stage 2 fetches a page; a page that fails is none)."""
+    text names an Eightfold site (one read, careers_page; a page that fails is none). What that read ended in is appended
+    to `asked` for scan_careers, so the site isn't asked again (issue 2470); one with no answer at all is left to it."""
     if ats.platform_of(url) is not None:
         return True
     if not eightfold.searchable(url):
         return False
     with ats.client() as client:
-        try:
-            response, body = ats.get(client, url, limit=ats.PAGE_LIMIT)
-        except Exception:                            # any error is a miss, as stage 2's (§2.2)
-            return False
+        got = careers_page(client, url)
+    failed = isinstance(got, Exception)
+    if asked is not None and (not failed or isinstance(got, ats.BoardError) and (got.answered or got.status == 429)):
+        asked.append(got)
+    if failed:                                       # any error is a miss, as stage 2's (§2.2)
+        return False
+    response, body = got
     return response.status_code == 200 and eightfold.site_domain(body.decode("utf-8", errors="replace")) is not None
 
 
