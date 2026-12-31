@@ -2,8 +2,9 @@
 // issues 2079 and 2456). A job waiting for a batch at half price (§2.1, Batches, day and night) is working, and says so
 // wherever a page shows it: the working mark, and the API's line, "Triaging, in a batch: sent 1 minute ago, usually 2 to
 // 4", or its short one where the row says the work beside it; the rest on hover; and Now, which asks through the Ask with
-// its kind's full price, sends POST /api/jobs/{job_id}/now and toasts the reply's words, and stays open when the line goes
-// (AskHost, issue 2420). Once he pressed it there is no Now.
+// its kind's full price, Ask for fixes' own for a review that is one (`asking`, issue 2497), sends
+// POST /api/jobs/{job_id}/now and toasts the reply's words, and stays open when the line goes (AskHost, issue 2420). Once
+// he pressed it there is no Now.
 // `BatchWaitLine` draws a job already read. `RowBatchWait` draws a listed posting's from its row, whose `pending_job` holds
 // the same `batch`, so a list asks nothing for its rows, and its own read is asked again while a job on it moves
 // (`readAgainMs`); `BatchWait` reads GET /api/jobs/{job_id}, for the workspace alone.
@@ -20,7 +21,9 @@ import "./batchwait.css";
 
 type Schemas = components["schemas"];
 export type BatchState = Schemas["BatchWait"];
-export type WaitingJob = Pick<Schemas["Job"], "id" | "kind" | "state" | "kind_said" | "kind_title_said" | "posting" | "batch">;
+export type WaitingJob = Pick<Schemas["Job"], "id" | "kind" | "state" | "kind_said" | "kind_title_said" | "posting" | "batch">
+  /** true on a review that is Revise's Ask for fixes, which has its own estimate. */
+  & Pick<Schemas["PendingJob"], "asking">;
 
 /** How often a read that shows a moving job is asked again, as Tonight and Activity are. */
 export const MOVING_MS = 5_000;
@@ -41,7 +44,7 @@ export function BatchWaitLine({ job, batch, short = false }: { readonly job: Wai
   const client = useQueryClient();
   const what = `the ${job.kind_said ?? "job"}${job.posting?.company ? ` for ${job.posting.company}` : ""}`;
   const ask = () => openAsk({
-    action: "now", kind: job.kind as PaidKind, values: { job_id: job.id }, title: `Go on with ${what} now?`,
+    action: "now", kind: job.asking ? "review_fixes" : job.kind as PaidKind, values: { job_id: job.id }, title: `Go on with ${what} now?`,
     lines: [batch.said], go: "Now", "data-k": "ask-now",
     onDone: (reply) => {
       toast((reply as Schemas["JobNow"]).said);
@@ -81,5 +84,7 @@ export function BatchWait({ jobId, fallback = null }: { readonly jobId: number; 
                           refetchInterval: MOVING_MS });
   const job = read.data;
   if (job === undefined || job.state !== "waiting" || !job.batch) return <>{fallback}</>;
-  return <BatchWaitLine job={job} batch={job.batch} />;
+  // the job's own read has no `asking`: its payload says it, as db.pending_job reads it for a row
+  return <BatchWaitLine job={{ ...job, asking: job.kind === "review_resume" && !!job.payload?.["fixes_only"] }}
+                        batch={job.batch} />;
 }

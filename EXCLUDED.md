@@ -823,6 +823,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_pages_at_once_2084.py`: holds his own text
 - `tests/test_pairs.py`: holds his own text
 - `tests/test_parity.py`: fails on the example data (tests/test_parity.py::test_each_test_on_the_list_exists_and_each_proof_test_it_names_does)
+- `tests/test_pending_asking.py`: fails on the example data (tests/test_pending_asking.py)
 - `tests/test_per_company_1028.py`: holds his own text
 - `tests/test_phenom_395.py`: holds his own text
 - `tests/test_phone.py`: fails on the example data (tests/test_phone.py)

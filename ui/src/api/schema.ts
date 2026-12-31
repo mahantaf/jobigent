@@ -920,6 +920,8 @@ export interface components {
       /** Night Said */
       night_said: string | null;
       batch: components["schemas"]["BatchWait"] | null;
+      /** Asking */
+      asking?: boolean;
       posting: components["schemas"]["PostingRef"] | null;
     };
     /**
@@ -3192,6 +3194,8 @@ export interface components {
       /** Night Said */
       night_said: string | null;
       batch: components["schemas"]["BatchWait"] | null;
+      /** Asking */
+      asking?: boolean;
     };
     /**
      * PlaceSaid

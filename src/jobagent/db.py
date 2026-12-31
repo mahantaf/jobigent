@@ -3712,9 +3712,10 @@ def _pending_job(among: str | None = None) -> str:
                          cancel_requested_at AS pending_cancel, overnight AS pending_overnight,
                          CASE WHEN state = 'waiting' THEN {waits_for_night_sql('j')} END AS pending_night,
                          CASE WHEN state = 'waiting' THEN {waits_for_sql('j')} END AS pending_wait,
-                         CASE WHEN state = 'waiting' THEN {_LEADS} END AS pending_leads, at_once AS pending_at_once FROM (
+                         CASE WHEN state = 'waiting' THEN {_LEADS} END AS pending_leads, at_once AS pending_at_once,
+                         asking AS pending_asking FROM (
       SELECT CAST(json_extract(payload, '$.posting_id') AS INTEGER) AS posting_id, id, kind, state, cancel_requested_at,
-             overnight, at_once,
+             overnight, at_once, IFNULL(json_extract(payload, '$.fixes_only'), 0) AS asking,
              ROW_NUMBER() OVER (PARTITION BY json_extract(payload, '$.posting_id')
                                 ORDER BY state = 'running' DESC, id DESC) AS n
       FROM job WHERE state IN ('queued', 'held', 'waiting', 'running') AND json_extract(payload, '$.posting_id') IS NOT NULL
@@ -3723,7 +3724,7 @@ def _pending_job(among: str | None = None) -> str:
 
 _PENDING_JOB = _pending_job()
 PENDING_HELPERS = ("pending_id", "pending_kind", "pending_state", "pending_cancel", "pending_overnight",
-                   "pending_night", "pending_wait", "pending_leads", "pending_at_once")   # read by pending_job and posting_said, never shown
+                   "pending_night", "pending_wait", "pending_leads", "pending_at_once", "pending_asking")   # read by pending_job and posting_said, never shown
 
 
 def _with_pending(sql: str, among: str | None = None) -> str:
@@ -3866,7 +3867,8 @@ def pending_job(p: dict) -> dict | None:
     job, else its newest queued or held one, `stopping` true once you asked a running one to stop; `night` true for a
     job queued for the night run, which no worker has claimed, and `night_said` its words, "Waiting for the night run"
     (issue 945, §2.1, Overnight); `batch` what a waiting one waits for, as batch_wait gives it, else None (issue 2079);
-    None when it has none."""
+    and `asking` true on a review that is Revise's Ask for fixes, a key no other job has (issue 2491). None when it has
+    none."""
     if p.get("pending_id") is None:
         return None
     batch = None
@@ -3880,7 +3882,8 @@ def pending_job(p: dict) -> dict | None:
     night = p["pending_state"] == "queued" and bool(p.get("pending_overnight"))
     return {"id": p["pending_id"], "kind": p["pending_kind"], **plain.kind_said(p["pending_kind"]),
             "state": p["pending_state"], "stopping": p["pending_cancel"] is not None,
-            "night": night, "night_said": plain.NIGHT_WAITS if night else None, "batch": batch}
+            "night": night, "night_said": plain.NIGHT_WAITS if night else None, "batch": batch,
+            **({"asking": True} if p["pending_kind"] == "review_resume" and p.get("pending_asking") else {})}
 
 
 # What a posting's last activity was (§5, UI 1), in the order that wins a tie: the later one.
@@ -6073,6 +6076,7 @@ def batch_working(conn: sqlite3.Connection, total: int) -> dict:
                                      j.cancel_requested_at AS pending_cancel, j.overnight AS pending_overnight,
                                      j.at_once AS pending_at_once, {waits_for_night_sql('j')} AS pending_night,
                                      {waits_for_sql('j')} AS pending_wait, {_LEADS} AS pending_leads,
+                                     IFNULL(json_extract(j.payload, '$.fixes_only'), 0) AS pending_asking,
                                      p.id AS posting_id, p.title, c.name AS company
                               FROM (SELECT * FROM job WHERE state = 'waiting' ORDER BY id LIMIT ?) j
                               LEFT JOIN posting p ON p.id = json_extract(j.payload, '$.posting_id')

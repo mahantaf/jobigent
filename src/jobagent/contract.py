@@ -919,6 +919,7 @@ class PendingJob(Closed):
     night: bool
     night_said: str | None
     batch: BatchWait | None                          # a waiting job's: what it waits for (issue 2079)
+    asking: bool = sometimes()                       # true on a review that is Revise's Ask for fixes (issue 2491)
 
 
 class BatchJob(PendingJob):
