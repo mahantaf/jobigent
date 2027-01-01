@@ -9813,17 +9813,28 @@ def _yaml_marks(label: str, others: list[dict]) -> str:
 TRIAGE_PROMPTS = ("triage", "evidence_check")
 
 
-def triage_cases(src: sqlite3.Connection, ids: list[int], labels: dict[int, str], threshold: int) -> list[dict]:
+def check_from(no_check: bool) -> dict:
+    """Whether bench-triage's check runs, and where that came from, {on, from}: `flag`, --no-check; `setting`, the
+    console's in the copy the run reads; or `profile`, this checkout's file, one that doesn't name the knob reading as on
+    (§7; issue 2514)."""
+    if no_check:
+        return {"on": False, "from": "flag"}
+    return {"on": llm.evidence_check(), "from": "setting" if "evidence_check" in llm.console_layer() else "profile"}
+
+
+def triage_cases(src: sqlite3.Connection, ids: list[int], labels: dict[int, str], threshold: int, *,
+                 no_check: bool = False) -> list[dict]:
     """Each posting as bench-triage asks it again, with his label and its stored arm (calibrate.stored_arm). `check`:
     whether a new reply worth checking is checked, as live does it now (policy.evidence_check), or because the stored
-    result was, so the two arms are read alike."""
+    result was, so the two arms are read alike; with `no_check` none is, and a stored arm that was is read without its
+    check (issue 2514)."""
     out = []
     for pid in ids:
         posting, _ = calibrate.bench_posting(src, pid)
         case = {"posting_id": pid, "company": posting["company"], "title": posting["title"] or "",
                 "location": posting["location"] or "", "jd": posting["jd_text"] or "", "label": labels.get(pid),
-                "check": llm.evidence_check() or posting["evidence_at"] is not None}
-        out.append({**case, "stored": calibrate.stored_arm(src, posting, case, threshold)})
+                "check": not no_check and (llm.evidence_check() or posting["evidence_at"] is not None)}
+        out.append({**case, "stored": calibrate.stored_arm(src, posting, case, threshold, no_check=no_check)})
     return out
 
 
@@ -9857,14 +9868,14 @@ def estimate_triage(cases: list[dict], replies: dict, pol: dict, block: str, his
 def _batch_room(cases: list[dict], pol: dict, block: str, *, brief: bool) -> float:
     """The most the cap's checks count for one request of a batched run, before it goes: its reserve at the full price
     (llm.check_budget), or its input at a token a byte and its reserve at the batch price (_batch_ready). A check's rows,
-    not known yet, are taken as a whole triage reply and the block's facts."""
+    not known yet, are taken as a whole triage reply and the block's facts; only a posting that may be checked has one."""
     knob = lambda name, p: llm.knob(pol, name, p)   # noqa: E731
     rows, most = 4 * knob("max_tokens", "triage") + len(block.encode()), 0.0
     for prompt in TRIAGE_PROMPTS:
         rates = llm.price(pol, knob("models", prompt))
         reserve = llm.reserve(pol, knob("models", prompt), knob("max_tokens", prompt))
         body = llm.load(prompt, brief and prompt == "triage")[1]
-        for c in cases:
+        for c in cases if prompt == "triage" else [c for c in cases if c["check"]]:
             filled = llm.fill(body, {**{k: c[k] for k in ("company", "title", "location", "jd")}, "candidate_block": block,
                                      **({"rows": ""} if prompt == "evidence_check" else {})})
             size = sum(len(part.encode()) for part in filled) + (rows if prompt == "evidence_check" else 0)
@@ -10022,6 +10033,7 @@ def _triage_resumed(folder: Path, postings: list[int] | None, sample: int | None
         return f"{folder} can't be read back: {type(e).__name__}: {e}"
     if run.get("kind") != "triage":
         return f"{folder} is not a bench-triage run"
+    run.setdefault("no_check", False)                # a run from before the flag (issue 2514)
     given = {**now, **({"postings": postings} if postings else {}), **({"sample": sample} if sample else {})}
     differ = [k for k, v in given.items() if run.get(k) != v]
     return f"the run's {', '.join(differ)} differed: resume it with its own, or start a new --label" if differ else (run, replies)
@@ -10030,14 +10042,15 @@ def _triage_resumed(folder: Path, postings: list[int] | None, sample: int | None
 @keeps_replies
 def bench_triage(*, path: str | Path, label: str, postings: list[int] | None = None, sample: int | None = None,
                  brief: bool = False, effort: str | None = None, batch: bool = False, cap: float | None = None,
-                 resume: bool = False, estimate: bool = False, first_run_all: bool = False,
+                 resume: bool = False, estimate: bool = False, first_run_all: bool = False, no_check: bool = False,
                  ask: Callable[[], bool] = lambda: False, root: str | Path = BENCH_DIR,
                  labels: str | Path = calibrate.LABELS_PATH, api=None, sleep=time.sleep, out: TextIO) -> int:
     """cli bench-triage (issue 2072; §2.4, Calibration): the postings given, or a sample of the stored ones and every
     posting he labelled, triaged and evidence checked again under this run's settings, the stored result the other arm
-    and never paid for again. `brief` is the run's --brief, which cli.py enters. The estimate prints first; `estimate`
-    stops there; with `cap` the run sends without asking, else it asks. Each reply is saved as it lands, so `resume`
-    pays only for what is missing."""
+    and never paid for again. `brief` is the run's --brief, which cli.py enters. `no_check` asks no evidence check,
+    whatever the policy or the stored result had, and reads both arms without one (issue 2514). The estimate prints
+    first; `estimate` stops there; with `cap` the run sends without asking, else it asks. Each reply is saved as it
+    lands, so `resume` pays only for what is missing."""
     root = Path(root)
     folder = root / label
     wrong = (("--postings and --sample are not given together" if postings and sample
@@ -10059,8 +10072,8 @@ def bench_triage(*, path: str | Path, label: str, postings: list[int] | None = N
         # live's own wording: policy.brief's, whatever this run sends
         live = {"model": models["triage"],
                 "prompt_hash": llm.variant_hash(llm.load("triage")[0], None, brief="triage" in (pol.get("brief") or []))}
-        now = {"brief_run": brief, "effort": effort, "models": models, "prompt_hashes": _prompt_hashes(*TRIAGE_PROMPTS),
-               "block_hash": triage.block_hash(block)}
+        now = {"brief_run": brief, "no_check": no_check, "effort": effort, "models": models,
+               "prompt_hashes": _prompt_hashes(*TRIAGE_PROMPTS), "block_hash": triage.block_hash(block)}
         run, replies = None, {}
         if resume:
             back = _triage_resumed(folder, postings, sample, now)
@@ -10081,13 +10094,13 @@ def bench_triage(*, path: str | Path, label: str, postings: list[int] | None = N
                     return 1
                 ids, first = first_run(picked[0], ["triage"], path=path, root=root, everything=first_run_all, out=out,
                                        name=lambda pid: f"posting {pid}")
-                cases = triage_cases(src, ids, picked[1], threshold)
+                cases = triage_cases(src, ids, picked[1], threshold, no_check=no_check)
         finally:
             src.close()
         if run is None:
             run = {"kind": "triage", "label": label, "source": str(path), "source_user_version": version, **now,
                    "live_model": live["model"], "live_hash": live["prompt_hash"], "batch": batch, "threshold": threshold,
-                   "postings": postings, "sample": sample, "first_run": first, "cases": cases}
+                   "postings": postings, "sample": sample, "first_run": first, "check": check_from(no_check), "cases": cases}
         cases = run["cases"]
         if not cases:
             print("no posting to run: nothing sent", file=out)
@@ -10095,7 +10108,7 @@ def bench_triage(*, path: str | Path, label: str, postings: list[int] | None = N
         guess = estimate_triage(cases, replies, pol, block, history, brief=llm.brief_wanted("triage"), batch=batch)
         e, w = guess["expected"], guess["worst"]
         print(f"bench-triage {label}: {len(cases)} postings, {sum(c['label'] is not None for c in cases)} he labelled;"
-              f" triage on {models['triage']}, the check on {models['evidence_check']}"
+              f" triage on {models['triage']}, {calibrate.check_words(run)}"
               + ("; the brief wording" if brief else "") + (f"; effort {effort}" if effort else "")
               + ("; resumed, only what is missing" if resume else ""), file=out)
         print(f"  about {e['calls']} calls, {e['output']:,.0f} output tokens, ${e['dollars']:.2f}; at most {w['calls']} calls,"

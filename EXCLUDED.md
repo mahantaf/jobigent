@@ -290,25 +290,25 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/fixtures/llm/evidence_check/fe9d61253a4855a9.json`: recorded model replies about his ledger and his work
 - `tests/fixtures/llm/trailing_text/b02_mend_reply.txt`: recorded model replies about his ledger and his work
 - `tests/fixtures/llm/trailing_text/b05_mend_reply.txt`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/0566dd37aa87e6e2.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/1af1962a1abce4b6.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/21878b9ef7e519a8.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/2838f00ff72481b6.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/3d62278dcdb6bc9c.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/3f2d42b8c55e2d5b.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/49710c6c1a0f90cd.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/61ded8ef52799436.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/6507fd150511bc20.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/6991a4a02cc3e066.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/6f71272755fa1b4a.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/7feebd9dc6d87be4.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/90fda021f8a78147.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/97e2c2c181bd3ac6.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/98b1b5ec7b1917ef.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/d1090d2c0ffd3af9.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/da27b378919d5c5a.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/e34c425dbbbe59ac.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/e7cdf8762ce9b1d5.json`: recorded model replies about his ledger and his work
+- `tests/fixtures/llm/triage/1d029d4350497ddb.json`: recorded model replies about his ledger and his work
+- `tests/fixtures/llm/triage/1f152a31162f7e24.json`: recorded model replies about his ledger and his work
+- `tests/fixtures/llm/triage/31194aa3be16ec66.json`: recorded model replies about his ledger and his work
+- `tests/fixtures/llm/triage/34ea05eb0d7f45f7.json`: recorded model replies about his ledger and his work
+- `tests/fixtures/llm/triage/6863e7d6d508d6fa.json`: recorded model replies about his ledger and his work
+- `tests/fixtures/llm/triage/6b81a4b971171242.json`: recorded model replies about his ledger and his work
+- `tests/fixtures/llm/triage/79c445db53f371a9.json`: recorded model replies about his ledger and his work
+- `tests/fixtures/llm/triage/a8e1eccdf87b9e39.json`: recorded model replies about his ledger and his work
+- `tests/fixtures/llm/triage/aa1c5b97c054a270.json`: recorded model replies about his ledger and his work
+- `tests/fixtures/llm/triage/b657ee3e9dc66de3.json`: recorded model replies about his ledger and his work
+- `tests/fixtures/llm/triage/b7dd8304ff529b3a.json`: recorded model replies about his ledger and his work
+- `tests/fixtures/llm/triage/c932dced4f4c4b9f.json`: recorded model replies about his ledger and his work
+- `tests/fixtures/llm/triage/ca64e4aa66965ebc.json`: recorded model replies about his ledger and his work
+- `tests/fixtures/llm/triage/cac043ee40fcc34f.json`: recorded model replies about his ledger and his work
+- `tests/fixtures/llm/triage/e1060295427578f3.json`: recorded model replies about his ledger and his work
+- `tests/fixtures/llm/triage/ec2b55ec3de1e408.json`: recorded model replies about his ledger and his work
+- `tests/fixtures/llm/triage/ef695a44b75350dd.json`: recorded model replies about his ledger and his work
+- `tests/fixtures/llm/triage/fb63bc0158482e43.json`: recorded model replies about his ledger and his work
+- `tests/fixtures/llm/triage/fd3c994d2ff97cf0.json`: recorded model replies about his ledger and his work
 - `tests/fixtures/mindset/judgment_good.json`: holds his own text
 - `tests/fixtures/mindset/mindset_good.json`: holds his own text
 - `tests/fixtures/mindset/posting.txt`: holds his own text
@@ -562,6 +562,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_bench_tailor_batch.py`: fails on the example data (tests/test_bench_tailor_batch.py)
 - `tests/test_bench_triage.py`: fails on the example data (tests/test_bench_triage.py)
 - `tests/test_bench_triage_2088.py`: fails on the example data (tests/test_bench_triage_2088.py)
+- `tests/test_bench_triage_no_check.py`: fails on the example data (tests/test_bench_triage_no_check.py)
 - `tests/test_bench_whole.py`: holds his own text
 - `tests/test_bench_whole_answers.py`: holds his own text
 - `tests/test_bench_whole_breaks.py`: holds his own text

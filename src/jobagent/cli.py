@@ -1290,7 +1290,8 @@ def _bench_cmd(args: argparse.Namespace, *, confirm: Callable[[str], str], out: 
     if args.command == "bench-triage":
         return bench.bench_triage(path=args.db, label=args.label, postings=_ids(args.postings), sample=args.sample,
                                   brief=args.brief, effort=args.effort, batch=args.batch, cap=args.cap, resume=args.resume,
-                                  estimate=args.estimate, first_run_all=args.first_run_all, ask=ask, out=out)
+                                  estimate=args.estimate, first_run_all=args.first_run_all, no_check=args.no_check, ask=ask,
+                                  out=out)
     if args.command == "bench-select":
         return bench_select_cmd(args, out=out)
     if args.command == "bench-answers":
@@ -6206,6 +6207,8 @@ def main(argv: list[str] | None = None) -> int:
     which.add_argument("--sample", type=int, help="this many postings triaged on today's prompt and model, spread over apply, "
                                                   "consider and skip, newest first, and every labelled posting the copy holds")
     btr.add_argument("--brief", action="store_true", help="triage and the check in their brief wording, for this run alone (#133)")
+    btr.add_argument("--no-check", action="store_true", help="ask no evidence check, whatever the policy or the stored result "
+                                                             "had, and score both arms without one (issue 2514)")
     btr.add_argument("--effort", help="the effort of triage and of the check (default the policy's)")
     btr.add_argument("--batch", action="store_true", help="send the calls through the bench's own batches, at the Batches API's "
                                                           "price; the run waits for each to end")

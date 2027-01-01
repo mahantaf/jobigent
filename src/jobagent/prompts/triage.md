@@ -150,7 +150,8 @@ Return ONLY this JSON:
   sentences it holds, or one sentence when the qualifications are written as
   a paragraph of prose. Never split one item into several rows, and never merge two items into one.
   Responsibilities become rows only when the posting lists no qualifications
-  at all; then each responsibility item is a required row.
+  at all; then each responsibility item is a required row. Example projects
+  count as responsibilities. A posting with such a list never returns no rows.
 - "text" is the whole item, quoted exactly: no elisions, no paraphrase. It is
   checked against the posting. An item with sub-items under it (a lead-in
   ending in a colon, then its own short list) is one row: its text is the lead-in and its sub-items,
@@ -166,9 +167,9 @@ Return ONLY this JSON:
 - The posting's main qualifications list is required, however it is
   introduced, such as "Who you are", "Your toolkit" or "The person we want".
 - A list is preferred only when its heading says so: preferred, nice to have,
-  bonus, plus, ideally, "also" (as in "You might also have") or
-  "particularly" (as in "You'd be a particularly strong fit if"). Every other
-  list is required.
+  bonus, plus, ideally, "also" (as in "You might also have"), "might excel"
+  (as in "You might excel if") or "particularly" (as in "You'd be a
+  particularly strong fit if"). Every other list is required.
 - An item is preferred when it marks itself as a whole ("is a plus",
   "ideally", "preferred"). When the mark applies to only one part of the
   item, that part is optional instead, and the item keeps its section.

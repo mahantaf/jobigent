@@ -548,18 +548,22 @@ def _arm_rows(fields: dict, scored: dict) -> list[dict]:
             for n, row in enumerate(fields.get("requirements") or [], 1)]
 
 
-def stored_arm(conn: sqlite3.Connection, posting: dict, case: dict, threshold: int) -> dict | None:
+def stored_arm(conn: sqlite3.Connection, posting: dict, case: dict, threshold: int, *,
+               no_check: bool = False) -> dict | None:
     """The stored result, the arm never paid for again: Python's verdict, the fit, the flags (without
     check_lowered_verdict, which says only that the posting was queued), the rows, whether its check landed, and the
     tokens and dollars of every priced call its two jobs made, a refused or failed try's too, as the new arm counts its
     own, None where their rows are gone. Each job is the last with a priced call no later than the result it stored
     (`triage_at`, `evidence_at`), so a later one that was paid for and stored nothing is not counted. `drifted` when today's Python reads the same stored
-    replies to another verdict or fit, so a rule changed since is not taken for the new arm's doing. None for a posting
-    no model triaged."""
+    replies to another verdict or fit, so a rule changed since is not taken for the new arm's doing. With `no_check`
+    (issue 2514) a checked posting's arm is its stored rows scored again by today's Python without the check's rulings,
+    the check's calls not counted, and `with_check` keeps the verdict and fit it was stored with. None for a posting no
+    model triaged."""
     if posting["triage_model"] is None:
         return None
     fields, scored = posting["triage_fields"] or {}, posting["triage_scoring"] or {}
-    checked = posting["evidence_at"] is not None
+    was_checked = posting["evidence_at"] is not None
+    checked = was_checked and not (no_check and "requirements" in fields)
     calls = []
     for prompt, (kind, column, at) in STORED_CALLS.items():
         if prompt == "evidence_check" and not checked:
@@ -579,8 +583,15 @@ def stored_arm(conn: sqlite3.Connection, posting: dict, case: dict, threshold: i
            "cost": arm_cost([c for tries in calls for c in tries]) if all(calls) else None}
     if "requirements" in fields:                     # a reply from before step 5d has no rows to read again
         rulings = (posting["evidence_fields"] or {}).get("rulings", []) if checked else None
-        now = _reading(fields, rulings, case, triage.kept_facts(scored), triage.kept_projects(scored), threshold)
-        arm["drifted"] = (now["verdict"], now["fit"]) != (arm["verdict"], arm["fit"])
+        facts, projects = triage.kept_facts(scored), triage.kept_projects(scored)
+        now = _reading(fields, rulings, case, facts, projects, threshold)
+        if checked == was_checked:
+            arm["drifted"] = (now["verdict"], now["fit"]) != (arm["verdict"], arm["fit"])
+        else:                                        # the arm is today's reading, so no rule has changed since it
+            first = triage.scoring(fields, title=case["title"], jd=case["jd"], facts=facts, projects=projects)
+            arm.update(with_check={"verdict": arm["verdict"], "fit": arm["fit"]}, verdict=now["verdict"], fit=now["fit"],
+                       rows=now["rows"], drifted=False,      # every flag but the check's own three stays as stored
+                       flags=triage.rechecked_flags(arm["flags"], fields, first, now["verdict"]))
     return arm
 
 
@@ -655,16 +666,34 @@ def bench_totals(postings: list[dict]) -> dict:
             "rows_gained": mean([len(p["changes"]["rows_gained"]) for p in both]),
             "rows_lost": mean([len(p["changes"]["rows_lost"]) for p in both]),
             "priced": len(priced), "cost": cost,
+            "rescored": sum("with_check" in p["stored"] for p in both),
             "checked_apart": sum(p["stored"]["checked"] != p["again"]["checked"] for p in both),
             "drifted": sum(bool(p["stored"].get("drifted")) for p in both)}
 
 
+CHECK_FROM = {"flag": "from the flag --no-check", "setting": "from the console's setting", "profile": "from the profile"}
+
+
+def check_words(run: dict) -> str:
+    """Whether a bench-triage run's evidence check runs, and where that came from (issue 2514): `run["check"]`, {on, from},
+    absent on a run started before it was kept, whose cases alone say who is checked."""
+    model, asked = run["models"]["evidence_check"], sum(c["check"] for c in run["cases"])
+    if (check := run.get("check")) is None:
+        return f"the check on {model} for {asked} of them, its setting not kept by this run"
+    said = CHECK_FROM[check["from"]]
+    if check["on"]:
+        return f"the check on {model}, on {said}"
+    return f"the check off, {said}" + (f", but asked on {model} for the {asked} whose stored result had it" if asked else "")
+
+
 def _arm_line(name: str, arm: dict) -> str:
-    fit = "none" if arm["fit"] is None else arm["fit"]
+    fit = lambda a: "none" if a["fit"] is None else a["fit"]   # noqa: E731
+    was = f" (stored with its check as {w['verdict']}, fit {fit(w)})" if (w := arm.get("with_check")) else ""
     paid = ("its calls are not in the copy" if arm["cost"] is None else
             f"{arm['cost']['tokens_in'] + arm['cost']['cache_read_tokens'] + arm['cost']['cache_write_tokens']:,} tokens in,"
             f" {arm['cost']['tokens_out']:,} out, ${arm['cost']['cost']:.4f} (${arm['cost']['standard']:.4f} standard)")
-    return (f"  - {name}: {arm['verdict']}, fit {fit}, {len(arm['rows'])} rows, {'checked' if arm['checked'] else 'no check'};"
+    return (f"  - {name}: {arm['verdict']}, fit {fit(arm)}, {len(arm['rows'])} rows,"
+            f" {'checked' if arm['checked'] else 'no check'}{was};"
             f" flags {', '.join(arm['flags']) or 'none'}; {paid}")
 
 
@@ -676,7 +705,7 @@ def bench_triage_report(run: dict, postings: list[dict], totals: dict) -> str:
            "in batches" if run["batch"] else "at once"]
     out = [f"# bench-triage {run['label']}", "",
            f"{count(t['postings'], 'posting')}, {n} with both arms; again: {', '.join(how)}, triage on"
-           f" {run['models']['triage']}, the check on {run['models']['evidence_check']}. Stored: the copy's own result, not"
+           f" {run['models']['triage']}, {check_words(run)}. Stored: the copy's own result, not"
            " paid for again.", ""]
     if n:
         ways = "".join(f"; {k} {v}" for k, v in sorted(t["ways"].items()))
@@ -700,6 +729,9 @@ def bench_triage_report(run: dict, postings: list[dict], totals: dict) -> str:
                        f" {c['tokens_out']:,} output tokens")
         if not t["priced"]:
             out.append("- Price: no posting's stored calls are in the copy")
+    if t["rescored"]:
+        out.append(f"- The stored arm of {count(t['rescored'], 'posting')} that had the evidence check is scored again without"
+                   " its rulings, from its stored rows, and its price leaves the check out, so both arms read alike")
     if alone := t["labelled_alone"]["postings"]:
         out.append(f"- Against his label, {count(alone, 'posting')} with no stored triage: again agrees on"
                    f" {t['labelled_alone']['agree']}")
