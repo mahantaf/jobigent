@@ -16,6 +16,7 @@ offers it (Greenhouse's Job Board API, Ashby's own data call), else read only fr
 
 import difflib
 import html
+import itertools
 import json
 import os
 import re
@@ -108,6 +109,53 @@ AUTHORIZED = re.compile(r"authori[sz](ed|ation)|\beligib|right to work|legally (
 LEGAL_PARK = re.compile(r"citizen|permanent resid|green card|u\.?\s?s\.? person|\bitar\b|\bear\b|export|clearance", re.I)
 LEGAL_KEYS = {"authorization.requires_sponsorship_now_or_future": SPONSOR,
               "authorization.legally_authorized_to_work_us": AUTHORIZED}
+# The profile's two legal lines answer for the US alone (issue 2524, §2.7): every country and region that is not, matched
+# as whole words. Georgia is left out, since on a form it is the state.
+ABROAD = tuple("""Afghanistan, Albania, Algeria, Andorra, Angola, Argentina, Armenia, Australia, Austria, Azerbaijan, Bahamas,
+    Bahrain, Bangladesh, Barbados, Belarus, Belgium, Belize, Benin, Bhutan, Bolivia, Bosnia, Botswana, Brazil, Brunei,
+    Bulgaria, Burkina Faso, Burundi, Cambodia, Cameroon, Canada, Cape Verde, Chad, Chile, China, Colombia, Congo,
+    Costa Rica, Croatia, Cuba, Cyprus, Czech Republic, Czechia, Denmark, Djibouti, Dominica, Dominican Republic, Ecuador,
+    Egypt, El Salvador, Eritrea, Estonia, Eswatini, Ethiopia, Fiji, Finland, France, Gabon, Gambia, Germany, Ghana, Greece,
+    Grenada, Guatemala, Guinea, Guyana, Haiti, Honduras, Hong Kong, Hungary, Iceland, India, Indonesia, Iran, Iraq,
+    Ireland, Israel, Italy, Ivory Coast, Jamaica, Japan, Jordan, Kazakhstan, Kenya, Korea, South Korea, North Korea, Kosovo,
+    Kuwait, Kyrgyzstan, Laos, Latvia, Lebanon, Lesotho, Liberia, Libya, Liechtenstein, Lithuania, Luxembourg, Macau,
+    Madagascar, Malawi, Malaysia, Maldives, Mali, Malta, Mauritania, Mauritius, Mexico, Moldova, Monaco, Mongolia,
+    Montenegro, Morocco, Mozambique, Myanmar, Namibia, Nepal, Netherlands, New Zealand, Nicaragua, Niger, Nigeria,
+    North Macedonia, Norway, Oman, Pakistan, Palestine, Panama, Papua New Guinea, Paraguay, Peru, Philippines, Poland,
+    Portugal, Qatar, Romania, Russia, Rwanda, Saudi Arabia, Senegal, Serbia, Seychelles, Sierra Leone, Singapore,
+    Slovakia, Slovenia, Somalia, South Africa, South Sudan, Spain, Sri Lanka, Sudan, Suriname, Sweden, Switzerland, Syria,
+    Taiwan, Tajikistan, Tanzania, Thailand, Togo, Tunisia, Turkey, Türkiye, Turkmenistan, Uganda, Ukraine,
+    United Arab Emirates, United Kingdom, Great Britain, Britain, England, Scotland, Wales, Northern Ireland, Uruguay,
+    Uzbekistan, Venezuela, Vietnam, Yemen, Zambia, Zimbabwe, European Union, European Economic Area, Europe, Schengen Area,
+    North America, South America, Central America, Latin America, Middle East, Africa, Asia, Asia Pacific, Oceania,
+    Caribbean, Bermuda, Greenland, San Marino, Trinidad, Scandinavia, Nordics, Baltics, Balkans, Benelux""".split(","))
+ABROAD = tuple(" ".join(name.split()) for name in ABROAD)
+ABROAD_SHORT = ("UK", "GB", "EU", "EEA", "UAE", "EMEA", "APAC", "LATAM", "MENA", "DACH", "ANZ")   # capitals only, a period after each letter or not
+ABROAD_ADJECTIVES = {"canadian": "Canada", "british": "the UK", "european": "Europe"}   # "a Canadian work visa"
+WITH_THE = ("UK", "EU", "EEA", "UAE", "United Kingdom", "United Arab Emirates", "European Union", "European Economic Area",
+            "Schengen Area", "Netherlands", "Philippines", "Czech Republic", "Dominican Republic", "Bahamas", "Maldives",
+            "Seychelles", "Gambia", "Middle East", "Caribbean", "Nordics", "Baltics", "Balkans")
+_ABROAD = re.compile(r"(?<!\w)(?<!new )(?:(?P<name>" + "|".join(sorted(map(re.escape, ABROAD), key=len, reverse=True)) + r")|(?P<adj>"
+                     + "|".join(ABROAD_ADJECTIVES) + r"))(?!\w)", re.I)   # never New Mexico's Mexico, New England's England
+_ABROAD_SHORT = re.compile(r"(?<!\w)(?:" + "|".join(r"\.?".join(s) for s in ABROAD_SHORT) + r")(?!\w)")
+US_NAMED = re.compile(r"(?<!\w)(?:U\.?S(?:\.?A)?(?!\w)|(?i:United\s+States|America)(?!\w))")   # "us", the pronoun, is no country
+# A label that points to another answer on the form ("the location(s) you selected in your previous response"), and one
+# that asks about the job's own country without naming it ("the country where the job is located").
+_PLACE = r"(?:locations?|countr(?:y|ies)|offices?|regions?|cit(?:y|ies)|places?|sites?|jurisdictions?)(?:\((?:s|ies|y)\))?"
+_GIVEN = (r"(?:selected|chosen|chose|picked|indicated|specified|listed|entered|provided|mentioned|stated|"
+          r"named|given|gave|answered)")
+POINTS = re.compile(
+    rf"\b{_PLACE}\s+(?:(?:that|which)\s+)?(?:(?:you(?:['’]ve|\s+have)?|were|was|is|are)\s+)?(?:(?:previously|already|just)\s+)?{_GIVEN}\b|"
+    rf"\b{_GIVEN}\s+(?:\w+\s+)?{_PLACE}(?!\w)|"
+    rf"\b{_PLACE}[^.?!]{{0,40}}\b(?:above|(?:previous|prior|last|preceding) (?:response|answer|question|selection))\b", re.I)
+JOB_PLACE = re.compile(r"\b(?:locations?|countr(?:y|ies)|regions?|jurisdictions?)\b|\bwhere (?:the|this) (?:job|role|position)\b", re.I)
+HOME_PLACE = re.compile(r"\b(?:current|home) (?:location|country)\b|\byou (?:currently |now )?(?:live|reside)\b", re.I)   # not the job's
+PLACE_ASKED = re.compile(rf"\b{_PLACE}(?!\w)|\bwhere\b", re.I)   # the question whose answer such a label points to
+FOREIGN_CODES = ("DE", "IN", "IL", "CO")              # a state's code a form also writes for Berlin, Bangalore, Tel Aviv or Bogota
+ABROAD_LINE = "It asks about working in {where}, and your profile only answers for the US."
+POINTS_LINE = ("It asks about the place another answer on the form gives, which isn't known to be one place in the US, and "
+               "your profile only answers for the US.")
+NOT_US = "This posting isn't read as in the US, so this legal question is yours."
 # Yours at submit: never answered by the filler (§2.7).
 CONSENT = re.compile(r"consent|certif|acknowledg|\bpolic(y|ies)\b|agree|arbitrat|gdpr|privacy|terms (of|and)|"
                      r"i (have )?(read|understand|reviewed)", re.I)
@@ -250,7 +298,7 @@ def shown(value) -> str:
 # ------------------------------------------------------------- one source per field
 
 def legal_key(label: str) -> str | None:
-    """The one key a legal label answers from, or None for a label that isn't legal; Park for one the rule forbids."""
+    """The key a work authorization or sponsorship label answers from, or None for a label that is neither."""
     return next((k for k, pat in LEGAL_KEYS.items() if pat.search(label)), None)
 
 
@@ -262,14 +310,77 @@ def is_legal(field: dict) -> bool:
 def legal(field: dict, prof: dict) -> dict:
     """The legal rule (§2.7): sponsorship from requires_sponsorship_now_or_future, authorization from
     legally_authorized_to_work_us; a label matching both, or naming citizenship, permanent residence, a U.S. person,
-    export rules or a clearance, in its label or options, parks."""
+    export rules or a clearance, in its label or options, parks, and so does one that asks beyond the US (elsewhere)."""
     text = field["label"] + " " + " ".join(field["options"])
     if LEGAL_PARK.search(text):
         raise Park("legal", field, "It asks about citizenship, residence, export rules or a clearance: no profile key answers it.")
+    if line := elsewhere(field):
+        raise Park("legal", field, line)
     hits = [k for k, pat in LEGAL_KEYS.items() if pat.search(field["label"])]
     if len(hits) != 1:
         raise Park("legal", field, "It asks about both work authorization and sponsorship: no one profile key answers it.")
     return from_profile(field, prof, hits[0])
+
+
+def abroad(text: str) -> list[str]:
+    """The countries and regions a text names that are not the United States, as a sentence names them, each once."""
+    text = " ".join((text or "").split())
+    canon = {name.casefold(): name for name in ABROAD}
+    found = [(m.start(), canon[m["name"].casefold()] if m["name"] else ABROAD_ADJECTIVES[m["adj"].casefold()])
+             for m in _ABROAD.finditer(text)]
+    found += [(m.start(), m[0].replace(".", "")) for m in _ABROAD_SHORT.finditer(text)]
+    return list(dict.fromkeys(f"the {name}" if name in WITH_THE else name for _, name in sorted(found)))
+
+
+def names_us(text: str) -> bool:
+    """Whether a text names the United States or one of its states; Georgia alone may be the country, so it doesn't."""
+    states = "|".join(re.escape(s) for s in US_STATES.values() if s != "Georgia")
+    return bool(US_NAMED.search(text) or re.search(rf"(?<!\w)(?:{states})(?!\w)", text, re.I))
+
+
+def us_place(text: str) -> bool:
+    """Whether an answer surely names a place in the United States: it names the US, a state, or "City, ST", and no
+    country elsewhere. FOREIGN_CODES may be another country's, so they prove nothing."""
+    text = " ".join((text or "").split())
+    if abroad(text):
+        return False
+    code = re.search(r",\s*([A-Z]{2})(?!\w)", text)
+    return names_us(text) or bool(code and code[1] in US_STATES and code[1] not in FOREIGN_CODES)
+
+
+def in_us(posting: dict | None) -> bool:
+    """Whether triage read the posting's location as in the US; unclear, non_us and never triaged are not."""
+    return ((posting or {}).get("triage_fields") or {}).get("location_fit") == "us"
+
+
+def elsewhere(field: dict) -> str | None:
+    """The line when a work authorization or sponsorship question asks beyond the United States, which the profile's two
+    lines never answer, else None (issue 2524, §2.7, the legal rule). The caller says it is such a question: the word
+    patterns in `legal`, Jev's read in form_decide.legal and fields.rule. His when its label or help text names another
+    country, the US beside it or not; when it points to another answer of the form, unless `chose`, that answer, is one
+    place in the US; and when its label asks about the job's country without naming it, unless `us`, the posting is in
+    the US. Both come from in_form; a field without them is his."""
+    label = field.get("label") or ""
+    text = f"{label} . {field.get('description') or ''}"
+    if names := abroad(text):
+        where = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+        return ABROAD_LINE.format(where=where)
+    if POINTS.search(text):
+        chose = field.get("chose") or []
+        return None if len(chose) == 1 and us_place(chose[0]) else POINTS_LINE
+    if JOB_PLACE.search(label) and not (field.get("us") or names_us(label) or HOME_PLACE.search(label)):
+        return NOT_US
+    return None
+
+
+def in_form(field: dict, earlier: list[tuple[dict, object]], posting: dict | None) -> dict:
+    """A field with what `elsewhere` reads beside its own words: `us`, whether the posting is in the US, and `chose`, the
+    answer of the nearest choice before it that asks for a place, as a list, empty when it has none. `earlier` are the
+    fields before it with their answers, None for one unanswered."""
+    chose = next((answer for f, answer in reversed(earlier) if f["kind"] in ("choice", "multi")
+                  and PLACE_ASKED.search(f["label"]) and not is_legal(f) and not PHONE_COUNTRY.search(gh.normal(f["label"]))), None)
+    chose = [] if chose is None else [shown(v) for v in (chose if isinstance(chose, list) else [chose])]
+    return {**field, "us": in_us(posting), "chose": chose}
 
 
 def from_profile(field: dict, prof: dict, key: str) -> dict:
@@ -1262,6 +1373,13 @@ def fill_form(payload: dict, *, conn: sqlite3.Connection, job_id: int, live: "Li
     drafts = {**added_drafts, **drafts}
     his = {k: v for k, v in {**added_edits, **edits(stored)}.items() if k in typed}   # his edit, as he typed it (issue 452)
     answers = {**mine, **his, **(payload.get("answers") or {})}
+    told, posting = descriptions_of(job), db.get(conn, "posting", application["posting_id"])
+    plan, open_, asks = {}, [], []                   # asks: every field that needs him, parked together (§2.7)
+
+    def placed(f: dict) -> dict:                     # with its help text, and the form's answers before it (issue 2524)
+        before = list(itertools.takewhile(lambda g: g["name"] != f["name"], api_fields))
+        return in_form({**f, "description": told.get(f["name"], "")},
+                       [(g, (plan.get(g["name"]) or {}).get("answer")) for g in before], posting)
     if by_jev(stored, submit):                       # policy.jev_fields decide: form_decide, no word pattern (issue 1803)
         if submit:                                   # what the fill read and typed, replayed: no call, no newer draft
             rows = stored.get("fields") or []
@@ -1269,12 +1387,9 @@ def fill_form(payload: dict, *, conn: sqlite3.Connection, job_id: int, live: "Li
             drafts = {t["name"]: {"text": t["answer"], "passed": True} for t in rows if t["source"] == DRAFT}
         else:
             reads = jev["reads"] if jev is not None else {}
-        told, posting = descriptions_of(job), db.get(conn, "posting", application["posting_id"])
-        settle = lambda f: decided_entry({**f, "description": told.get(f["name"], "")}, reads.get(f["name"]), prof, conn,   # noqa: E731
-                                         answers, drafts, posting)
+        settle = lambda f: decided_entry(placed(f), reads.get(f["name"]), prof, conn, answers, drafts, posting)   # noqa: E731
     else:
-        settle = lambda f: resolve(f, prof, conn, answers, picks, drafts)   # noqa: E731
-    plan, open_, asks = {}, [], []                   # asks: every field that needs him, parked together (§2.7)
+        settle = lambda f: resolve(placed(f) if is_legal(f) else f, prof, conn, answers, picks, drafts)   # noqa: E731
     for f in api_fields:
         if f["name"] in gh.SHOWN_AFTER:              # race: read only once it shows
             continue
@@ -1433,7 +1548,8 @@ def decided_entry(field: dict, read: dict | None, prof: dict, conn, mine: dict, 
     marked = why == OPEN_MARK_LINE
     legal_ = not given and bool(status or read is None and is_legal(field)   # with no read, the patterns park it too
                                 or (read or {}).get("option") in ("work_authorization", "sponsorship")
-                                and form_decide.legal(field, read, posting) is not None)
+                                and form_decide.legal(field, read, posting) is not None
+                                or form_decide.beyond_us(field, read) is not None)   # issue 2524
     unplaced = not marked and (given or field["dom"] in STANDARD or (read or {}).get("acts") == "fill")
     if not (field["required"] or legal_ or unplaced):
         return entry
@@ -1468,7 +1584,7 @@ def jev_read(conn, job_id: int, application: dict, api_fields: list[dict], job: 
     if found is None:
         return None
     return {"reads": {f["name"]: got for f, got in zip(read, found["reads"]) if got is not None},
-            "groups": {f["name"]: form_group(f) for f in read}, "record": field_read.record(found)}
+            "groups": {f["name"]: form_group({**f, "us": in_us(posting)}) for f in read}, "record": field_read.record(found)}
 
 
 ASKED = ("needs_you", "no_option", "several_options", "legal", "missing_profile_key")   # parks his answer settles
@@ -2532,14 +2648,15 @@ def page_answers(conn, application: dict, fields: list[dict], reads: list[dict |
     prof = profile()
     mine, picks, drafts = page_sources(conn, application)
     his = edits_by_label(application)
-    entries, rows = [], []
+    entries, rows, earlier = [], [], []
     for raw, read in zip(fields, reads or [None] * len(fields), strict=True):
-        field = page_field(raw)
+        field = in_form(page_field(raw), earlier, posting)   # the form's answers before it (issue 2524)
         label = gh.normal(field["label"])
         typed = field["kind"] in (*WROTE, "suggest")
         own = {**mine, label: his[label]} if typed and label in his else mine   # his edit first (issue 452)
         got = page_answer(field, prof, conn, own, picks, drafts, read, posting, mode=mode)
         entries.append({"key": raw["key"], **got})
+        earlier.append((field, got.get("options") or got.get("value")))
         rows.append(page_row(field, raw["key"], got, application))
     return entries, rows
 
@@ -2789,7 +2906,8 @@ def form_group(field: dict) -> str:
     the filler always agree, with FACTS added: usual (the résumé, a field the fixed table answers, a sponsorship or
     authorization question the legal rule answers), flagged (a LEGAL_PARK question: a flag, never a rejection), yours at
     submit (a consent), cover_letter, yours (a fact only he gives, a question aimed at AI tools, or anything else) and
-    written (a textarea, or a label asking why), §2.7."""
+    written (a textarea, or a label asking why), §2.7. `us` says whether the posting is in the US; a field read with no
+    posting known leaves it out, and its job's country is then taken as the US."""
     if field["name"] == "resume" or (field["group"] == "form" and field["kind"] == "file" and RESUME.search(field["label"])
                                      and not is_cover_letter(field)):
         return "usual"
@@ -2798,6 +2916,8 @@ def form_group(field: dict) -> str:
     if is_legal(field):
         if LEGAL_PARK.search(field["label"] + " " + " ".join(field["options"])):
             return "flagged"
+        if elsewhere({**field, "us": field.get("us", True)}):   # the legal rule leaves it his (issue 2524)
+            return "yours"
         return "usual" if len([k for k, pat in LEGAL_KEYS.items() if pat.search(field["label"])]) == 1 else "yours"
     if is_cover_letter(field):
         return "cover_letter"
@@ -2824,7 +2944,8 @@ def decided_group(field: dict, read: dict | None, posting: dict, greenhouse: boo
     """Where the form section lists a stored field under policy.jev_fields decide, as the fill answers it (issue 1803):
     form_decide's exact steps first, a consent or a choice of one option yours at submit and Greenhouse's own field ids
     usual, then form_decide.group_of Jev's read. A cover letter stays a cover letter when the form takes it as a file,
-    so it can still be drafted when he asks, and a legal line the posting's location leaves to him is his."""
+    so it can still be drafted when he asks, and a legal line the legal rule leaves to him, by the posting's location or
+    the country it asks about, is his."""
     from jobagent import form_decide                 # it imports this module: on use
     if field["kind"] == "consent" or (field["kind"] in ("choice", "multi") and len(field["options"]) == 1):
         return "yours_at_submit"
@@ -2832,7 +2953,7 @@ def decided_group(field: dict, read: dict | None, posting: dict, greenhouse: boo
         return "usual"
     if read and read["option"] == "cover_letter" and read["acts"] in ("attach", "draft"):
         return "cover_letter"
-    if read and form_decide.legal(field, read, posting) == form_decide.NOT_US:
+    if read and read["option"] in form_decide.LEGAL and read["acts"] == "fill" and form_decide.legal(field, read, posting):
         return "yours"
     return form_decide.group_of(read)
 
@@ -2869,6 +2990,17 @@ API_SOURCES = ("greenhouse", "ashby")                 # read from the site's dat
 
 
 def read_form(posting: dict, stored: dict | None = None) -> dict:
+    """The posting's form as form_as_read gives it, each work authorization or sponsorship question listed with the
+    posting's location known: one about the job's country is his unless the posting is in the US (issue 2524)."""
+    form = form_as_read(posting, stored)
+    if form.get("kept"):                              # the stored form, whose groups stand until a site's next read
+        return form
+    us = in_us(posting)
+    return {**form, "fields": [{**f, "group": form_group({**f, "us": us})} if f["group"] in ("usual", "yours") and is_legal(f)
+                               else f for f in form["fields"]]}
+
+
+def form_as_read(posting: dict, stored: dict | None = None) -> dict:
     """The posting's form as application.form stores it, with no model (§2.7, The form reader). A site that offers its
     form as data is read from it, with no browser: Greenhouse's Job Board API, and the call Ashby's own page makes. Every
     other site, Lever included (its postings data holds no questions), and either of those two whose data call fails or

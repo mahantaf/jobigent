@@ -4,9 +4,10 @@ answers a field).
 
 The order, the legal rule and the tests a suggestion must pass are Fable's, as given (Dec 26). `answer` takes the
 field, Jev's read of it (fields.rule's), what its options mean (field_options.read's) and his own material, and gives
-one source: no word of a label fills anything here; apply.ai_aimed and, with no read, apply.is_legal only withhold. It
-never guesses, calls no model, queues nothing and starts no draft: a written question takes only his answer, a saved
-one, or a draft he already asked for. The extension's fill calls it, through apply.page_answer (issue 1802)."""
+one source: no word of a label fills anything here; apply.ai_aimed, apply.elsewhere (with apply.legal_key) and, with no
+read, apply.is_legal only withhold. It never guesses, calls no model, queues nothing and starts no draft: a written
+question takes only his answer, a saved one, or a draft he already asked for. The extension's fill calls it, through
+apply.page_answer (issue 1802)."""
 
 import re
 
@@ -31,7 +32,7 @@ TAKES = {"demographics.gender": (*_GENDERS, "decline"), "demographics.hispanic_l
          "authorization.requires_sponsorship_now_or_future": ("yes", "no")}
 
 UNREACHED = "Jev couldn't be reached, so nothing was guessed. Fill again to try once more."
-NOT_US = "This posting isn't read as in the US, so this legal question is yours."
+NOT_US = apply.NOT_US                               # the word patterns' path says the same (issue 2524)
 ADD = "Add {key} to your profile."
 NO_COMMA = "identity.location has no comma to cut the city at."
 NO_PLACE = "identity.location names no city and US state, written \"City, ST\"."
@@ -100,21 +101,31 @@ def one(rules: list[dict], suggestions: list[str]) -> str | None:
 
 # ------------------------------------------------------------- the legal rule, and the console's group
 
+def beyond_us(field: dict, read: dict | None) -> str | None:
+    """apply.elsewhere's line for a question Jev read as work authorization or sponsorship, sure or not, or as a legal
+    question whose label is about either; else None (issue 2524). The posting's own location is `legal`'s."""
+    option = (read or {}).get("option")
+    if option in ("work_authorization", "sponsorship") or option == "legal_question" and apply.legal_key(field["label"]):
+        return apply.elsewhere({**field, "us": True})
+    return None
+
+
 def legal(field: dict, read: dict, posting: dict | None) -> str | None:
     """The legal rule: the line when it leaves the field his, None when it doesn't. A read of one of LEGAL that doesn't
     fill is his, and so is any other read but a consent's that may be a legal question (fields.rule's `legal`), whichever
-    line it gives; authorization and sponsorship fill only a choice, on a posting triage read as in the US. _from_key then
-    needs the one option that means his yes or no."""
+    line it gives; authorization and sponsorship fill only a choice, on a posting triage read as in the US, and never a
+    question about another country (beyond_us). _from_key then needs the one option that means his yes or no."""
     option = read["option"]
     if option not in LEGAL:
         may = read["acts"] == "his" and option != "consent" and read["legal"]   # a consent takes no saved answer
         return read["why"] if may else None
+    if line := beyond_us(field, read):
+        return line
     if read["acts"] != "fill":
         return read["why"]
     if field["kind"] not in fields.KINDS_OF[option]:
         return fields.LINES["kind"].format(kind=field["kind"], option=option)
-    fit = ((posting or {}).get("triage_fields") or {}).get("location_fit")
-    return None if fit == "us" else NOT_US
+    return None if apply.in_us(posting) else NOT_US
 
 
 def group_of(read: dict | None) -> str:

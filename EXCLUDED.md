@@ -519,6 +519,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_apply_decide_unreached.py`: fails on the example data (tests/test_apply_decide_unreached.py)
 - `tests/test_apply_decide_written.py`: fails on the example data (tests/test_apply_decide_written.py)
 - `tests/test_apply_landed_2452.py`: fails on the example data (tests/test_apply_landed_2452.py)
+- `tests/test_apply_legal_place.py`: holds his own text
 - `tests/test_apply_replaced_2445.py`: fails on the example data (tests/test_apply_replaced_2445.py)
 - `tests/test_apply_suggest.py`: fails on the example data (tests/test_apply_suggest.py)
 - `tests/test_architecture.py`: holds his own text
@@ -675,6 +676,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_field_options.py`: holds his own text
 - `tests/test_field_replay.py`: holds his own text
 - `tests/test_fields.py`: fails on the example data (tests/test_fields.py)
+- `tests/test_fields_legal_place.py`: fails on the example data (tests/test_fields_legal_place.py)
 - `tests/test_fields_options.py`: fails on the example data (tests/test_fields_options.py)
 - `tests/test_fields_switch.py`: holds his own text
 - `tests/test_fill_choices_search.py`: holds his own text

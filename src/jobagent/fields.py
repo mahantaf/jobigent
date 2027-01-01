@@ -167,7 +167,8 @@ def rule(field: dict, answer: dict) -> dict:
     (p at COUNT or above), suits the field's reader kind (KINDS_OF), and has own_fact, consent, legal_question and
     aimed_at_ai each at CLEAR_NO or under (a missing one never clears); a written question, or a cover letter drafted
     in a box, is kept from every model when apply.AI_AIMED matches its label or description (on the uncut text) or
-    aimed_at_ai is over CLEAR_NO. Anything else is his."""
+    aimed_at_ai is over CLEAR_NO. Work authorization and sponsorship never fill a question about another country
+    (apply.elsewhere, issue 2524). Anything else is his."""
     from jobagent.agents import apply                # apply imports a browser's worth: on use
     probs = answer.get("probabilities") or {}
     option = answer.get("choice")
@@ -190,6 +191,10 @@ def rule(field: dict, answer: dict) -> dict:
     drafted = option == "written_question" or option == "cover_letter" and kind != "file"
     if drafted and apply.ai_aimed(field):            # Python's exact check stays beside Jev, in both steps
         return his(LINES["aimed"])
+    if option in ("work_authorization", "sponsorship"):   # the two lines answer for the US alone (issue 2524)
+        known = {} if "chose" in field else {"chose": ["US"]}   # what the form chose, when unknown, is form_decide's
+        if line := apply.elsewhere({**field, **known, "us": True}):
+            return his(line)
     if option in KEYS:
         line = LINES["fill_city" if option == "city" else "fill"]
         return {"option": option, "p": p, "acts": "fill", "why": line.format(key=KEYS[option])}
@@ -335,9 +340,10 @@ def regression_forms(cases: list[dict]) -> list[dict]:
 
 
 def as_field(case: dict) -> dict:
-    """A regression case as the reader gives a field: {label, kind, options, description}."""
+    """A regression case as the reader gives a field: {label, kind, options, description}, and `chose` empty: nothing on
+    a regression form is answered, so a label that points to another answer is his (apply.elsewhere)."""
     return {"label": case.get("label") or "", "kind": case.get("kind") or "text",
-            "options": list(case.get("options") or []), "description": case.get("description") or ""}
+            "options": list(case.get("options") or []), "description": case.get("description") or "", "chose": []}
 
 
 def form_requests(fields: list[dict], company: str) -> list[tuple[dict, dict]]:
