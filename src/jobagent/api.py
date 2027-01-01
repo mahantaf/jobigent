@@ -4571,6 +4571,7 @@ def change_outcome(conn, application_id: int, body: OutcomeIn) -> dict:
     nor before the change before it, each a Pacific day. One transaction sets outcome and adds the history row. The
     outcome it already has corrects the latest change in place where the day or the note given differs, what isn't given
     kept, and changes nothing where neither does; with no date on record (db.outcome_undated) it records the day.
+    A change over an outcome with no date on record keeps that one in a row of its own first, for undo (NO_DAY).
     {changed, said}."""
     with db.transaction(conn):
         row = sent_application(conn, application_id, "This application hasn't been sent yet, so its status can't change.")
@@ -4596,6 +4597,10 @@ def change_outcome(conn, application_id: int, body: OutcomeIn) -> dict:
             db.update(conn, "application_outcome", was["id"], {"note": note, **({} if when == before else
                                                                {"changed_at": local_noon(when.isoformat())})})
             return {"changed": True, "said": f"Corrected: now {now}. It was {change_said(body.outcome, before, was['note'])}."}
+        if db.outcome_undated(row["outcome"], changes):
+            kept = db.insert(conn, "application_outcome", {"application_id": application_id, "outcome": row["outcome"],
+                                                           "changed_at": NO_DAY})
+            db.update(conn, "application_outcome", kept, {"undone_at": db.STAMP})
         db.update(conn, "application", application_id, {"outcome": body.outcome})
         db.insert(conn, "application_outcome", {"application_id": application_id, "outcome": body.outcome, "note": note,
                                                 "changed_at": local_noon(when.isoformat()), "logged_by": body.logged_by})
@@ -4603,18 +4608,26 @@ def change_outcome(conn, application_id: int, body: OutcomeIn) -> dict:
 
 
 NOTHING_TO_UNDO = "This application has no recorded outcome to undo."
+# The changed_at of the row that keeps an outcome with no date on record when a change replaces it: undone from the start,
+# so no read shows or counts it, and placed just before the change's own row, where undo finds it (issue 2554, §5)
+NO_DAY = ""
 
 
 def undo_outcome(conn, application_id: int) -> dict:
     """POST /api/applications/:id/outcome/undo (issue 2516, §5), in one transaction: the latest change not undone gets its
-    undone_at, its row kept, and the outcome goes back to the change before it, pending with none. 409 for an
-    application not sent and for one with no change on record. {changed, said}."""
+    undone_at, its row kept, and the outcome goes back to the one it replaced: the one kept with no date on record
+    (NO_DAY), else the change before it, pending with none. 409 for an application not sent and for one with no change
+    on record. {changed, said}."""
     with db.transaction(conn):
         sent_application(conn, application_id, "This application hasn't been sent yet, so it has no outcome to undo.")
         changes = standing_changes(conn, application_id)
         if not changes:
             raise HTTPException(409, NOTHING_TO_UNDO)
         was, back = changes[0], changes[1]["outcome"] if len(changes) > 1 else "pending"
+        kept = conn.execute("""SELECT outcome, changed_at FROM application_outcome WHERE application_id = ? AND id < ?
+                               ORDER BY id DESC LIMIT 1""", (application_id, was["id"])).fetchone()
+        if kept is not None and kept["changed_at"] == NO_DAY:
+            back = kept["outcome"]
         db.update(conn, "application_outcome", was["id"], {"undone_at": db.STAMP})
         db.update(conn, "application", application_id, {"outcome": back})
         return {"changed": True, "said": f"Undone: {change_said(was['outcome'], db.pacific_day(was['changed_at']), was['note'])}."

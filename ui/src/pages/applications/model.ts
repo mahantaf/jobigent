@@ -194,6 +194,7 @@ export interface Mark {
   readonly company: string | null;
   readonly title: string | null;
   readonly submitted_at: string | null;
+  readonly outcome: string;
   /** It is turned down already, so saving corrects its day and note. */
   readonly already: boolean;
   /** The day on record, a stamp, and its note; null with none. */
@@ -203,7 +204,7 @@ export interface Mark {
 
 export function markOf(row: AppRow): Mark {
   const already = row.outcome === "turned_down";
-  return { id: row.id, company: row.company, title: row.title, submitted_at: row.submitted_at, already,
+  return { id: row.id, company: row.company, title: row.title, submitted_at: row.submitted_at, outcome: row.outcome, already,
            since: already ? row.outcome_since : null,
            note: already && !row.outcome_undated ? row.outcome_history[0]?.note ?? null : null };
 }
@@ -218,6 +219,12 @@ export function canUndoMark(row: AppRow): boolean {
  * in another window, whose day or note it corrected. */
 export function newlyMarked(before: Pick<Mark, "already">, reply: Pick<AppRow, "changed" | "said">): boolean {
   return !before.already && reply.changed !== false && !(reply.said ?? "").startsWith("Corrected");
+}
+
+/** Whether a new mark's toast offers Undo: taking it back must put back the outcome the mark replaced. Undo goes to the
+ * change before it, so a status with no day on record would become pending, or an older one (issue 2562). */
+export function undoRestores(before: Pick<Mark, "outcome">, reply: Pick<AppRow, "outcome_history">): boolean {
+  return (reply.outcome_history[1]?.outcome ?? "pending") === before.outcome;
 }
 
 /** Characters in an outcome's note, the API's own limit. */
@@ -238,6 +245,11 @@ export function nameOf(row: Pick<Mark, "company" | "title">): string {
 export function markedWords(marked: readonly Pick<Mark, "company">[], asked: number): string {
   if (asked === 1 && marked.length === 1) return `Turned down: ${marked[0]!.company ?? "the application"}.`;
   return marked.length === asked ? `Turned down: ${asked} applications.` : `Turned down: ${marked.length} of ${asked} applications.`;
+}
+
+/** What the toast adds for the ticked rows found turned down already, in another window or by the connector. */
+export function keptWords(kept: number): string {
+  return `${kept} ${kept === 1 ? "was turned down already, so it keeps its day." : "were turned down already, so they keep their days."}`;
 }
 
 /** The three counts at the top, each a filter: every sent application, the ones turned down, and those with no answer. */

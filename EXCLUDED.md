@@ -819,6 +819,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_ops_runner_tailor.py`: holds his own text
 - `tests/test_ops_slow_cause.py`: fails on the example data (tests/test_ops_slow_cause.py)
 - `tests/test_oraclecloud_415.py`: holds his own text
+- `tests/test_outcome_edges.py`: fails on the example data (tests/test_outcome_edges.py)
 - `tests/test_outcome_notes.py`: fails on the example data (tests/test_outcome_notes.py)
 - `tests/test_overnight.py`: holds his own text
 - `tests/test_own_words.py`: holds his own text
@@ -1146,6 +1147,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/ui/test_notes_700.py`: fails on the example data (tests/ui/test_notes_700.py)
 - `tests/ui/test_notifications_open.py`: fails on the example data (tests/ui/test_notifications_open.py)
 - `tests/ui/test_page_reads_proof.py`: fails on the example data (tests/ui/test_page_reads_proof.py)
+- `tests/ui/test_page_reads_turned_down.py`: fails on the example data (tests/ui/test_page_reads_turned_down.py)
 - `tests/ui/test_postings.py`: fails on the example data (tests/ui/test_postings.py)
 - `tests/ui/test_postings_478.py`: holds his own text
 - `tests/ui/test_postings_drawer_479.py`: holds his own text

@@ -16,7 +16,7 @@ import { toast } from "../../kit/Toast";
 import { today } from "../tonight/rows";
 import {
   type AppRow, CALLS, EMPTY, OUTCOMES, type Outcome, RECORD_LINE, type SentCall, TOASTS, dateValue, markOf, markedWords,
-  newlyMarked, noChange, outcomeDay, preselect, recordedNothing, recordedWords,
+  newlyMarked, noChange, outcomeDay, preselect, recordedNothing, recordedWords, undoRestores,
 } from "./model";
 
 export function said(e: unknown): string {
@@ -86,7 +86,7 @@ export function OutcomeDialog({ row, open, onClose, wrote, undo }: {
     wrote(got.reply);
     const { reply } = got;
     if (outcome === "turned_down" && newlyMarked(markOf(row), reply)) {
-      toast(markedWords([row], 1), { undo: true, action: { label: "Undo", run: () => undo(reply) } });
+      toast(markedWords([row], 1), undoRestores(row, reply) ? { undo: true, action: { label: "Undo", run: () => undo(reply) } } : {});
     } else toast(recordedNothing(row, reply, outcome) ? noChange(outcome) : TOASTS.outcomeSaved);
   };
   return (

@@ -5,8 +5,8 @@ Every GET a console page asks when it opens, in one list (docs/architecture.md Â
 static/console.html's render functions and tick and ui/src's pages send them with nothing filtered or remembered.
 `NOT_ON_OPEN` names every other GET route of the API, each with why no page opens with it. The keeper asks the first list
 once as the API starts (keeper.warm), and tests/test_page_reads.py fails on a GET route, a query of Proof's or a read of
-the classic console that is in neither. A route with an id is listed by its template: `Read.url` fills the id with
-SAMPLE_ID, and the keeper leaves it out.
+the classic console that is in neither. A read with an id, in its path or its query, is listed by its template:
+`Read.url` fills the id with SAMPLE_ID, and the keeper leaves it out.
 
 Run as a program it asks every one of them of an API that runs, the routes of WITH_WORDS twice more each, and prints what
 answered 500 or nothing as one line of JSON: the runner's check after each live update and before each release
@@ -42,7 +42,7 @@ class Read(NamedTuple):
 
     @property
     def has_id(self) -> bool:
-        return _ID.search(self.route) is not None
+        return _ID.search(self.route + self.query) is not None
 
     @property
     def url(self) -> str:
@@ -51,8 +51,8 @@ class Read(NamedTuple):
 
     def url_with(self, ids: dict[str, int | str]) -> str:
         """The same with the ids given by their names in the template, any other SAMPLE_ID."""
-        path = _ID.sub(lambda m: str(ids.get(m[0][1:-1]) or SAMPLE_ID), self.route)
-        return path + (f"?{self.query}" if self.query else "")
+        template = self.route + (f"?{self.query}" if self.query else "")
+        return _ID.sub(lambda m: str(ids.get(m[0][1:-1]) or SAMPLE_ID), template)
 
     def searching(self, words: str) -> "Read":
         """The same read with `words` as its search."""
@@ -94,7 +94,8 @@ PAGES: dict[str, tuple[Read, ...]] = {
     "Proof Triage all": (Read("/api/triage-all", f"added_by=poller&{_LISTED}"),),   # the click's question, 1 s after a restart
     "Proof posting drawer": (POSTING, Read("/api/postings/{posting_id}/cost"), APPLICATION, ESTIMATES),
     "Proof workspace": (*FRAME, APPLICATION, Read("/api/applications/{application_id}/cost"), FIXES, JOB,
-                        Read("/api/applications/{application_id}/live"), Read("/api/applications/{application_id}/compare"), ESTIMATES),
+                        Read("/api/applications/{application_id}/live"), Read("/api/applications/{application_id}/compare"), ESTIMATES,
+                        Read("/api/applications/page", "page=1&size=25&sort=sent&dir=desc&open={application_id}")),   # a turned down one's day and note
     "classic Pipeline": (ACTIVITY, STATS, Read("/api/alarms"), Read("/api/jobs", "state=needs_input"),
                          Read("/api/queue", f"{_LISTED}&sort=place&dir=asc&page=1&size=50"), COSTS, NIGHTLY, SETTINGS),
     "classic Pipeline, its tick": (ACTIVITY, STATS, NIGHTLY),

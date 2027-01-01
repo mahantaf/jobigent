@@ -27,7 +27,7 @@ export function useTurnedDown(read: Read): { readonly acts: ReactNode; readonly 
   const opened = (list.data as AppPage | undefined)?.opened;
   const row = marked && opened?.id === read.id && opened.outcome === "turned_down" ? opened : null;   // a read from before the mark says nothing
   const of: Mark = row !== null ? markOf(row)
-    : { id: read.id, company: read.company, title: read.title, submitted_at: read.submitted_at, already: marked, since: null, note: null };
+    : { id: read.id, company: read.company, title: read.title, submitted_at: read.submitted_at, outcome: read.outcome, already: marked, since: null, note: null };
   const again = () => void afterAction(client);
   const undo = (r: Pick<AppRow, "id" | "company">) => undoMarks([r], () => {}, again);
   const day = row !== null ? dayWords(row.outcome_since) : null;

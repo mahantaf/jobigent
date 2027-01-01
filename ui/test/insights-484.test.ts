@@ -2,8 +2,8 @@
 // charts built from the fixtures (the funnel on its log axis with each stage's share of the step above, the weeks
 // oldest first with a quiet week as zeros, days to send, the outcomes, how pages went out with the drop reasons, the
 // breakdown by each split, and the four kinds charts), each chart's table holding its chart's numbers, the five rates
-// with "Answered: N of M", a pile's question in words and its price, a mark with an action as a button, and This week's
-// two small charts and totals on Tonight.
+// with "Good answers: N of M" and "Turned down: N of M", a pile's question in words and its price, a mark with an action
+// as a button, and This week's two small charts and totals on Tonight.
 
 import { fireEvent, render } from "@testing-library/react";
 import { createElement } from "react";

@@ -170,8 +170,9 @@ describe("the ticked rows", () => {
     expect(p.all("[data-section=sent] input:checked").map((b) => b.closest("tr")!.dataset.key)).toEqual([String(LARKSPUR)]);
     expect([LARKSPUR, BRIGHTWATER, QUILLON].map(outcome)).toEqual(["Pending", "Turned down", "Turned down"]);
     await click(button("Undo"));
-    await toasted("Undone: 2 applications.");
-    expect([BRIGHTWATER, QUILLON, HARROW].map(outcome)).toEqual(["Onsite", "Pending", "Turned down"]);
+    await toasted("Undone: turned down.");
+    // Quillon's screen had no day on record, so Undo, which would make it pending, leaves it (issue 2562)
+    expect([BRIGHTWATER, QUILLON, HARROW].map(outcome)).toEqual(["Onsite", "Turned down", "Turned down"]);
     await tick(LARKSPUR);
     expect(document.querySelector("[data-refused]")).toBeNull();
   });
