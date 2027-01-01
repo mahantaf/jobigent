@@ -25,7 +25,7 @@ def filled(conn):
             conn.execute("INSERT INTO posting (id, company_id, url, title, source, jd_text) VALUES (?, ?, ?, ?, 'poll', ?)",
                          (i, 1 + i % 12, f"https://x.example/{i}", TITLES[i % 5], "a falcon " * (i % 4) + "and a wren"))
             if i % 5 == 0:
-                conn.execute("INSERT INTO application (posting_id) VALUES (?)", (i,))
+                conn.execute("INSERT INTO application (posting_id, resume_path) VALUES (?, ?)", (i, f"out/{i}.pdf"))
     return conn
 
 

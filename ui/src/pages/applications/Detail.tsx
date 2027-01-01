@@ -2,7 +2,8 @@
 // application's detail, in the kit's Drawer (the plan's §4.5, §17.3, §17.6): the job title its heading and the company
 // under it, then his notes on the posting, the kit's note box (issue 700); Sent, with Change date on a day he
 // recorded by hand, the sent links (the page that was sent, the confirmation page, the form as it was filled) and "It
-// wasn't sent after all" until an outcome is recorded; Where it stands, its changes newest first; How it went out;
+// wasn't sent after all" until an outcome is recorded; Where it stands, its changes newest first, and once turned down
+// its Day and note and Undo (issue 2518); How it went out;
 // the notes, each with Edit and Delete, Delete asking first; and on a filled form not sent yet, what the form was
 // given, its count line, Submit and Record as sent. Every action redraws its row and this detail in place from the
 // reply; the drawer stays open, and what he is typing stays.
@@ -21,9 +22,10 @@ import { NOT_ADDED, keepUnsent, useUnsent } from "../../kit/unsent";
 import { CallChips, Question, RecordDialog, SentDateDialog, OutcomeDialog, type Wrote, said } from "./Dialogs";
 import {
   type AppRow, DELETE_LINE, EMPTY, FILLED_LINE, NO_CALL, NO_CHANGES, NO_FIELDS, NO_TRACE, NOT_SENT, type Note, type SentCall,
-  TOASTS, UNSENT_LINE, canUnsend, confirmationAddress, droppedLines, historyLines, isFilled, outcomeTone, outcomeWord,
+  TOASTS, UNSENT_LINE, canUndoMark, canUnsend, confirmationAddress, droppedLines, historyLines, isFilled, markOf, outcomeTone, outcomeWord,
   sentCall, sentLine, traceOf, undatedLine, versionWord, writtenWords,
 } from "./model";
+import { TurnedDownDialog } from "./TurnedDown";
 
 /** A note-route's write: its row redrawn, its toast, or its refusal toasted. */
 async function wrote(go: () => Promise<unknown>, done: string, onRow: Wrote): Promise<boolean> {
@@ -162,7 +164,7 @@ function HowItWentOut({ row, onRow }: { readonly row: AppRow; readonly onRow: Wr
   );
 }
 
-/** The sent links: the page that was sent, drawn as the kit's tonal button, as Submit is, opening its workspace's Page
+/** The sent links: the page that was sent, or that it was sent outside Jobigent with none (issue 2516), drawn as the kit's tonal button, as Submit is, opening its workspace's Page
  * tab (issue 999); the confirmation page; the form as it was filled. */
 function SentLinks({ row, openConfirmation }: { readonly row: AppRow; readonly openConfirmation: () => void }) {
   const confirmation = row.submit.confirmation_page;
@@ -170,9 +172,11 @@ function SentLinks({ row, openConfirmation }: { readonly row: AppRow; readonly o
   return (
     <ul className="ap-links" data-links="">
       <li>
-        <Link className="btn tonal sm" to={`/page/${row.id}/page`} state={{ from: "/applications" }} data-link="page">
-          <span className="btn-label">The page that was sent</span>
-        </Link>
+        {row.outside_said ? <span className="soft" data-outside="">{row.outside_said}</span> : (
+          <Link className="btn tonal sm" to={`/page/${row.id}/page`} state={{ from: "/applications" }} data-link="page">
+            <span className="btn-label">The page that was sent</span>
+          </Link>
+        )}
       </li>
       {confirmation !== null ? (
         <li><Button kind="quiet" size="sm" onClick={openConfirmation} data-link="confirmation">The confirmation page</Button></li>
@@ -209,12 +213,14 @@ export interface DetailProps {
   readonly unsend: (row: AppRow) => Promise<string | null>;
   /** Record's Undo toast: the record undone with no question, its refusal toasted. */
   readonly undo: (row: AppRow) => void;
+  /** Turned down taken back: the outcome goes to the change before it (issue 2518). */
+  readonly undoMark: (row: AppRow) => unknown;
 }
 
-export function Detail({ row, open, onClose, onRow, unsend, undo }: DetailProps) {
-  const [dialog, setDialog] = useState<"outcome" | "date" | "record" | "unsend" | "confirmation" | null>(null);
+export function Detail({ row, open, onClose, onRow, unsend, undo, undoMark }: DetailProps) {
+  const [dialog, setDialog] = useState<"outcome" | "turned" | "date" | "record" | "unsend" | "confirmation" | null>(null);
   if (row === null) return null;
-  const version = versionWord(row.variant);
+  const version = row.outside_said ? null : versionWord(row.variant);   // no version of his went out (issue 2516)
   const filled = isFilled(row);
   const undated = undatedLine(row);
   const history = historyLines(row);
@@ -267,6 +273,12 @@ export function Detail({ row, open, onClose, onRow, unsend, undo }: DetailProps)
                 <Button kind="outlined" size="sm" onClick={() => setDialog("outcome")} data-change-outcome="">
                   Change the outcome
                 </Button>
+                {row.outcome === "turned_down" ? (
+                  <Button kind="quiet" size="sm" onClick={() => setDialog("turned")} data-change-mark="">Day and note</Button>
+                ) : null}
+                {canUndoMark(row) ? (
+                  <Button kind="quiet" size="sm" onClick={() => undoMark(row)} data-undo-mark="">Undo</Button>
+                ) : null}
               </div>
               {undated !== null ? <p data-undated="">{undated}</p> : null}
               {history.length ? (
@@ -284,7 +296,8 @@ export function Detail({ row, open, onClose, onRow, unsend, undo }: DetailProps)
           ) : null}
         </div>
       </Drawer>
-      <OutcomeDialog row={row} open={dialog === "outcome"} onClose={close} wrote={onRow} />
+      <OutcomeDialog row={row} open={dialog === "outcome"} onClose={close} wrote={onRow} undo={undoMark} />
+      <TurnedDownDialog of={markOf(row)} open={dialog === "turned"} onClose={close} wrote={onRow} undo={undoMark} />
       <SentDateDialog row={row} open={dialog === "date"} onClose={close} wrote={onRow} />
       <RecordDialog row={row} open={dialog === "record"} onClose={close} wrote={onRow} unsend={undo} />
       <Question open={dialog === "unsend"} onClose={close} title={`${row.company ?? "This application"} wasn't sent?`}

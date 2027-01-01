@@ -96,5 +96,6 @@
   "jd_text": "Quillon's platform team builds the deploy pipeline every engineer uses.\n\nWe want someone who has run Kubernetes in production.",
   "page_application_id": null,
   "review_score": null,
-  "review_verdict": null
+  "review_verdict": null,
+  "outside_said": null
 }

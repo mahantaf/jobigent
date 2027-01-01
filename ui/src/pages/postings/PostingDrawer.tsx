@@ -381,6 +381,7 @@ function Body({ p, from }: { p: PostingDetail; from: string }) {
         <ClosedTag p={p} />
       </div>
       {typeof p.page_application_id === "number" ? <PageBlock applicationId={p.page_application_id} from={from} /> : null}
+      {p.outside_said ? <Block title="The page" k="outside"><p className="pd-line" data-outside="">{p.outside_said}</p></Block> : null}
       <p className="pd-meta" data-meta="">{cameFrom(p)}</p>
       <p className="pd-line soft" data-dates="" title={fullDate(p.last_activity_at)}>{datesWords(p)}</p>
       {open ? <p className="pd-line" data-open-check="">{open}</p> : null}

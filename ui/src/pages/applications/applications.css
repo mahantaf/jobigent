@@ -15,6 +15,17 @@
 .ap-out { display: inline-flex; align-items: center; gap: var(--sp-8); white-space: nowrap; }
 .ap-nowrap { white-space: nowrap; }
 
+/* Issue 2518: a sent row's two buttons, and Mark turned down (N) with the refused ones under it */
+.ap-row-acts { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-6); }
+@media (min-width: 761px) {                     /* one line a row: the company, the role and the note, whole on hover, make the room */
+  .ap-row-acts { flex-wrap: nowrap; }
+  .ap-page [data-section=sent] td .clip { max-width: 22ch; }
+  .ap-page [data-section=sent] td .ap-co .clip { max-width: 17ch; }
+  .ap-page [data-section=sent] td .ap-note-cell { max-width: 13ch; }
+}
+.ap-bulk { display: grid; gap: var(--sp-8); min-width: 0; margin-bottom: var(--sp-8); }
+.ap-lines li { overflow-wrap: anywhere; }
+
 .ap-detail { display: grid; gap: var(--sp-22); min-width: 0; }
 .ap-block { display: grid; gap: var(--sp-10); min-width: 0; }
 .ap-block h3 { margin: 0; font-size: var(--t-sm); font-weight: 650; }

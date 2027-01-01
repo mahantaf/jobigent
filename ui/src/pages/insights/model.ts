@@ -1,6 +1,6 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Insights; docs/console/insights.md). Insights' charts
 // and words with no React: every chart of the plan's §4.6 as a chart kit spec, built from GET /api/funnel and GET
-// /api/stats/kinds alone, the four rates as figures, the kinds grid's rows, and a pile's question in words. Every
+// /api/stats/kinds alone, the five rates as figures, the kinds grid's rows, and a pile's question in words. Every
 // number is the reply's; nothing is invented, and a chart's table is built from the same spec as the chart, so the two
 // can't disagree.
 
@@ -30,33 +30,45 @@ export function tabOf(param: string | undefined): Tab | null {
 
 // --------------------------------------------------------------- the funnel
 
-/** The five stages, as the funnel names them. "Triaged" counts gate 1's free rules as well as the model's reads. */
+/** The four stages before an answer, as the funnel names them. "Triaged" counts gate 1's free rules as well as the
+ * model's reads. An answer is two numbers, never one (issue 2518): `goodAnswers` and the turned down. */
 export const STAGES = [
   { key: "added", label: "Found" }, { key: "triaged", label: "Triaged" }, { key: "tailored", label: "Tailored" },
-  { key: "sent", label: "Sent" }, { key: "answered", label: "Answered" },
+  { key: "sent", label: "Sent" },
 ] as const;
+
+/** The sent applications that got a good answer: a screen, an onsite or an offer. */
+export function goodAnswers(o: Schemas["Outcomes"]): number {
+  return o.screen + o.onsite + o.offer;
+}
 
 /** "3.0%": a share with one decimal. */
 export function percent(part: number, whole: number): string {
   return `${((part / whole) * 100).toFixed(1)}%`;
 }
 
-/** From found to answered: a dot a stage on the log axis, its share of the step above under its label. */
+/** From found to answered: a dot a stage on the log axis, its share of the step above under its label; then a good answer
+ * and turned down, each its own dot and its share of what was sent. */
 export function stagesSpec(f: Funnel): DotsSpec {
   const t = f.total;
   return {
     form: "dots", title: "From found to answered", unit: POSTINGS, heading: "Stage",
-    rows: STAGES.map((s, i) => {
-      const above = i ? t[STAGES[i - 1]!.key] : 0;
-      return { label: s.label, value: t[s.key], ...(i && above ? { note: `${percent(t[s.key], above)} of the step above` } : {}) };
-    }),
+    rows: [
+      ...STAGES.map((s, i) => {
+        const above = i ? t[STAGES[i - 1]!.key] : 0;
+        return { label: s.label, value: t[s.key], ...(i && above ? { note: `${percent(t[s.key], above)} of the step above` } : {}) };
+      }),
+      ...([["Good answer", goodAnswers(t.outcomes)], ["Turned down", t.outcomes.turned_down]] as const).map(([label, value]) => (
+        { label, value, ...(t.sent ? { note: `${percent(value, t.sent)} of sent` } : {}) })),
+    ],
   };
 }
 
 export const STAGES_SUB = "Postings, on a log scale: each gridline is ten times the one before. The count is beside each "
-  + "dot. Triaged counts what the free rules stopped as well as what the model read.";
+  + "dot. Triaged counts what the free rules stopped as well as what the model read. A good answer is a screen, an onsite "
+  + "or an offer.";
 
-/** One of the four rates: its figure, its name, and what it counts. */
+/** One of the five rates: its figure, its name, and what it counts. */
 export interface Rate {
   readonly key: string;
   readonly figure: string;
@@ -72,7 +84,8 @@ function count(n: number, one: string, many: string): string {
   return `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 }
 
-/** The four rates (the pass rule's numbers, #155): three shares and "Answered: N of M" in place of answers per 50. */
+/** The five rates (the pass rule's numbers, #155): three shares, then the good answers and the turned down, each "N of M"
+ * of what was sent, so a no never looks like a good answer (issue 2518). */
 export function rates(f: Funnel): Rate[] {
   const { consider, changed, answers } = f.headline;
   const uncalled = changed.uncalled
@@ -85,8 +98,10 @@ export function rates(f: Funnel): Rate[] {
       said: `${changed.changed} of ${count(changed.called, "sent page", "sent pages")} where you said how it went out.` },
     { key: "review", figure: share(changed.review_share), name: "Changed because of a review fix",
       said: `${changed.review_fix} of ${changed.called}.${uncalled}` },
-    { key: "answered", figure: `${answers.answered} of ${answers.sent}`, name: "Answered",
-      said: "Sent applications that got any answer." },
+    { key: "good", figure: `${goodAnswers(f.outcomes)} of ${answers.sent}`, name: "Good answers",
+      said: "Sent applications that got a screen, an onsite or an offer." },
+    { key: "turned_down", figure: `${f.outcomes.turned_down} of ${answers.sent}`, name: "Turned down",
+      said: "Sent applications the company said no to." },
   ];
 }
 
@@ -128,11 +143,13 @@ export function pagesWeekSpec(weeks: readonly FunnelWeek[]): ColumnsSpec {
     form: "columns", title: "Pages each week", unit: PAGES, heading: "Week of",
     cats: weeks.map((w) => weekLabel(w.week)),
     series: [{ name: "Tailored", values: weeks.map((w) => w.tailored) }, { name: "Sent", values: weeks.map((w) => w.sent) },
-             { name: "Answered", values: weeks.map((w) => w.answered) }],
+             { name: "Any answer", values: weeks.map((w) => w.answered) }],
   };
 }
 
-export const PAGES_WEEK_SUB = "Pages tailored, applications sent, and answers, each in the week it happened.";
+/** The API dates an answer by its first change, good or not, and gives no week of either alone. */
+export const PAGES_WEEK_SUB = "Pages tailored, applications sent, and answers of any kind, turned down too, each in the week it "
+  + "happened.";
 
 /** Days from found to sent: the median a week, only the weeks that sent something. */
 export function daysSpec(weeks: readonly FunnelWeek[]): LineSpec {
@@ -219,13 +236,13 @@ export function splitSpec(f: Funnel, split: Split): ColumnsSpec {
     form: "columns", title: "Tailored, sent and answered", unit: PAGES, heading: SPLITS.find((s) => s.key === split)!.heading,
     cats: rows.map((r) => splitWords(split, r.key)),
     series: [{ name: "Tailored", values: rows.map((r) => r.tailored) }, { name: "Sent", values: rows.map((r) => r.sent) },
-             { name: "Answered", values: rows.map((r) => r.answered) }],
+             { name: "Good answers", values: rows.map((r) => goodAnswers(r.outcomes)) }],
   };
 }
 
 export function splitSub(split: Split): string {
-  return `Pages and applications, by ${SPLITS.find((s) => s.key === split)!.by}. The table adds the postings found and `
-    + "triaged, and the days to send.";
+  return `Pages and applications, by ${SPLITS.find((s) => s.key === split)!.by}. The table adds the turned down, the `
+    + "postings found and triaged, and the days to send.";
 }
 
 /** "4.5 days", "None sent". */

@@ -1,7 +1,7 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Insights; issue 484), in jsdom: each of Insights'
 // charts built from the fixtures (the funnel on its log axis with each stage's share of the step above, the weeks
 // oldest first with a quiet week as zeros, days to send, the outcomes, how pages went out with the drop reasons, the
-// breakdown by each split, and the four kinds charts), each chart's table holding its chart's numbers, the four rates
+// breakdown by each split, and the four kinds charts), each chart's table holding its chart's numbers, the five rates
 // with "Answered: N of M", a pile's question in words and its price, a mark with an action as a button, and This week's
 // two small charts and totals on Tonight.
 
@@ -47,25 +47,26 @@ function tableRows(spec: Parameters<typeof tableOf>[0]): string[][] {
 }
 
 describe("the funnel", () => {
-  it("draws the five stages on the log axis, each with its share of the step above, and its table holds them", () => {
+  it("draws the stages on the log axis, each with its share of the step above, a good answer apart from turned down, and its table holds them", () => {
     const spec = stagesSpec(FUNNEL);
     expect(spec.rows.map((r) => [r.label, r.value])).toEqual([["Found", 2614], ["Triaged", 1873], ["Tailored", 36],
-                                                              ["Sent", 9], ["Answered", 4]]);
+                                                              ["Sent", 9], ["Good answer", 3], ["Turned down", 1]]);
     expect(spec.rows.map((r) => r.note ?? "")).toEqual(["", "71.7% of the step above", "1.9% of the step above",
-                                                        "25.0% of the step above", "44.4% of the step above"]);
+                                                        "25.0% of the step above", "33.3% of sent", "11.1% of sent"]);
     expect(marks(spec)[2]).toBe("36 postings. 1.9% of the step above. Tailored.");
     expect(tableRows(spec)[2]).toEqual(["Tailored", "36 postings", "1.9% of the step above"]);
     expect(stagesSpec(emptyFunnel as unknown as Funnel).rows.every((r) => r.note === undefined)).toBe(true);
   });
 
-  it("gives the four rates, Answered as N of M, and None yet with no share", () => {
+  it("gives the five rates, good answers and turned down each N of M, and None yet with no share", () => {
     expect(rates(FUNNEL).map((r) => [r.name, r.figure, r.said])).toEqual([
       ["Consider pages sent", "25%", "2 of 8 consider pages tailored."],
       ["Pages changed before sending", "50%", "3 of 6 sent pages where you said how it went out."],
       ["Changed because of a review fix", "33%", "2 of 6. 3 sent pages don't say how they went out yet."],
-      ["Answered", "4 of 9", "Sent applications that got any answer."],
+      ["Good answers", "3 of 9", "Sent applications that got a screen, an onsite or an offer."],
+      ["Turned down", "1 of 9", "Sent applications the company said no to."],
     ]);
-    expect(rates(emptyFunnel as unknown as Funnel).map((r) => r.figure)).toEqual(["None yet", "None yet", "None yet", "0 of 0"]);
+    expect(rates(emptyFunnel as unknown as Funnel).map((r) => r.figure)).toEqual(["None yet", "None yet", "None yet", "0 of 0", "0 of 0"]);
   });
 
   it("puts the weeks oldest first, a quiet week as zeros, and each week chart's table holds its numbers", () => {
@@ -77,7 +78,7 @@ describe("the funnel", () => {
     expect(marks(postings)[0]).toBe("853 postings found, 507 postings triaged. Oct 19.");
     expect(tableRows(postings)[0]).toEqual(["Oct 19", "853 postings", "507 postings"]);
     const pages = pagesWeekSpec(weeks);
-    expect(pages.series.map((s) => s.name)).toEqual(["Tailored", "Sent", "Answered"]);
+    expect(pages.series.map((s) => s.name)).toEqual(["Tailored", "Sent", "Any answer"]);
     expect(tableRows(pages)[4]).toEqual(["Nov 16", "12 pages", "4 pages", "2 pages"]);
     const days = daysSpec(weeks);
     expect(days.cats).toEqual(["Nov 2", "Nov 9", "Nov 16", "Nov 23"]);           // a week that sent none is left out
@@ -104,7 +105,7 @@ describe("the funnel", () => {
       expect(spec.heading).toBe(s.heading);
       const rows = tableRows(spec);
       expect(rows.length).toBe(FUNNEL.splits[s.key].length);
-      marks(spec).forEach((m, i) => expect(m).toBe(`${rows[i]![1]} tailored, ${rows[i]![2]} sent, ${rows[i]![3]} answered. ${rows[i]![0]}.`));
+      marks(spec).forEach((m, i) => expect(m).toBe(`${rows[i]![1]} tailored, ${rows[i]![2]} sent, ${rows[i]![3]} good answers. ${rows[i]![0]}.`));
     }
     expect(splitSpec(FUNNEL, "verdict").cats).toEqual(["Not triaged", "Skip", "Apply", "Consider", "Blocked"]);
     expect(splitWords("variant", "none")).toBe("No version");

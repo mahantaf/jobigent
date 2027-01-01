@@ -52,7 +52,7 @@ export const TOASTS = {
 /** What an empty field says, before anything is sent. */
 export const EMPTY = {
   note: "Write a note first.", edit: "A note needs some text.", changed: "Pick the day it changed.",
-  sent: "Pick the day you sent it.",
+  sent: "Pick the day you sent it.", turned: "Pick the day they turned you down.",
 } as const;
 
 export const LEDE_TAIL = "You record each outcome yourself. Nothing here reads your email.";
@@ -180,10 +180,70 @@ export function undatedLine(row: AppRow): string | null {
   return row.outcome_undated ? `${outcomeWord(row.outcome)}, date not recorded.` : null;
 }
 
-/** Each status change, newest first: "Moved to screen on Nov 3, 2026". */
+/** Each status change, newest first: "Moved to screen on Nov 3, 2026", and its note after a colon when it has one. */
 export function historyLines(row: AppRow, timeZone?: string): string[] {
-  return row.outcome_history.map((h) => `Moved to ${outcomeWord(h.outcome).toLowerCase()} on ${longDay(h.changed_at, timeZone)}`);
+  return row.outcome_history.map((h) => `Moved to ${outcomeWord(h.outcome).toLowerCase()} on ${longDay(h.changed_at, timeZone)}`
+    + (h.note ? `: ${h.note}` : ""));
 }
+
+// --------------------------------------------------------------- turned down (issue 2518)
+
+/** An application as the Turned down dialog takes it, from a list's row or the workspace's read. */
+export interface Mark {
+  readonly id: number;
+  readonly company: string | null;
+  readonly title: string | null;
+  readonly submitted_at: string | null;
+  /** It is turned down already, so saving corrects its day and note. */
+  readonly already: boolean;
+  /** The day on record, a stamp, and its note; null with none. */
+  readonly since: string | null;
+  readonly note: string | null;
+}
+
+export function markOf(row: AppRow): Mark {
+  const already = row.outcome === "turned_down";
+  return { id: row.id, company: row.company, title: row.title, submitted_at: row.submitted_at, already,
+           since: already ? row.outcome_since : null,
+           note: already && !row.outcome_undated ? row.outcome_history[0]?.note ?? null : null };
+}
+
+/** Whether a marked row's Undo is offered: its latest change on file is the one that turned it down. With no date on
+ * record the latest change, if any, is another status, which Undo would take back instead. */
+export function canUndoMark(row: AppRow): boolean {
+  return row.outcome === "turned_down" && !row.outcome_undated && row.outcome_history.length > 0;
+}
+
+/** Whether a reply recorded a new mark, the one thing its toast's Undo takes back: not one that was there already, here or
+ * in another window, whose day or note it corrected. */
+export function newlyMarked(before: Pick<Mark, "already">, reply: Pick<AppRow, "changed" | "said">): boolean {
+  return !before.already && reply.changed !== false && !(reply.said ?? "").startsWith("Corrected");
+}
+
+/** Characters in an outcome's note, the API's own limit. */
+export const NOTE_LIMIT = 300;
+export const NOTE_TOO_LONG = `Keep the note to ${NOTE_LIMIT} characters.`;
+
+/** A day before the send, refused here in the API's own words. */
+export function beforeSent(submittedAt: string | null): string {
+  return `The date can't be before the day it was sent (${longDay(submittedAt)}).`;
+}
+
+/** "Northwind Labs, Platform Engineer": a row named in a list. */
+export function nameOf(row: Pick<Mark, "company" | "title">): string {
+  return [row.company ?? "No company", row.title].filter(Boolean).join(", ");
+}
+
+/** The toast after marking: "Turned down: Larkspur Health.", "Turned down: 2 of 3 applications." */
+export function markedWords(marked: readonly Pick<Mark, "company">[], asked: number): string {
+  if (asked === 1 && marked.length === 1) return `Turned down: ${marked[0]!.company ?? "the application"}.`;
+  return marked.length === asked ? `Turned down: ${asked} applications.` : `Turned down: ${marked.length} of ${asked} applications.`;
+}
+
+/** The three counts at the top, each a filter: every sent application, the ones turned down, and those with no answer. */
+export const TALLY: readonly (readonly [Outcome | null, string])[] = [
+  [null, "Applied"], ["turned_down", "Turned down"], ["pending", "No answer yet"],
+] as const;
 
 /** "Written Nov 4, 3:12 PM", and " · edited Nov 5, 9:00 AM" once edited. */
 export function writtenWords(note: Note, timeZone?: string): string {
@@ -218,8 +278,15 @@ export function confirmationAddress(row: Pick<AppRow, "id" | "answers">): string
   return stored?.text ? `/api/applications/${row.id}/confirmation` : null;
 }
 
+/** The day the Outcome dialog opens on for an outcome: the day on record for the one it has, since saving another day
+ * corrects it (issue 2516), and today for any other. */
+export function outcomeDay(row: Pick<AppRow, "outcome" | "outcome_since">, chosen: Outcome, today: string): string {
+  return chosen === row.outcome && row.outcome_since !== null ? dateValue(row.outcome_since) : today;
+}
+
 /** After the outcome route: whether it recorded nothing, the outcome already that one with no new change on file. */
 export function recordedNothing(before: AppRow, after: AppRow, chosen: Outcome): boolean {
+  if (after.changed !== undefined) return !after.changed;              // the API says (issue 2516)
   return after.outcome === chosen && after.outcome_history.length === before.outcome_history.length;
 }
 

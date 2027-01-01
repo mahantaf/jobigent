@@ -12,7 +12,8 @@
 // after its question (the live view's on a machine with no screen), or with the extension "Open the filled form". Since
 // issue 1011, Record as sent in the button's place while the form is open in his browser asks first ("Did you submit
 // the form?", with Not yet), so a second click on what was Fill the form never records a send. Under the track, a job of
-// the page's waiting for its batch, with Now (issue 2079).
+// the page's waiting for its batch, with Now (issue 2079). On a sent page, Turned down, or its day, note, Change and Undo
+// once marked (TurnedDown.tsx, issue 2518).
 
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -38,6 +39,7 @@ import { WENT as WENT_TITLE, WENT_LINE, byHandHead, headWithFill } from "./fill"
 import { useFillBar } from "./FillBar";
 import { jobPage } from "./PostingTab";
 import { TailorAsk } from "./TailorAsk";
+import { useTurnedDown } from "./TurnedDown";
 
 export { WENT_TITLE, WENT_LINE };
 
@@ -96,6 +98,7 @@ export function Header({ read, back, openTab, openNext, openPosting }: HeaderPro
   const extension = useExtension();
   const buttons = byHandHead(headWithFill(headOf(read), read, fill?.view?.state ?? null, extension.kind !== "none"), read);
   const sentDay = sentWords(read.submitted_at);
+  const turnedDown = useTurnedDown(read);
   const track = trackOf(read);
   const site = jobPage(read.posting.url);
   const client = useQueryClient();
@@ -176,7 +179,7 @@ export function Header({ read, back, openTab, openNext, openPosting }: HeaderPro
           {read.title && read.company ? <p className="ws-sub">{read.company}</p> : null}
         </div>
         <div className="ws-acts">
-          {sentDay !== null ? <Pill tone="go">{sentDay}</Pill> : null}
+          {sentDay !== null ? <span className="ws-sent"><Pill tone="go">{sentDay}</Pill>{turnedDown.acts}</span> : null}
           {buttons.map((b) => (
             <Button key={b.label} kind={b.kind} paid={asks(b)} onClick={() => click(b)} disabled={b.disabled}
                     data-head-button={b.kind === "filled" ? "" : undefined} data-next-step={read.next_step}>
@@ -186,6 +189,7 @@ export function Header({ read, back, openTab, openNext, openPosting }: HeaderPro
           <Menu label="More actions" icon button={<span aria-hidden="true">⋯</span>} items={items} data-k="ws-menu" />
         </div>
       </div>
+      {turnedDown.below}
       <Track at={track.at} hold={track.hold} full />
       {(read.jobs ?? []).filter((j) => j.state === "waiting").map((j) => <BatchWait key={j.id} jobId={j.id} />)}
       {asking === "review" ? (

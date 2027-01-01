@@ -15,24 +15,24 @@ import { Field } from "../../kit/Field";
 import { toast } from "../../kit/Toast";
 import { today } from "../tonight/rows";
 import {
-  type AppRow, CALLS, EMPTY, OUTCOMES, type Outcome, RECORD_LINE, type SentCall, TOASTS, dateValue, noChange, preselect,
-  recordedNothing, recordedWords,
+  type AppRow, CALLS, EMPTY, OUTCOMES, type Outcome, RECORD_LINE, type SentCall, TOASTS, dateValue, markOf, markedWords,
+  newlyMarked, noChange, outcomeDay, preselect, recordedNothing, recordedWords,
 } from "./model";
 
 export function said(e: unknown): string {
   return e instanceof Error ? e.message : UNREACHABLE;
 }
 
-/** A day field, at most today: the browser's own date control, in the kit's field. */
-export function DateField({ label, value, onChange, error }: {
+/** A day field, at most today and, with `min`, never before it: the browser's own date control, in the kit's field. */
+export function DateField({ label, value, onChange, error, min }: {
   readonly label: string; readonly value: string; readonly onChange: (value: string) => void;
-  readonly error?: string | null;
+  readonly error?: string | null; readonly min?: string | undefined;
 }) {
   const id = useId();
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
-      <input id={id} className="input" type="date" value={value} max={today()} aria-invalid={error ? true : undefined}
+      <input id={id} className="input" type="date" value={value} min={min} max={today()} aria-invalid={error ? true : undefined}
              aria-describedby={error ? `${id}-error` : undefined} onChange={(event) => onChange(event.target.value)} />
       {error ? <span className="error" id={`${id}-error`}>{error}</span> : null}
     </div>
@@ -43,7 +43,7 @@ export function DateField({ label, value, onChange, error }: {
 export type Wrote = (row: AppRow) => void;
 
 /** A write from a dialog: its reply, or its refusal as a sentence; sample mode closes and says nothing was sent. */
-async function attempt<T>(go: () => Promise<T>): Promise<{ ok: true; reply: T } | { ok: false; said: string; sample: boolean; maybe: boolean }> {
+export async function attempt<T>(go: () => Promise<T>): Promise<{ ok: true; reply: T } | { ok: false; said: string; sample: boolean; maybe: boolean }> {
   try {
     return { ok: true, reply: await go() };
   } catch (e) {
@@ -54,16 +54,18 @@ async function attempt<T>(go: () => Promise<T>): Promise<{ ok: true; reply: T } 
 
 // --------------------------------------------------------------- Outcome
 
-export function OutcomeDialog({ row, open, onClose, wrote }: {
+export function OutcomeDialog({ row, open, onClose, wrote, undo }: {
   readonly row: AppRow; readonly open: boolean; readonly onClose: () => void; readonly wrote: Wrote;
+  /** The toast's Undo after an application is turned down here (issue 2518). */
+  readonly undo: (row: AppRow) => void;
 }) {
   const [outcome, setOutcome] = useState<Outcome>(row.outcome);
-  const [day, setDay] = useState(today());
+  const [day, setDay] = useState(outcomeDay(row, row.outcome, today()));
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     if (!open) return;
     setOutcome(row.outcome);
-    setDay(today());
+    setDay(outcomeDay(row, row.outcome, today()));
     setError(null);
   }, [open]);                                           // the dialog's values start over each time it opens
   const save = async () => {
@@ -82,7 +84,10 @@ export function OutcomeDialog({ row, open, onClose, wrote }: {
     }
     onClose();
     wrote(got.reply);
-    toast(recordedNothing(row, got.reply, outcome) ? noChange(outcome) : TOASTS.outcomeSaved);
+    const { reply } = got;
+    if (outcome === "turned_down" && newlyMarked(markOf(row), reply)) {
+      toast(markedWords([row], 1), { undo: true, action: { label: "Undo", run: () => undo(reply) } });
+    } else toast(recordedNothing(row, reply, outcome) ? noChange(outcome) : TOASTS.outcomeSaved);
   };
   return (
     <Dialog open={open} onClose={onClose} title={`Outcome: ${row.company ?? "this application"}`} error={error}
@@ -93,7 +98,10 @@ export function OutcomeDialog({ row, open, onClose, wrote }: {
                 <Button kind="filled" onClick={save} data-go="">Save the outcome</Button>
               </>
             )}>
-      <Field as="select" label="Where it stands" value={outcome} onChange={(v) => setOutcome(v as Outcome)}
+      <Field as="select" label="Where it stands" value={outcome} onChange={(v) => {
+               if (day === outcomeDay(row, outcome, today())) setDay(outcomeDay(row, v as Outcome, today()));   // a day he typed stays
+               setOutcome(v as Outcome);
+             }}
              options={OUTCOMES.map(([value, label]) => ({ value, label }))} />
       <DateField label="Changed on" value={day} onChange={setDay} />
     </Dialog>

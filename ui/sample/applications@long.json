@@ -22,6 +22,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Northwind Labs",
     "title": "Software Engineer, Agents",
     "variant": "A",
@@ -148,6 +150,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Aster",
     "title": "Senior Software Engineer, Distributed Systems and Developer Platform",
     "variant": "A",
@@ -241,6 +245,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Basalt",
     "title": "Software Engineer",
     "variant": "B",
@@ -252,7 +258,9 @@
       {
         "outcome": "screen",
         "changed_at": "2026-11-02T20:00:00Z",
-        "created_at": "2026-11-02T21:00:00Z"
+        "created_at": "2026-11-02T21:00:00Z",
+        "note": null,
+        "logged_by": null
       }
     ],
     "outcome_since": "2026-11-02T20:00:00Z",
@@ -332,6 +340,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Cinder",
     "title": "Software Engineer",
     "variant": "C",
@@ -343,7 +353,9 @@
       {
         "outcome": "turned_down",
         "changed_at": "2026-11-03T20:00:00Z",
-        "created_at": "2026-11-03T21:00:00Z"
+        "created_at": "2026-11-03T21:00:00Z",
+        "note": null,
+        "logged_by": null
       }
     ],
     "outcome_since": "2026-11-03T20:00:00Z",
@@ -423,6 +435,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Dunmore",
     "title": "Software Engineer",
     "variant": "D",
@@ -516,6 +530,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Elmstead",
     "title": "Senior Software Engineer, Distributed Systems and Developer Platform",
     "variant": "E",
@@ -527,7 +543,9 @@
       {
         "outcome": "onsite",
         "changed_at": "2026-11-05T20:00:00Z",
-        "created_at": "2026-11-05T21:00:00Z"
+        "created_at": "2026-11-05T21:00:00Z",
+        "note": null,
+        "logged_by": null
       }
     ],
     "outcome_since": "2026-11-05T20:00:00Z",
@@ -607,6 +625,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Fenwick",
     "title": "Software Engineer",
     "variant": "A",
@@ -618,7 +638,9 @@
       {
         "outcome": "turned_down",
         "changed_at": "2026-11-06T20:00:00Z",
-        "created_at": "2026-11-06T21:00:00Z"
+        "created_at": "2026-11-06T21:00:00Z",
+        "note": null,
+        "logged_by": null
       }
     ],
     "outcome_since": "2026-11-06T20:00:00Z",
@@ -698,6 +720,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Galloway",
     "title": "Software Engineer",
     "variant": "B",
@@ -791,6 +815,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Hollis",
     "title": "Software Engineer",
     "variant": "C",
@@ -802,7 +828,9 @@
       {
         "outcome": "offer",
         "changed_at": "2026-11-08T20:00:00Z",
-        "created_at": "2026-11-08T21:00:00Z"
+        "created_at": "2026-11-08T21:00:00Z",
+        "note": null,
+        "logged_by": null
       }
     ],
     "outcome_since": "2026-11-08T20:00:00Z",
@@ -882,6 +910,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Ivory Coastline",
     "title": "Senior Software Engineer, Distributed Systems and Developer Platform",
     "variant": "D",
@@ -967,6 +997,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Juniper",
     "title": "Software Engineer",
     "variant": "E",
@@ -986,7 +1018,9 @@
       {
         "outcome": "screen",
         "changed_at": "2026-11-10T20:00:00Z",
-        "created_at": "2026-11-10T21:00:00Z"
+        "created_at": "2026-11-10T21:00:00Z",
+        "note": null,
+        "logged_by": null
       }
     ],
     "outcome_since": "2026-11-10T20:00:00Z",
@@ -1066,6 +1100,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Kestrel",
     "title": "Software Engineer",
     "variant": "A",
@@ -1077,7 +1113,9 @@
       {
         "outcome": "turned_down",
         "changed_at": "2026-11-11T20:00:00Z",
-        "created_at": "2026-11-11T21:00:00Z"
+        "created_at": "2026-11-11T21:00:00Z",
+        "note": null,
+        "logged_by": null
       }
     ],
     "outcome_since": "2026-11-11T20:00:00Z",
@@ -1157,6 +1195,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Lumen",
     "title": "Software Engineer",
     "variant": "B",
@@ -1242,6 +1282,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Marlow",
     "title": "Senior Software Engineer, Distributed Systems and Developer Platform",
     "variant": "C",
@@ -1261,7 +1303,9 @@
       {
         "outcome": "onsite",
         "changed_at": "2026-11-13T20:00:00Z",
-        "created_at": "2026-11-13T21:00:00Z"
+        "created_at": "2026-11-13T21:00:00Z",
+        "note": null,
+        "logged_by": null
       }
     ],
     "outcome_since": "2026-11-13T20:00:00Z",
@@ -1341,6 +1385,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Northgate",
     "title": "Software Engineer",
     "variant": "D",
@@ -1352,7 +1398,9 @@
       {
         "outcome": "turned_down",
         "changed_at": "2026-11-14T20:00:00Z",
-        "created_at": "2026-11-14T21:00:00Z"
+        "created_at": "2026-11-14T21:00:00Z",
+        "note": null,
+        "logged_by": null
       }
     ],
     "outcome_since": "2026-11-14T20:00:00Z",
@@ -1432,6 +1480,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Oakhurst",
     "title": "Software Engineer",
     "variant": "E",
@@ -1517,6 +1567,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Pellam",
     "title": "Software Engineer",
     "variant": "A",
@@ -1536,7 +1588,9 @@
       {
         "outcome": "offer",
         "changed_at": "2026-11-16T20:00:00Z",
-        "created_at": "2026-11-16T21:00:00Z"
+        "created_at": "2026-11-16T21:00:00Z",
+        "note": null,
+        "logged_by": null
       }
     ],
     "outcome_since": "2026-11-16T20:00:00Z",
@@ -1616,6 +1670,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Quarry",
     "title": "Senior Software Engineer, Distributed Systems and Developer Platform",
     "variant": "B",
@@ -1701,6 +1757,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Redfern",
     "title": "Software Engineer",
     "variant": "C",
@@ -1712,7 +1770,9 @@
       {
         "outcome": "screen",
         "changed_at": "2026-11-18T20:00:00Z",
-        "created_at": "2026-11-18T21:00:00Z"
+        "created_at": "2026-11-18T21:00:00Z",
+        "note": null,
+        "logged_by": null
       }
     ],
     "outcome_since": "2026-11-18T20:00:00Z",
@@ -1792,6 +1852,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Saltmarsh",
     "title": "Software Engineer",
     "variant": "D",
@@ -1811,7 +1873,9 @@
       {
         "outcome": "turned_down",
         "changed_at": "2026-11-19T20:00:00Z",
-        "created_at": "2026-11-19T21:00:00Z"
+        "created_at": "2026-11-19T21:00:00Z",
+        "note": null,
+        "logged_by": null
       }
     ],
     "outcome_since": "2026-11-19T20:00:00Z",
@@ -1891,6 +1955,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Thornbury",
     "title": "Software Engineer",
     "variant": "E",
@@ -1976,6 +2042,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Upland",
     "title": "Senior Software Engineer, Distributed Systems and Developer Platform",
     "variant": "A",
@@ -1987,7 +2055,9 @@
       {
         "outcome": "onsite",
         "changed_at": "2026-11-21T20:00:00Z",
-        "created_at": "2026-11-21T21:00:00Z"
+        "created_at": "2026-11-21T21:00:00Z",
+        "note": null,
+        "logged_by": null
       }
     ],
     "outcome_since": "2026-11-21T20:00:00Z",
@@ -2067,6 +2137,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Vantage",
     "title": "Software Engineer",
     "variant": "B",
@@ -2086,7 +2158,9 @@
       {
         "outcome": "turned_down",
         "changed_at": "2026-11-22T20:00:00Z",
-        "created_at": "2026-11-22T21:00:00Z"
+        "created_at": "2026-11-22T21:00:00Z",
+        "note": null,
+        "logged_by": null
       }
     ],
     "outcome_since": "2026-11-22T20:00:00Z",
@@ -2166,6 +2240,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Wexford",
     "title": "Software Engineer",
     "variant": "C",
@@ -2251,6 +2327,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Yarrow",
     "title": "Software Engineer",
     "variant": "D",
@@ -2262,7 +2340,9 @@
       {
         "outcome": "offer",
         "changed_at": "2026-11-24T20:00:00Z",
-        "created_at": "2026-11-24T21:00:00Z"
+        "created_at": "2026-11-24T21:00:00Z",
+        "note": null,
+        "logged_by": null
       }
     ],
     "outcome_since": "2026-11-24T20:00:00Z",
@@ -2342,6 +2422,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Zephyr Analytics International",
     "title": "Senior Software Engineer, Distributed Systems and Developer Platform",
     "variant": "E",
@@ -2435,6 +2517,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Aster Labs",
     "title": "Software Engineer",
     "variant": "A",
@@ -2446,7 +2530,9 @@
       {
         "outcome": "screen",
         "changed_at": "2026-11-26T20:00:00Z",
-        "created_at": "2026-11-26T21:00:00Z"
+        "created_at": "2026-11-26T21:00:00Z",
+        "note": null,
+        "logged_by": null
       }
     ],
     "outcome_since": "2026-11-26T20:00:00Z",
@@ -2526,6 +2612,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Basalt Labs",
     "title": "Software Engineer",
     "variant": "B",
@@ -2537,7 +2625,9 @@
       {
         "outcome": "turned_down",
         "changed_at": "2026-11-27T20:00:00Z",
-        "created_at": "2026-11-27T21:00:00Z"
+        "created_at": "2026-11-27T21:00:00Z",
+        "note": null,
+        "logged_by": null
       }
     ],
     "outcome_since": "2026-11-27T20:00:00Z",
@@ -2617,6 +2707,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Cinder Labs",
     "title": "Software Engineer",
     "variant": "C",
@@ -2710,6 +2802,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Dunmore Labs",
     "title": "Senior Software Engineer, Distributed Systems and Developer Platform",
     "variant": "D",
@@ -2721,7 +2815,9 @@
       {
         "outcome": "onsite",
         "changed_at": "2026-11-01T20:00:00Z",
-        "created_at": "2026-11-01T21:00:00Z"
+        "created_at": "2026-11-01T21:00:00Z",
+        "note": null,
+        "logged_by": null
       }
     ],
     "outcome_since": "2026-11-01T20:00:00Z",
@@ -2801,6 +2897,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Elmstead Labs",
     "title": "Software Engineer",
     "variant": "E",
@@ -2812,7 +2910,9 @@
       {
         "outcome": "turned_down",
         "changed_at": "2026-11-02T20:00:00Z",
-        "created_at": "2026-11-02T21:00:00Z"
+        "created_at": "2026-11-02T21:00:00Z",
+        "note": null,
+        "logged_by": null
       }
     ],
     "outcome_since": "2026-11-02T20:00:00Z",
@@ -2892,6 +2992,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Fenwick Labs",
     "title": "Software Engineer",
     "variant": "A",
@@ -2985,6 +3087,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Galloway Labs",
     "title": "Software Engineer",
     "variant": "B",
@@ -2996,7 +3100,9 @@
       {
         "outcome": "offer",
         "changed_at": "2026-11-04T20:00:00Z",
-        "created_at": "2026-11-04T21:00:00Z"
+        "created_at": "2026-11-04T21:00:00Z",
+        "note": null,
+        "logged_by": null
       }
     ],
     "outcome_since": "2026-11-04T20:00:00Z",
@@ -3076,6 +3182,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Hollis Labs",
     "title": "Senior Software Engineer, Distributed Systems and Developer Platform",
     "variant": "C",
@@ -3161,6 +3269,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Ivory Coastline Labs",
     "title": "Software Engineer",
     "variant": "D",
@@ -3180,7 +3290,9 @@
       {
         "outcome": "screen",
         "changed_at": "2026-11-06T20:00:00Z",
-        "created_at": "2026-11-06T21:00:00Z"
+        "created_at": "2026-11-06T21:00:00Z",
+        "note": null,
+        "logged_by": null
       }
     ],
     "outcome_since": "2026-11-06T20:00:00Z",
@@ -3260,6 +3372,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Juniper Labs",
     "title": "Software Engineer",
     "variant": "E",
@@ -3271,7 +3385,9 @@
       {
         "outcome": "turned_down",
         "changed_at": "2026-11-07T20:00:00Z",
-        "created_at": "2026-11-07T21:00:00Z"
+        "created_at": "2026-11-07T21:00:00Z",
+        "note": null,
+        "logged_by": null
       }
     ],
     "outcome_since": "2026-11-07T20:00:00Z",
@@ -3351,6 +3467,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Kestrel Labs",
     "title": "Software Engineer",
     "variant": "A",
@@ -3436,6 +3554,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Lumen Labs",
     "title": "Senior Software Engineer, Distributed Systems and Developer Platform",
     "variant": "B",
@@ -3455,7 +3575,9 @@
       {
         "outcome": "onsite",
         "changed_at": "2026-11-09T20:00:00Z",
-        "created_at": "2026-11-09T21:00:00Z"
+        "created_at": "2026-11-09T21:00:00Z",
+        "note": null,
+        "logged_by": null
       }
     ],
     "outcome_since": "2026-11-09T20:00:00Z",
@@ -3535,6 +3657,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Marlow Labs",
     "title": "Software Engineer",
     "variant": "C",
@@ -3546,7 +3670,9 @@
       {
         "outcome": "turned_down",
         "changed_at": "2026-11-10T20:00:00Z",
-        "created_at": "2026-11-10T21:00:00Z"
+        "created_at": "2026-11-10T21:00:00Z",
+        "note": null,
+        "logged_by": null
       }
     ],
     "outcome_since": "2026-11-10T20:00:00Z",
@@ -3626,6 +3752,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Northgate Labs",
     "title": "Software Engineer",
     "variant": "D",
@@ -3711,6 +3839,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Oakhurst Labs",
     "title": "Software Engineer",
     "variant": "E",
@@ -3730,7 +3860,9 @@
       {
         "outcome": "offer",
         "changed_at": "2026-11-12T20:00:00Z",
-        "created_at": "2026-11-12T21:00:00Z"
+        "created_at": "2026-11-12T21:00:00Z",
+        "note": null,
+        "logged_by": null
       }
     ],
     "outcome_since": "2026-11-12T20:00:00Z",
@@ -3810,6 +3942,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Pellam Labs",
     "title": "Senior Software Engineer, Distributed Systems and Developer Platform",
     "variant": "A",
@@ -3895,6 +4029,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Quarry Labs",
     "title": "Software Engineer",
     "variant": "B",
@@ -3906,7 +4042,9 @@
       {
         "outcome": "screen",
         "changed_at": "2026-11-14T20:00:00Z",
-        "created_at": "2026-11-14T21:00:00Z"
+        "created_at": "2026-11-14T21:00:00Z",
+        "note": null,
+        "logged_by": null
       }
     ],
     "outcome_since": "2026-11-14T20:00:00Z",
@@ -3986,6 +4124,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Redfern Labs",
     "title": "Software Engineer",
     "variant": "C",
@@ -4005,7 +4145,9 @@
       {
         "outcome": "turned_down",
         "changed_at": "2026-11-15T20:00:00Z",
-        "created_at": "2026-11-15T21:00:00Z"
+        "created_at": "2026-11-15T21:00:00Z",
+        "note": null,
+        "logged_by": null
       }
     ],
     "outcome_since": "2026-11-15T20:00:00Z",
@@ -4085,6 +4227,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Saltmarsh Labs",
     "title": "Software Engineer",
     "variant": "D",
@@ -4170,6 +4314,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Thornbury Labs",
     "title": "Senior Software Engineer, Distributed Systems and Developer Platform",
     "variant": "E",
@@ -4181,7 +4327,9 @@
       {
         "outcome": "onsite",
         "changed_at": "2026-11-17T20:00:00Z",
-        "created_at": "2026-11-17T21:00:00Z"
+        "created_at": "2026-11-17T21:00:00Z",
+        "note": null,
+        "logged_by": null
       }
     ],
     "outcome_since": "2026-11-17T20:00:00Z",
@@ -4261,6 +4409,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Upland Labs",
     "title": "Software Engineer",
     "variant": "A",
@@ -4280,7 +4430,9 @@
       {
         "outcome": "turned_down",
         "changed_at": "2026-11-18T20:00:00Z",
-        "created_at": "2026-11-18T21:00:00Z"
+        "created_at": "2026-11-18T21:00:00Z",
+        "note": null,
+        "logged_by": null
       }
     ],
     "outcome_since": "2026-11-18T20:00:00Z",
@@ -4360,6 +4512,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Vantage Labs",
     "title": "Software Engineer",
     "variant": "B",
@@ -4445,6 +4599,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Wexford Labs",
     "title": "Software Engineer",
     "variant": "C",
@@ -4456,7 +4612,9 @@
       {
         "outcome": "offer",
         "changed_at": "2026-11-20T20:00:00Z",
-        "created_at": "2026-11-20T21:00:00Z"
+        "created_at": "2026-11-20T21:00:00Z",
+        "note": null,
+        "logged_by": null
       }
     ],
     "outcome_since": "2026-11-20T20:00:00Z",
@@ -4536,6 +4694,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Yarrow Labs",
     "title": "Senior Software Engineer, Distributed Systems and Developer Platform",
     "variant": "D",
@@ -4629,6 +4789,8 @@
     "drop_reason": null,
     "drop_note": null,
     "morning_call_at": null,
+    "sent_via": null,
+    "outside_said": null,
     "company": "Zephyr Analytics International Labs",
     "title": "Software Engineer",
     "variant": "E",
@@ -4640,7 +4802,9 @@
       {
         "outcome": "screen",
         "changed_at": "2026-11-22T20:00:00Z",
-        "created_at": "2026-11-22T21:00:00Z"
+        "created_at": "2026-11-22T21:00:00Z",
+        "note": null,
+        "logged_by": null
       }
     ],
     "outcome_since": "2026-11-22T20:00:00Z",

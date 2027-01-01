@@ -401,12 +401,15 @@ def _holding(conn, table: str, phrases: list[str], rest: bool, postings: int) ->
 def _find(conn, asked: list[Word], had: dict[str, list[tuple[int, str]]], how: str | None = None) -> None:
     """Each group's rows added to `had` as (row id, how it was found), those by name first, one past ROWS at most. A
     posting shown as an application above is left out of the postings."""
+    from jobagent import db                          # db imports this module
     short = any(w.short for w in asked)
+    first = among("application")[0]                  # an application neither sent nor with a page is no row (issue 2516)
+    hollow = {first + r[0] for r in conn.execute(db.HOLLOW[1:-1])}
     by = {"name": ("search_name", [w.name for w in asked if w.name]), "text": ("search_text", [w.text for w in asked if w.text])}
 
     def add(group: str, found: list[int], matched: str) -> None:
         rows = had.setdefault(group, [])
-        there = {i for i, _ in rows}
+        there = {i for i, _ in rows} | (hollow if group == "application" else set())
         rows += [(i, how or matched) for i in found if i not in there][:ROWS + 1 - len(rows)]
 
     def room(group: str) -> bool:
@@ -759,7 +762,7 @@ def _applications_in(conn, state: State) -> dict[str, list[tuple[int, str]]]:
         args.append(json.dumps(state.outcomes))
     if state.period and state.outcomes and not state.sent:
         where.append("""EXISTS (SELECT 1 FROM application_outcome o WHERE o.application_id = a.id AND o.outcome = a.outcome
-            AND o.changed_at >= ? AND o.changed_at < ?)""")
+            AND o.undone_at IS NULL AND o.changed_at >= ? AND o.changed_at < ?)""")
         args += [start, end]
     elif state.period:
         where.append("a.submitted_at >= ? AND a.submitted_at < ?")
@@ -814,7 +817,7 @@ def _state_said(conn, kind: str, record: int) -> str:
     else:
         sent, outcome, changed = conn.execute(
             """SELECT submitted_at, outcome, (SELECT o.changed_at FROM application_outcome o WHERE o.application_id = a.id
-                 AND o.outcome = a.outcome ORDER BY o.id DESC LIMIT 1) FROM application a WHERE a.id = ?""", (record,)).fetchone()
+                 AND o.outcome = a.outcome AND o.undone_at IS NULL ORDER BY o.id DESC LIMIT 1) FROM application a WHERE a.id = ?""", (record,)).fetchone()
         if sent is None:
             return "Filled, not sent"
         day, outcome = f"sent {_day(sent)}", outcome.replace("_", " ")

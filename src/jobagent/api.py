@@ -251,8 +251,13 @@ class ReviseIn(PostingIn, Paid):
     replace_waiting: StrictInt | None = None
 
 
+def pacific_today() -> dt.date:
+    """Today on his clock, Pacific, which the sent and outcome days are read on (issue 2516, §5)."""
+    return dt.datetime.now(plain.PACIFIC).date()
+
+
 def check_day(value: str) -> None:
-    """The one day rule (§5): YYYY-MM-DD, a real day, not after today. Record as sent, a status change and a
+    """The one day rule (§5): YYYY-MM-DD, a real day, not after today, Pacific (issue 2516). Record as sent, a status change and a
     corrected sent date all take it."""
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
         raise ValueError("date must be YYYY-MM-DD")
@@ -260,7 +265,7 @@ def check_day(value: str) -> None:
         day = dt.date.fromisoformat(value)
     except ValueError:
         raise ValueError("date must be a real day, YYYY-MM-DD") from None
-    if day > dt.date.today():
+    if day > pacific_today():
         raise ValueError("date can't be after today")
 
 
@@ -274,10 +279,58 @@ class SentIn(Body):
         return self
 
 
+OUTCOME_NOTE_LIMIT = 300                             # characters in an outcome's note (issue 2516, §5)
+
+
+def outcome_note(text: str | None) -> str | None:
+    """An outcome's note, trimmed, None as it is; past OUTCOME_NOTE_LIMIT characters a ValueError (§5)."""
+    text = None if text is None else text.strip()
+    if text is not None and len(text) > OUTCOME_NOTE_LIMIT:
+        raise ValueError(f"a note on an outcome is at most {OUTCOME_NOTE_LIMIT} characters")
+    return text
+
+
 class OutcomeIn(Body):
-    """{outcome, date?}: one of §1's five, and the day it changed, today when absent (§5)."""
+    """{outcome, date?, note?, logged_by?}: one of §1's five; the day it changed, today when absent; a short note, trimmed,
+    at most OUTCOME_NOTE_LIMIT characters, an empty one none; and who records it, the console unless it says (§5)."""
     outcome: Literal[db.OUTCOMES]
     date: StrictStr | None = None
+    note: StrictStr | None = None
+    logged_by: Literal[db.LOGGED_BY] = "console"
+
+    @model_validator(mode="after")
+    def a_day(self):
+        if self.date is not None:
+            check_day(self.date)
+        self.note = outcome_note(self.note)
+        return self
+
+
+class AppliedIn(SentIn):
+    """{date, via?}: a send recorded on a posting, the day as Record as sent takes it, and how it went, direct or by a
+    referral, when he says (issue 2516, §5)."""
+    via: Literal[db.SENT_VIA] | None = None
+
+
+JobId = Annotated[StrictInt, Field(ge=1, le=2**63 - 1)]   # a posting's id, as SQLite holds one
+
+
+class RejectionIn(SentIn):
+    """{job_id, date, note?}: the connector's log_rejection (issue 2517, §5), the day and the note as an outcome takes them."""
+    job_id: JobId
+    note: StrictStr | None = None
+
+    @model_validator(mode="after")
+    def a_note(self):
+        self.note = outcome_note(self.note)
+        return self
+
+
+class ConnectorAppliedIn(Body):
+    """{job_id, date?, via?}: the connector's log_applied (issue 2517, §5), the day and how it went as a send takes them."""
+    job_id: JobId
+    date: StrictStr | None = None
+    via: Literal[db.SENT_VIA] | None = None
 
     @model_validator(mode="after")
     def a_day(self):
@@ -1407,7 +1460,7 @@ def workspace(conn, application_id: int, pol: dict) -> dict:
         next_company=(following or {}).get("company"), has_next=following is not None)
     return {"id": row["id"], "posting_id": row["posting_id"], "company": row["company"], "title": row["title"],
             "variant": row["variant"], "submitted_at": row["submitted_at"], "outcome": row["outcome"],
-            "has_page": bool(row["resume_path"]), "posting": posting,
+            "has_page": bool(row["resume_path"]), "outside_said": row["outside_said"], "posting": posting,
             "review": workspace_review(row, corpus), "fixes": fixes_reply(conn, row, corpus),
             "form": form_reply(conn, application_id), "form_page": form_pages(conn, [row])[row["id"]],
             "fill": apply_agent.trace_view(row["answers"]), "fill_job_id": fill_job,
@@ -2720,7 +2773,8 @@ def bring_back_skipped(conn, posting_id: int) -> dict:
         if row["source"] != roles.MANUAL:
             raise HTTPException(409, NOT_HIS)
         if (row["skipped_from"] in ("queued", "tailored") or db.pending_tailor(conn, posting_id)
-                or conn.execute("SELECT 1 FROM application WHERE posting_id = ? LIMIT 1", (posting_id,)).fetchone()):
+                or conn.execute(f"SELECT 1 FROM application WHERE posting_id = ? AND id NOT IN {db.HOLLOW} LIMIT 1",
+                                (posting_id,)).fetchone()):
             raise HTTPException(409, HAS_PAGE)
         if db.pending_triage(conn, posting_id):
             raise HTTPException(409, SKIP_PENDING)
@@ -2949,8 +3003,8 @@ def set_call(conn, application_id: int, body: CallIn) -> None:
 
 
 def local_noon(day: str) -> str:
-    """A day as §1's UTC timestamp of its local noon: a hand-sent application's submitted_at (§5)."""
-    noon = dt.datetime.combine(dt.date.fromisoformat(day), dt.time(12)).astimezone()
+    """A day as §1's UTC timestamp of its noon, Pacific: a hand-sent application's submitted_at (§5)."""
+    noon = dt.datetime.combine(dt.date.fromisoformat(day), dt.time(12), plain.PACIFIC)
     return noon.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
@@ -2981,6 +3035,13 @@ def page_application(conn, posting_id: int) -> int | None:
     latest = conn.execute("SELECT id, resume_path FROM application WHERE posting_id = ? ORDER BY id DESC LIMIT 1",
                           (posting_id,)).fetchone()
     return latest["id"] if latest is not None and latest["resume_path"] else None
+
+
+def sent_outside(conn, posting_id: int) -> str | None:
+    """db.OUTSIDE_SAID when the posting's newest application was sent with no page of Jobigent's, else None (issue 2516)."""
+    latest = conn.execute("SELECT submitted_at, resume_path FROM application WHERE posting_id = ? ORDER BY id DESC LIMIT 1",
+                          (posting_id,)).fetchone()
+    return db.outside_said(latest) if latest is not None else None
 
 
 def with_pages(conn, rows: list[dict]) -> list[dict]:
@@ -4304,40 +4365,102 @@ def screenshot_file(row: dict) -> Path:
     return path
 
 
-def record_sent(conn, application_id: int, day: str) -> None:
-    """An application you sent by hand: in one transaction, its submitted_at at the day's local noon, submit_mode
-    manual, and the posting applied, with nothing enqueued. 409 for one already sent, a posting not tailored, a tailor
-    or revise job still to finish, or a revised page waiting; a pending review skips when it runs (§1, §5)."""
+def refuse_page_jobs(conn, posting_id: int) -> None:
+    """A record of sending's 409 while a tailor or revise of the posting is still to finish, or a revised page waits (§5)."""
+    for kind, job in (("tailor", db.pending_tailor(conn, posting_id)), ("revise", db.pending_revise(conn, posting_id))):
+        if job and db.revise_is_waiting(db.get(conn, "job", job["id"])):
+            raise HTTPException(409, "This posting's revise job has a revised page waiting: use it or keep the current page first.")
+        if job:
+            raise HTTPException(409, f"This posting's {kind} job is {job_state_said(conn, job)}; let it finish or dismiss it first.")
+
+
+def record_sent(conn, application_id: int, day: str, *, via: str | None = None, any_state: bool = False) -> None:
+    """An application you sent by hand: in one transaction, its submitted_at at the day's noon, submit_mode manual,
+    sent_via when said, and the posting applied, its archive cleared, with nothing enqueued. 409 for one already sent, a
+    posting not tailored or archived unless `any_state` (record_applied), a tailor or revise job still to finish, or a
+    revised page waiting; a pending review skips when it runs (§1, §5)."""
     with db.transaction(conn):
         row = db.get(conn, "application", application_id)
         posting = db.get(conn, "posting", row["posting_id"])
-        refuse_archived(posting)
+        if not any_state:
+            refuse_archived(posting)
         if row["submitted_at"] is not None:
             raise HTTPException(409, "This application was already sent.")
-        if posting["state"] != "tailored":
+        if posting["state"] != "tailored" and not any_state:
             raise HTTPException(409, f"This posting is {state_said(posting)}; only a tailored page can be recorded as sent.")
-        for kind, job in (("tailor", db.pending_tailor(conn, posting["id"])), ("revise", db.pending_revise(conn, posting["id"]))):
-            if job and db.revise_is_waiting(db.get(conn, "job", job["id"])):
-                raise HTTPException(409, "This posting's revise job has a revised page waiting: use it or keep the current page first.")
-            if job:
-                raise HTTPException(409, f"This posting's {kind} job is {job_state_said(conn, job)}; let it finish or dismiss it first.")
+        refuse_page_jobs(conn, posting["id"])
         db.update(conn, "application", application_id, {"submitted_at": local_noon(day), "submit_mode": "manual",
-                                                        "sent_record": db.sent_record(row, posting)})
-        db.update(conn, "posting", posting["id"], {"state": "applied"})
+                                                        "sent_via": via, "sent_record": db.sent_record(row, posting)})
+        db.update(conn, "posting", posting["id"], {"state": "applied", "archived_at": None})
+
+
+def refuse_copy(conn, posting_id: int) -> dict:
+    """The posting, or a copy's 409, naming its original, where what happened to the job is recorded (issue 2516, §5)."""
+    posting = db.posting(conn, posting_id)
+    if posting["copy_of"] is not None:
+        lead = db.posting(conn, posting["copy_of"])
+        raise HTTPException(409, f"This posting is a copy of #{lead['id']}, {lead['title'] or 'no title'} at "
+                                 f"{lead['company'] or 'no company'}. Record it there.")
+    return posting
+
+
+FORM_JOBS = ("tailor_answer", "tailor_cover_letter", "fill_application")   # a form's jobs: its texts and its fill
+
+
+def sent_said(day: dt.date, via: str | None) -> str:
+    """A send in a reply's words: "sent on Dec 30, 2026, by referral"."""
+    return f"sent on {long_day(day)}" + {None: "", "direct": ", direct", "referral": ", by referral"}[via]
+
+
+def record_applied(conn, posting_id: int, day: str | None, via: str | None) -> dict:
+    """POST /api/postings/:id/applied (issue 2516, §5), in one transaction: a send recorded on a posting in any state,
+    archived too. Its landed page is the one sent, through record_sent; a posting with none gets an application with no
+    resume (db.outside_said), which "It wasn't sent" puts back as any other. An applied one is corrected: the day by
+    correct_sent's rules, `via` when given; the same again changes nothing. 409 for a copy, naming its original, and
+    while a tailor, a revise or one of the form's jobs is still to finish. Nothing is enqueued. With no day, the
+    connector's alone (issue 2517), a send on record keeps its own and a new one is today, Pacific.
+    {application_id, changed, said}."""
+    with db.transaction(conn):
+        posting = refuse_copy(conn, posting_id)
+        forms = [j for j in db.page_jobs(conn).get(posting_id, []) if j["kind"] in FORM_JOBS]
+        if forms:
+            raise HTTPException(409, f"This posting's {plain.job_title(forms[0]['kind']).lower()} job is "
+                                     f"{job_state_said(conn, forms[0])}; let it finish or dismiss it first.")
+        refuse_page_jobs(conn, posting_id)
+        sent = conn.execute("""SELECT id, submitted_at, sent_via FROM application WHERE posting_id = ? AND submitted_at IS NOT NULL
+                               ORDER BY submitted_at DESC, id DESC LIMIT 1""", (posting_id,)).fetchone()
+        unsent = db.unsent_application(conn, posting_id)
+        if sent is not None and not (posting["state"] != "applied" and unsent and unsent["resume_path"]):
+            was = db.pacific_day(sent["submitted_at"])
+            new = via or sent["sent_via"]
+            day = day or was.isoformat()
+            if was.isoformat() == day and new == sent["sent_via"]:
+                return {"application_id": sent["id"], "changed": False, "said": f"No change: it's already {sent_said(was, new)}."}
+            if was.isoformat() != day:
+                correct_sent(conn, sent["id"], day)
+            db.update(conn, "application", sent["id"], {"sent_via": new})
+            return {"application_id": sent["id"], "changed": True,
+                    "said": f"Corrected: now {sent_said(dt.date.fromisoformat(day), new)}. It was {sent_said(was, sent['sent_via'])}."}
+        day = day or pacific_today().isoformat()
+        application_id = unsent["id"] if unsent else db.insert(conn, "application", {"posting_id": posting_id})
+        record_sent(conn, application_id, day, via=via, any_state=True)
+        return {"application_id": application_id, "changed": True,
+                "said": f"Recorded: {sent_said(dt.date.fromisoformat(day), via)}."}
 
 
 def unsend(conn, application_id: int) -> dict:
     """POST /api/applications/:id/unsent (issue 453, decision 13; §5): "It wasn't sent after all". In one transaction
     every field the record of sending set goes back to what it was, from application.sent_record: submitted_at null,
     submit_mode, the call's four fields, "Did it go through?" asked again when that answer made the record, and the
-    posting's state and state_changed_at, unless another of its applications is sent or it left `applied`. 404 for no
+    posting's state and state_changed_at, with its archive and its skip's mark where the send cleared them (issue 2516),
+    unless another of its applications is sent or it left `applied`. 404 for no
     application; 409 with db.unsend_refusal's sentence for an unsent one, one with an outcome, or one with no record."""
     with db.transaction(conn):
         row = conn.execute("SELECT * FROM application WHERE id = ?", (application_id,)).fetchone()
         if row is None:
             raise HTTPException(404, NO_APPLICATION)
         row = db.decode("application", row)
-        changed = conn.execute("SELECT 1 FROM application_outcome WHERE application_id = ? LIMIT 1",
+        changed = conn.execute("SELECT 1 FROM application_outcome WHERE application_id = ? AND undone_at IS NULL LIMIT 1",
                                (application_id,)).fetchone() is not None
         if refusal := db.unsend_refusal(row, changed):
             raise HTTPException(409, refusal)
@@ -4353,7 +4476,8 @@ def unsend(conn, application_id: int) -> dict:
         posting = db.get(conn, "posting", row["posting_id"])
         if posting["state"] == "applied" and not db.sent_application(conn, posting["id"]):
             db.update(conn, "posting", posting["id"], {"state": record["state"]})
-            db.update(conn, "posting", posting["id"], {"state_changed_at": record["state_changed_at"]})
+            db.update(conn, "posting", posting["id"], {"state_changed_at": record["state_changed_at"],
+                                                       **{k: record[k] for k in db.SENT_CLEARS if k in record}})
         return {"application_id": application_id, "posting_id": posting["id"],
                 "state": db.get(conn, "posting", posting["id"])["state"]}
 
@@ -4430,28 +4554,71 @@ def sent_application(conn, application_id: int, refusal: str) -> dict:
     return dict(row)
 
 
-def change_outcome(conn, application_id: int, outcome: str, day: str | None) -> None:
-    """A status change (§5): on a sent application, its day today when absent, not before the day it was sent
-    nor before the last change. One transaction sets outcome and adds the history row. The outcome it already
-    has records nothing, unless that status has no date on record (db.outcome_undated), when it records the day."""
+def standing_changes(conn, application_id: int) -> list[dict]:
+    """An application's status changes not undone, newest first, as its history shows them (§5, issue 2516)."""
+    return [dict(r) for r in conn.execute("""SELECT id, outcome, changed_at, note FROM application_outcome
+                                             WHERE application_id = ? AND undone_at IS NULL
+                                             ORDER BY changed_at DESC, id DESC""", (application_id,))]
+
+
+def change_said(outcome: str, day: dt.date, note: str | None) -> str:
+    """A status change in a reply's words: `turned down on Dec 30, 2026, with the note "By email."`."""
+    return f"{outcome.replace('_', ' ')} on {long_day(day)}" + (f', with the note "{note}"' if note else "")
+
+
+def change_outcome(conn, application_id: int, body: OutcomeIn) -> dict:
+    """A status change (§5, issue 2516): on a sent application, its day today when absent, not before the day it was sent
+    nor before the change before it, each a Pacific day. One transaction sets outcome and adds the history row. The
+    outcome it already has corrects the latest change in place where the day or the note given differs, what isn't given
+    kept, and changes nothing where neither does; with no date on record (db.outcome_undated) it records the day.
+    {changed, said}."""
     with db.transaction(conn):
         row = sent_application(conn, application_id, "This application hasn't been sent yet, so its status can't change.")
-        changes = [dict(r) for r in conn.execute("""SELECT outcome, changed_at FROM application_outcome
-                                                    WHERE application_id = ? ORDER BY changed_at DESC, id DESC""",
-                                                 (application_id,))]
-        if outcome == row["outcome"] and not db.outcome_undated(row["outcome"], changes):
-            return
-        when = dt.date.fromisoformat(day) if day else dt.date.today()
-        sent = db._local(row["submitted_at"])
+        changes = standing_changes(conn, application_id)
+        again = body.outcome == row["outcome"] and not db.outcome_undated(row["outcome"], changes)
+        if again and not changes:                    # still pending, as it was sent: no change to correct
+            return {"changed": False, "said": f"No change: it's already {body.outcome}."}
+        was = changes.pop(0) if again else None
+        before = db.pacific_day(was["changed_at"]) if was else None
+        when = dt.date.fromisoformat(body.date) if body.date else before or pacific_today()
+        note = (body.note or None) if body.note is not None else was and was["note"]
+        if was and when == before and note == was["note"]:
+            return {"changed": False, "said": f"No change: it's already {change_said(body.outcome, before, was['note'])}."}
+        sent = db.pacific_day(row["submitted_at"])
         if when < sent:
             raise HTTPException(409, f"The date can't be before the day it was sent ({long_day(sent)}).")
-        last = conn.execute("SELECT max(changed_at) FROM application_outcome WHERE application_id = ?",
-                            (application_id,)).fetchone()[0]
-        if last is not None and when < db._local(last):
-            raise HTTPException(409, f"The last change is dated {long_day(db._local(last))}; a new one can't be earlier.")
-        db.update(conn, "application", application_id, {"outcome": outcome})
-        db.insert(conn, "application_outcome", {"application_id": application_id, "outcome": outcome,
-                                                "changed_at": local_noon(when.isoformat())})
+        last = db.pacific_day(changes[0]["changed_at"]) if changes else None
+        if last is not None and when < last:
+            raise HTTPException(409, f"The change before it is dated {long_day(last)}; this one can't be earlier." if was else
+                                f"The last change is dated {long_day(last)}; a new one can't be earlier.")
+        now = change_said(body.outcome, when, note)
+        if was:
+            db.update(conn, "application_outcome", was["id"], {"note": note, **({} if when == before else
+                                                               {"changed_at": local_noon(when.isoformat())})})
+            return {"changed": True, "said": f"Corrected: now {now}. It was {change_said(body.outcome, before, was['note'])}."}
+        db.update(conn, "application", application_id, {"outcome": body.outcome})
+        db.insert(conn, "application_outcome", {"application_id": application_id, "outcome": body.outcome, "note": note,
+                                                "changed_at": local_noon(when.isoformat()), "logged_by": body.logged_by})
+        return {"changed": True, "said": f"Recorded: {now}."}
+
+
+NOTHING_TO_UNDO = "This application has no recorded outcome to undo."
+
+
+def undo_outcome(conn, application_id: int) -> dict:
+    """POST /api/applications/:id/outcome/undo (issue 2516, §5), in one transaction: the latest change not undone gets its
+    undone_at, its row kept, and the outcome goes back to the change before it, pending with none. 409 for an
+    application not sent and for one with no change on record. {changed, said}."""
+    with db.transaction(conn):
+        sent_application(conn, application_id, "This application hasn't been sent yet, so it has no outcome to undo.")
+        changes = standing_changes(conn, application_id)
+        if not changes:
+            raise HTTPException(409, NOTHING_TO_UNDO)
+        was, back = changes[0], changes[1]["outcome"] if len(changes) > 1 else "pending"
+        db.update(conn, "application_outcome", was["id"], {"undone_at": db.STAMP})
+        db.update(conn, "application", application_id, {"outcome": back})
+        return {"changed": True, "said": f"Undone: {change_said(was['outcome'], db.pacific_day(was['changed_at']), was['note'])}."
+                                         f" It's {back.replace('_', ' ')} again."}
 
 
 def correct_sent(conn, application_id: int, day: str) -> None:
@@ -4460,18 +4627,171 @@ def correct_sent(conn, application_id: int, day: str) -> None:
         row = sent_application(conn, application_id, "This application hasn't been sent yet, so it has no sent date to change.")
         if row["submit_mode"] != "manual":
             raise HTTPException(409, "Only a date you recorded by hand can be changed.")
-        first = conn.execute("SELECT min(changed_at) FROM application_outcome WHERE application_id = ?",
+        first = conn.execute("SELECT min(changed_at) FROM application_outcome WHERE application_id = ? AND undone_at IS NULL",
                              (application_id,)).fetchone()[0]
-        if first is not None and dt.date.fromisoformat(day) > db._local(first):
-            raise HTTPException(409, f"The status changed on {long_day(db._local(first))}, before that date.")
+        if first is not None and dt.date.fromisoformat(day) > db.pacific_day(first):
+            raise HTTPException(409, f"The status changed on {long_day(db.pacific_day(first))}, before that date.")
         db.update(conn, "application", application_id, {"submitted_at": local_noon(day)})
+
+
+# The Claude connector's writes (issue 2517, §5): each through the console's own rule, kept in connector_write with what
+# it found and what it left, so undo_last puts back exactly what the last one changed and nothing else.
+NO_JOB = "There is no job {}."
+NEVER_APPLIED = "This job was never applied to, so no company can have turned it down. Record the application first."
+NOTHING_WRITTEN = "Nothing recorded through the connector is left to undo."
+PUT_BACK = ("state_changed_at", "archived_at", "skipped_from")   # a posting's own columns beside its state, set after it
+
+
+def job_record(conn, posting_id: int) -> dict:
+    """What a connector's write can change of a job, as it stands: the posting's state with its marks, and each send of
+    it, oldest first, with its latest standing outcome change. connector_write keeps it from before and after a write."""
+    found = conn.execute("SELECT state, state_changed_at, archived_at, skipped_from FROM posting WHERE id = ?",
+                         (posting_id,)).fetchone()
+    if found is None:
+        raise HTTPException(404, NO_JOB.format(posting_id))
+    sends = [dict(r) for r in conn.execute("""SELECT id, submitted_at, sent_via, outcome, morning_call FROM application
+                                              WHERE posting_id = ? AND submitted_at IS NOT NULL ORDER BY submitted_at, id""",
+                                           (posting_id,))]
+    for send in sends:
+        send["change"] = next(iter(standing_changes(conn, send["id"])), None)
+    return {**dict(found), "sends": sends}
+
+
+def send_in(record: dict, application_id: int) -> dict | None:
+    return next((s for s in record["sends"] if s["id"] == application_id), None)
+
+
+def job_status(record: dict) -> dict:
+    """{state, outcome}: what the connector names a job's status from, the outcome its last send's, null with none."""
+    return {"state": record["state"], "outcome": record["sends"][-1]["outcome"] if record["sends"] else None}
+
+
+def outcome_said(send: dict) -> str:
+    """A send's outcome in words, with its day and note when the change on record is the outcome it has."""
+    change = send["change"]
+    if change is None or change["outcome"] != send["outcome"]:
+        return send["outcome"].replace("_", " ")
+    return change_said(change["outcome"], db.pacific_day(change["changed_at"]), change["note"])
+
+
+def connector_reply(conn, posting_id: int, before: dict, after: dict, day: dt.date, day_was: dt.date | None, **done) -> dict:
+    """What each connector route answers: the job, its status before and after, the day, an undo's being the one it took
+    back, the day it was where a correction changed it, else null, whether anything changed and what, in words."""
+    job = conn.execute("SELECT p.title, c.name AS company FROM posting p LEFT JOIN company c ON c.id = p.company_id"
+                       " WHERE p.id = ?", (posting_id,)).fetchone()
+    return {"job_id": posting_id, "company": job["company"], "title": job["title"],
+            "before": job_status(before), "after": job_status(after), "day": day.isoformat(),
+            "day_was": day_was.isoformat() if day_was not in (None, day) else None, **done}
+
+
+def keep_write(conn, tool: str, posting_id: int, application_id: int, body: Body, before: dict) -> dict:
+    """The write's connector_write row, in its transaction; the job's record after it."""
+    after = job_record(conn, posting_id)
+    db.insert(conn, "connector_write", {"tool": tool, "posting_id": posting_id, "application_id": application_id,
+                                        "arguments": body.model_dump(exclude_none=True), "before": before, "after": after})
+    return after
+
+
+def connector_rejection(conn, body: RejectionIn) -> dict:
+    """POST /api/connector/rejection (issue 2517, §5): a company's no on the job's last send, by change_outcome's rules,
+    recorded as the connector's. 409 for a job never applied to, a copy's naming its original."""
+    with db.transaction(conn):
+        before = job_record(conn, body.job_id)
+        if not before["sends"]:
+            refuse_copy(conn, body.job_id)
+            raise HTTPException(409, NEVER_APPLIED)
+        sent = before["sends"][-1]
+        done = change_outcome(conn, sent["id"], OutcomeIn(outcome="turned_down", date=body.date, note=body.note,
+                                                          logged_by="connector"))
+        after = keep_write(conn, "log_rejection", body.job_id, sent["id"], body, before) if done["changed"] else before
+        change, was = send_in(after, sent["id"])["change"], sent["change"]
+        corrected = was is not None and was["id"] == change["id"]
+        return connector_reply(conn, body.job_id, before, after, db.pacific_day(change["changed_at"]),
+                               db.pacific_day(was["changed_at"]) if corrected else None, **done)
+
+
+def connector_applied(conn, body: ConnectorAppliedIn) -> dict:
+    """POST /api/connector/applied (issue 2517, §5): a send on a job in any state, by record_applied's rules."""
+    with db.transaction(conn):
+        before = job_record(conn, body.job_id)
+        done = record_applied(conn, body.job_id, body.date, body.via)
+        application_id = done.pop("application_id")
+        after = keep_write(conn, "log_applied", body.job_id, application_id, body, before) if done["changed"] else before
+        was = send_in(before, application_id)
+        return connector_reply(conn, body.job_id, before, after, db.pacific_day(send_in(after, application_id)["submitted_at"]),
+                               db.pacific_day(was["submitted_at"]) if was else None, **done)
+
+
+def changed_since(then: dict, now: dict) -> list[str]:
+    """What is no longer as a connector's write left it, in words; empty when nothing is."""
+    said = []
+    for send in then["sends"]:
+        held = send_in(now, send["id"])
+        if held is None:
+            said.append("it's no longer recorded as sent")
+            continue
+        if (held["submitted_at"], held["sent_via"]) != (send["submitted_at"], send["sent_via"]):
+            said.append(f"it's now {sent_said(db.pacific_day(held['submitted_at']), held['sent_via'])}")
+        if (held["outcome"], held["change"]) != (send["outcome"], send["change"]):
+            said.append(f"its outcome is now {outcome_said(held)}")
+        if held["morning_call"] != send["morning_call"]:
+            said.append("the call on its page changed")
+    said += [f"it was {sent_said(db.pacific_day(s['submitted_at']), s['sent_via'])}, again"
+             for s in now["sends"] if send_in(then, s["id"]) is None]
+    if now["state"] != then["state"]:
+        said.append(f"it's now {state_said(now)}")
+    elif now["archived_at"] != then["archived_at"]:
+        said.append("it was archived" if now["archived_at"] else "it was brought back from the archive")
+    elif not said and now != then:                   # the same again by another hand: taken back and recorded anew
+        said.append("it was changed and put back in Jobigent")
+    return said
+
+
+def connector_undo(conn) -> dict:
+    """POST /api/connector/undo (issue 2517, §5), in one transaction: the connector's last write not yet undone, put back
+    to exactly what it found: a send as "It wasn't sent" puts one back, an outcome's row kept with its undone_at, a
+    correction to the day, the note and the way it was sent before it. 409, nothing changed, with none left to undo and for
+    a job that is no longer as the write left it, saying what changed."""
+    with db.transaction(conn):
+        last = conn.execute("SELECT id FROM connector_write WHERE undone_at IS NULL ORDER BY id DESC LIMIT 1").fetchone()
+        if last is None:
+            raise HTTPException(409, NOTHING_WRITTEN)
+        write = db.get(conn, "connector_write", last["id"])
+        posting_id, application_id, before, left = (write[k] for k in ("posting_id", "application_id", "before", "after"))
+        now = job_record(conn, posting_id)
+        if said := changed_since(left, now):
+            job = db.posting(conn, posting_id)
+            raise HTTPException(409, f"{job['title'] or 'A job with no title'} at {job['company'] or 'no company'} changed since the "
+                                     f"connector recorded it: {'; '.join(said)}. Nothing was undone.")
+        was, held = send_in(before, application_id), send_in(left, application_id)
+        if write["tool"] == "log_applied":
+            day = db.pacific_day(held["submitted_at"])
+            said = f"Undone: {sent_said(day, held['sent_via'])}."
+            if was is None:
+                unsend(conn, application_id)
+            else:
+                db.update(conn, "application", application_id, {k: was[k] for k in ("submitted_at", "sent_via")})
+                said += f" It's {sent_said(db.pacific_day(was['submitted_at']), was['sent_via'])} again."
+            if db.get(conn, "posting", posting_id)["state"] != before["state"]:   # one tailored again after an older send
+                db.update(conn, "posting", posting_id, {"state": before["state"]})
+            db.update(conn, "posting", posting_id, {k: before[k] for k in PUT_BACK})
+        else:
+            change, old = held["change"], was["change"]
+            corrected = old is not None and old["id"] == change["id"]
+            day = db.pacific_day(change["changed_at"])
+            db.update(conn, "application_outcome", change["id"],
+                      {k: old[k] for k in ("changed_at", "note")} if corrected else {"undone_at": db.STAMP})
+            db.update(conn, "application", application_id, {"outcome": was["outcome"]})
+            said = f"Undone: {outcome_said(held)}. It's {outcome_said(was)} again."
+        db.update(conn, "connector_write", write["id"], {"undone_at": db.STAMP})
+        return connector_reply(conn, posting_id, left, job_record(conn, posting_id), day, None, changed=True, said=said)
 
 
 def resume_file(row: dict) -> Path:
     """An application's PDF, only under out/ and only if it is there (§5)."""
     path = db.file_under(row["resume_path"], RESUME_ROOT or db.ROOT / "out")
     if path is None:
-        raise HTTPException(404, "This application has no resume file.")
+        raise HTTPException(404, db.outside_said(row) or "This application has no resume file.")
     return path
 
 
@@ -5091,7 +5411,8 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
         with connect() as conn:
             row = with_pages(conn, with_row_items(conn, [db.posting(conn, posting_id)]))[0]   # its page (issue 1092)
             return {**row, "notes": db.posting_notes(conn, [posting_id]).get(posting_id, []),   # newest first (issue 699)
-                    "page_application_id": page_application(conn, posting_id)}               # Open full page (issue 892)
+                    "page_application_id": page_application(conn, posting_id),               # Open full page (issue 892)
+                    "outside_said": sent_outside(conn, posting_id)}                          # no page to open (issue 2516)
 
     @app.post("/api/postings/{posting_id}/notes", responses=contract.responses("/api/postings/{posting_id}/notes"))
     def add_posting_note(posting_id: int, body: NoteIn):
@@ -5463,8 +5784,40 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
     @app.patch("/api/applications/{application_id}")
     def outcome(application_id: int, body: OutcomeIn):
         with connect() as conn:
-            change_outcome(conn, application_id, body.outcome, body.date)
-            return application_row(conn, application_id)
+            done = change_outcome(conn, application_id, body)
+            return {**application_row(conn, application_id), **done}
+
+    @app.post("/api/applications/{application_id}/outcome/undo",
+              responses=contract.responses("/api/applications/{application_id}/outcome/undo"))
+    def outcome_undo(application_id: int):           # issue 2516, §5
+        with connect() as conn:
+            done = undo_outcome(conn, application_id)
+            return {**application_row(conn, application_id), **done}
+
+    @app.post("/api/postings/{posting_id}/applied", responses=contract.responses("/api/postings/{posting_id}/applied"))
+    def applied(posting_id: int, body: AppliedIn):   # issue 2516, §5
+        with connect() as conn:
+            done = record_applied(conn, posting_id, body.date, body.via)
+            return {**application_row(conn, done["application_id"]), "changed": done["changed"], "said": done["said"]}
+
+    @app.post("/api/connector/rejection", responses=contract.responses("/api/connector/rejection"))
+    def connector_rejection_route(body: RejectionIn, request: Request):   # the Claude connector's three, issue 2517, §5
+        name_ids(request, posting_id=body.job_id)
+        with connect() as conn:
+            return connector_rejection(conn, body)
+
+    @app.post("/api/connector/applied", responses=contract.responses("/api/connector/applied"))
+    def connector_applied_route(body: ConnectorAppliedIn, request: Request):
+        name_ids(request, posting_id=body.job_id)
+        with connect() as conn:
+            return connector_applied(conn, body)
+
+    @app.post("/api/connector/undo", responses=contract.responses("/api/connector/undo"))
+    def connector_undo_route(request: Request):
+        with connect() as conn:
+            done = connector_undo(conn)
+        name_ids(request, posting_id=done["job_id"])
+        return done
 
     @app.put("/api/applications/{application_id}/call")
     def call_route(application_id: int, body: CallIn):

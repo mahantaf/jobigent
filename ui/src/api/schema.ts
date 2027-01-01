@@ -303,6 +303,26 @@ export interface paths {
     /** Outcome */
     patch: operations["outcome_api_applications__application_id__patch"];
   };
+  "/api/applications/{application_id}/outcome/undo": {
+    /** Outcome Undo */
+    post: operations["outcome_undo_api_applications__application_id__outcome_undo_post"];
+  };
+  "/api/postings/{posting_id}/applied": {
+    /** Applied */
+    post: operations["applied_api_postings__posting_id__applied_post"];
+  };
+  "/api/connector/rejection": {
+    /** Connector Rejection Route */
+    post: operations["connector_rejection_route_api_connector_rejection_post"];
+  };
+  "/api/connector/applied": {
+    /** Connector Applied Route */
+    post: operations["connector_applied_route_api_connector_applied_post"];
+  };
+  "/api/connector/undo": {
+    /** Connector Undo Route */
+    post: operations["connector_undo_route_api_connector_undo_post"];
+  };
   "/api/applications/{application_id}/call": {
     /** Call Route */
     put: operations["call_route_api_applications__application_id__call_put"];
@@ -738,6 +758,10 @@ export interface components {
       drop_note: string | null;
       /** Morning Call At */
       morning_call_at: string | null;
+      /** Sent Via */
+      sent_via: ("direct" | "referral") | null;
+      /** Outside Said */
+      outside_said: string | null;
       /** Company */
       company: string | null;
       /** Title */
@@ -779,6 +803,10 @@ export interface components {
       fill_job_id: number | null;
       /** By Hand Priority */
       by_hand_priority?: number;
+      /** Changed */
+      changed?: boolean;
+      /** Said */
+      said?: string;
     };
     /**
      * Applications
@@ -810,6 +838,17 @@ export interface components {
       /** Filled */
       filled: components["schemas"]["ApplicationRow"][];
       opened: components["schemas"]["ApplicationRow"] | null;
+    };
+    /**
+     * AppliedIn
+     * @description {date, via?}: a send recorded on a posting, the day as Record as sent takes it, and how it went, direct or by a
+     * referral, when he says (issue 2516, §5).
+     */
+    AppliedIn: {
+      /** Date */
+      date: string;
+      /** Via */
+      via?: ("direct" | "referral") | null;
     };
     /** ArchiveManyIn */
     ArchiveManyIn: {
@@ -1155,6 +1194,41 @@ export interface components {
       url: string | null;
       /** Lines */
       lines: string[];
+    };
+    /**
+     * ConnectorAppliedIn
+     * @description {job_id, date?, via?}: the connector's log_applied (issue 2517, §5), the day and how it went as a send takes them.
+     */
+    ConnectorAppliedIn: {
+      /** Job Id */
+      job_id: number;
+      /** Date */
+      date?: string | null;
+      /** Via */
+      via?: ("direct" | "referral") | null;
+    };
+    /**
+     * ConnectorDone
+     * @description POST /api/connector/rejection, /applied and /undo (issue 2517): the job, its status before and after, the day, an
+     * undo's being the one it took back, the day it was where a correction changed it, and what changed, in words.
+     */
+    ConnectorDone: {
+      /** Job Id */
+      job_id: number;
+      /** Company */
+      company: string | null;
+      /** Title */
+      title: string | null;
+      before: components["schemas"]["JobStatus"];
+      after: components["schemas"]["JobStatus"];
+      /** Day */
+      day: string;
+      /** Day Was */
+      day_was: string | null;
+      /** Changed */
+      changed: boolean;
+      /** Said */
+      said: string;
     };
     /** ConsiderShare */
     ConsiderShare: {
@@ -2243,6 +2317,19 @@ export interface components {
       state: "queued" | "running" | "done" | "failed" | "needs_input" | "dismissed" | "held" | "waiting";
     };
     /**
+     * JobStatus
+     * @description A job's status as the Claude connector names it: its posting's state and its last send's outcome, null if never sent.
+     */
+    JobStatus: {
+      /**
+       * State
+       * @enum {string}
+       */
+      state: "discovered" | "triaged" | "queued" | "tailored" | "applied" | "rejected" | "expired";
+      /** Outcome */
+      outcome: ("pending" | "screen" | "onsite" | "offer" | "turned_down") | null;
+    };
+    /**
      * KindRow
      * @description One kind's counts, or `all`'s, every kind summed.
      */
@@ -2950,6 +3037,10 @@ export interface components {
       changed_at: string;
       /** Created At */
       created_at: string;
+      /** Note */
+      note: string | null;
+      /** Logged By */
+      logged_by: ("console" | "connector") | null;
     };
     /**
      * OutcomeCounts
@@ -2969,7 +3060,8 @@ export interface components {
     };
     /**
      * OutcomeIn
-     * @description {outcome, date?}: one of §1's five, and the day it changed, today when absent (§5).
+     * @description {outcome, date?, note?, logged_by?}: one of §1's five; the day it changed, today when absent; a short note, trimmed,
+     * at most OUTCOME_NOTE_LIMIT characters, an empty one none; and who records it, the console unless it says (§5).
      */
     OutcomeIn: {
       /**
@@ -2979,6 +3071,14 @@ export interface components {
       outcome: "pending" | "screen" | "onsite" | "offer" | "turned_down";
       /** Date */
       date?: string | null;
+      /** Note */
+      note?: string | null;
+      /**
+       * Logged By
+       * @default console
+       * @enum {string}
+       */
+      logged_by?: "console" | "connector";
     };
     /**
      * Outcomes
@@ -3492,6 +3592,8 @@ export interface components {
       deadline_read: components["schemas"]["DeadlineRead"];
       /** Notes */
       notes: components["schemas"]["PostingNote"][];
+      /** Outside Said */
+      outside_said: string | null;
     };
     /**
      * PostingLinkIn
@@ -3994,6 +4096,18 @@ export interface components {
       id: number;
       /** Said */
       said: string;
+    };
+    /**
+     * RejectionIn
+     * @description {job_id, date, note?}: the connector's log_rejection (issue 2517, §5), the day and the note as an outcome takes them.
+     */
+    RejectionIn: {
+      /** Date */
+      date: string;
+      /** Job Id */
+      job_id: number;
+      /** Note */
+      note?: string | null;
     };
     /**
      * ResearchIn
@@ -5384,6 +5498,8 @@ export interface components {
       outcome: string;
       /** Has Page */
       has_page: boolean;
+      /** Outside Said */
+      outside_said: string | null;
       posting: components["schemas"]["WorkspacePosting"];
       review: components["schemas"]["WorkspaceReview"] | null;
       fixes: components["schemas"]["Fixes"];
@@ -7103,6 +7219,110 @@ export interface operations {
       422: {
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Outcome Undo */
+  outcome_undo_api_applications__application_id__outcome_undo_post: {
+    parameters: {
+      path: {
+        application_id: number;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["ApplicationRow"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Applied */
+  applied_api_postings__posting_id__applied_post: {
+    parameters: {
+      path: {
+        posting_id: number;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AppliedIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["ApplicationRow"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Connector Rejection Route */
+  connector_rejection_route_api_connector_rejection_post: {
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RejectionIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["ConnectorDone"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Connector Applied Route */
+  connector_applied_route_api_connector_applied_post: {
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ConnectorAppliedIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["ConnectorDone"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Connector Undo Route */
+  connector_undo_route_api_connector_undo_post: {
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["ConnectorDone"];
         };
       };
     };

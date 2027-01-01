@@ -2,7 +2,7 @@
 Issue 484: Insights in the new console, chart first, in a browser (docs/architecture.md §6, Proof, the new interface:
 Insights; docs/console/insights.md), on the harness's fixtures (tests/ui/harness.py) in Chromium, one browser a module.
 Funnel's every chart from the fixtures in one page load, each chart's table holding its chart's numbers (read from
-both), the four rates, and the breakdown's switch; By kind of role's four charts and the grid behind them, the same
+both), the five rates, and the breakdown's switch; By kind of role's four charts and the grid behind them, the same
 numbers; a pile's question with its price before anything is sent, from a bar and from the grid, Not now sending
 nothing and Triage sending the listed ids with no quote; an empty pile and a free one; the source switch; the 30 s
 staleness on focus; a refresh keeping scroll, focus, an open fold and a pinned tooltip; the empty and failed states;
@@ -111,14 +111,15 @@ def test_funnel_draws_every_chart_and_each_table_holds_its_charts_numbers(harnes
     assert rates == [["25%", "Consider pages sent", "2 of 8 consider pages tailored."],
                      ["50%", "Pages changed before sending", "3 of 6 sent pages where you said how it went out."],
                      ["33%", "Changed because of a review fix", "2 of 6. 3 sent pages don't say how they went out yet."],
-                     ["4 of 9", "Answered", "Sent applications that got any answer."]]
+                     ["3 of 9", "Good answers", "Sent applications that got a screen, an onsite or an offer."],
+                     ["1 of 9", "Turned down", "Sent applications the company said no to."]]
     # the breakdown: its switch beside Chart and Table, the chart's numbers in its wider table
     split = panel(page, "Tailored, sent and answered")
     assert split.locator(".mark").count() == len(FUNNEL["splits"]["verdict"])
     said = sentences(split)
     rows = table_rows(split)
     assert [r[0] for r in rows] == ["Not triaged", "Skip", "Apply", "Consider", "Blocked"]
-    for sentence, row in zip(said, rows):                               # tailored, sent and answered, in the table too
+    for sentence, row in zip(said, rows):                               # tailored, sent and good answers, in the table too
         assert numbers(sentence) == numbers(" ".join(row[3:6])), (sentence, row)
     assert rows[2][-1] == "3 days"
     split.get_by_role("tab", name="By site").click()
@@ -286,8 +287,8 @@ def test_the_empty_funnel_says_so_and_a_failed_read_never_shows_a_fixture(harnes
     h, page = opened(harness, fixtures={"/api/funnel": "empty"})
     assert panel(page, "Postings each week").locator("[data-chart-empty]").inner_text() == "No posting found yet."
     assert panel(page, "Days from found to sent").locator("[data-chart-empty]").inner_text() == "No application sent yet."
-    assert page.locator("[data-rate] [data-figure]").all_inner_texts() == ["None yet", "None yet", "None yet", "0 of 0"]
-    assert panel(page, "From found to answered").locator(".mark").count() == 5
+    assert page.locator("[data-rate] [data-figure]").all_inner_texts() == ["None yet", "None yet", "None yet", "0 of 0", "0 of 0"]
+    assert panel(page, "From found to answered").locator(".mark").count() == 6
     h2 = harness()
     h2.answer("GET", "/api/stats/kinds", None, status=500)
     down = h2.open("#/insights/kinds", wait="[data-page-error]")

@@ -171,9 +171,13 @@ _SAINT = re.compile(r"\bst\.?\s+(?=(?:kitts|lucia|vincent)\b)", re.I)
 US_TOWNS = {"New Brunswick": ("NJ",), "Ontario": ("CA",), "Holland": ("MI", "OH", "PA"), "Yukon": ("OK",),
             "Lebanon": ("NH", "NJ", "PA", "TN", "OH", "MO"), "Mexico": ("MO",), "Peru": ("IL",), "Jamaica": ("NY",),
             "Malta": ("NY",), "Greece": ("NY",), "Cuba": ("MO",), "Jordan": ("MN", "UT"), "Panama City": ("FL",)}
-# What may stand right before "Ontario, CA" for it to be the town: nothing, a sentence's end or one of these words. After
-# anything else it may be the province of the city before it: "Toronto, Ontario, CA", "writing-2 (Ontario, CA)" (issue 2544).
-ONTARIO_LEAD = re.compile(r"(?:^|[.?!]\s*|\b(?:our|your|the|this|an|in|at|near|from|for)\s)$", re.I)
+# What may stand right before "Ontario, CA" for it to be the town: nothing, a sentence's end, one of these words, or the US
+# itself (issue 2547): with a dash, or a comma where the US opens the text, since a comma later on may go on a list ("in the
+# US, Ontario, CA"). After anything else it may be the province of the city before it: "Toronto, Ontario, CA", "writing-2
+# (Ontario, CA)" (issue 2544).
+_US_LEAD = r"(?-i:U\.?S\.?(?:A\.?)?|(?i:United\s+States(?:\s+of\s+America)?))\s*"     # never "us", the pronoun
+ONTARIO_LEAD = re.compile(r"(?:^|[.?!]\s*|\b(?:our|your|the|this|an|in|at|near|from|for)\s|"
+                          rf"(?<!\w){_US_LEAD}[-–—]\s*|^{_US_LEAD},\s*)$", re.I)
 US_NAMED = re.compile(r"(?<!\w)(?:U\.?S(?:\.?A)?(?!\w)|(?i:United\s+States|America)(?!\w))")   # "us", the pronoun, is no country
 # A label that points to another answer on the form ("the location(s) you selected in your previous response").
 _PLACE = r"(?:locations?|countr(?:y|ies)|offices?|regions?|cit(?:y|ies)|places?|sites?|jurisdictions?)(?:\((?:s|ies|y)\))?"
@@ -197,6 +201,9 @@ HOME_PLACE = re.compile(r"\b(?:current|home) (?:location|country)\b|\byou (?:cur
 WORKPLACE = re.compile(r"\b(?:offices?|(?:on-?)?sites?|hubs?|campus(?:es)?|work\w*|nearest|closest|closer)\b", re.I)
 PLACE_ASKED = re.compile(rf"\b{_PLACE}(?!\w)|\bwhere\b", re.I)   # the question whose answer such a label points to
 FOREIGN_CODES = ("DE", "IN", "IL", "CO")              # a state's code a form also writes for Berlin, Bangalore, Tel Aviv or Bogota
+# The state codes that are also a country's in ISO 3166: with no city beside one ("Remote, AR"), it may be Argentina.
+COUNTRY_CODES = ("AL", "AR", "AZ", "CA", "CO", "DE", "GA", "ID", "IL", "IN", "KY", "LA", "MA", "MD", "ME", "MN", "MO", "MS",
+                 "MT", "NC", "NE", "PA", "SC", "SD", "TN", "VA")
 ABROAD_LINE = "It asks about working in {where}, and your profile only answers for the US."
 POINTS_LINE = ("It asks about the place another answer on the form gives, which isn't known to be one place in the US, and "
                "your profile only answers for the US.")
@@ -393,9 +400,12 @@ def names_us(text: str) -> bool:
     return bool(US_NAMED.search(text) or re.search(rf"(?<!\w)(?:{states})(?!\w)", text, re.I))
 
 
+_ZIP = re.compile(r"\s+\d{5}(?:-\d{4})?$")          # at the end of a part: "New York 14604"
+
+
 def state_code(part: str) -> str | None:
     """The code of the US state a part of an answer is, by name or code, a ZIP code after it allowed, else None."""
-    part = re.sub(r"\s+\d{5}(?:-\d{4})?$", "", part).replace(".", "")
+    part = _ZIP.sub("", part).replace(".", "")
     return part.upper() if part.upper() in US_STATES else next(
         (c for c, name in US_STATES.items() if name.casefold() == part.casefold()), None)
 
@@ -407,7 +417,7 @@ def us_place(text: str) -> bool:
     FOREIGN_CODES may be another country's, and a state in CITY_STATES may be a second city, so it counts only after a
     known US city (db.US_CITY, CITY_STATE_TOWNS: "Buffalo, New York", never "London, New York"). After the US alone
     ("US - Boston") the place must be such a city or a state. A state's code beside a way of working is the state ("Remote,
-    NY"), but not FOREIGN_CODES or CA, which is Canada's too."""
+    NY"), but not one of COUNTRY_CODES, which may be a country ("Remote, AR")."""
     text = " ".join((text or "").split())
     if abroad(text) or JOINED.search(text):
         return False
@@ -417,7 +427,7 @@ def us_place(text: str) -> bool:
     if not core:
         return any(is_us)
     place, *rest = (parts[i] for i in core)
-    pair = f"{place}, {rest[0]}" if rest else ""      # a city also abroad counts only with its own state
+    pair = f"{place}, {_ZIP.sub('', rest[0])}" if rest else ""      # a city also abroad counts only with its own state
     city = (names_us(place) or any(p.fullmatch(place) for p in db.US_CITY[:2])
             or pair.casefold() in CITY_STATE_TOWNS or any(p.fullmatch(pair) for p in db.US_CITY[2:]))
     states = {state_code(p) for p in rest}            # "New York, New York, NY 10012" gives its state twice
@@ -427,7 +437,7 @@ def us_place(text: str) -> bool:
         return True
     if not rest:
         code = place.replace(".", "")
-        return len(parts) > 1 and code in US_STATES and code not in (*FOREIGN_CODES, "CA")
+        return len(parts) > 1 and code in US_STATES and code not in COUNTRY_CODES
     if code := re.match(r"[A-Z]{2}(?!\w)", rest[0].replace(".", "")):
         return code[0] not in FOREIGN_CODES
     return names_us(rest[0]) and (city or US_STATES[state_code(rest[0])] not in CITY_STATES)

@@ -1,6 +1,6 @@
 /* Implements docs/architecture.md §6 (Proof, the new interface: Insights; docs/console/insights.md). Insights' layout,
    from the prototype's Insights (docs/console/plan/prototype/js/v3.js): the tabs under the heading; on Funnel, the
-   funnel the width of the page, the four rates abreast from 761 px and two by two below it, and the week and breakdown
+   funnel the width of the page, the five rates abreast from 1024 px, three from 761 px and two below it, and the week and breakdown
    charts two abreast from 1024 px; on By kind of role, the four charts one under the other, each the width of the page,
    so the grid behind them has room; the pile buttons in the grid, in the paid color, since each opens the Ask; every
    table at its own height, its column names wrapping, so nothing scrolls inside it (issue 1075); and nothing wider
@@ -23,7 +23,10 @@
 
 .in-rates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-14); min-width: 0; }
 @media (min-width: 761px) {
-  .in-rates { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .in-rates { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1024px) {
+  .in-rates { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 .in-rate { display: grid; gap: 2px; align-content: start; padding: var(--sp-14) var(--sp-16); border: 1px solid var(--line-soft);
            border-radius: var(--r-panel); background: var(--raised); min-width: 0; }
@@ -42,6 +45,11 @@
    sideways while its words can wrap: column names and cells wrap between words, a number never breaks */
 .in-page .chart-table .tbl th { white-space: normal; vertical-align: bottom; overflow-wrap: normal; }
 .in-page .chart-table .tbl th, .in-page .chart-table .tbl td { padding-left: var(--sp-6); padding-right: var(--sp-6); }
+/* the breakdown's nine columns, turned down among them (issue 2518), fit its half of the page at 1024 px */
+.in-page [data-section=split] .chart-table .tbl th, .in-page [data-section=split] .chart-table .tbl td { padding-left: var(--sp-4); padding-right: var(--sp-4); }
+@media (min-width: 761px) {
+  .in-page [data-section=split] .chart-table .tbl { font-size: var(--t-xs); }
+}
 .in-rules { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; text-align: left; font-size: var(--t-xs);
             color: var(--ink-2); }
 

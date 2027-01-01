@@ -1507,7 +1507,7 @@ def browser_sends_cmd(*, undo: list[int] | None = None, apply: bool = False, pat
             r = by_id.get(app_id)
             why = ("not sent by the extension's confirmation" if r is None
                    else "an outcome is recorded" if r["outcome"] != "pending" or conn.execute(
-                       "SELECT 1 FROM application_outcome WHERE application_id = ?", (app_id,)).fetchone() else None)
+                       "SELECT 1 FROM application_outcome WHERE application_id = ? AND undone_at IS NULL", (app_id,)).fetchone() else None)
             if why:
                 refused += 1
                 print(f"#{app_id}: not undone, {why}", file=out)

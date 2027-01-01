@@ -110,14 +110,18 @@ function Workspace({ read, shownFor, tab, narrow, phone, swap, onSwapped, setTab
   const paper = (
     <Paper applicationId={shownFor} pageKey={key} page={read.page} variant={read.variant} company={read.company} phone={phone} />
   );
-  const noPage = !read.has_page ? (
+  const outside = read.outside_said ? (                          // sent with no page, answers or cost here (issue 2516)
+    <div className="ws-nopage" data-outside=""><h2 className="h-pane">{read.outside_said}</h2></div>
+  ) : null;
+  const noPage = outside ?? (!read.has_page ? (
     <div className="ws-nopage" data-no-page="">
       <h2 className="h-pane">{read.jobs.some((j) => j.kind === "tailor_resume" && (j.state === "running" || j.state === "queued"))
         ? "The page is being built" : "No page yet"}</h2>
       <p className="soft">It shows here once it passes every check: truth against your facts, clarity, AI tells and the PDF itself.</p>
     </div>
-  ) : null;
+  ) : null);
   const body = (t: string): ReactNode => {
+    if (outside !== null && t !== "posting") return outside;
     switch (t) {
       case "page": return noPage ?? paper;
       case "review": return <ReviewTab read={read} openTab={setTab} />;

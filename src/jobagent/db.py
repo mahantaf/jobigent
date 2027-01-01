@@ -1265,6 +1265,30 @@ MIGRATIONS = [
         lambda conn: turn_down(conn, "application"),
         lambda conn: turn_down(conn, "application_outcome"),
     ),
+    # 72: an outcome's note, who recorded it and when it was undone, and how an application was sent, when said (issue
+    # 2516, §1); NULL on every row before it
+    (
+        "ALTER TABLE application_outcome ADD COLUMN note TEXT",
+        "ALTER TABLE application_outcome ADD COLUMN logged_by TEXT CHECK (logged_by IN ('console', 'connector'))",
+        "ALTER TABLE application_outcome ADD COLUMN undone_at TEXT",
+        "ALTER TABLE application ADD COLUMN sent_via TEXT CHECK (sent_via IN ('direct', 'referral'))",
+    ),
+    # 73: each change the Claude connector made, with what it found and what it left, so its undo puts back exactly that
+    # (issue 2517, §1)
+    (
+        f"""CREATE TABLE IF NOT EXISTS connector_write (
+            id                 INTEGER PRIMARY KEY,
+            user_id            INTEGER NOT NULL DEFAULT 1,
+            tool               TEXT    NOT NULL CHECK (tool IN ('log_rejection', 'log_applied')),
+            posting_id         INTEGER NOT NULL REFERENCES posting(id),
+            application_id     INTEGER NOT NULL REFERENCES application(id),
+            arguments          TEXT    NOT NULL DEFAULT '{{}}',
+            before             TEXT    NOT NULL DEFAULT '{{}}',
+            after              TEXT    NOT NULL DEFAULT '{{}}',
+            created_at         TEXT    NOT NULL DEFAULT {NOW},
+            undone_at          TEXT
+        ) STRICT""",
+    ),
 ]
 
 
@@ -1436,6 +1460,9 @@ STEPS = {"rescore_reviews": (_rescore_read, _rescore_write, _rescore_said),
          "empty_batch_text": (_batch_text_read, _batch_text_write, _batch_text_said)}
 
 SUBMIT_MODES = ("auto", "parked", "manual")             # §1
+SENT_VIA = ("direct", "referral")                      # §1: how an application was sent, when said (issue 2516)
+LOGGED_BY = ("console", "connector")                   # §1: who recorded an outcome (issue 2516)
+CONNECTOR_TOOLS = ("log_rejection", "log_applied")     # §1: the Claude connector's tools that write (issue 2517)
 OUTCOMES = ("pending", "screen", "onsite", "offer", "turned_down")   # §1; a posting's `rejected` is a skip, never this
 
 # The columns §1 marks {} or []. insert, get and update are the only code that touches their JSON.
@@ -1460,6 +1487,7 @@ JSON_COLUMNS = {
     "application_note": set(),
     "posting_note": set(),
     "application_outcome": set(),
+    "connector_write": {"arguments", "before", "after"},
     "review_item": set(),
     "owed_step": set(),
     "nightly": set(),
@@ -1895,7 +1923,8 @@ def restore_to(conn: sqlite3.Connection, p: dict) -> str | None:
 # A record of sending, undone (issue 453, decision 13; §5): what the record changed, kept in application.sent_record so
 # POST /api/applications/:id/unsent puts each field back; the call's four fields are kept since a sent call (§1, the
 # morning call) can't stand on an unsent page.
-SENT_RECORD_FIELDS = ("submit_mode", "morning_call", "drop_reason", "drop_note", "morning_call_at")
+SENT_RECORD_FIELDS = ("submit_mode", "morning_call", "drop_reason", "drop_note", "morning_call_at", "sent_via")
+SENT_CLEARS = ("archived_at", "skipped_from")        # the posting's marks a send clears, kept when set (issue 2516)
 UNSENT_NOT_SENT = "This application hasn't been sent, so there is no send to undo."
 UNSENT_OUTCOME = "It has an outcome, so it stays sent."
 UNSENT_CONFIRMED = "The form's confirmation page showed it was sent, so it stays sent."
@@ -1904,14 +1933,16 @@ UNSENT_UNRECORDED = "This send was recorded before a send could be undone, so it
 
 def sent_record(app: dict, posting: dict, **more) -> dict:
     """What a record of sending is about to change, read before it writes (issue 453, §5): the application's
-    submit_mode and call, and the posting's state and its state_changed_at; `more` adds what that record alone changes."""
+    submit_mode, call and sent_via, and the posting's state and its state_changed_at, with its archive and its skip's mark
+    where it has them (SENT_CLEARS; issue 2516); `more` adds what that record alone changes."""
     return {**{k: app[k] for k in SENT_RECORD_FIELDS}, "state": posting["state"],
-            "state_changed_at": posting["state_changed_at"], **more}
+            "state_changed_at": posting["state_changed_at"],
+            **{k: posting[k] for k in SENT_CLEARS if posting[k] is not None}, **more}
 
 
 def unsend_refusal(app: dict, outcomes: bool) -> str | None:
     """Why a record of sending can't be undone, or None when it can (issue 453, decision 13; §5): an unsent page has
-    nothing to undo; once an outcome is recorded (`outcomes`: a status change on file, or an outcome other than pending)
+    nothing to undo; once an outcome is recorded (`outcomes`: a status change not undone, or an outcome other than pending)
     it stays sent; and a send with no record of what it changed, the filler's confirmed submit or one recorded before
     issue 453, can't be put back exactly, so it stays sent too."""
     if app["submitted_at"] is None:
@@ -2948,6 +2979,18 @@ def pending_tailor(conn: sqlite3.Connection, posting_id: int) -> dict | None:
     return found if found and found["state"] in PENDING else None
 
 
+OUTSIDE_SAID = "Sent outside Jobigent"                 # where a resume is shown, for a send with none (issue 2516, §5)
+# The applications neither sent nor with a page: what "It wasn't sent" leaves of a send recorded with no resume, kept for
+# its notes and its undone outcomes and used again by the next send or page; no list shows one (issue 2516, §5)
+HOLLOW = """(SELECT h.id FROM application h INDEXED BY application_pages
+             WHERE (h.resume_path IS NOT NULL) = 0 AND h.submitted_at IS NULL)"""
+
+
+def outside_said(app: dict) -> str | None:
+    """OUTSIDE_SAID for an application sent with no page of Jobigent's, else None (issue 2516, §5)."""
+    return OUTSIDE_SAID if app["submitted_at"] is not None and not app["resume_path"] else None
+
+
 def unsent_application(conn: sqlite3.Connection, posting_id: int) -> dict | None:
     """The posting's newest application not yet sent, or None (§2.6)."""
     found = conn.execute("SELECT id FROM application WHERE posting_id = ? AND submitted_at IS NULL ORDER BY id DESC LIMIT 1",
@@ -3594,7 +3637,8 @@ def by_hand(conn: sqlite3.Connection, pol: dict) -> list[dict]:
             item["missing"] = missing_requirements(item)
             latest = conn.execute("SELECT id, resume_path, submitted_at FROM application WHERE posting_id = ?"
                                   " ORDER BY id DESC LIMIT 1", (r["id"],)).fetchone()
-            item["application_id"] = latest["id"] if latest else None
+            shown = latest and (latest["resume_path"] or latest["submitted_at"])   # never a HOLLOW one (issue 2516)
+            item["application_id"] = latest["id"] if shown else None
             item["resume_path"] = latest["resume_path"] if latest else None
             if (place := llm.by_hand_place(r["company"], pol)) is not None:   # its row's color, as the queue's (issue 375)
                 item["by_hand_priority"] = place
@@ -5482,7 +5526,7 @@ def queue_order(conn: sqlite3.Connection, pol: dict, also) -> tuple[list[dict], 
         if revise_is_waiting({"kind": r["kind"], "state": r["state"], "result": {"reason": r["reason"]}})}
     for r in rows:
         app = latest.get(r["id"]) or {"id": None, "resume_path": None, "review_score": None, "review_verdict": None}
-        r.update(application_id=app["id"], resume_path=app["resume_path"], review_score=app["review_score"],
+        r.update(application_id=app["id"] if app["resume_path"] else None, resume_path=app["resume_path"], review_score=app["review_score"],
                  review_verdict=app["review_verdict"], revise_waiting=r["id"] in waiting,
                  review_projected=projected.get((r["id"], app["resume_path"])))
     return kept, {r["id"]: r for r in extra}
@@ -5516,7 +5560,7 @@ def queue_details(conn: sqlite3.Connection, rows: list[dict]) -> list[dict]:
         pid, refused = item["id"], item.pop("place_refused")
         app = latest.get(pid)
         item["resume_path"] = app["resume_path"] if app else None
-        item["application_id"] = app["id"] if app else None
+        item["application_id"] = app["id"] if app and app["resume_path"] else None   # never a HOLLOW one (issue 2516)
         item["review_score"] = app["review_score"] if app else None
         item["review_verdict"] = app["review_verdict"] if app else None
         computed = _computed(app["shown"]) if app else {}
@@ -5564,7 +5608,7 @@ def page_jobs(conn: sqlite3.Connection) -> dict[int, list[dict]]:
 
 _CLOSE_CALL = (f"FROM posting p INDEXED BY posting_close WHERE {LIVE} AND p.state = 'triaged' AND p.triage_verdict = 'consider'"
                f" AND p.source IS NOT '{roles.MANUAL}' AND p.kept_at IS NULL"   # his own are the queue's (issue 1678)
-               " AND NOT EXISTS (SELECT 1 FROM application a WHERE a.posting_id = p.id)")
+               f" AND NOT EXISTS (SELECT 1 FROM application a WHERE a.posting_id = p.id AND a.id NOT IN {HOLLOW})")
 
 
 def close_calls(conn: sqlite3.Connection, limit: int = TO_LOOK, words: str | None = None) -> tuple[list[int], int]:
@@ -5730,7 +5774,7 @@ def stats(conn: sqlite3.Connection, pol: dict) -> dict:
         "applications": one("SELECT count(*) FROM application WHERE submitted_at IS NOT NULL"),
         "applications_parked": one(f"SELECT count(*) FROM application a INDEXED BY application_unsent"
                                    " CROSS JOIN posting p INDEXED BY posting_by_id ON p.id = a.posting_id"
-                                   f" WHERE a.submitted_at IS NULL AND {LIVE}"),
+                                   f" WHERE a.submitted_at IS NULL AND {LIVE} AND a.id NOT IN {HOLLOW}"),
     }
 
 
@@ -6503,12 +6547,14 @@ def applications(conn: sqlite3.Connection, *, listed: bool = False, only=None) -
     """Applications with their posting's company, title and variant, newest first (§5). listed, for
     GET /api/applications, leaves out an unsent application whose posting is archived, unless its form was filled in
     his browser (issue 1011: he may have sent it); a sent one always shows.
-    Each carries its notes, newest first and deleted ones left out, its status changes, newest first, and
+    Each carries its notes, newest first and deleted ones left out, its status changes, newest first and undone ones left
+    out, outside_said, the words for its page when it was sent with none (issue 2516), and
     outcome_since, the latest change's day when it is the current outcome, and outcome_undated (§5, build 6c); and its
     posting's triage_flags with triage_flags_said, the flags in words beside the review's verdict (issue 410). `only`,
     the one application of that id, or those of a list of ids (issue 1817), as the list gives them, their notes and
     changes read for them alone (issue 450)."""
-    where = [f"NOT (a.submitted_at IS NULL AND {ARCHIVED} AND {BROWSER_FILLED} IS NULL)"] if listed else []
+    where = [f"NOT (a.submitted_at IS NULL AND {ARCHIVED} AND {BROWSER_FILLED} IS NULL)",
+             "(a.submitted_at IS NOT NULL OR a.resume_path IS NOT NULL)"] if listed else []   # no HOLLOW one (issue 2516)
     among, given = "", ()
     if only is not None:
         among, asked = _ids_sql([only] if isinstance(only, int) else only)
@@ -6525,10 +6571,9 @@ def applications(conn: sqlite3.Connection, *, listed: bool = False, only=None) -
                               WHERE deleted_at IS NULL{mine} ORDER BY created_at DESC, id DESC""", given):
         notes.setdefault(n["application_id"], []).append({"id": n["id"], "text": n["text"], "created_at": n["created_at"],
                                                           "edited_at": n["edited_at"], "written_on": "application"})
-    for h in conn.execute(f"""SELECT application_id, outcome, changed_at, created_at FROM application_outcome
-                              {f"WHERE application_id IN {among}" if only is not None else ""} ORDER BY changed_at DESC, id DESC""", given):
-        history.setdefault(h["application_id"], []).append(
-            {"outcome": h["outcome"], "changed_at": h["changed_at"], "created_at": h["created_at"]})
+    for h in conn.execute(f"""SELECT application_id, outcome, changed_at, created_at, note, logged_by FROM application_outcome
+                              WHERE undone_at IS NULL{mine} ORDER BY changed_at DESC, id DESC""", given):
+        history.setdefault(h["application_id"], []).append({k: h[k] for k in h.keys() if k != "application_id"})
     on_posting = posting_notes(conn, [a["posting_id"] for a in apps])   # one query: beside its own, never copied (issue 699)
     for a in apps:
         a["notes"] = notes.get(a["id"], [])
@@ -6537,6 +6582,7 @@ def applications(conn: sqlite3.Connection, *, listed: bool = False, only=None) -
         a["outcome_history"] = changes = history.get(a["id"], [])
         a["outcome_since"] = changes[0]["changed_at"] if changes and changes[0]["outcome"] == a["outcome"] else None
         a["outcome_undated"] = outcome_undated(a["outcome"], changes)
+        a["outside_said"] = outside_said(a)
         del a["sent_record"]                     # read by POST /api/applications/:id/unsent only, never part of the shape (issue 453)
         a["morning_call_said"] = plain.call_said(a["morning_call"])     # beside each code (issue 407)
         a["drop_reason_said"] = plain.drop_said(a["drop_reason"])
@@ -6663,7 +6709,8 @@ def search(conn: sqlite3.Connection, q: str) -> dict:
         f"""SELECT c.id, c.name,
                    (SELECT count(*) FROM posting p WHERE p.company_id = c.id) AS postings,
                    (SELECT count(*) FROM application a JOIN posting p ON p.id = a.posting_id
-                     WHERE p.company_id = c.id AND NOT (a.submitted_at IS NULL AND {ARCHIVED})) AS applications
+                     WHERE p.company_id = c.id AND NOT (a.submitted_at IS NULL AND {ARCHIVED})
+                       AND a.id NOT IN {HOLLOW}) AS applications
             FROM company c WHERE {by_name}
             ORDER BY applications DESC, postings DESC, c.name COLLATE NOCASE, c.id LIMIT ?""", [*pats, n + 1]).fetchall()
     out["companies"] = [dict(r) for r in found[:n]]
@@ -6674,7 +6721,7 @@ def search(conn: sqlite3.Connection, q: str) -> dict:
             f"""SELECT a.id, a.posting_id, c.name AS company, p.title, a.submitted_at, a.submit_mode, a.outcome, a.review_score
                 FROM application a INDEXED BY application_search JOIN posting p ON p.id = a.posting_id
                 LEFT JOIN company c ON c.id = p.company_id
-                WHERE NOT (a.submitted_at IS NULL AND {ARCHIVED}) AND {where}
+                WHERE NOT (a.submitted_at IS NULL AND {ARCHIVED}) AND a.id NOT IN {HOLLOW} AND {where}
                 ORDER BY a.submitted_at IS NULL, a.submitted_at DESC, a.id DESC LIMIT ?""", [*args, room])]
     n = SEARCH_LIMITS["applications"]
     rows = applications(named, pats, "name", n + 1)
@@ -6734,11 +6781,19 @@ ANSWERS_PER = 50                                     # answers per 50 applicatio
 
 
 def _local(stamp: str | None) -> dt.date | None:
-    """A §1 UTC timestamp's local day, or None: a hand-sent day's local noon reads as that day. The funnel and the
-    API's date rules both read it (§5)."""
+    """A §1 UTC timestamp's local day, or None: a hand-sent day's noon reads as that day. The funnel
+    reads it; the API's date rules read pacific_day (§5)."""
     if not stamp:
         return None
     return dt.datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc).astimezone().date()
+
+
+def pacific_day(stamp: str | None) -> dt.date | None:
+    """A §1 UTC timestamp's day on his clock, Pacific, as the consoles show it, or None: what the sent and outcome date
+    rules compare (issue 2516, §5)."""
+    if not stamp:
+        return None
+    return dt.datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc).astimezone(plain.PACIFIC).date()
 
 
 def _site(url: str | None, apply_url: str | None, company_ats: str | None) -> str:
@@ -6870,7 +6925,7 @@ def funnel(conn: sqlite3.Connection) -> dict:
     for r in conn.execute(
             """SELECT a.id, a.posting_id, a.submitted_at, a.outcome, a.morning_call, a.drop_reason,
                       (SELECT MIN(o.changed_at) FROM application_outcome o
-                       WHERE o.application_id = a.id AND o.outcome != 'pending') AS answered_at
+                       WHERE o.application_id = a.id AND o.outcome != 'pending' AND o.undone_at IS NULL) AS answered_at
                FROM application a INDEXED BY application_pages WHERE (a.resume_path IS NOT NULL) = 1"""):
         apps.setdefault(r["posting_id"], []).append(dict(r))
     tailored_at = {r[0]: r[1] for r in conn.execute(

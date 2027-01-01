@@ -625,6 +625,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_compare_testmon_reads.py`: fails on the example data (tests/test_compare_testmon_reads.py)
 - `tests/test_conftest.py`: fails on the example data (tests/test_conftest.py::test_the_browser_launchers_are_patched_in_every_test_process)
 - `tests/test_connection_notice_2143.py`: fails on the example data (tests/test_connection_notice_2143.py)
+- `tests/test_connector_writes.py`: fails on the example data (tests/test_connector_writes.py)
 - `tests/test_console_batch_wait.py`: fails on the example data (tests/test_console_batch_wait.py)
 - `tests/test_console_night_bar.py`: fails on the example data (tests/test_console_night_bar.py)
 - `tests/test_console_reads_309.py`: holds his own text
@@ -773,6 +774,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_mcp_server_reads.py`: fails on the example data (tests/test_mcp_server_reads.py)
 - `tests/test_mcp_server_sent.py`: fails on the example data (tests/test_mcp_server_sent.py)
 - `tests/test_mcp_server_signin.py`: fails on the example data (tests/test_mcp_server_signin.py)
+- `tests/test_mcp_server_writes.py`: fails on the example data (tests/test_mcp_server_writes.py)
 - `tests/test_measured.py`: holds his own text
 - `tests/test_migration_21.py`: holds his own text
 - `tests/test_mindset.py`: holds his own text
@@ -817,6 +819,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_ops_runner_tailor.py`: holds his own text
 - `tests/test_ops_slow_cause.py`: fails on the example data (tests/test_ops_slow_cause.py)
 - `tests/test_oraclecloud_415.py`: holds his own text
+- `tests/test_outcome_notes.py`: fails on the example data (tests/test_outcome_notes.py)
 - `tests/test_overnight.py`: holds his own text
 - `tests/test_own_words.py`: holds his own text
 - `tests/test_page_answers.py`: holds his own text
@@ -825,6 +828,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_page_one_fill.py`: holds his own text
 - `tests/test_page_read.py`: holds his details where they can't be swapped
 - `tests/test_page_reads.py`: fails on the example data (tests/test_page_reads.py)
+- `tests/test_page_reads_steady.py`: fails on the example data (tests/test_page_reads_steady.py)
 - `tests/test_page_reads_traced.py`: fails on the example data (tests/test_page_reads_traced.py)
 - `tests/test_page_reads_tries.py`: fails on the example data (tests/test_page_reads_tries.py)
 - `tests/test_pages_at_once_2084.py`: holds his own text
@@ -1136,6 +1140,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/ui/test_live_492.py`: fails on the example data (tests/ui/test_live_492.py)
 - `tests/ui/test_live_writes.py`: fails on the example data (tests/ui/test_live_writes.py)
 - `tests/ui/test_local_time.py`: fails on the example data (tests/ui/test_local_time.py)
+- `tests/ui/test_mark_turned_down.py`: fails on the example data (tests/ui/test_mark_turned_down.py)
 - `tests/ui/test_menu_place.py`: fails on the example data (tests/ui/test_menu_place.py)
 - `tests/ui/test_night_wait_945.py`: fails on the example data (tests/ui/test_night_wait_945.py)
 - `tests/ui/test_notes_700.py`: fails on the example data (tests/ui/test_notes_700.py)
@@ -1183,6 +1188,8 @@ working candidate's own configuration or material; everything else here runs on 
 - `ui/sample/answers.json`: holds his own text
 - `ui/sample/applications.json`: holds his own text
 - `ui/sample/applications.page.json`: holds his own text
+- `ui/sample/applications.page@outside.json`: holds his own text
+- `ui/sample/applications.page@turned-down.json`: holds his own text
 - `ui/sample/applications.{application_id}.fixes.json`: holds his own text
 - `ui/sample/applications.{application_id}@escaped.json`: holds his own text
 - `ui/sample/applications.{application_id}@form-built.json`: holds his own text
@@ -1206,6 +1213,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `ui/sample/postings.{posting_id}@checked.json`: holds his own text
 - `ui/sample/postings.{posting_id}@escaped.json`: holds his own text
 - `ui/sample/postings.{posting_id}@long.json`: holds his own text
+- `ui/sample/postings.{posting_id}@outside.json`: holds his own text
 - `ui/sample/postings.{posting_id}@skip.json`: holds his own text
 - `ui/sample/postings@archived.json`: holds his own text
 - `ui/sample/postings@dropped.json`: holds his own text

@@ -850,6 +850,26 @@ class Unsent(Closed):
     state: Literal[db.POSTING_STATES]
 
 
+class JobStatus(Closed):
+    """A job's status as the Claude connector names it: its posting's state and its last send's outcome, null if never sent."""
+    state: Literal[db.POSTING_STATES]
+    outcome: Literal[db.OUTCOMES] | None
+
+
+class ConnectorDone(Closed):
+    """POST /api/connector/rejection, /applied and /undo (issue 2517): the job, its status before and after, the day, an
+    undo's being the one it took back, the day it was where a correction changed it, and what changed, in words."""
+    job_id: int
+    company: str | None
+    title: str | None
+    before: JobStatus
+    after: JobStatus
+    day: str
+    day_was: str | None
+    changed: bool
+    said: str
+
+
 # ------------------------------------------------------------- the form: his link, his edit, his end (issue 452)
 
 class FormLink(Closed):
@@ -1664,6 +1684,7 @@ class Workspace(Closed):
     submitted_at: str | None
     outcome: str
     has_page: bool
+    outside_said: str | None                          # "Sent outside Jobigent", in place of its page (issue 2516)
     posting: WorkspacePosting
     review: WorkspaceReview | None
     fixes: Fixes
@@ -1793,6 +1814,8 @@ class OutcomeChange(Closed):
     outcome: Literal[db.OUTCOMES]
     changed_at: str
     created_at: str
+    note: str | None                                  # his short note on it (issue 2516)
+    logged_by: Literal[db.LOGGED_BY] | None           # who recorded it, null before issue 2516
 
 
 class ApplicationRow(Closed):
@@ -1823,6 +1846,8 @@ class ApplicationRow(Closed):
     drop_reason: Literal[db.DROP_REASONS] | None
     drop_note: str | None
     morning_call_at: str | None
+    sent_via: Literal[db.SENT_VIA] | None             # how it was sent, when said (issue 2516)
+    outside_said: str | None                          # "Sent outside Jobigent", for its page, answers and cost; else null
     company: str | None
     title: str | None
     variant: str | None
@@ -1843,6 +1868,8 @@ class ApplicationRow(Closed):
     form_page: FormPage | None
     fill_job_id: int | None
     by_hand_priority: int = sometimes()               # only a listed company's application (issue 375)
+    changed: bool = sometimes()                       # the outcome, its undo and a posting's send alone say whether (issue 2516)
+    said: str = sometimes()                           # they changed anything, and what, in words
 
 
 class Applications(RootModel[list[ApplicationRow]]):
@@ -2105,6 +2132,7 @@ class PostingDetail(PostingRow):
     work: PostingWork
     deadline_read: DeadlineRead
     notes: list[PostingNote]
+    outside_said: str | None                          # "Sent outside Jobigent" when it was sent with no page (issue 2516)
 
 
 # ------------------------------------------------------------- GET /api/gate-1 (Stopped by rules, issue 831)
@@ -2486,6 +2514,11 @@ ROUTES: dict[str, type[BaseModel]] = {
     "/api/applications/{application_id}/fixes": Fixes,
     "/api/applications/{application_id}/live": Live,
     "/api/applications/{application_id}/unsent": Unsent,
+    "/api/applications/{application_id}/outcome/undo": ApplicationRow,   # issue 2516
+    "/api/postings/{posting_id}/applied": ApplicationRow,               # a send on any posting (issue 2516)
+    "/api/connector/rejection": ConnectorDone,        # the Claude connector's three (issue 2517)
+    "/api/connector/applied": ConnectorDone,
+    "/api/connector/undo": ConnectorDone,
     "/api/applications/{application_id}/form-link": FormLinkSaved,
     "/api/applications/{application_id}/form/answer": FormAnswerSaved,
     "/api/applications/{application_id}/form/add": FormAdded,           # his own questions (issue 741)
