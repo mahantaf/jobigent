@@ -18,6 +18,11 @@ the bar of 50 in 60, the pages the same as Opus's, what refused a spare on the p
 seconds. A page today's bank or rules no longer find short, or no longer let print, is named and counted apart, never as
 a page code filled.
 
+Three more readings of the same pages stand beside that one, each its own count (issue 2513): only the first 2 spares; the
+spares the fill takes, in reverse order; and no spares at all, the pages that hold their floor as first built, with how
+many of them print the Jobigent entry code put in. The replay runs as with `policy.plan_spares` on, whatever the
+checkout's policy says, since that is what it measures: a short page keeps code's own Jobigent entry.
+
 The spares are hindsight, and the report says so: Opus's second thoughts, not a list it was asked for, so the count says
 what code can do with good spares, not how good the ones it will name are: the paid test says that. Run it in the
 project's venv, from the repository's root.
@@ -39,6 +44,7 @@ from jobagent import bench, db                       # noqa: E402
 from jobagent.agents import tailor                   # noqa: E402
 
 ENOUGH, NOT_ENOUGH, NOT_SHORT, NOT_NOW = "code alone was enough", "not enough", "no longer short", "no longer prints"
+FIRST_TWO, REVERSED = "only the first 2 spares", "the spares in reverse order"   # the readings beside today's (issue 2513)
 BAR = (50, 60)                                       # Fable's bar of Dec 30: 50 of the 60 short pages filled
 HINDSIGHT = ("These spares are hindsight: the bullets Opus added on its second pass, once it was told the page was short, not "
              "spares it named beforehand. This is what code can do with good spares, not how good the ones the plan names will be.")
@@ -106,11 +112,23 @@ def settled(run, stored: dict) -> dict:
     return reply
 
 
+@contextlib.contextmanager
+def spares_on():
+    """The tailor's code as it runs with policy.plan_spares on, for the replay alone (issue 2513)."""
+    previous, tailor.plan_spares = tailor.plan_spares, lambda: True
+    try:
+        yield
+    finally:
+        tailor.plan_spares = previous
+
+
+@spares_on()
 def replay(corpus, case: dict) -> dict:
     """The case's first reply built and checked as run_pass does, then filled: {outcome, builds, seconds, code, opus, same,
-    refused, untried, why}, `same` whether the filled page prints the bullets of Opus's second plan, in any order, and
-    `untried` the bullets past tailor.MAX_SPARES on a page left short. The page is written under tailor.OUT, which the
-    caller points at a scratch folder."""
+    refused, untried, why, readings, entry}, `same` whether the filled page prints the bullets of Opus's second plan, in
+    any order, and `untried` the bullets past tailor.MAX_SPARES on a page left short. `readings` says whether each other choice of spares
+    filled the page too, and `entry`, on a page no longer short, whether it prints the Jobigent entry code put in. The
+    page is written under tailor.OUT, which the caller points at a scratch folder."""
     posting = case["posting"]
     jd = posting.get("jd_text") or ""
     run = SimpleNamespace(corpus=corpus, job_id=case["job"], posting=posting, conn=None, change=None, own_summary=None,
@@ -119,28 +137,34 @@ def replay(corpus, case: dict) -> dict:
     reply = settled(run, case["first"])
     got = {"job": case["job"], "posting": posting["id"], "company": case["company"], "title": posting.get("title"),
            "failed": case["failed"], "opus": [s["id"] for s in case["spares"]], "code": [], "same": False, "refused": [],
-           "untried": [], "builds": 0, "seconds": 0.0, "why": ""}
+           "untried": [], "builds": 0, "seconds": 0.0, "why": "", "readings": {}, "entry": False}
     failures = tailor.check_structure(corpus, reply, variant=posting.get("variant"), jd=jd, shaped=False, rewrites=False)
     failures += tailor.plan_failures(corpus, reply, posting, case["company"])
     compiled = None
     if not failures:
         failures, _, _, compiled = tailor.checked_page(run, 1, reply, [])
     if not failures:
-        return {**got, "outcome": NOT_SHORT}
+        return {**got, "outcome": NOT_SHORT, "entry": bool(tailor.jobagent_droppable(corpus, reply))}
     if not tailor.length_only(failures):
         return {**got, "outcome": NOT_NOW, "why": failures[0]["message"]}
     reply["spare"] = [admitted(corpus, posting, case["second"], s) for s in case["spares"]]
     spared = tailor.spared_page(run, 1, reply, compiled, rewrites=False)
+    taken = reply["spare"][:tailor.MAX_SPARES]
+    readings = {}
+    for name, folder, chosen in ((FIRST_TWO, "1-two", taken[:2]), (REVERSED, "1-reversed", taken[::-1])):
+        readings[name] = (spared if chosen == taken else   # the same spares in the same order: the same page
+                          tailor.spared_page(run, folder, {**reply, "spare": chosen}, compiled, rewrites=False)).filled
     ids = lambda r: {b["id"] for b in r["bullets"]}
     return {**got, "outcome": ENOUGH if spared.filled else NOT_ENOUGH, "builds": spared.builds, "seconds": round(spared.seconds, 1),
-            "code": spared.added, "same": spared.filled and ids(spared.reply) == ids(settled(run, case["second"])),
+            "readings": readings, "code": spared.added, "same": spared.filled and ids(spared.reply) == ids(settled(run, case["second"])),
             "refused": [list(pair) for pair in spared.refused],
             "untried": [] if spared.filled else got["opus"][tailor.MAX_SPARES:], "why": spared.why}
 
 
 def report(rows: list[dict]) -> str:
     """What the spares are, one entry a page, then the counts: the pages filled against the bar, those the same as Opus's
-    second plan, why the rest weren't filled and which checks refused a spare on them, the builds and the seconds."""
+    second plan, why the rest weren't filled and which checks refused a spare on them, the builds and the seconds, and the
+    three other readings."""
     lines = [HINDSIGHT]
     for r in rows:
         said = f"job {r['job']}, posting {r['posting']}, {r['company'] or 'no company'}, {r['title']}: {r['outcome']}"
@@ -151,6 +175,7 @@ def report(rows: list[dict]) -> str:
             said += "".join(f"\n  refused {bid}: {check}" for bid, check in r["refused"])
             if r.get("untried"):
                 said += f"\n  not tried, past the {tailor.MAX_SPARES} spares the fill takes: {', '.join(r['untried'])}"
+            said += "".join(f"\n  {name}: {ENOUGH if filled else NOT_ENOUGH}" for name, filled in r.get("readings", {}).items())
         lines.append(said + (f"\n  why: {r['why']}" if r["why"] else ""))
     count = lambda what: sum(r["outcome"] == what for r in rows)
     short = [r for r in rows if r["outcome"] == NOT_ENOUGH]
@@ -165,6 +190,10 @@ def report(rows: list[dict]) -> str:
                  f"{sum(r['seconds'] for r in tried):.1f} s, at most {max((r['seconds'] for r in tried), default=0.0):.1f} a page")
     met = count(ENOUGH) * BAR[1] >= BAR[0] * len(tried) if tried else False
     lines.append(f"the bar is {BAR[0]} of {BAR[1]} filled: {count(ENOUGH)} of {len(tried)} here, {'met' if met else 'not met'}")
+    lines += [f"{name}: {sum(r.get('readings', {}).get(name, False) for r in tried)} of {len(tried)} filled"
+              for name in (FIRST_TWO, REVERSED)]
+    lines.append(f"no spares at all: {count(NOT_SHORT)} of {len(tried) + count(NOT_SHORT)} hold their floor as first built, "
+                 f"{sum(r.get('entry', False) for r in rows)} of them printing the Jobigent entry code put in")
     return "\n".join(lines) + "\n"
 
 

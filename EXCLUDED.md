@@ -837,6 +837,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_plan_revise.py`: holds his own text
 - `tests/test_plan_spares.py`: fails on the example data (tests/test_plan_spares.py)
 - `tests/test_plan_spares_any_role.py`: fails on the example data (tests/test_plan_spares_any_role.py)
+- `tests/test_plan_spares_entry.py`: fails on the example data (tests/test_plan_spares_entry.py)
 - `tests/test_poll.py`: holds his own text
 - `tests/test_poll_fetch_only.py`: fails on the example data (tests/test_poll_fetch_only.py)
 - `tests/test_poller_switches_324.py`: fails on the example data (tests/test_poller_switches_324.py)

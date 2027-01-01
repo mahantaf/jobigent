@@ -2346,11 +2346,13 @@ def unprinted_phrases(pdf_path: Path, phrases: list[str]) -> list[str]:
 def plan_page(run: Run, n: int, reply: dict, allowed: tuple, applied: list | None) -> tuple[Compiled, list[dict]]:
     """A plan page compiled and checked (built_plan_page), and the Jobigent entry code put in left off when the page has
     no room for it: when the page with it fails a PDF check the page without it passes, the page without it is the
-    pass's, `reply` changed in place and the drop recorded in `applied`, failing nothing (issue 556)."""
+    pass's, `reply` changed in place and the drop recorded in `applied`, failing nothing (issue 556). With
+    policy.plan_spares on, a page whose only failed PDF checks say it is too short keeps its entry and is built once:
+    it has room, and the spares fill it (issue 2513)."""
     tried: list = []
     compiled, failures = built_plan_page(run, n, reply, allowed, tried)
     drop = jobagent_droppable(run.corpus, reply)
-    if drop and not compiled.errors and any(f["layer"] == "pdf" for f in failures):
+    if drop and not compiled.errors and any(f["layer"] == "pdf" and not (length_only([f]) and plan_spares()) for f in failures):
         without = json.loads(json.dumps(reply))
         without["bullets"] = [b for b in without["bullets"] if b["id"] not in drop]
         without["order"] = plan_order(run.corpus, without, getattr(run, "posting", None) or {})
