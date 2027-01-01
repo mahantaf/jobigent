@@ -1084,6 +1084,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_two_kinds_730.py`: fails on the example data (tests/test_two_kinds_730.py)
 - `tests/test_two_pages.py`: holds his own text
 - `tests/test_undo_453.py`: fails on the example data (tests/test_undo_453.py)
+- `tests/test_undo_undated_outcome.py`: fails on the example data (tests/test_undo_undated_outcome.py)
 - `tests/test_unsure_titles.py`: fails on the example data (tests/test_unsure_titles.py)
 - `tests/test_unsure_waiting.py`: fails on the example data (tests/test_unsure_waiting.py)
 - `tests/test_untriaged_adds.py`: holds his own text

@@ -4616,13 +4616,17 @@ NO_DAY = ""
 def undo_outcome(conn, application_id: int) -> dict:
     """POST /api/applications/:id/outcome/undo (issue 2516, §5), in one transaction: the latest change not undone gets its
     undone_at, its row kept, and the outcome goes back to the one it replaced: the one kept with no date on record
-    (NO_DAY), else the change before it, pending with none. 409 for an application not sent and for one with no change
-    on record. {changed, said}."""
+    (NO_DAY), else the change before it, pending with none. 409 for an application not sent, for one with no change on
+    record, and where the outcome it has is one with no date on record over an earlier change (issue 2567): that change is
+    not the one that set it, and undoing it would lose the outcome. {changed, said}."""
     with db.transaction(conn):
-        sent_application(conn, application_id, "This application hasn't been sent yet, so it has no outcome to undo.")
+        row = sent_application(conn, application_id, "This application hasn't been sent yet, so it has no outcome to undo.")
         changes = standing_changes(conn, application_id)
         if not changes:
             raise HTTPException(409, NOTHING_TO_UNDO)
+        if db.outcome_undated(row["outcome"], changes):
+            raise HTTPException(409, f"Its status, {row['outcome'].replace('_', ' ')}, has no date on record, so there's no "
+                                     "change to undo.")
         was, back = changes[0], changes[1]["outcome"] if len(changes) > 1 else "pending"
         kept = conn.execute("""SELECT outcome, changed_at FROM application_outcome WHERE application_id = ? AND id < ?
                                ORDER BY id DESC LIMIT 1""", (application_id, was["id"])).fetchone()
