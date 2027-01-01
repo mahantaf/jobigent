@@ -187,6 +187,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/fixtures/ats/phenom/ebay_from_120.json`: holds his own text
 - `tests/fixtures/ats/phenom/ebay_job_R0077155.html`: holds his own text
 - `tests/fixtures/ats/phenom/ebay_search_page.html`: holds his own text
+- `tests/fixtures/ats/phenom/mastercard_from_0.json`: holds his own text
 - `tests/fixtures/ats/phenom/mastercard_search_page.html`: holds his own text
 - `tests/fixtures/ats/phenom/snowflake_from_0.json`: holds his own text
 - `tests/fixtures/ats/phenom/snowflake_from_10.json`: holds his own text
@@ -520,6 +521,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_apply_decide_written.py`: fails on the example data (tests/test_apply_decide_written.py)
 - `tests/test_apply_landed_2452.py`: fails on the example data (tests/test_apply_landed_2452.py)
 - `tests/test_apply_legal_place.py`: holds his own text
+- `tests/test_apply_legal_place_2528.py`: holds his own text
 - `tests/test_apply_replaced_2445.py`: fails on the example data (tests/test_apply_replaced_2445.py)
 - `tests/test_apply_suggest.py`: fails on the example data (tests/test_apply_suggest.py)
 - `tests/test_architecture.py`: holds his own text
@@ -1006,6 +1008,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_search_index.py`: holds his own text
 - `tests/test_search_link_query_445.py`: holds his own text
 - `tests/test_search_platforms_390.py`: holds his own text
+- `tests/test_search_set_aside.py`: fails on the example data (tests/test_search_set_aside.py)
 - `tests/test_search_shelf.py`: holds his own text
 - `tests/test_select_tests.py`: fails on the example data (tests/test_select_tests.py::test_json_keeps_its_meaning)
 - `tests/test_select_tests_in_place.py`: fails on the example data (tests/test_select_tests_in_place.py)
@@ -1072,6 +1075,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_triage_lane_376.py`: holds his own text
 - `tests/test_triage_order_single_companies.py`: fails on the example data (tests/test_triage_order_single_companies.py)
 - `tests/test_triage_title_read.py`: holds his own text
+- `tests/test_turned_down.py`: fails on the example data (tests/test_turned_down.py)
 - `tests/test_two_kinds_730.py`: fails on the example data (tests/test_two_kinds_730.py)
 - `tests/test_two_pages.py`: holds his own text
 - `tests/test_undo_453.py`: fails on the example data (tests/test_undo_453.py)

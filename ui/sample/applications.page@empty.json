@@ -10,7 +10,7 @@
     "screen": 0,
     "onsite": 0,
     "offer": 0,
-    "rejected": 0
+    "turned_down": 0
   },
   "filled": [],
   "opened": null

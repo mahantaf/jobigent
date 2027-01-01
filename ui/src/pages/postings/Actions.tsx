@@ -246,7 +246,7 @@ export function RowMenu({ row }: { readonly row: PostingRow }) {
         <label className="ps-version" htmlFor={selectId}>
           State{" "}
           <select id={selectId} className="input" value={state} onChange={(e) => setState(e.target.value)}>
-            {STATES.map((s) => <option key={s} value={s}>{s}</option>)}
+            {STATES.map((s) => <option key={s} value={s}>{s === "rejected" ? "skipped" : s}</option>)}
           </select>
         </label>
       </Dialog>

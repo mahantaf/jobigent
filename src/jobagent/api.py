@@ -1907,7 +1907,7 @@ def refuse_untailorable(conn, posting: dict, variant: str | None, states: tuple)
     refuse_archived(posting)
     refuse_unfilled(conn, posting)
     if posting["state"] not in states:
-        raise HTTPException(409, f"This posting is {posting['state']}; it can't be tailored.")
+        raise HTTPException(409, f"This posting is {state_said(posting)}; it can't be tailored.")
     if db.sent_application(conn, posting_id):
         raise HTTPException(409, "This posting has a sent application; its resume can't change.")
     if revising := db.pending_revise(conn, posting_id):  # its landing would cancel this one (§2.6, §5)
@@ -2044,6 +2044,12 @@ def budget_left_said(postings: int, wait: int | None, left: float) -> str:
     return f"{holds}, so about {wait} of the {postings} would wait for tomorrow."
 
 
+def state_said(posting: dict) -> str:
+    """A posting's state as a refusal says it: one set aside is "skipped", since a no he reads as a company's is "turned
+    down" and never this (issue 2515)."""
+    return "skipped" if posting["state"] == "rejected" else posting["state"]
+
+
 def tailor_anyway(conn, posting: dict) -> int:
     """POST /api/postings/{id}/tailor-anyway (§2.6, §5; build 7.6): a posting the knockout check sent back to triaged is
     tailored with the check skipped, its knockout kept and marked skipped; refused for a posting with no knockout. A
@@ -2057,7 +2063,7 @@ def tailor_anyway(conn, posting: dict) -> int:
     return job_id
 
 
-NOT_A_SKIP = "This posting is rejected with no skip to set aside; it can't be tailored."   # §5, issue 1398
+NOT_A_SKIP = "This posting was skipped by hand, not by triage; it can't be tailored."   # §5, issue 1398
 
 
 def tailor_rejected(conn, posting: dict) -> int:
@@ -2146,7 +2152,7 @@ def tailor_paste(conn, pasted: dict, variant: str | None) -> dict:
             posting = db.get(conn, "posting", posting["id"])
             gone = posting["state"] == "expired"
         if posting is not None and not was_archived and posting["state"] in ("rejected", "expired", "applied"):
-            raise HTTPException(409, {"message": f"This posting is already {posting['state']}.",
+            raise HTTPException(409, {"message": f"This posting is already {state_said(posting)}.",
                                       "postings": like or db.postings_like(conn, pasted["company"], pasted["title"])})
         if posting is None:
             company = db.company_by_name(conn, pasted["company"])
@@ -2734,7 +2740,7 @@ def triage_now(conn, posting_id: int) -> dict:
         refuse_archived(posting)
         refuse_unfilled(conn, posting)
         if posting["state"] != "discovered":
-            raise HTTPException(409, f"This posting is {posting['state']}; it has been triaged.")
+            raise HTTPException(409, f"This posting is {state_said(posting)}; it has been triaged.")
         if pending := lifted(conn, posting_id):
             return {"job_id": pending["id"], "pending": pending["state"]}
         payload = {"posting_id": posting_id, **({"skip_gate_1": True} if db.overridden(conn, posting_id) else {})}
@@ -4229,7 +4235,7 @@ def fill(conn, application_id: int) -> dict:
         if why := apply_agent.refusal(conn, row):
             raise HTTPException(409, why)
         if posting["state"] != "tailored":
-            raise HTTPException(409, f"This posting is {posting['state']}; only a tailored page's form is filled.")
+            raise HTTPException(409, f"This posting is {state_said(posting)}; only a tailored page's form is filled.")
         if apply_agent.browser_state(conn, row["answers"]) in apply_agent.BROWSER_LINES:   # never orphan an open tab
             raise HTTPException(409, apply_agent.BROWSER_OPEN)
         pending = conn.execute(f"""SELECT id FROM job WHERE kind = 'fill_application' AND state IN ({', '.join('?' * len(db.PENDING))})
@@ -4309,7 +4315,7 @@ def record_sent(conn, application_id: int, day: str) -> None:
         if row["submitted_at"] is not None:
             raise HTTPException(409, "This application was already sent.")
         if posting["state"] != "tailored":
-            raise HTTPException(409, f"This posting is {posting['state']}; only a tailored page can be recorded as sent.")
+            raise HTTPException(409, f"This posting is {state_said(posting)}; only a tailored page can be recorded as sent.")
         for kind, job in (("tailor", db.pending_tailor(conn, posting["id"])), ("revise", db.pending_revise(conn, posting["id"]))):
             if job and db.revise_is_waiting(db.get(conn, "job", job["id"])):
                 raise HTTPException(409, "This posting's revise job has a revised page waiting: use it or keep the current page first.")

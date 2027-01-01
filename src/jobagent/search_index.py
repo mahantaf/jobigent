@@ -14,7 +14,7 @@ would be found by other texts.
 
 What no table holds is found from memory (issue 1911): `Shelf` keeps the text of each resume page and of his files in
 `config/` in the API's own process, never in the database, and each search lays its notifications and its failed and
-waiting jobs on one of its own. `state_of` reads the words of a query that name a state, "rejected", "sent last week".
+waiting jobs on one of its own. `state_of` reads the words of a query that name a state, "turned down", "sent last week".
 """
 
 import datetime as dt
@@ -607,7 +607,8 @@ def _row(conn, scratch, i: int, how: str, asked: list[Word]) -> dict | None:
 # ------------------------------------------------------------- words that name a state (issue 1911)
 
 OUTCOME_WORDS = {"pending": "pending", "screen": "screen", "screens": "screen", "onsite": "onsite", "onsites": "onsite",
-                 "offer": "offer", "offers": "offer", "rejected": "rejected", "rejection": "rejected", "rejections": "rejected"}
+                 "offer": "offer", "offers": "offer", "turned down": "turned_down", "turned-down": "turned_down",
+                 "rejected": "turned_down", "rejection": "turned_down", "rejections": "turned_down"}
 SENT_WORDS = ("sent", "submitted", "applied")         # "applied" only as `_applied_alone` says
 VERDICT_WORDS = {"skipped": "skip", "blocked": "blocked"}
 # a job's state -> the words it is found by and shown with
@@ -620,8 +621,8 @@ MONTHS = ("january", "february", "march", "april", "may", "june", "july", "augus
 
 
 class State(NamedTuple):
-    """What a query's words say of a state: an application's `outcomes`, `sent` or `filled`, a posting's `archived` and
-    `verdicts`, a job's states; `period`, the local days asked, [first, past the last); `rest`, its other words; and `kept`, every word but the
+    """What a query's words say of a state: an application's `outcomes`, `sent` or `filled`, a posting's `archived`,
+    `verdicts` and `aside`, skipped by triage or by him, a job's states; `period`, the local days asked, [first, past the last); `rest`, its other words; and `kept`, every word but the
     period's, which the jobs are found by."""
     outcomes: tuple[str, ...]
     sent: bool
@@ -632,6 +633,7 @@ class State(NamedTuple):
     period: tuple[dt.date, dt.date] | None
     rest: str
     kept: str
+    aside: bool = False
 
 
 def _period(tokens: list[str], today: dt.date) -> tuple[tuple[dt.date, dt.date], int] | None:
@@ -672,6 +674,9 @@ def state_of(q: str) -> State | None:
     """What the words of a query say of a state, or None when none names one: a day is read only beside a state."""
     from jobagent import jobs                        # jobs imports db, which imports this module
     tokens = [t for t in (w.strip(".,;:()\"'") for w in unicodedata.normalize("NFC", q).lower().split()) if t][:MAX_WORDS]
+    for n in range(len(tokens) - 1, 0, -1):          # the one state named by two words
+        if tokens[n - 1:n + 1] == ["turned", "down"]:
+            tokens[n - 1:n + 1] = ["turned down"]
     known = {*OUTCOME_WORDS, *SENT_WORDS, *VERDICT_WORDS, *JOB_WORDS, "filled", "archived"}
     today = jobs.clock().astimezone().date()
     if "applied" in tokens and not _applied_alone(tokens, today):
@@ -695,8 +700,12 @@ def state_of(q: str) -> State | None:
         if took == 1 and token not in FILLER and (period is None or token in known or token in rest):
             kept.append(token)
         n += took
-    return State(tuple(outcomes), any(t in SENT_WORDS and t in known for t in tokens), "filled" in tokens, "archived" in tokens,
-                 tuple(verdicts), tuple(states), period, " ".join(rest), " ".join(kept))
+    sent, filled = any(t in SENT_WORDS and t in known for t in tokens), "filled" in tokens
+    # a no is a company's or his own, and these words say either: a posting set aside is found too, unless another word
+    # asks for applications alone (issue 2515)
+    aside = set(outcomes) == {"turned_down"} and not (sent or filled)
+    return State(tuple(outcomes), sent, filled, "archived" in tokens, tuple(verdicts), tuple(states), period,
+                 " ".join(rest), " ".join(kept), aside)
 
 
 def _stamps(period: tuple[dt.date, dt.date] | None) -> tuple[str, str]:
@@ -718,54 +727,70 @@ def _newest_named(conn, kind: str, names: list[str], most: int) -> list[int]:
 def _by_state(conn, state: State | None) -> dict[str, list[tuple[int, str]]]:
     """The applications and the postings in the state asked whose names hold the rest of the words, the latest first, one
     past ROWS at most: `_find`'s `had` to begin with. An application is dated by its outcome's day where one is asked
-    without "sent", else by the day it was sent; a posting by the day it was archived."""
+    without "sent", else by the day it was sent; a posting by the day it was archived. A word for a no finds both kinds,
+    the applications turned down and the postings set aside (`aside`); beside a verdict's word, the postings alone."""
     if state is None or state.jobs:
         return {}
+    if state.aside:                                  # no application has a verdict, so beside one only postings are found
+        return {**_applications_in(conn, state), **_postings_in(conn, state)}
+    return _applications_in(conn, state) if state.outcomes or state.sent or state.filled else _postings_in(conn, state)
+
+
+def _applications_in(conn, state: State) -> dict[str, list[tuple[int, str]]]:
+    """_by_state's applications."""
     start, end = _stamps(state.period)
     asked = words(state.rest)
-    if state.outcomes or state.sent or state.filled:
-        if state.verdicts:                           # an application has no verdict
-            return {}
-        where, args = [], []
-        of = """JOIN posting p INDEXED BY posting_search ON p.id = a.posting_id
-            LEFT JOIN company c ON c.id = p.company_id""" if asked else ""   # the names, only where a word asks for one
-        for word in asked:
-            where.append(f"{_HAY} GLOB ?" if word.short else f"instr({_HAY}, ?) > 0")
-            args.append(word.short or word.typed.lower())
-        if state.archived:
-            where.append("EXISTS (SELECT 1 FROM posting x INDEXED BY posting_by_id WHERE x.id = a.posting_id AND x.archived_at IS NOT NULL)")
-        if state.filled:
-            where.append("a.submitted_at IS NULL AND a.submit_mode = 'parked'")
-        else:
-            where.append("a.submitted_at IS NOT NULL")
-        if state.outcomes:
-            where.append("a.outcome IN (SELECT value FROM json_each(?))")
-            args.append(json.dumps(state.outcomes))
-        if state.period and state.outcomes and not state.sent:
-            where.append("""EXISTS (SELECT 1 FROM application_outcome o WHERE o.application_id = a.id AND o.outcome = a.outcome
-                AND o.changed_at >= ? AND o.changed_at < ?)""")
-            args += [start, end]
-        elif state.period:
-            where.append("a.submitted_at >= ? AND a.submitted_at < ?")
-            args += [start, end]
-        return {"application": [(among("application")[0] + r[0], "state") for r in conn.execute(
-            f"""SELECT a.id FROM application a INDEXED BY application_search {of} WHERE {' AND '.join(where)}
-                ORDER BY a.submitted_at DESC, a.id DESC LIMIT ?""", (*args, ROWS + 1))]}
+    if state.verdicts:                               # an application has no verdict
+        return {}
+    where, args = [], []
+    of = """JOIN posting p INDEXED BY posting_search ON p.id = a.posting_id
+        LEFT JOIN company c ON c.id = p.company_id""" if asked else ""   # the names, only where a word asks for one
+    for word in asked:
+        where.append(f"{_HAY} GLOB ?" if word.short else f"instr({_HAY}, ?) > 0")
+        args.append(word.short or word.typed.lower())
+    if state.archived:
+        where.append("EXISTS (SELECT 1 FROM posting x INDEXED BY posting_by_id WHERE x.id = a.posting_id AND x.archived_at IS NOT NULL)")
+    if state.filled:
+        where.append("a.submitted_at IS NULL AND a.submit_mode = 'parked'")
+    else:
+        where.append("a.submitted_at IS NOT NULL")
+    if state.outcomes:
+        where.append("a.outcome IN (SELECT value FROM json_each(?))")
+        args.append(json.dumps(state.outcomes))
+    if state.period and state.outcomes and not state.sent:
+        where.append("""EXISTS (SELECT 1 FROM application_outcome o WHERE o.application_id = a.id AND o.outcome = a.outcome
+            AND o.changed_at >= ? AND o.changed_at < ?)""")
+        args += [start, end]
+    elif state.period:
+        where.append("a.submitted_at >= ? AND a.submitted_at < ?")
+        args += [start, end]
+    return {"application": [(among("application")[0] + r[0], "state") for r in conn.execute(
+        f"""SELECT a.id FROM application a INDEXED BY application_search {of} WHERE {' AND '.join(where)}
+            ORDER BY a.submitted_at DESC, a.id DESC LIMIT ?""", (*args, ROWS + 1))]}
+
+
+def _postings_in(conn, state: State) -> dict[str, list[tuple[int, str]]]:
+    """_by_state's postings."""
     from jobagent import db                          # db imports this module
+    start, end = _stamps(state.period)
+    asked = words(state.rest)
     first, named, ids = among("posting")[0], "", ()
     if asked:                                        # the newest postings with that name
         by_name = ([i & MASK for i in _by_short(conn, "posting", asked, [], RANKED)] if any(w.short for w in asked)
                    else _newest_named(conn, "posting", [w.name for w in asked], RANKED))
         named, ids = "AND id IN (SELECT value FROM json_each(?))", (json.dumps(by_name),)
     index, column, values = (("posting_untriaged", "triage_verdict", state.verdicts) if state.verdicts
-                             else ("posting_state", "state", db.POSTING_STATES))
+                             else ("posting_state", "state", ("rejected",) if state.aside else db.POSTING_STATES))
+    lead = "AND copy_of IS NULL" if state.aside else ""   # equal in the index, so the newest come first with no sort
+    if state.aside and state.verdicts:               # found by its verdict, which a posting he brought back keeps
+        lead += " AND state = 'rejected'"
     found = []
     for value in values:                             # each through its index, so only the rows shown are read
         for when, given in (("archived_at >= ? AND archived_at < ? ORDER BY archived_at DESC", (start, end)),
                             *([] if state.archived or state.period else [("archived_at IS NULL ORDER BY id DESC", ())])):
             when, order = when.split(" ORDER BY ")
             found += [(r[1] or "~", r[0]) for r in conn.execute(
-                f"SELECT id, archived_at FROM posting INDEXED BY {index} WHERE {column} = ? AND {when} {named} ORDER BY {order} LIMIT ?",
+                f"SELECT id, archived_at FROM posting INDEXED BY {index} WHERE {column} = ? AND {when} {lead} {named} ORDER BY {order} LIMIT ?",
                 (value, *given, *ids, ROWS + 1))]
     return {"posting": [(first + i, "state") for _, i in sorted(found, reverse=True)[:ROWS + 1]]}
 
@@ -776,18 +801,23 @@ def _day(stamp: str) -> str:
 
 
 def _state_said(conn, kind: str, record: int) -> str:
-    """The state a row was found by, in words: "Rejected Dec 20, 2026, sent Nov 3, 2026"."""
+    """The state a row was found by, in words: "Turned down Dec 20, 2026, sent Nov 3, 2026", a company's no; "Skipped" or
+    "Dropped by you", a posting set aside."""
     if kind == "posting":
-        archived, verdict = conn.execute("SELECT archived_at, triage_verdict FROM posting WHERE id = ?", (record,)).fetchone()
+        archived, verdict, at, skipped_from = conn.execute(
+            "SELECT archived_at, triage_verdict, state, skipped_from FROM posting WHERE id = ?", (record,)).fetchone()
         said = [f"archived {_day(archived)}"] if archived else []
-        said += [{"skip": "skipped"}.get(verdict, verdict)] if verdict else []
+        if at == "rejected" and (skipped_from or verdict not in ("skip", "blocked")):   # his Skip, as db.DROPPED reads it
+            said.append("dropped by you")
+        elif verdict:
+            said.append({"skip": "skipped"}.get(verdict, verdict))
     else:
         sent, outcome, changed = conn.execute(
             """SELECT submitted_at, outcome, (SELECT o.changed_at FROM application_outcome o WHERE o.application_id = a.id
                  AND o.outcome = a.outcome ORDER BY o.id DESC LIMIT 1) FROM application a WHERE a.id = ?""", (record,)).fetchone()
         if sent is None:
             return "Filled, not sent"
-        day = f"sent {_day(sent)}"
+        day, outcome = f"sent {_day(sent)}", outcome.replace("_", " ")
         said = [day, outcome] if outcome == "pending" else [f"{outcome} {_day(changed)}" if changed else outcome, day]
     said = ", ".join(said)
     return said[:1].upper() + said[1:]

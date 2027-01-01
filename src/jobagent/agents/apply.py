@@ -110,7 +110,7 @@ LEGAL_PARK = re.compile(r"citizen|permanent resid|green card|u\.?\s?s\.? person|
 LEGAL_KEYS = {"authorization.requires_sponsorship_now_or_future": SPONSOR,
               "authorization.legally_authorized_to_work_us": AUTHORIZED}
 # The profile's two legal lines answer for the US alone (issue 2524, §2.7): every country and region that is not, matched
-# as whole words. Georgia is left out, since on a form it is the state.
+# as whole words, Canada's provinces among them. Georgia alone is left out, since on a form it is the state.
 ABROAD = tuple("""Afghanistan, Albania, Algeria, Andorra, Angola, Argentina, Armenia, Australia, Austria, Azerbaijan, Bahamas,
     Bahrain, Bangladesh, Barbados, Belarus, Belgium, Belize, Benin, Bhutan, Bolivia, Bosnia, Botswana, Brazil, Brunei,
     Bulgaria, Burkina Faso, Burundi, Cambodia, Cameroon, Canada, Cape Verde, Chad, Chile, China, Colombia, Congo,
@@ -128,19 +128,54 @@ ABROAD = tuple("""Afghanistan, Albania, Algeria, Andorra, Angola, Argentina, Arm
     United Arab Emirates, United Kingdom, Great Britain, Britain, England, Scotland, Wales, Northern Ireland, Uruguay,
     Uzbekistan, Venezuela, Vietnam, Yemen, Zambia, Zimbabwe, European Union, European Economic Area, Europe, Schengen Area,
     North America, South America, Central America, Latin America, Middle East, Africa, Asia, Asia Pacific, Oceania,
-    Caribbean, Bermuda, Greenland, San Marino, Trinidad, Scandinavia, Nordics, Baltics, Balkans, Benelux""".split(","))
+    Caribbean, Bermuda, Greenland, San Marino, Trinidad, Scandinavia, Nordics, Baltics, Balkans, Benelux,
+    Antigua, Aruba, Burma, Cayman Islands, Central African Republic, Comoros, Côte d'Ivoire, Cote d'Ivoire, Curaçao, Curacao,
+    East Timor, Timor-Leste, Faroe Islands, Gibraltar, Grenadines, Guernsey, Holland, Isle of Man, Kiribati, Macao,
+    Macedonia, Marshall Islands, Micronesia, Nauru, Palau, Republic of Georgia, Saint Kitts, Saint Lucia, Saint Vincent,
+    São Tomé, Sao Tome, Solomon Islands, Swaziland, Tonga, Tuvalu, Vanuatu, Vatican City,
+    Alberta, British Columbia, Manitoba, New Brunswick, Newfoundland, Northwest Territories, Nova Scotia, Nunavut, Ontario,
+    Prince Edward Island, Quebec, Québec, Saskatchewan, Yukon""".split(","))
 ABROAD = tuple(" ".join(name.split()) for name in ABROAD)
-ABROAD_SHORT = ("UK", "GB", "EU", "EEA", "UAE", "EMEA", "APAC", "LATAM", "MENA", "DACH", "ANZ")   # capitals only, a period after each letter or not
-ABROAD_ADJECTIVES = {"canadian": "Canada", "british": "the UK", "european": "Europe"}   # "a Canadian work visa"
+ABROAD_SHORT = ("GB", "EU", "EEA", "UAE", "EMEA", "APAC", "LATAM", "MENA", "DACH", "ANZ")   # capitals only, a period after each letter or not; "UK" in any case
+ABROAD_ADJECTIVES = {   # "a Canadian work visa"; never "English", which a help text names as the language
+    "canadian": "Canada", "british": "the UK", "european": "Europe", "scottish": "Scotland", "welsh": "Wales",
+    "irish": "Ireland", "german": "Germany", "french": "France", "dutch": "the Netherlands", "belgian": "Belgium",
+    "swiss": "Switzerland", "austrian": "Austria", "italian": "Italy", "spanish": "Spain", "portuguese": "Portugal",
+    "danish": "Denmark", "swedish": "Sweden", "norwegian": "Norway", "finnish": "Finland", "icelandic": "Iceland",
+    "scandinavian": "Scandinavia", "nordic": "the Nordics", "polish": "Poland", "czech": "Czechia", "slovak": "Slovakia",
+    "slovenian": "Slovenia", "hungarian": "Hungary", "romanian": "Romania", "bulgarian": "Bulgaria", "croatian": "Croatia",
+    "serbian": "Serbia", "greek": "Greece", "cypriot": "Cyprus", "maltese": "Malta", "estonian": "Estonia",
+    "latvian": "Latvia", "lithuanian": "Lithuania", "luxembourgish": "Luxembourg", "ukrainian": "Ukraine",
+    "russian": "Russia", "turkish": "Turkey", "armenian": "Armenia", "israeli": "Israel", "emirati": "the UAE",
+    "saudi": "Saudi Arabia", "qatari": "Qatar", "egyptian": "Egypt", "moroccan": "Morocco", "nigerian": "Nigeria",
+    "kenyan": "Kenya", "ghanaian": "Ghana", "south african": "South Africa", "indian": "India", "pakistani": "Pakistan",
+    "bangladeshi": "Bangladesh", "sri lankan": "Sri Lanka", "chinese": "China", "japanese": "Japan", "korean": "Korea",
+    "taiwanese": "Taiwan", "singaporean": "Singapore", "malaysian": "Malaysia", "indonesian": "Indonesia", "thai": "Thailand",
+    "vietnamese": "Vietnam", "filipino": "the Philippines", "philippine": "the Philippines", "australian": "Australia",
+    "mexican": "Mexico", "brazilian": "Brazil", "argentine": "Argentina", "argentinian": "Argentina", "chilean": "Chile",
+    "colombian": "Colombia", "peruvian": "Peru", "costa rican": "Costa Rica", "latin american": "Latin America"}
 WITH_THE = ("UK", "EU", "EEA", "UAE", "United Kingdom", "United Arab Emirates", "European Union", "European Economic Area",
             "Schengen Area", "Netherlands", "Philippines", "Czech Republic", "Dominican Republic", "Bahamas", "Maldives",
-            "Seychelles", "Gambia", "Middle East", "Caribbean", "Nordics", "Baltics", "Balkans")
+            "Seychelles", "Gambia", "Middle East", "Caribbean", "Nordics", "Baltics", "Balkans", "Cayman Islands",
+            "Central African Republic", "Comoros", "Faroe Islands", "Grenadines", "Isle of Man", "Marshall Islands",
+            "Northwest Territories", "Republic of Georgia", "Solomon Islands")
 _ABROAD = re.compile(r"(?<!\w)(?<!new )(?:(?P<name>" + "|".join(sorted(map(re.escape, ABROAD), key=len, reverse=True)) + r")|(?P<adj>"
-                     + "|".join(ABROAD_ADJECTIVES) + r"))(?!\w)", re.I)   # never New Mexico's Mexico, New England's England
-_ABROAD_SHORT = re.compile(r"(?<!\w)(?:" + "|".join(r"\.?".join(s) for s in ABROAD_SHORT) + r")(?!\w)")
+                     + "|".join(sorted(ABROAD_ADJECTIVES, key=len, reverse=True))
+                     + r"))(?!\w)", re.I)           # never New Mexico's Mexico, New England's England
+_ABROAD_SHORT = re.compile(r"(?<!\w)(?:U\.?K|(?<!\w\.)(?i:U\.?K)|" +   # never acme.co.uk's uk
+                            "|".join(r"\.?".join(s) for s in ABROAD_SHORT) + r")(?!\w)")
+_SAINT = re.compile(r"\bst\.?\s+(?=(?:kitts|lucia|vincent)\b)", re.I)
+# US towns that share a name above, with their states (issue 2535). A state's code follows the name, or its name when no
+# list goes on after it ("Ontario, California and Texas" may be the province). Left out: OR and IN, which are words too, and
+# a pair that reads as a list of two places ("Mexico, NY").
+US_TOWNS = {"New Brunswick": ("NJ",), "Ontario": ("CA",), "Holland": ("MI", "OH", "PA"), "Yukon": ("OK",),
+            "Lebanon": ("NH", "NJ", "PA", "TN", "OH", "MO"), "Mexico": ("MO",), "Peru": ("IL",), "Jamaica": ("NY",),
+            "Malta": ("NY",), "Greece": ("NY",), "Cuba": ("MO",), "Jordan": ("MN", "UT"), "Panama City": ("FL",)}
+# What may stand right before "Ontario, CA" for it to be the town: nothing, a sentence's end or one of these words. After
+# anything else it may be the province of the city before it: "Toronto, Ontario, CA", "writing-2 (Ontario, CA)" (issue 2544).
+ONTARIO_LEAD = re.compile(r"(?:^|[.?!]\s*|\b(?:our|your|the|this|an|in|at|near|from|for)\s)$", re.I)
 US_NAMED = re.compile(r"(?<!\w)(?:U\.?S(?:\.?A)?(?!\w)|(?i:United\s+States|America)(?!\w))")   # "us", the pronoun, is no country
-# A label that points to another answer on the form ("the location(s) you selected in your previous response"), and one
-# that asks about the job's own country without naming it ("the country where the job is located").
+# A label that points to another answer on the form ("the location(s) you selected in your previous response").
 _PLACE = r"(?:locations?|countr(?:y|ies)|offices?|regions?|cit(?:y|ies)|places?|sites?|jurisdictions?)(?:\((?:s|ies|y)\))?"
 _GIVEN = (r"(?:selected|chosen|chose|picked|indicated|specified|listed|entered|provided|mentioned|stated|"
           r"named|given|gave|answered)")
@@ -148,13 +183,32 @@ POINTS = re.compile(
     rf"\b{_PLACE}\s+(?:(?:that|which)\s+)?(?:(?:you(?:['’]ve|\s+have)?|were|was|is|are)\s+)?(?:(?:previously|already|just)\s+)?{_GIVEN}\b|"
     rf"\b{_GIVEN}\s+(?:\w+\s+)?{_PLACE}(?!\w)|"
     rf"\b{_PLACE}[^.?!]{{0,40}}\b(?:above|(?:previous|prior|last|preceding) (?:response|answer|question|selection))\b", re.I)
-JOB_PLACE = re.compile(r"\b(?:locations?|countr(?:y|ies)|regions?|jurisdictions?)\b|\bwhere (?:the|this) (?:job|role|position)\b", re.I)
-HOME_PLACE = re.compile(r"\b(?:current|home) (?:location|country)\b|\byou (?:currently |now )?(?:live|reside)\b", re.I)   # not the job's
+# The job's own place, which its posting gives and no answer of the form does: "the location listed for this role", "the
+# location specified in the job description". Never one he gave ("you selected") or chose ("the location selected").
+_JOB_NOUN = r"(?:role|job|position|opening|vacancy|opportunity)"
+_POSTING_NOUN = rf"(?:(?:{_JOB_NOUN}\s+)?(?:posting|description|listing|advert(?:isement)?|ad))"
+JOB_OWN = re.compile(
+    rf"(?P<place>\b{_PLACE})\s+(?:(?:that|which)\s+)?(?:(?:was|is|are|were)\s+)?"
+    r"(?:indicated|specified|listed|provided|mentioned|stated|named|given)\s+(?:for|in|on|by|with)\s+(?:the|this|our)\s+"
+    rf"(?:{_POSTING_NOUN}(?:\s+above)?|{_JOB_NOUN})(?!\w)", re.I)
+HOME_PLACE = re.compile(r"\b(?:current|home) (?:location|country)\b|\byou (?:currently |now )?live\b|"
+                        r"\bresid(?:e|es|ing|ence|ency)\b", re.I)   # where he lives, not where the job is
+# In a home question, what may make it ask for the job's place: "Which office do you live closest to?"
+WORKPLACE = re.compile(r"\b(?:offices?|(?:on-?)?sites?|hubs?|campus(?:es)?|work\w*|nearest|closest|closer)\b", re.I)
 PLACE_ASKED = re.compile(rf"\b{_PLACE}(?!\w)|\bwhere\b", re.I)   # the question whose answer such a label points to
 FOREIGN_CODES = ("DE", "IN", "IL", "CO")              # a state's code a form also writes for Berlin, Bangalore, Tel Aviv or Bogota
 ABROAD_LINE = "It asks about working in {where}, and your profile only answers for the US."
 POINTS_LINE = ("It asks about the place another answer on the form gives, which isn't known to be one place in the US, and "
                "your profile only answers for the US.")
+# An answer that joins two places. Oregon's ", OR" joins nothing.
+JOINED = re.compile(r"[/&;|+]|(?<!,)(?<!,\s)\b(?:or|and)\s", re.I)
+# What splits an answer into parts as a comma does: a bracket, or a dash with a space beside it or a long one.
+PARTED = re.compile(r"[()\[\]]|\s[-–—]+|[-–—]+\s|[–—]")
+US_PART = re.compile(r"(?:(?:anywhere|based)\s+)?(?:(?:with)?in\s+)?(?:the\s+)?(?:USA?|United States(?: of America)?|America)"
+                     r"(?:[\s-]+(?:only|based|remote))?", re.I)
+NO_PLACE = re.compile(r"(?:fully\s+)?remote|virtual|hybrid|on-?site|in[\s-]office|HQ|headquarters|(?:head|main) office", re.I)
+CITY_STATES = ("New York", "Washington")              # a state's name that is also a city's: after London it is a second place
+CITY_STATE_TOWNS = ("albany, new york", "white plains, new york")     # US towns before one, on neither of db.py's lists
 NOT_US = "This posting isn't read as in the US, so this legal question is yours."
 # Yours at submit: never answered by the filler (§2.7).
 CONSENT = re.compile(r"consent|certif|acknowledg|\bpolic(y|ies)\b|agree|arbitrat|gdpr|privacy|terms (of|and)|"
@@ -324,11 +378,12 @@ def legal(field: dict, prof: dict) -> dict:
 
 def abroad(text: str) -> list[str]:
     """The countries and regions a text names that are not the United States, as a sentence names them, each once."""
-    text = " ".join((text or "").split())
+    text = _SAINT.sub("Saint ", " ".join((text or "").replace("’", "'").split()))
+    text = _US_TOWN.sub(lambda m: "" if m[0].casefold() != "ontario" or ONTARIO_LEAD.search(text[:m.start()]) else m[0], text)
     canon = {name.casefold(): name for name in ABROAD}
     found = [(m.start(), canon[m["name"].casefold()] if m["name"] else ABROAD_ADJECTIVES[m["adj"].casefold()])
              for m in _ABROAD.finditer(text)]
-    found += [(m.start(), m[0].replace(".", "")) for m in _ABROAD_SHORT.finditer(text)]
+    found += [(m.start(), m[0].replace(".", "").upper()) for m in _ABROAD_SHORT.finditer(text)]
     return list(dict.fromkeys(f"the {name}" if name in WITH_THE else name for _, name in sorted(found)))
 
 
@@ -338,14 +393,44 @@ def names_us(text: str) -> bool:
     return bool(US_NAMED.search(text) or re.search(rf"(?<!\w)(?:{states})(?!\w)", text, re.I))
 
 
+def state_code(part: str) -> str | None:
+    """The code of the US state a part of an answer is, by name or code, a ZIP code after it allowed, else None."""
+    part = re.sub(r"\s+\d{5}(?:-\d{4})?$", "", part).replace(".", "")
+    return part.upper() if part.upper() in US_STATES else next(
+        (c for c, name in US_STATES.items() if name.casefold() == part.casefold()), None)
+
+
 def us_place(text: str) -> bool:
-    """Whether an answer surely names a place in the United States: it names the US, a state, or "City, ST", and no
-    country elsewhere. FOREIGN_CODES may be another country's, so they prove nothing."""
+    """Whether an answer surely names one place in the United States. Its parts (commas, PARTED) are the US itself, words
+    that name no place (NO_PLACE: "Remote", "HQ"), and at most a place with its state; anything else may be a second
+    place. The place is in the US when it names the US or a state, when the US follows it, or by its state; but
+    FOREIGN_CODES may be another country's, and a state in CITY_STATES may be a second city, so it counts only after a
+    known US city (db.US_CITY, CITY_STATE_TOWNS: "Buffalo, New York", never "London, New York"). After the US alone
+    ("US - Boston") the place must be such a city or a state. A state's code beside a way of working is the state ("Remote,
+    NY"), but not FOREIGN_CODES or CA, which is Canada's too."""
     text = " ".join((text or "").split())
-    if abroad(text):
+    if abroad(text) or JOINED.search(text):
         return False
-    code = re.search(r",\s*([A-Z]{2})(?!\w)", text)
-    return names_us(text) or bool(code and code[1] in US_STATES and code[1] not in FOREIGN_CODES)
+    parts = [p.strip() for p in PARTED.sub(",", text).split(",") if p.strip()]
+    is_us = [bool(US_PART.fullmatch(p.replace(".", ""))) for p in parts]
+    core = [i for i, p in enumerate(parts) if not is_us[i] and not NO_PLACE.fullmatch(p)]
+    if not core:
+        return any(is_us)
+    place, *rest = (parts[i] for i in core)
+    pair = f"{place}, {rest[0]}" if rest else ""      # a city also abroad counts only with its own state
+    city = (names_us(place) or any(p.fullmatch(place) for p in db.US_CITY[:2])
+            or pair.casefold() in CITY_STATE_TOWNS or any(p.fullmatch(pair) for p in db.US_CITY[2:]))
+    states = {state_code(p) for p in rest}            # "New York, New York, NY 10012" gives its state twice
+    if None in states or len(states) > 1 or len(rest) > 1 and not city:
+        return False
+    if names_us(place) or any(is_us[core[0]:]) or any(is_us) and (city or state_code(place)):
+        return True
+    if not rest:
+        code = place.replace(".", "")
+        return len(parts) > 1 and code in US_STATES and code not in (*FOREIGN_CODES, "CA")
+    if code := re.match(r"[A-Z]{2}(?!\w)", rest[0].replace(".", "")):
+        return code[0] not in FOREIGN_CODES
+    return names_us(rest[0]) and (city or US_STATES[state_code(rest[0])] not in CITY_STATES)
 
 
 def in_us(posting: dict | None) -> bool:
@@ -358,29 +443,42 @@ def elsewhere(field: dict) -> str | None:
     lines never answer, else None (issue 2524, §2.7, the legal rule). The caller says it is such a question: the word
     patterns in `legal`, Jev's read in form_decide.legal and fields.rule. His when its label or help text names another
     country, the US beside it or not; when it points to another answer of the form, unless `chose`, that answer, is one
-    place in the US; and when its label asks about the job's country without naming it, unless `us`, the posting is in
-    the US. Both come from in_form; a field without them is his."""
+    place in the US; and when its label doesn't name the US, unless `us`, the posting is in the US. Both come from
+    in_form; a field without them is his. The job's own place, as its posting gives it (JOB_OWN), is no other answer."""
     label = field.get("label") or ""
     text = f"{label} . {field.get('description') or ''}"
     if names := abroad(text):
         where = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
         return ABROAD_LINE.format(where=where)
-    if POINTS.search(text):
+    if POINTS.search(JOB_OWN.sub(r"\g<place>", text)):
         chose = field.get("chose") or []
         return None if len(chose) == 1 and us_place(chose[0]) else POINTS_LINE
-    if JOB_PLACE.search(label) and not (field.get("us") or names_us(label) or HOME_PLACE.search(label)):
-        return NOT_US
-    return None
+    return None if field.get("us") or names_us(label) else NOT_US
 
 
 def in_form(field: dict, earlier: list[tuple[dict, object]], posting: dict | None) -> dict:
     """A field with what `elsewhere` reads beside its own words: `us`, whether the posting is in the US, and `chose`, the
-    answer of the nearest choice before it that asks for a place, as a list, empty when it has none. `earlier` are the
-    fields before it with their answers, None for one unanswered."""
-    chose = next((answer for f, answer in reversed(earlier) if f["kind"] in ("choice", "multi")
-                  and PLACE_ASKED.search(f["label"]) and not is_legal(f) and not PHONE_COUNTRY.search(gh.normal(f["label"]))), None)
-    chose = [] if chose is None else [shown(v) for v in (chose if isinstance(chose, list) else [chose])]
+    answer, as a list, of the nearest question before it that may be the one it points to: one not passed_over. It is
+    empty when that question is unanswered, or is no choice that asks for a place ("Preferred hub", a text box), since
+    nothing then says which place it gives; and when that question asks where he lives too ("Which office do you live
+    closest to?"). `earlier` are the fields before it with their answers, None for one unanswered."""
+    near, answer = next(((f, a) for f, a in reversed(earlier) if not passed_over(f)), (None, None))
+    if near is None or answer is None or near["kind"] not in ("choice", "multi") or not PLACE_ASKED.search(near["label"]) \
+            or HOME_PLACE.search(near["label"]):
+        chose = []
+    else:
+        chose = [shown(v) for v in (answer if isinstance(answer, list) else [answer])]
     return {**field, "us": in_us(posting), "chose": chose}
+
+
+def passed_over(field: dict) -> bool:
+    """Whether a question can't be the one a later label points to for a place: a legal one, a file, one the fixed table
+    answers (his name, a link, the phone's country), or one about where he lives, unless it also names a workplace
+    (WORKPLACE) and asks for more than a yes or a no."""
+    home = HOME_PLACE.search(field["label"]) and (
+        not WORKPLACE.search(field["label"]) or {gh.normal(o) for o in field["options"]} == {"yes", "no"})
+    return (is_legal(field) or field["kind"] == "file" or table_key(field) is not None
+            or bool(PHONE_COUNTRY.search(gh.normal(field["label"])) or home))
 
 
 def from_profile(field: dict, prof: dict, key: str) -> dict:
@@ -686,6 +784,9 @@ US_STATES = {"AL": "Alabama", "AK": "Alaska", "AZ": "Arizona", "AR": "Arkansas",
              "ND": "North Dakota", "OH": "Ohio", "OK": "Oklahoma", "OR": "Oregon", "PA": "Pennsylvania", "RI": "Rhode Island",
              "SC": "South Carolina", "SD": "South Dakota", "TN": "Tennessee", "TX": "Texas", "UT": "Utah", "VT": "Vermont",
              "VA": "Virginia", "WA": "Washington", "WV": "West Virginia", "WI": "Wisconsin", "WY": "Wyoming"}
+_US_TOWN = re.compile("|".join(
+    rf"\b{town}(?=\s*,\s*(?:(?:{'|'.join(codes)})\b|(?:{'|'.join(US_STATES[c] for c in codes)})\b"
+    r"(?!\s*(?:,(?!\s*(?:U\.?S|United States))|/|&|(?:and|or)\b))))" for town, codes in US_TOWNS.items()), re.I)
 
 
 def city_state(value) -> tuple[str, str, str] | None:
@@ -2907,7 +3008,7 @@ def form_group(field: dict) -> str:
     authorization question the legal rule answers), flagged (a LEGAL_PARK question: a flag, never a rejection), yours at
     submit (a consent), cover_letter, yours (a fact only he gives, a question aimed at AI tools, or anything else) and
     written (a textarea, or a label asking why), §2.7. `us` says whether the posting is in the US; a field read with no
-    posting known leaves it out, and its job's country is then taken as the US."""
+    posting known leaves it out, and is then taken as in the US."""
     if field["name"] == "resume" or (field["group"] == "form" and field["kind"] == "file" and RESUME.search(field["label"])
                                      and not is_cover_letter(field)):
         return "usual"

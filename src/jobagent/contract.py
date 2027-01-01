@@ -453,7 +453,7 @@ class Outcomes(Closed):
     screen: int
     onsite: int
     offer: int
-    rejected: int
+    turned_down: int
 
 
 class Calls(Closed):
@@ -1855,7 +1855,7 @@ class OutcomeCounts(Closed):
     screen: int
     onsite: int
     offer: int
-    rejected: int
+    turned_down: int
 
 
 class ApplicationsPage(Closed):

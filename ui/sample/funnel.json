@@ -12,7 +12,7 @@
       "screen": 2,
       "onsite": 1,
       "offer": 0,
-      "rejected": 1
+      "turned_down": 1
     },
     "calls": {
       "as_is": 3,
@@ -105,7 +105,7 @@
           "screen": 0,
           "onsite": 0,
           "offer": 0,
-          "rejected": 0
+          "turned_down": 0
         },
         "calls": {
           "as_is": 0,
@@ -129,7 +129,7 @@
           "screen": 0,
           "onsite": 0,
           "offer": 0,
-          "rejected": 0
+          "turned_down": 0
         },
         "calls": {
           "as_is": 0,
@@ -153,7 +153,7 @@
           "screen": 2,
           "onsite": 1,
           "offer": 0,
-          "rejected": 0
+          "turned_down": 0
         },
         "calls": {
           "as_is": 3,
@@ -177,7 +177,7 @@
           "screen": 0,
           "onsite": 0,
           "offer": 0,
-          "rejected": 1
+          "turned_down": 1
         },
         "calls": {
           "as_is": 0,
@@ -201,7 +201,7 @@
           "screen": 0,
           "onsite": 0,
           "offer": 0,
-          "rejected": 0
+          "turned_down": 0
         },
         "calls": {
           "as_is": 0,
@@ -227,7 +227,7 @@
           "screen": 0,
           "onsite": 0,
           "offer": 0,
-          "rejected": 0
+          "turned_down": 0
         },
         "calls": {
           "as_is": 0,
@@ -251,7 +251,7 @@
           "screen": 1,
           "onsite": 1,
           "offer": 0,
-          "rejected": 0
+          "turned_down": 0
         },
         "calls": {
           "as_is": 2,
@@ -275,7 +275,7 @@
           "screen": 1,
           "onsite": 0,
           "offer": 0,
-          "rejected": 0
+          "turned_down": 0
         },
         "calls": {
           "as_is": 1,
@@ -299,7 +299,7 @@
           "screen": 0,
           "onsite": 0,
           "offer": 0,
-          "rejected": 1
+          "turned_down": 1
         },
         "calls": {
           "as_is": 0,
@@ -323,7 +323,7 @@
           "screen": 0,
           "onsite": 0,
           "offer": 0,
-          "rejected": 0
+          "turned_down": 0
         },
         "calls": {
           "as_is": 0,
@@ -349,7 +349,7 @@
           "screen": 2,
           "onsite": 1,
           "offer": 0,
-          "rejected": 0
+          "turned_down": 0
         },
         "calls": {
           "as_is": 3,
@@ -373,7 +373,7 @@
           "screen": 0,
           "onsite": 0,
           "offer": 0,
-          "rejected": 0
+          "turned_down": 0
         },
         "calls": {
           "as_is": 0,
@@ -397,7 +397,7 @@
           "screen": 0,
           "onsite": 0,
           "offer": 0,
-          "rejected": 1
+          "turned_down": 1
         },
         "calls": {
           "as_is": 0,
@@ -423,7 +423,7 @@
           "screen": 2,
           "onsite": 1,
           "offer": 0,
-          "rejected": 0
+          "turned_down": 0
         },
         "calls": {
           "as_is": 2,
@@ -447,7 +447,7 @@
           "screen": 0,
           "onsite": 0,
           "offer": 0,
-          "rejected": 1
+          "turned_down": 1
         },
         "calls": {
           "as_is": 1,
@@ -471,7 +471,7 @@
           "screen": 0,
           "onsite": 0,
           "offer": 0,
-          "rejected": 0
+          "turned_down": 0
         },
         "calls": {
           "as_is": 0,
@@ -495,7 +495,7 @@
           "screen": 0,
           "onsite": 0,
           "offer": 0,
-          "rejected": 0
+          "turned_down": 0
         },
         "calls": {
           "as_is": 0,
@@ -537,6 +537,6 @@
     "screen": 2,
     "onsite": 1,
     "offer": 0,
-    "rejected": 1
+    "turned_down": 1
   }
 }

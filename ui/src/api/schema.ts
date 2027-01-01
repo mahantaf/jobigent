@@ -725,7 +725,7 @@ export interface components {
        * Outcome
        * @enum {string}
        */
-      outcome: "pending" | "screen" | "onsite" | "offer" | "rejected";
+      outcome: "pending" | "screen" | "onsite" | "offer" | "turned_down";
       /** Form Drafts */
       form_drafts: {
         [key: string]: unknown;
@@ -2945,7 +2945,7 @@ export interface components {
        * Outcome
        * @enum {string}
        */
-      outcome: "pending" | "screen" | "onsite" | "offer" | "rejected";
+      outcome: "pending" | "screen" | "onsite" | "offer" | "turned_down";
       /** Changed At */
       changed_at: string;
       /** Created At */
@@ -2964,8 +2964,8 @@ export interface components {
       onsite: number;
       /** Offer */
       offer: number;
-      /** Rejected */
-      rejected: number;
+      /** Turned Down */
+      turned_down: number;
     };
     /**
      * OutcomeIn
@@ -2976,7 +2976,7 @@ export interface components {
        * Outcome
        * @enum {string}
        */
-      outcome: "pending" | "screen" | "onsite" | "offer" | "rejected";
+      outcome: "pending" | "screen" | "onsite" | "offer" | "turned_down";
       /** Date */
       date?: string | null;
     };
@@ -2993,8 +2993,8 @@ export interface components {
       onsite: number;
       /** Offer */
       offer: number;
-      /** Rejected */
-      rejected: number;
+      /** Turned Down */
+      turned_down: number;
     };
     /**
      * PageAction
@@ -4440,7 +4440,7 @@ export interface components {
        * Outcome
        * @enum {string}
        */
-      outcome: "pending" | "screen" | "onsite" | "offer" | "rejected";
+      outcome: "pending" | "screen" | "onsite" | "offer" | "turned_down";
       /** Review Score */
       review_score: number | null;
       /**
@@ -7251,7 +7251,7 @@ export interface operations {
         size?: number;
         sort?: "sent" | "company" | "title" | "outcome";
         dir?: "asc" | "desc";
-        outcome?: ("pending" | "screen" | "onsite" | "offer" | "rejected") | null;
+        outcome?: ("pending" | "screen" | "onsite" | "offer" | "turned_down") | null;
         q?: string;
         open?: number | null;
       };

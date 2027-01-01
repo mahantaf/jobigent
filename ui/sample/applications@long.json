@@ -326,7 +326,7 @@
     "review_prompt_hash": null,
     "submitted_at": "2026-10-03T19:00:00Z",
     "submit_mode": "manual",
-    "outcome": "rejected",
+    "outcome": "turned_down",
     "form_drafts": {},
     "morning_call": null,
     "drop_reason": null,
@@ -341,7 +341,7 @@
     "note_count": 0,
     "outcome_history": [
       {
-        "outcome": "rejected",
+        "outcome": "turned_down",
         "changed_at": "2026-11-03T20:00:00Z",
         "created_at": "2026-11-03T21:00:00Z"
       }
@@ -601,7 +601,7 @@
     "review_prompt_hash": null,
     "submitted_at": "2026-10-06T19:00:00Z",
     "submit_mode": "manual",
-    "outcome": "rejected",
+    "outcome": "turned_down",
     "form_drafts": {},
     "morning_call": null,
     "drop_reason": null,
@@ -616,7 +616,7 @@
     "note_count": 0,
     "outcome_history": [
       {
-        "outcome": "rejected",
+        "outcome": "turned_down",
         "changed_at": "2026-11-06T20:00:00Z",
         "created_at": "2026-11-06T21:00:00Z"
       }
@@ -1060,7 +1060,7 @@
     "review_prompt_hash": null,
     "submitted_at": "2026-10-11T19:00:00Z",
     "submit_mode": "manual",
-    "outcome": "rejected",
+    "outcome": "turned_down",
     "form_drafts": {},
     "morning_call": null,
     "drop_reason": null,
@@ -1075,7 +1075,7 @@
     "note_count": 0,
     "outcome_history": [
       {
-        "outcome": "rejected",
+        "outcome": "turned_down",
         "changed_at": "2026-11-11T20:00:00Z",
         "created_at": "2026-11-11T21:00:00Z"
       }
@@ -1335,7 +1335,7 @@
     "review_prompt_hash": null,
     "submitted_at": "2026-10-14T19:00:00Z",
     "submit_mode": "manual",
-    "outcome": "rejected",
+    "outcome": "turned_down",
     "form_drafts": {},
     "morning_call": null,
     "drop_reason": null,
@@ -1350,7 +1350,7 @@
     "note_count": 0,
     "outcome_history": [
       {
-        "outcome": "rejected",
+        "outcome": "turned_down",
         "changed_at": "2026-11-14T20:00:00Z",
         "created_at": "2026-11-14T21:00:00Z"
       }
@@ -1786,7 +1786,7 @@
     "review_prompt_hash": null,
     "submitted_at": "2026-10-19T19:00:00Z",
     "submit_mode": "manual",
-    "outcome": "rejected",
+    "outcome": "turned_down",
     "form_drafts": {},
     "morning_call": null,
     "drop_reason": null,
@@ -1809,7 +1809,7 @@
     "note_count": 0,
     "outcome_history": [
       {
-        "outcome": "rejected",
+        "outcome": "turned_down",
         "changed_at": "2026-11-19T20:00:00Z",
         "created_at": "2026-11-19T21:00:00Z"
       }
@@ -2061,7 +2061,7 @@
     "review_prompt_hash": null,
     "submitted_at": "2026-10-22T19:00:00Z",
     "submit_mode": "manual",
-    "outcome": "rejected",
+    "outcome": "turned_down",
     "form_drafts": {},
     "morning_call": null,
     "drop_reason": null,
@@ -2084,7 +2084,7 @@
     "note_count": 0,
     "outcome_history": [
       {
-        "outcome": "rejected",
+        "outcome": "turned_down",
         "changed_at": "2026-11-22T20:00:00Z",
         "created_at": "2026-11-22T21:00:00Z"
       }
@@ -2520,7 +2520,7 @@
     "review_prompt_hash": null,
     "submitted_at": "2026-10-27T19:00:00Z",
     "submit_mode": "manual",
-    "outcome": "rejected",
+    "outcome": "turned_down",
     "form_drafts": {},
     "morning_call": null,
     "drop_reason": null,
@@ -2535,7 +2535,7 @@
     "note_count": 0,
     "outcome_history": [
       {
-        "outcome": "rejected",
+        "outcome": "turned_down",
         "changed_at": "2026-11-27T20:00:00Z",
         "created_at": "2026-11-27T21:00:00Z"
       }
@@ -2795,7 +2795,7 @@
     "review_prompt_hash": null,
     "submitted_at": "2026-10-02T19:00:00Z",
     "submit_mode": "manual",
-    "outcome": "rejected",
+    "outcome": "turned_down",
     "form_drafts": {},
     "morning_call": null,
     "drop_reason": null,
@@ -2810,7 +2810,7 @@
     "note_count": 0,
     "outcome_history": [
       {
-        "outcome": "rejected",
+        "outcome": "turned_down",
         "changed_at": "2026-11-02T20:00:00Z",
         "created_at": "2026-11-02T21:00:00Z"
       }
@@ -3254,7 +3254,7 @@
     "review_prompt_hash": null,
     "submitted_at": "2026-11-07T19:00:00Z",
     "submit_mode": "manual",
-    "outcome": "rejected",
+    "outcome": "turned_down",
     "form_drafts": {},
     "morning_call": null,
     "drop_reason": null,
@@ -3269,7 +3269,7 @@
     "note_count": 0,
     "outcome_history": [
       {
-        "outcome": "rejected",
+        "outcome": "turned_down",
         "changed_at": "2026-11-07T20:00:00Z",
         "created_at": "2026-11-07T21:00:00Z"
       }
@@ -3529,7 +3529,7 @@
     "review_prompt_hash": null,
     "submitted_at": "2026-11-10T19:00:00Z",
     "submit_mode": "manual",
-    "outcome": "rejected",
+    "outcome": "turned_down",
     "form_drafts": {},
     "morning_call": null,
     "drop_reason": null,
@@ -3544,7 +3544,7 @@
     "note_count": 0,
     "outcome_history": [
       {
-        "outcome": "rejected",
+        "outcome": "turned_down",
         "changed_at": "2026-11-10T20:00:00Z",
         "created_at": "2026-11-10T21:00:00Z"
       }
@@ -3980,7 +3980,7 @@
     "review_prompt_hash": null,
     "submitted_at": "2026-11-15T19:00:00Z",
     "submit_mode": "manual",
-    "outcome": "rejected",
+    "outcome": "turned_down",
     "form_drafts": {},
     "morning_call": null,
     "drop_reason": null,
@@ -4003,7 +4003,7 @@
     "note_count": 0,
     "outcome_history": [
       {
-        "outcome": "rejected",
+        "outcome": "turned_down",
         "changed_at": "2026-11-15T20:00:00Z",
         "created_at": "2026-11-15T21:00:00Z"
       }
@@ -4255,7 +4255,7 @@
     "review_prompt_hash": null,
     "submitted_at": "2026-11-18T19:00:00Z",
     "submit_mode": "manual",
-    "outcome": "rejected",
+    "outcome": "turned_down",
     "form_drafts": {},
     "morning_call": null,
     "drop_reason": null,
@@ -4278,7 +4278,7 @@
     "note_count": 0,
     "outcome_history": [
       {
-        "outcome": "rejected",
+        "outcome": "turned_down",
         "changed_at": "2026-11-18T20:00:00Z",
         "created_at": "2026-11-18T21:00:00Z"
       }

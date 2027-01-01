@@ -146,7 +146,7 @@ export function daysSpec(weeks: readonly FunnelWeek[]): LineSpec {
 export const DAYS_SUB = "Days, at the median, for the applications sent that week. A week that sent none is left out.";
 
 const OUTCOME_WORDS: Readonly<Record<keyof Schemas["Outcomes"], string>> = {
-  pending: "Pending", screen: "Screen", onsite: "Onsite", offer: "Offer", rejected: "Rejected",
+  pending: "Pending", screen: "Screen", onsite: "Onsite", offer: "Offer", turned_down: "Turned down",
 };
 
 export function outcomesSpec(f: Funnel): BarsSpec {

@@ -88,7 +88,7 @@ describe("the funnel", () => {
 
   it("draws the outcomes and how pages went out, a zero still shown, the drop reasons in the subtitle", () => {
     const out = outcomesSpec(FUNNEL);
-    expect(out.rows.map((r) => [r.label, r.value])).toEqual([["Pending", 5], ["Screen", 2], ["Onsite", 1], ["Offer", 0], ["Rejected", 1]]);
+    expect(out.rows.map((r) => [r.label, r.value])).toEqual([["Pending", 5], ["Screen", 2], ["Onsite", 1], ["Offer", 0], ["Turned down", 1]]);
     expect(marks(out)[3]).toBe("0 applications. Offer.");
     const went = wentOutSpec(FUNNEL);
     expect(went.rows.map((r) => r.label)).toEqual(["Sent as is", "Sent after Revise with the review's fixes",

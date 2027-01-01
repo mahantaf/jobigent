@@ -1259,7 +1259,33 @@ MIGRATIONS = [
         "CREATE INDEX batch_request_call ON batch_request (llm_call_id, state, delivered)",
         "CREATE INDEX batch_request_stored ON batch_request (job_id, stored_at)",
     ),
+    # 71: a company's no is `turned_down`, never `rejected`, the word for a posting set aside (issue 2515, §1): both tables
+    # that hold an outcome rebuilt, each with its rows, dates, indexes and triggers
+    (
+        lambda conn: turn_down(conn, "application"),
+        lambda conn: turn_down(conn, "application_outcome"),
+    ),
 ]
+
+
+def turn_down(conn: sqlite3.Connection, table: str) -> None:
+    """Migration 71's rebuild of one table (§1, issue 2515), SQLite's documented way: the table as it stands with the
+    outcome `rejected` named `turned_down` in its CHECK and its rows, every other value as it was, and the indexes and
+    triggers the drop takes with it made again from their own words. Run again over its own work it changes nothing."""
+    made = conn.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?", (table,)).fetchone()[0]
+    new = made.replace("'offer', 'rejected')", "'offer', 'turned_down')")
+    if new == made:
+        return
+    on_it = [r[0] for r in conn.execute("""SELECT sql FROM sqlite_master WHERE tbl_name = ? AND type IN ('index', 'trigger')
+                                           AND sql IS NOT NULL ORDER BY type, rowid""", (table,))]
+    columns = [r[1] for r in conn.execute(f"PRAGMA table_info({table})")]
+    read = ["CASE outcome WHEN 'rejected' THEN 'turned_down' ELSE outcome END" if c == "outcome" else c for c in columns]
+    conn.execute(re.sub(rf'^CREATE TABLE "?{table}"?', f"CREATE TABLE {table}_new", new))
+    conn.execute(f"INSERT INTO {table}_new ({', '.join(columns)}) SELECT {', '.join(read)} FROM {table}")
+    conn.execute(f"DROP TABLE {table}")
+    conn.execute(f"ALTER TABLE {table}_new RENAME TO {table}")
+    for statement in on_it:
+        conn.execute(statement)
 
 
 def decode_company_names(conn: sqlite3.Connection) -> dict:
@@ -1410,7 +1436,7 @@ STEPS = {"rescore_reviews": (_rescore_read, _rescore_write, _rescore_said),
          "empty_batch_text": (_batch_text_read, _batch_text_write, _batch_text_said)}
 
 SUBMIT_MODES = ("auto", "parked", "manual")             # §1
-OUTCOMES = ("pending", "screen", "onsite", "offer", "rejected")   # §1
+OUTCOMES = ("pending", "screen", "onsite", "offer", "turned_down")   # §1; a posting's `rejected` is a skip, never this
 
 # The columns §1 marks {} or []. insert, get and update are the only code that touches their JSON.
 def review_items_on(conn: sqlite3.Connection, application_id: int, review: dict | None) -> None:
@@ -2083,7 +2109,8 @@ def same_description(a: str, b: str) -> bool:
             and matcher.ratio() >= COPY_RATIO)
 
 
-# The copy rule's US cities (issue 262, §2.3), read by names_us_place and nothing else: gate 1 never reads them. The
+# The copy rule's US cities (issue 262, §2.3), read by names_us_place, and by apply.us_place for a legal question's place
+# (§2.7), so a city added here also changes which legal questions are answered. Gate 1 never reads them. The
 # 100 largest US cities by population, then the tech hubs outside them, each a whole word in any case. A name that is
 # also a city outside the US is in US_CITIES_ABROAD instead, and counts only with its state or its state's code beside
 # it. A name holding a state ("New York", "Kansas City") is here although US_PLACE already reads it.
@@ -3144,7 +3171,7 @@ def pick_places(conn: sqlite3.Connection, company_id: int, pol: dict) -> dict:
     held, placed = [], set()
     for r in conn.execute(                           # open: as the queue reads them (§2.5), one per posting
             """SELECT DISTINCT p.id, p.variant FROM application a JOIN posting p ON p.id = a.posting_id
-               WHERE p.company_id = ? AND a.submitted_at > ? AND a.outcome != 'rejected' ORDER BY p.id""",
+               WHERE p.company_id = ? AND a.submitted_at > ? AND a.outcome != 'turned_down' ORDER BY p.id""",
             (company_id, cutoff)):
         held.append(r["variant"])
         placed.add(r["id"])
@@ -3196,7 +3223,7 @@ _SENT_POSTINGS = ("application a INDEXED BY application_sent CROSS JOIN posting 
 
 def _places_sql(pol: dict) -> str:
     """Every (company_id, id, variant, opened) holding or waiting for one of its company's places, as pick_places and
-    the queue read them (§2.5, issues 983 and 1127): its open applications (sent under the cooldown ago, not rejected),
+    the queue read them (§2.5, issues 983 and 1127): its open applications (sent under the cooldown ago, not turned down),
     opened 1; then its live postings selected, and its live triaged apply and consider postings, location_fit not non_us,
     past their evidence check (none still to come, _CHECK_PENDING; with policy.evidence_check false none ever is, since
     the check rules nothing), opened 0. A posting with an open application may appear twice, once each way;
@@ -3207,7 +3234,7 @@ def _places_sql(pol: dict) -> str:
     hours = 24 * int(pol["reapply_cooldown_days"])
     waits = f" AND NOT {_CHECK_PENDING}" if pol.get("evidence_check") is not False else ""
     return f"""SELECT p.company_id, p.id, p.variant, 1 AS opened FROM {_SENT_POSTINGS}
-              WHERE a.submitted_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-{hours} hours') AND a.outcome != 'rejected'
+              WHERE a.submitted_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-{hours} hours') AND a.outcome != 'turned_down'
             UNION SELECT p.company_id, p.id, p.variant, 0 AS opened FROM posting p INDEXED BY posting_places
               WHERE {LIVE} AND p.state IN ({', '.join(repr(s) for s in QUEUE_STATES)})
                 AND (p.state IN ({', '.join(repr(s) for s in SELECTED_STATES)})
@@ -5324,9 +5351,9 @@ def queue_places(conn: sqlite3.Connection, pol: dict, also=(), *, own: bool = Tr
     cutoff = _ago(conn, 24 * pol["reapply_cooldown_days"])
     places: dict[int | None, list] = {}
     placed = set()                                   # postings holding a place through an open application
-    for r in conn.execute(                           # open: sent under the cooldown ago, not rejected; one per posting
+    for r in conn.execute(                           # open: sent under the cooldown ago, not turned down; one per posting
             """SELECT DISTINCT p.id, p.company_id, p.variant FROM application a INDEXED BY application_sent
-               JOIN posting p INDEXED BY posting_brief ON p.id = a.posting_id WHERE a.submitted_at > ? AND a.outcome != 'rejected' ORDER BY p.id""", (cutoff,)):
+               JOIN posting p INDEXED BY posting_brief ON p.id = a.posting_id WHERE a.submitted_at > ? AND a.outcome != 'turned_down' ORDER BY p.id""", (cutoff,)):
         places.setdefault(r["company_id"], []).append(r["variant"])
         placed.add(r["id"])
     kept, extra = [], []

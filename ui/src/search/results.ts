@@ -37,14 +37,14 @@ export interface Item {
   readonly id?: string;
   /** Its second line: the piece of its text that holds the words, or the state that was asked. */
   readonly said?: string;
-  /** Found by a word that names its state: "rejected", "sent last week". */
+  /** Found by a word that names its state: "turned down", "sent last week". */
   readonly byState?: boolean;
 }
 
 const PAGE_WORDS: Readonly<Record<string, string>> = {
   tonight: "evening queue needs ready today home",
   postings: "found jobs roles list added rules stopped",
-  applications: "sent outcome screen interview rejected offer",
+  applications: "sent outcome screen interview turned down rejected rejection offer",
   insights: "funnel stats kinds charts piles",
   activity: "spend spent budget cost money credit price running worker night nightly lanes last",
   you: "profile answers facts saved demographics",
@@ -123,7 +123,7 @@ export function fromTonight(tonight: Tonight | undefined): { pages: Item[]; post
 }
 
 const OUTCOME_WORDS: Readonly<Record<string, string>> = {
-  pending: "pending", screen: "screen", onsite: "onsite", offer: "offer", rejected: "rejected",
+  pending: "pending", screen: "screen", onsite: "onsite", offer: "offer", turned_down: "turned down",
 };
 
 function counted(n: number, one: string, many: string): string {

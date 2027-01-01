@@ -28,7 +28,7 @@ export interface TraceRow {
 /** The five outcomes, in their order, each with its word and its pill's tone. */
 export const OUTCOMES: readonly (readonly [Outcome, string, "plain" | "accent" | "go" | "stop"])[] = [
   ["pending", "Pending", "plain"], ["screen", "Screen", "accent"], ["onsite", "Onsite", "accent"],
-  ["offer", "Offer", "go"], ["rejected", "Rejected", "stop"],
+  ["offer", "Offer", "go"], ["turned_down", "Turned down", "stop"],
 ] as const;
 
 export function outcomeWord(outcome: Outcome): string {
@@ -301,7 +301,7 @@ export const SORT_CHOICES: readonly (readonly [Order, string])[] = [
   [{ key: "sent", dir: "desc" }, "Sent, newest first"], [{ key: "sent", dir: "asc" }, "Sent, oldest first"],
   [{ key: "company", dir: "asc" }, "Company, A to Z"], [{ key: "company", dir: "desc" }, "Company, Z to A"],
   [{ key: "title", dir: "asc" }, "Role, A to Z"], [{ key: "title", dir: "desc" }, "Role, Z to A"],
-  [{ key: "outcome", dir: "asc" }, "Outcome, pending to rejected"], [{ key: "outcome", dir: "desc" }, "Outcome, rejected to pending"],
+  [{ key: "outcome", dir: "asc" }, "Outcome, pending to turned down"], [{ key: "outcome", dir: "desc" }, "Outcome, turned down to pending"],
 ] as const;
 
 /** A header clicked: the same column reverses its order; another starts at its own first direction. */

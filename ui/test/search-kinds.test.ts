@@ -41,7 +41,7 @@ describe("each kind of record", () => {
     const pages = [...shown().filter((s) => s.name === TOP || s.name === "Pages and applications")].flatMap((s) => s.rows);
     const at = (key: string) => pages.findIndex((r) => r.key === key);
     expect(at("application 3")).toBeLessThan(at("application 2"));
-    expect(pages[at("application 3")]!.item.said).toBe("Rejected Nov 20, 2026, sent Nov 3, 2026");
+    expect(pages[at("application 3")]!.item.said).toBe("Turned down Nov 20, 2026, sent Nov 3, 2026");
   });
 
   it("keeps no text of his in this browser", () => {
