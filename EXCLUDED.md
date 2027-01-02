@@ -876,6 +876,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_public_export_errors.py`: fails on the example data (tests/test_public_export_errors.py)
 - `tests/test_public_export_limits.py`: fails on the example data (tests/test_public_export_limits.py)
 - `tests/test_public_export_workers.py`: fails on the example data (tests/test_public_export_workers.py)
+- `tests/test_public_front.py`: fails on the example data (tests/test_public_front.py)
 - `tests/test_public_port_747.py`: holds his own text
 - `tests/test_publications_research_558.py`: holds his own text
 - `tests/test_questions_709.py`: holds his own text
