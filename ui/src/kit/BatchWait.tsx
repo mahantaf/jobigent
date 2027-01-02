@@ -4,7 +4,7 @@
 // 4", or its short one where the row says the work beside it; the rest on hover; and Now, which asks through the Ask with
 // its kind's full price, Ask for fixes' own price and name for a review that is one (`asking`, issues 2497 and 2500), whose
 // line opens with "Fixes", not "Reviewing", as the classic console's does (issue 2504), sends POST
-// /api/jobs/{job_id}/now and toasts the reply's words, and stays open when the line goes (AskHost, issue 2420). Once he
+// /api/jobs/{job_id}/now and toasts the reply's words, and stays open when the line goes (AskHost, issue 2420). Once the user
 // pressed it there is no Now.
 // `BatchWaitLine` draws a job already read. `RowBatchWait` draws a listed posting's from its row, whose `pending_job` holds
 // the same `batch`, so a list asks nothing for its rows, and its own read is asked again while a job on it moves

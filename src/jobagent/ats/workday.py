@@ -1,12 +1,12 @@
 """
-Workday career sites, `*.myworkdayjobs.com`: Robin's searches on a company's Workday site read through the JSON its
+Workday career sites, `*.myworkdayjobs.com`: the user's searches on a company's Workday site read through the JSON its
 search page calls, `POST /wday/cxs/{tenant}/{site}/jobs`, page by page to its total, and a job's description from its
 details call, `GET /wday/cxs/{tenant}/{site}/job/{id}`. Implements docs/architecture.md §2.3 (Search boards, The
 Workday reader), with the search links of §2.2 and the link shapes of §5 (issue 394).
 
-A search link is the page Robin filtered, `https://{tenant}.wd{N}.myworkdayjobs.com/[{locale}/]{site}?{filters}`, kept
-as he gave it (company.searches, §1); a `/details/{id}` or `/job/../{id}` after the site names one job, which is no
-filter, so the link's search is still the whole site with its filters. Recorded in Playwright from his three links on
+A search link is the page the user filtered, `https://{tenant}.wd{N}.myworkdayjobs.com/[{locale}/]{site}?{filters}`, kept
+as the user gave it (company.searches, §1); a `/details/{id}` or `/job/../{id}` after the site names one job, which is no
+filter, so the link's search is still the whole site with its filters. Recorded in Playwright from the user's three links on
 Nov 23, the page first asks `/approot`, whose `facets` lists the filters the site takes, and sends those of the link's
 query as `appliedFacets` (Visa's `categories`, which it doesn't list, is left out), with `limit` 20 and `offset` from
 0; the reader does the same. The site's slug is its host and its name, `{host}/{site}` lowercased: the site's name is
@@ -183,7 +183,7 @@ def _query(link: str) -> list[tuple[str, str]]:
 
 
 def filters(link: str) -> tuple[str, dict[str, list[str]]]:
-    """His link as the search asks it (§2.3): (its `q`, the search words, and every other parameter by name, its values
+    """The user's link as the search asks it (§2.3): (its `q`, the search words, and every other parameter by name, its values
     in order, each once)."""
     text, asked = "", {}
     for key, value in _query(link):

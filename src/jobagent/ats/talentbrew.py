@@ -1,15 +1,15 @@
 """
-Radancy's TalentBrew career sites: Robin's searches on a company's TalentBrew site read from the results its search
-page loads, `GET {lang}/search-jobs/results` with the search the site made of his link, a hundred a page under
+Radancy's TalentBrew career sites: the user's searches on a company's TalentBrew site read from the results its search
+page loads, `GET {lang}/search-jobs/results` with the search the site made of the user's link, a hundred a page under
 `CurrentPage`, and a job's description from the job's own page. Implements docs/architecture.md §2.3 (Search boards,
 The TalentBrew reader), with the search links of §2.2 and the link shapes of §5 (issue 421).
 
 A TalentBrew site is a company's own host (Disney's `www.disneycareers.com`). Its search page renders on the server,
 and its script asks the results call for every page after the first, sending what the page's `#search-results` and
 `#search-filters` sections carry in their data attributes: the keywords, the place and its radius, the organization,
-the facets (recorded in Playwright from his link on Nov 23). The reader does as the page does: it reads the search page
-of his link once, so the site itself reads the link (its keywords, a place typed into it and its radius), then asks the
-results call from page 1 with that search, newest first. His link's `glat` and `glon` are the visitor's place, which
+the facets (recorded in Playwright from the user's link on Nov 23). The reader does as the page does: it reads the search page
+of the user's link once, so the site itself reads the link (its keywords, a place typed into it and its radius), then asks the
+results call from page 1 with that search, newest first. The user's link's `glat` and `glon` are the visitor's place, which
 the site uses only to order the first page it renders: the results call never carries them, and they change no
 result. The page's markup never leaves this module; the pace is ats/sites.py's.
 """
@@ -218,7 +218,7 @@ def query(page: _Search) -> list[tuple[str, str]]:
 
 
 def _link(link: str) -> tuple[str, list[tuple[str, str]]]:
-    """His link as it is asked of the site: (its page, its query), its fragment and the page number aside, a host the
+    """The user's link as it is asked of the site: (its page, its query), its fragment and the page number aside, a host the
     site redirects read as its own (§2.3)."""
     parts = _parts(link)
     kept = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k.lower() not in PAGING]

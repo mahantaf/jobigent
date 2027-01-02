@@ -1,7 +1,7 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: The kit, The paid question; docs/console/kit.md; issue
-// 2420). The Ask of something a refresh can take off the page while he reads it: a waiting job's Now, whose line goes
+// 2420). The Ask of something a refresh can take off the page while the user reads it: a waiting job's Now, whose line goes
 // once the job runs, and Tailor selected, whose list can empty. `openAsk` asks it from anywhere; the frame's one AskHost
-// draws it, outside every row and list, so only his answer, Not now or another page closes it.
+// draws it, outside every row and list, so only the user's answer, Not now or another page closes it.
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useLocation } from "react-router";

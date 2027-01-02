@@ -2,7 +2,7 @@
 // Applications page's dialogs, each on the kit's Dialog (the plan's §4.5, §17.6): Outcome, "Where it stands" and
 // "Changed on"; Change the sent date; Record as sent, its date and How it went out preselected from what Proof knows,
 // with why; and the questions asked first, Delete this note? and "It wasn't sent after all". An empty field is refused
-// in its own words before anything is sent; a refusal shows above the buttons and clears on his next edit.
+// in its own words before anything is sent; a refusal shows above the buttons and clears on the user's next edit.
 
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useState } from "react";
@@ -99,7 +99,7 @@ export function OutcomeDialog({ row, open, onClose, wrote, undo }: {
               </>
             )}>
       <Field as="select" label="Where it stands" value={outcome} onChange={(v) => {
-               if (day === outcomeDay(row, outcome, today())) setDay(outcomeDay(row, v as Outcome, today()));   // a day he typed stays
+               if (day === outcomeDay(row, outcome, today())) setDay(outcomeDay(row, v as Outcome, today()));   // a day the user typed stays
                setOutcome(v as Outcome);
              }}
              options={OUTCOMES.map(([value, label]) => ({ value, label }))} />

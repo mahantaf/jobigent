@@ -1,6 +1,6 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Insights; docs/console/insights.md), in jsdom on the page
 // harness (ui/test/harness.ts): a bar of Not read yet while its question is out (issue 1463): busy, a second press
-// ignored, and its answer dropped when he picks another source meanwhile.
+// ignored, and its answer dropped when the user picks another source meanwhile.
 
 import { act, fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";

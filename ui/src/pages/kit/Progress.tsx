@@ -1,7 +1,7 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: The kit, Progress and loading;
 // docs/console/progress.md). The kit page's progress and loading states (issue 464), each through the one query client
-// so the top bar shows as it would on a page: a read that waits the milliseconds he types (the top bar after 150 ms,
-// the waiting button); a table that loads again as he types in its search, and loads from the start (moments 22 and
+// so the top bar shows as it would on a page: a read that waits the milliseconds the user types (the top bar after 150 ms,
+// the waiting button); a table that loads again as the user types in its search, and loads from the start (moments 22 and
 // 16); and a job of each kind, a tailor from the running job in GET /api/activity's sample (its pass and passes, issue
 // 457), a night and a fill from samples typed by the API's own models, each stepped to its result, and the same jobs
 // before the API gives their numbers, a moving bar and a sentence (moment 23). The page loading itself, moment 21, is

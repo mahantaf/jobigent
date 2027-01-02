@@ -11,7 +11,7 @@ READS), its words (`said`), and the triage job's one call (`at_triage`, issue 16
 
 What is Python's here is exact: is a quote in the description, is a number in its quote, is the highest required number
 6 or more. What the work mainly is and which side a question settles to are the model's named answers, taken as given:
-no quote is read for its words, counted past one or weighed (Robin, Dec 1 and 13: "Python shouldn't decide"). A quote
+no quote is read for its words, counted past one or weighed. A quote
 not found, an empty answer or a broken reply never skips a posting.
 
 `answers` is Jev's `{block id: probability}`; `unsure` is the block of jev_gate.md the title read leaned on, as
@@ -28,7 +28,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from jobagent import db, gate, jobs, llm
 
 PROMPT = "posting_read"
-CUTOFF = 6                                           # a Senior title is skipped at this many required years (Robin, Dec 24)
+CUTOFF = 6                                           # a Senior title is skipped at this many required years
 NONE = "none"                                        # the question and its two sides when no block has one
 THIS = "this posting"                                # what the asked block's backticked field reads as in the question
 
@@ -230,7 +230,7 @@ def verified(reply: dict, description: str) -> dict:
 # ------------------------------------------------------------------- the comparison
 
 def applying(entries: list[dict]) -> list[dict]:
-    """The checked entries that ask something of him, who holds a master's degree: the required ones tied to a master's
+    """The checked entries that ask something of the user, who holds a master's degree: the required ones tied to a master's
     or to no degree, and those tied to a bachelor's only when none is tied to a master's. Never a doctorate's."""
     required = [e for e in entries if e["required"]]
     degrees = {"any", "master"} if any(e["degree"] == "master" for e in required) else {"any", "bachelor"}
@@ -300,7 +300,7 @@ def at_triage(conn: sqlite3.Connection, posting: dict, jev: dict, job_id: int) -
     call when nothing is asked or the description is empty. `jev` is what the job keeps of Jev on a posting no block
     rejected: its `answers` and `unsure`, the id of the block the title is unsure of. One posting_read call, checked
     (`verified`) and compared (`compare`): {model, prompt_hash, asked, years, work, fact, skip}, `skip` the one it
-    completes, or None. For his own posting (db.his_own) `skip` is always None and what the read would have skipped is
+    completes, or None. For the user's own posting (db.his_own) `skip` is always None and what the read would have skipped is
     `would`, an opinion. A reply that came back and can't be read, cut off, refused, no JSON or not the shape, is
     {asked, broken, skip: None}; a call that got no reply raises, as any call does, and decides nothing."""
     company = "" if posting["company_id"] is None else db.get(conn, "company", posting["company_id"])["name"]

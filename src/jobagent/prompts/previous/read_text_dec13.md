@@ -1,9 +1,9 @@
 <!--
 read_text.md: the cold reader, pass 2 of the whole-text writer (architecture.md 2.6, The whole-text writer; Fable's
-design of Dec 7, docs/writer/DESIGN.md section 5, with Robin's rulings of Dec 10 in docs/writer/DEC10-CHANGES.md;
+design of Dec 7, docs/writer/DESIGN.md section 5;
 issue 1164). Its craft part is Fable's of Dec 13, docs/writer/judgment/: it judges the draft by the same brief the
 writer has, "What makes a text strong", and names where the draft falls short of it in `too_much`, `steps`, `thin` and
-`forced` (Robin, Dec 13). This file is docs/writer/judgment/read_text.md byte for byte. Sent by llm.call through
+`forced`. This file is docs/writer/judgment/read_text.md byte for byte. Sent by llm.call through
 writer.read, one call a text, asked once more only when its reply is not the shape (rule 8).
 
 The head above the mark is write_text.md's, the same bytes, the brief included.
@@ -106,7 +106,7 @@ When the text was left to him and there is no draft, fill `holds` and nothing el
 
 Where the record shows a fault, rewrite the text. Cut first. A paragraph that does nothing for the point goes, however good it is. An ending that is not earned goes, and the text may end on its last fact. Of two sentences that say one thing, one goes.
 
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 
 Where the text carries too much, or goes through his work step by step, choose. Keep what the point and this job need: why the work existed, the hard part, what he did, what came of it. Say the other steps in one line at a high level, or leave them out. Never cut a figure or a technology because it is one. Cut what this reader would not miss.
 

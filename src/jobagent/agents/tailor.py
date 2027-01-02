@@ -4,8 +4,8 @@ passes, the recruiter review on a page that passed them when policy.review_in_ta
 is on, then a PDF and a tailored posting, or a park with every failure or the
 scorecard. revise_resume: passes with the fixes you ticked and their own review, and a
 page that waits for you to choose it. tailor_answer: the form questions, an application's form read
-by the filler's rules and its written answers and cover letter drafted in one call, checked in code
-(Robin, Nov 12), then each passing draft read a second time, by Jev and the voice check, and its flagged free
+by the filler's rules and its written answers and cover letter drafted in one call, checked in code,
+then each passing draft read a second time, by Jev and the voice check, and its flagged free
 sentences edited at most twice, every edit held in Python (issue 351); under policy.answer_writer topics, the topics
 writer instead (issue 711, §2.6, The form questions: the topics writer), each passing draft then read by four
 readers on Jev, rewritten once, edited at most twice or withdrawn (issue 712, §2.6, The form questions: the readers),
@@ -56,13 +56,13 @@ REVIEW_PARK = "review_park"                          # a page whose review is un
 STOP_CHARS = 1000                                    # how much of a stop's reason a pass records (§2.6)
 EXPECTED_STOPS = (jobs.NeedsInput, jobs.Defer, llm.InvalidReply, ValidationError, subprocess.TimeoutExpired)   # with an API error (§2.6)
 PAGE_FILES = (".pdf", ".tex", ".log")                # what a landed page is (§2.6)
-FILES_GONE = "The page's files are gone. Run the job again."   # Accept anyway with a file gone: never a path (Robin, Nov 12)
+FILES_GONE = "The page's files are gone. Run the job again."   # Accept anyway with a file gone: never a path
 REVISED_GONE = "The revised page's files are gone. Keep the current page."
 MIN_PHRASES = 5                                      # the method's floor; fewer warns, and zero still passes (§2.6)
 PAGES = pdf.PAGES                                    # every variant is two pages (§2.6)
 ANCHOR = pdf.ANCHOR                                  # the role each variant prints whole on page 1 (§2.6)
 HEADERS = review_inputs.ROLE_HEADERS                 # by page_role
-TRAVEL = clarity.TRAVEL                              # left out of the public code: the working candidate's own material
+TRAVEL = clarity.TRAVEL                              # your own text goes here
 BLOCK = re.compile(rf"\\({review_inputs.HEADERS})\s*\n\s*\\begin\{{cvbullets\}}(.*?)\\end\{{cvbullets\}}\n?", re.S)
 SKILL = re.compile(r"\\cvskill\{([^}]*)\}\{([^}]*)\}")
 ITEM_ID = re.compile(rf"%\s*({ledger.BULLET_ID})")
@@ -104,11 +104,11 @@ class TailorReply(BaseModel):
     skills: list[SkillRow]
     phrases: list[str]
     changes: list[Change] = []                       # its only reasoning, once it revises a reply; never a layer failure (§2.6)
-    summary_asked: Literal["yes", "no"] = "no"       # does Robin's change ask for a different summary? plan and variant pages (#47)
+    summary_asked: Literal["yes", "no"] = "no"       # does the user's change ask for a different summary? plan and variant pages (#47)
 
 
 class PlanItem(BaseModel):
-    """One requirement the page answers, with the bank bullets that best show it (§2.6, The plan; Robin, Nov 10)."""
+    """One requirement the page answers, with the bank bullets that best show it (§2.6, The plan)."""
     BRIEF: ClassVar[tuple] = ("why",)                 # left out of the brief wording: written after its answer (#133)
     requirement: str = ""                            # its ID in the posting's list, or empty where the text is quoted
     text: str
@@ -122,7 +122,7 @@ class PlanReply(TailorReply):
     plan: list[PlanItem]
     order: list[str]
     order_reason: str
-    change_refused: str = ""                         # why it can't follow Robin's change, in plain words; empty otherwise (issue #37)
+    change_refused: str = ""                         # why it can't follow the user's change, in plain words; empty otherwise (issue #37)
 
 
 class Spare(BaseModel):
@@ -246,7 +246,7 @@ class Corpus:
         self.bank_src = (self.latex / "bullets.tex").read_text(encoding="utf-8")
         self.held = set((self.ledger.get("meta") or {}).get("held_bullets") or [])
         self.founding = ledger.founding_bullets(self.ledger)   # never rewritten, and the omit list lets its words through (§2.6)
-        self.excluded = ledger.founding_excluded(self.ledger)   # left out of the public code: the working candidate's own material
+        self.excluded = ledger.founding_excluded(self.ledger)   # your own text goes here
         self.exclusive = review_inputs.exclusive_pairs(self.ledger)   # so no review's fix brings in both (build 7.3)
         self.backers: dict[str, list[dict]] = {}
         for p in self.ledger["projects"]:
@@ -261,7 +261,7 @@ class Corpus:
         self.vocabulary = clarity.vocabulary(self.ledger)
         self.standards = clarity.standards_of(self.ledger)   # never counted as technologies (meta.standards, issue 747)
         candidate = str(self.config / "candidate.md")
-        # candidate.md's two lists with Robin's skills block applied, the block winning (Nov 8); candidate.md is never edited
+        # candidate.md's two lists with the user's skills block applied, the block winning (Nov 8); candidate.md is never edited
         self.inventory, self.familiar, self.skills_moved = record.skills_lists(
             ledger.not_in_inventory(candidate), ledger.working_familiarity(candidate), self.ledger)
         self.checks = pdf.load_checks(self.config / "resume-checks.yaml")
@@ -288,13 +288,13 @@ class Corpus:
         return self._stories
 
     def pinned_for(self, variant: str | None) -> frozenset:
-        """left out of the public code: the working candidate's own material"""
+        """your own text goes here"""
         return frozenset(self.pinned.get(variant or "", [])) | frozenset(self.entry_pins)
 
     def pins_of(self, reply: dict) -> frozenset:
         """The pins of the page a reply built: a variant page's (`pinned_for`), and on a plan page the entry pins only,
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
         pins = frozenset(self.entry_pins) if "plan" in reply else self.pinned_for(reply.get("variant"))
         if reply.get("publications") == PUBLICATIONS_LINE:
@@ -316,7 +316,7 @@ left out of the public code: the working candidate's own material
     def skill_never(self) -> set[str]:
         """What never goes in a skills row, through record.tech_name: candidate.md's "not in the inventory" terms,
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
         meta = self.ledger.get("meta") or {}
         listed = record.listed_skills(self.ledger)
@@ -521,7 +521,7 @@ def section_pattern(name: str) -> re.Pattern:
 
 
 def raised_tex(src: str, raised: list[dict] | None) -> str:
-    """A page's .tex with each section the fill moved up (issue 994, Robin, Dec 6), `{section, before}`, moved whole to
+    """A page's .tex with each section the fill moved up (issue 994), `{section, before}`, moved whole to
     directly before the section page 2 started with, so it prints at page 1's foot; a move whose section or place the
     .tex doesn't print is left out, and the .tex is otherwise unchanged."""
     for move in raised or []:
@@ -583,7 +583,7 @@ def render(corpus: Corpus, reply: dict) -> str:
     src = BLOCK.sub(block, src)
     src = place_entries(src, [h for h in entry_headers(corpus) if by_role.get(h) and f"\\{h}\n" not in src],
                         lambda h: block(re.match(r"\\(\w+)", f"\\{h}")))
-    if line_page(reply):                             # left out of the public code: the working candidate's own material
+    if line_page(reply):                             # your own text goes here
         src = without_publications(src)
     src = education_moved(src, education_first(reply) is not None)   # Education on page 1, first where it leads (issue 627)
     term = lambda t: corpus.tied_terms.get(t) or escape(t)   # an exemplar's tied term keeps its ties, so it breaks only between items
@@ -592,7 +592,7 @@ def render(corpus: Corpus, reply: dict) -> str:
 
     def row(r):
         """A row the reply prints as its variant does renders as the exemplar wrote it, a tie across a comma included,
-        so the two last items wrap together (Robin's order, Nov 11); any other row, term by term (§2.6)."""
+        so the two last items wrap together; any other row, term by term (§2.6)."""
         raw = own.get(r["label"])
         if raw is not None and split_terms(ledger.plain(raw)) == list(r["terms"]):
             return raw
@@ -618,7 +618,7 @@ def check_structure(corpus: Corpus, reply: dict, *, variant: str | None, jd: str
     """Layer 0: what must hold before the page can be rendered at all (§2.6). A founding bullet
     (meta.founding_bullets, L21) prints as the bank has it, never rewritten; since issue 76 it prints on every
     page that prints its role, an entry pin, and no requirement gates it. `rewrites` overrides policy.rewrites:
-    a plan page's change in Robin's words runs with them off (issue #37)."""
+    a plan page's change in the user's words runs with them off (issue #37)."""
     rewrites = rewrites_enabled() if rewrites is None else rewrites
     out = []
     for b in reply["bullets"]:
@@ -685,7 +685,7 @@ def check_claims(corpus: Corpus, reply: dict, reader: ledger.Reading | None = No
             found = ledger.check_bullet(b["id"], corpus.bank[b["id"]][1], corpus.backers[b["id"]],
                                         all_tech=every_tech, held_bullet=False)
         out += [fail("claims", b["id"], m) for m in found]
-    for i, s in enumerate([] if is_version_summary(corpus, reply) else reply["summary"], 1):   # approved text (Robin, Nov 12)
+    for i, s in enumerate([] if is_version_summary(corpus, reply) else reply["summary"], 1):   # approved text
         backers = [corpus.projects[p] for p in s["projects"]]
         out += [fail("claims", f"summary[{i}]", m) for m in
                 ledger.check_generated(f"summary[{i}]", s["text"], backers, ledger=corpus.ledger, inventory=corpus.inventory,
@@ -718,7 +718,7 @@ def check_clarity(corpus: Corpus, reply: dict, *, domain: str, core: list[str] |
     """Layer 3, clarity. Of the bullet rules a summary sentence gets the jargon rule only:
     the word and verb limits are for a bullet (§2.6); and the summary rule: no bullet's
     metrics, and, where the posting's list says which items are core (`core`, their
-    texts), no ledger technology that no core item names (Robin, Nov 8)."""
+    texts), no ledger technology that no core item names."""
     out = []
     tech, plain_terms, domain_of = corpus.vocabulary
     read = lambda text: clarity.bullet_issues(text, tech=tech, plain=plain_terms, domain_of=domain_of, domain=domain,
@@ -728,12 +728,12 @@ def check_clarity(corpus: Corpus, reply: dict, *, domain: str, core: list[str] |
     for i, s in enumerate(reply["summary"], 1):
         out += [fail("clarity", f"summary[{i}]", f"summary[{i}]: {issue}") for issue in read(s["text"]) if issue.startswith("jargon")]
     shown = [(b["id"], printed(corpus, b)) for b in reply["bullets"]]   # the summary rule: a theme, never a bullet restated (build 7.6)
-    # Every summary is held to the one rule, the exemplars' own sentences too (Robin, Nov 8: the exemption is gone).
+    # Every summary is held to the one rule, the exemplars' own sentences too (the exemption is gone).
     for i, bid, why in clarity.summary_copies([s["text"] for s in reply["summary"]], shown, tech):
         out.append(fail("clarity", f"summary[{i}]", f"summary[{i}] {why}: name the theme, never the bullet's numbers or wording",
                         bullet=bid))
     written = not is_version_summary(corpus, reply)  # a version's summary is approved text: no writing rule reads it (Nov 12)
-    if written:                                      # the record sentence (Robin, Nov 12)
+    if written:                                      # the record sentence
         out += [fail("clarity", f"summary[{i}]", f"summary[{i}]: {issue}")
                 for i, issue in clarity.summary_issues([s["text"] for s in reply["summary"]])]
     if core is not None and written:                 # only with the extracted list, whose items say what is core
@@ -741,7 +741,7 @@ def check_clarity(corpus: Corpus, reply: dict, *, domain: str, core: list[str] |
                                                     corpus.standards):
             out.append(fail("clarity", f"summary[{i}]", f"summary[{i}] names {name}, a detailed tool no core item asks for: "
                             "name the role's core requirements or the theme", tech=name))
-    for i, why in record.summary_years([s["text"] for s in reply["summary"]] if written else [], corpus.ledger):   # Robin, Nov 8
+    for i, why in record.summary_years([s["text"] for s in reply["summary"]] if written else [], corpus.ledger):
         out.append(fail("clarity", f"summary[{i}]", f"summary[{i}] {why}: a skill's years come from the skills block only"))
     for header, bs in blocks(corpus, reply).items():
         if clarity.over_cap(bs):
@@ -765,18 +765,18 @@ def check_clarity(corpus: Corpus, reply: dict, *, domain: str, core: list[str] |
     return out
 
 
-# ---------------------------------------------------------------- the plan (§2.6, The plan; Robin, Nov 10)
+# ---------------------------------------------------------------- the plan (§2.6, The plan)
 
-PLATFORM_THEMES = ("distributed systems", "microservices")   # left out of the public code: the working candidate's own material
+PLATFORM_THEMES = ("distributed systems", "microservices")   # your own text goes here
 PLAN_GATED = ("Gannet", "Driftwood", "project-16")   # print only for a requirement about their terms (cv-rules.md, PLAN RULE TERMS)
-MENTORING = "mentoring"                              # the terms L17 needs to print beside L21 (Robin, Nov 10)
-CEO = re.compile(r"\bCEO\b", re.I)                   # L21's line: a plan summary never names him (Robin, Nov 10)
+MENTORING = "mentoring"                              # the terms L17 needs to print beside L21
+CEO = re.compile(r"\bCEO\b", re.I)                   # L21's line: a plan summary never names the user
 MARLPIT, MARLPIT_AFTER = "Marlpit", ("project-13", "project-11")   # Marlpit directly after Brackwater or the detector
 BRACKWATER = "project-13"                      # one version in Research on every plan page, directly before Marlpit's (Nov 10)
 COPY_RUN = 5                                         # words in a row a plan summary may not share with the posting (Nov 10)
-TAIL = ("Publications", "Skills")                   # a plan page's last sections, in this order (Robin, Nov 10); Education
+TAIL = ("Publications", "Skills")                   # a plan page's last sections, in this order; Education
                                                      # prints on page 1 since issue 627 (education_placed)
-SERVICE = "Peer-Review Service"                      # where it prints: after Publications, before Skills (Robin, Nov 10)
+SERVICE = "Peer-Review Service"                      # where it prints: after Publications, before Skills
 MAX_SUMMARY_SENTENCES = 3
 
 
@@ -792,7 +792,7 @@ def requirements_field(posting: dict, corpus: "Corpus | None" = None) -> str:
     return listed if corpus is None else f"{listed}\n\n{jobagent_line(corpus, posting)}"
 
 
-# The plan from triage's own rows (issue 2071, Robin, Dec 28): extraction costs 7.2 of a page's 44.6 cents, and triage's
+# The plan from triage's own rows (issue 2071): extraction costs 7.2 of a page's 44.6 cents, and triage's
 # rows already hold nearly every requirement the plans cite. Under policy.plan_from triage a tailor whose tailor_select is
 # plan makes no extraction call: the rows are the plan's list, their IDs stamped by code.
 MUST_HAVE_SKIPPED = ("not run: the plan read triage's requirement rows (policy.plan_from triage), and the must-have check "
@@ -841,21 +841,19 @@ def cite_words(reply: dict, posting: dict) -> None:
             item["text"] = review_score.item_text(listed[item["requirement"]])
 
 
-# Publications only on a research page (issue 558, Robin, Nov 23, 7:12 PM: "We still keep Research experience for those but
-# remove the publications from them. To see if a posting care about research experience, record track of publications, any
-# kind of thing again we can use Jev"). Jev reads the posting once per tailored page through the jev_research prompt,
-# designed by Fable (Robin, 7:17 PM: "Any Jev design (prompts & everything) should go to Fable"); Python takes the highest of
+# Publications only on a research page (issue 558). Jev reads the posting once per tailored page through the jev_research prompt,
+# designed by Fable; Python takes the highest of
 # its three answers, and at RESEARCH_AT or above the page is a research page and prints Publications as before. Any other
 # page prints no Publications section and the one-line publications bullet in the research role: G10, with the award, or
-# left out of the public code: the working candidate's own material
+# your own text goes here
 RESEARCH_PROMPT = "jev_research"
-RESEARCH_AT = 0.6                                    # Fable's threshold, uncalibrated until Robin's paid check (issue 558)
+RESEARCH_AT = 0.6                                    # Fable's threshold, uncalibrated until the user's paid check (issue 558)
 RESEARCH_CHARS = 12_000                              # the posting's text Jev reads, at most
 AWARD = "Distinguished Paper Award"                  # the award's name in the page's own summary: G10b, not G10
 PAPERS_LINES = ("G10", "G10b")                       # the one-line publications bullet, with the award and without
-PUBLICATIONS_LINE = "line"                           # left out of the public code: the working candidate's own material
+PUBLICATIONS_LINE = "line"                           # your own text goes here
 PUBLICATIONS_MOVED = "moved"                         # and where the fill moved its research role, trimmed, to page 1: the
-                                                     # full list prints on page 2, the line dropped (issue 952, Robin, Dec 5)
+                                                     # full list prints on page 2, the line dropped (issue 952)
 CODE_KEYS = ("research", "publications", "degree", "spare")   # what a reply holds for code, never shown to the model again
 RESEARCH_FAILED_SAID = ("Jev couldn't read whether this posting cares about research, so the page prints the one-line "
                         "publications bullet and no Publications section.")
@@ -912,7 +910,7 @@ def line_page(reply: dict) -> bool:
 
 
 def publications_rule(corpus: Corpus, reply: dict, read: dict) -> list[dict]:
-    """left out of the public code: the working candidate's own material"""
+    """your own text goes here"""
     from jobagent.agents import tailor_facts as tf
     applied, line = [], research_line(read)
     reply["research"] = read
@@ -956,15 +954,15 @@ def publications_rule(corpus: Corpus, reply: dict, read: dict) -> list[dict]:
     return applied
 
 
-# left out of the public code: the working candidate's own material
-# left out of the public code: the working candidate's own material
-# left out of the public code: the working candidate's own material
-# left out of the public code: the working candidate's own material
-# jev_degree prompt, designed by Fable (Robin, Nov 23, 7:17 PM), its own prompt so jev_research's hash and every stored research read stay valid; Python takes the highest
+# your own text goes here
+# your own text goes here
+# your own text goes here
+# your own text goes here
+# jev_degree prompt, designed by Fable, its own prompt so jev_research's hash and every stored research read stay valid; Python takes the highest
 # of its answers, at DEGREE_AT or above an ask. A failed call reads as no ask, says so, and is asked again on the next build.
 DEGREE_PROMPT = "jev_degree"
-DEGREE_AT = 0.5                                      # Fable's threshold, uncalibrated until Robin's paid check (issue 627)
-DEGREE_FAILED_SAID = ("left out of the public code: the working candidate's own material"
+DEGREE_AT = 0.5                                      # Fable's threshold, uncalibrated until the user's paid check (issue 627)
+DEGREE_FAILED_SAID = ("your own text goes here"
                       "graduates, so Education prints after the first work section.")
 EDUCATION_FIRST = {"degree": "the posting asks for a master's or doctorate",
                    "graduates": "the posting hires recent or upcoming graduates", "research": "a research page"}   # why, by read
@@ -972,7 +970,7 @@ GRADUATES_BLOCK = "hires_graduates"                  # jev_degree's graduates bl
 
 
 def read_degree(conn: sqlite3.Connection, job_id: int | None, posting: dict) -> dict:
-    """left out of the public code: the working candidate's own material"""
+    """your own text goes here"""
     try:
         got = llm.decide(DEGREE_PROMPT, conn=conn, job_id=job_id, model=llm.JEV_MODEL, state=research_state(posting),
                          questions=None)
@@ -1037,33 +1035,32 @@ def education_rule(reply: dict, read: dict) -> list[dict]:
     return out
 
 
-# Jobigent on every requirement first page that has room for it (issue 556, Robin, Nov 23, 6:43 PM: "I think it is good
-# to have the projects section (if there is room) even in the pages that our projects are not related to them"): code
+# Jobigent on every requirement first page that has room for it (issue 556): code
 # adds its entry's first bullet and J7 (rule R6) wherever the reply prints neither, and a page with no room for them
-# leaves them off, failing nothing (plan_page). Rule R2 (Robin's bullet review, Nov 12) now decides only how the entry's
-# left out of the public code: the working candidate's own material
+# leaves them off, failing nothing (plan_page). Rule R2 now decides only how the entry's
+# your own text goes here
 # (resume-checks.yaml `jobagent_asks`, ledger.entry_asked) lets them be chosen as any requirement's; with none, more
 # than those two print only under a requirement each backs. The five variants keep their bullets.
 JOBAGENT_HEADER = "projJobAgentHeader"
-JOBAGENT_ROOM_SAID = "Left off the Jobigent entry: the page had no room for it."   # left out of the public code: the working candidate's own material
+JOBAGENT_ROOM_SAID = "Left off the Jobigent entry: the page had no room for it."   # your own text goes here
 
 
 def ai_asked(corpus: "Corpus", posting: dict) -> dict | None:
-    """left out of the public code: the working candidate's own material"""
+    """your own text goes here"""
     return ledger.entry_asked(posting.get("requirement_list") or [], corpus.checks.get("jobagent_asks"))
 
 
 def jobagent_line(corpus: "Corpus", posting: dict) -> str:
     """What the plan prompt reads about Jobigent below its requirement list (issue 556; rule R2): code adds its entry's
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     core = " and ".join(jobagent_core(corpus))
     if (item := ai_asked(corpus, posting)) is None:
-        return ("left out of the public code: the working candidate's own material"
-                "left out of the public code: the working candidate's own material")
-    return ("left out of the public code: the working candidate's own material"
-            "left out of the public code: the working candidate's own material")
+        return ("your own text goes here"
+                "your own text goes here")
+    return ("your own text goes here"
+            "your own text goes here")
 
 
 def jobagent_core(corpus: "Corpus") -> list[str]:
@@ -1100,7 +1097,7 @@ def jobagent_added(corpus: "Corpus", reply: dict) -> list[dict]:
     after = [b for b in reply["bullets"][at:] if not mine(b["id"])]
     reply["bullets"][:] = before + entry + after
     return [{"what": f"added {', '.join(missing)} to the Jobigent entry", "why": "the entry prints its first bullet and J7 whenever it prints"
-             if printed else "the Jobigent entry prints on every page that has room for it (Robin, Nov 23)"}]
+             if printed else "the Jobigent entry prints on every page that has room for it"}]
 
 
 def jobagent_droppable(corpus: "Corpus", reply: dict) -> list[str]:
@@ -1113,7 +1110,7 @@ def jobagent_droppable(corpus: "Corpus", reply: dict) -> list[str]:
 
 
 def plan_terms(corpus: Corpus) -> dict[str, list[str]]:
-    """cv-rules.md's PLAN RULE TERMS: project id -> its terms, the one place they are held (Robin, Nov 10)."""
+    """cv-rules.md's PLAN RULE TERMS: project id -> its terms, the one place they are held."""
     rules = (corpus.latex / "cv-rules.md").read_text(encoding="utf-8")
     m = re.search(r"^## PLAN RULE TERMS\b(.*?)(?=^## |\Z)", rules, re.M | re.S)
     out = {}
@@ -1124,13 +1121,13 @@ def plan_terms(corpus: Corpus) -> dict[str, list[str]]:
 
 
 def overlaps(corpus: Corpus) -> list[tuple[str, str]]:
-    """left out of the public code: the working candidate's own material"""
+    """your own text goes here"""
     return [tuple(pair) for pair in (corpus.ledger.get("meta") or {}).get("overlaps") or []]
 
 
 def plan_role(corpus: Corpus, bid: str) -> str:
     """The role a bullet prints under on a plan page: its bank role, L21 first under Software Engineer since issue 76
-    (Robin, Nov 13; under Senior Software Engineer from Nov 10)."""
+    (under Senior Software Engineer from Nov 10)."""
     return role_of(corpus, bid)
 
 
@@ -1185,7 +1182,7 @@ def section_name(name: str) -> str:
 
 
 def plan_order(corpus: Corpus, reply: dict, posting: dict) -> list[str]:
-    """The order a rule fully decides (Robin, Nov 10): Summary; the work sections by the title, each that has bullets; then
+    """The order a rule fully decides: Summary; the work sections by the title, each that has bullets; then
     Publications, Peer-Review Service where the reply keeps it, and Skills; and Education on page 1, directly after the
     first work section, or first on an education-first page (issue 627). The reply's sections are kept, an empty work
     section dropped."""
@@ -1203,8 +1200,7 @@ RESEARCH_FULL = f"Keep Research Experience to {clarity.MAX_PER_ROLE} papers, Bra
 
 def research_full(corpus: Corpus, reply: dict) -> bool:
     """Research can't take a Brackwater version within the role cap (the check of 35b545d): more than six papers, or six
-    with no Brackwater version among them. Papers are Research's bullets other than G10, which a plan page never prints
-    (Robin, Nov 12)."""
+    with no Brackwater version among them. Papers are Research's bullets other than G10, which a plan page never prints."""
     from jobagent.agents import tailor_facts as tf
     papers = [b["id"] for b in reply["bullets"] if role_of(corpus, b["id"]) == "graHeader" and b["id"] not in PAPERS_LINES]
     feeds = set(corpus.projects[BRACKWATER].get("exemplars", [])) if BRACKWATER in corpus.projects else set()
@@ -1278,10 +1274,10 @@ def bank_tags_settled(corpus: Corpus, reply: dict) -> list[dict]:
 
 def apply_plan_rules(corpus: Corpus, reply: dict, posting: dict) -> list[dict]:
     """What code decides itself instead of failing a paid pass (the rf-final run, Nov 10): the section order from the title,
-    the five-papers line (G10) dropped where a reply names it (Robin, Nov 12: a plan page never prints it), and a Brackwater
+    the five-papers line (G10) dropped where a reply names it (a plan page never prints it), and a Brackwater
     version where a reply has none, placed directly before Marlpit's so Marlpit's rule holds, only within the role's cap,
     else nothing and `RESEARCH_FULL` fails (the check of 35b545d); and a one-term skills row merged into its neighbour.
-    Since issue 76 (Robin, Nov 13) also a role's pin, L21, put first under Software Engineer wherever that role prints,
+    Since issue 76 also a role's pin, L21, put first under Software Engineer wherever that role prints,
     and a bank bullet printed as the bank has it tagged with the project that backs it today, so a page from before the
     ledger moved L11 to project-2 still revises. Changes `reply` in place; each change applied, {what, why}, for
     the pass's `layers`."""
@@ -1311,7 +1307,7 @@ def apply_plan_rules(corpus: Corpus, reply: dict, posting: dict) -> list[dict]:
 
 
 def plan_failures(corpus: Corpus, reply: dict, posting: dict, company: str | None) -> list[dict]:
-    """With the plan (Robin, Nov 10): the order's rules, the plan's citations, every printed bullet serving a requirement
+    """With the plan: the order's rules, the plan's citations, every printed bullet serving a requirement
     the plan names (pinned lines aside), and the content rules: published papers only in Research, Marlpit's place, Gannet,
     Driftwood and the thesis only for a requirement about their terms, no overlapping pair, at most three summary sentences.
     Each failure's text says what to do, since the next pass reads it (the rf-final run, Nov 10)."""
@@ -1330,12 +1326,12 @@ def plan_failures(corpus: Corpus, reply: dict, posting: dict, company: str | Non
         out.append(fail("structure", "order", "Give the order's reason in one sentence."))
     research_title = tf.is_research(posting)
     work = [tf.RESEARCH, tf.PROJECTS, tf.INDUSTRY] if research_title else [tf.INDUSTRY, tf.PROJECTS, tf.RESEARCH]
-    if [s for s in order if s in tf.ROLE_SECTIONS] != [s for s in work if s in order]:   # Jobigent's place by title (Robin, Nov 10)
+    if [s for s in order if s in tf.ROLE_SECTIONS] != [s for s in work if s in order]:   # Jobigent's place by title
         out.append(fail("structure", "order", f"Order the work sections {', '.join(work)}: "
                                               f"{'a title that says Research' if research_title else 'a title that does not say Research'} reads so."))
     head = tuple(s for s in TAIL[:1] if not (s == tf.PUBLICATIONS and line_page(reply)))
     tail = (*head, SERVICE, TAIL[1]) if SERVICE in order else (*head, TAIL[1])
-    if tuple(order[-len(tail):]) != tail:            # Publications never right after Research; Service after it (Robin, Nov 10)
+    if tuple(order[-len(tail):]) != tail:            # Publications never right after Research; Service after it
         out.append(fail("structure", "order", f"End the page with {', '.join(tail[:-1])} and then {tail[-1]}." if len(tail) > 1 else
                         f"End the page with {tail[0]}."))
     first = education_first(reply)
@@ -1344,7 +1340,7 @@ def plan_failures(corpus: Corpus, reply: dict, posting: dict, company: str | Non
                         else f"Put {tf.EDUCATION} directly after the first work section, on page 1."))
     view = plan_view(corpus, reply)
     projects = [e["header"] for e in view["entries"] if tf.section_of(e["header"]) == tf.PROJECTS]
-    if "projJobAgentHeader" in projects and projects[0] != "projJobAgentHeader":   # on every title (Robin, Nov 10)
+    if "projJobAgentHeader" in projects and projects[0] != "projJobAgentHeader":   # on every title
         out.append(fail("structure", "projJobAgentHeader", "Put Jobigent's entry first in Projects."))
     printed_sections = {tf.section_of(e["header"]) for e in view["entries"]}
     out += [fail("structure", e["header"], f"Add {tf.section_of(e['header'])} to the order, or drop the bullets under {e['header']}.")
@@ -1386,10 +1382,10 @@ def plan_failures(corpus: Corpus, reply: dict, posting: dict, company: str | Non
         if MARLPIT not in of(bid):
             continue
         before, after = (of(research[at - 1]) if at else set()), (of(research[at + 1]) if at + 1 < len(research) else set())
-        if feeds and BRACKWATER not in before | after:  # either before or after Marlpit (Robin, Nov 10)
+        if feeds and BRACKWATER not in before | after:  # either before or after Marlpit
             out.append(fail("structure", bid, put_feed))
         if not before & set(MARLPIT_AFTER):
-            out.append(fail("structure", bid, f"Put {bid} (Marlpit) directly after the Brackwater bullet or the AI-project 11's."))
+            out.append(fail("structure", bid, f"Put {bid} (Marlpit) directly after the Brackwater bullet or the project 11's."))
         if at == len(research) - 1:
             out.append(fail("structure", bid, f"Move {bid} (Marlpit) up: it is never the last paper in Research Experience."))
     for a, b in overlaps(corpus):
@@ -1399,7 +1395,7 @@ def plan_failures(corpus: Corpus, reply: dict, posting: dict, company: str | Non
     if founders and "L17" in ids and not any(about(text, terms.get(MENTORING, [])) for text in serving.get("L17", [])):
         out.append(fail("structure", "L17", f"Drop L17, or name it under a requirement about mentoring or coaching: it prints beside "
                                             f"{founders[0]} only for one."))
-    written = not is_version_summary(corpus, reply)  # the version's summary is approved text (Robin, Nov 12)
+    written = not is_version_summary(corpus, reply)  # the version's summary is approved text
     if written and (found := CEO.search(" ".join(s["text"] for s in reply["summary"]))):
         out.append(fail("structure", "summary", f"Take the {found[0]} out of the summary: that line lives in L21."))
     out += [fail("structure", f"skills {r['label']}", f"Move a term into the {r['label']} row, or move '{r['terms'][0]}' to another row: "
@@ -1420,7 +1416,7 @@ def words_of(text: str) -> list[str]:
 
 def posting_copy(summary: str, jd: str) -> str | None:
     """The first COPY_RUN words in a row the summary shares with the posting, stop words counted, or None: a field name
-    like "large language models" is three and passes (Robin, Nov 10)."""
+    like "large language models" is three and passes."""
     runs = lambda ws: {tuple(ws[k:k + COPY_RUN]) for k in range(len(ws) - COPY_RUN + 1)}
     said, posted = words_of(summary), runs(words_of(jd))
     return next((" ".join(said[k:k + COPY_RUN]) for k in range(len(said) - COPY_RUN + 1) if tuple(said[k:k + COPY_RUN]) in posted), None)
@@ -1450,12 +1446,12 @@ def summary_sentences(summary: list[dict]) -> int:
     return sum(len(SENTENCE_END.findall(without_abbreviations(s["text"].strip()))) or bool(s["text"].strip()) for s in summary)
 
 
-# The summary as approved (Robin, Nov 12, 19:57): with policy.rewrites false the tailor writes no summary. Every tailored
+# The summary as approved: with policy.rewrites false the tailor writes no summary. Every tailored
 # page, a plan page or a variant page, prints the summary of the version it routes to, word for word, put there by code.
-# Robin changes a summary only through Revise, in his own words: a change naming the summary has the call write one,
-# checked as a written summary is, and the page keeps it (`summary_change`, his words) through later Revises.
+# The user changes a summary only through Revise, in the user's own words: a change naming the summary has the call write one,
+# checked as a written summary is, and the page keeps it (`summary_change`, the user's words) through later Revises.
 SUMMARY_ASK = re.compile(r"\bsummar(?:y|ies)\b", re.I)
-SUMMARY_CHANGE = "summary_change"                    # on a reply: his words, when his change wrote its summary
+SUMMARY_CHANGE = "summary_change"                    # on a reply: the user's words, when the user's change wrote its summary
 
 
 def version_summary(corpus: Corpus, variant: str) -> list[dict]:
@@ -1467,7 +1463,7 @@ def version_summary(corpus: Corpus, variant: str) -> list[dict]:
 
 def is_version_summary(corpus: Corpus, reply: dict) -> bool:
     """Does the reply print its version's summary word for word? Approved text, which the summary's writing rules and its
-    judge never read, as a bank bullet's text isn't rewritten (Robin, Nov 12)."""
+    judge never read, as a bank bullet's text isn't rewritten."""
     variant = reply.get("variant")
     if variant not in corpus.exemplars or SUMMARY_CHANGE in reply:
         return False
@@ -1475,16 +1471,16 @@ def is_version_summary(corpus: Corpus, reply: dict) -> bool:
 
 
 def summary_asked(change: str | None) -> bool:
-    """Does Robin's change, in his own words, mention the summary? Then the plan call's reply says whether it asks for a
+    """Does the user's change, in the user's own words, mention the summary? Then the plan call's reply says whether it asks for a
     different one (`summary_asked`, yes or no), and only a yes prints the summary it wrote (fix round 1 of #47)."""
     return bool(change and SUMMARY_ASK.search(change))
 
 
 def settle_summary(run: "Run", reply: dict) -> list[dict]:
-    """With rewrites off, what the page's summary is, set on `reply` in code (Robin, Nov 12): the tailor's own when his
-    change asks for one (marked with his words); the one an earlier change of his wrote, on a Revise starting from that
+    """With rewrites off, what the page's summary is, set on `reply` in code: the tailor's own when the user's
+    change asks for one (marked with the user's words); the one an earlier change of the user's wrote, on a Revise starting from that
     page; else the version's, word for word. With rewrites on, the tailor's, as before. What code changed, as `applied`:
-    at most one line, naming the summary that printed, his written one or the version's, and none when it is the one the
+    at most one line, naming the summary that printed, the user's written one or the version's, and none when it is the one the
     page already had. A Revise's first pass compares with the page it started from (`run.start_summary`), never the
     call's reply, so the line says what changed on the page (fix round 5 of #79); a later pass, with the reply's."""
     corpus = run.corpus
@@ -1508,7 +1504,7 @@ def settle_summary(run: "Run", reply: dict) -> list[dict]:
     if not before:                                   # the reply leaves it to code (policy.plan_spares): nothing changed
         return []
     return [] if flat(fixed) == flat(before) else [{"what": f"printed version {reply['variant']}'s summary word for word",
-                                                    "why": "with rewrites off, a page prints the summary Robin approved for its version"}]
+                                                    "why": "with rewrites off, a page prints the summary the user approved for its version"}]
 
 
 def plan_clarity(found: list[dict]) -> list[dict]:
@@ -1729,12 +1725,12 @@ def check_page(compiled: Compiled, variant: str, phrases: list[str], corpus: Cor
 # ---------------------------------------------------------------- the model layers
 
 
-EARLIER_ROLE = "an earlier role: counts toward his industry years; never printed"   # what a summary's judge reads (Robin, Nov 9)
+EARLIER_ROLE = "an earlier role: counts toward his industry years; never printed"   # what a summary's judge reads
 
 
 def earlier_roles(corpus: Corpus) -> list[str]:
     """Each `kind: work` role that never prints, as a fact a summary's judge reads: its title and dates, never its employer's
-    name, which stays out of every prompt and page; it counts toward the industry years a summary states (Robin, Nov 9; §2.6)."""
+    name, which stays out of every prompt and page; it counts toward the industry years a summary states (§2.6)."""
     return [f"{role.get('title') or role.get('page_title') or 'Employment'}, {role.get('period')} ({EARLIER_ROLE})."
             for role in corpus.ledger.get("roles") or []
             if role.get("kind") == "work" and role.get("audience", "page") != "page" and role.get("period")]
@@ -1744,7 +1740,7 @@ def role_lines(corpus: Corpus, projects: list[dict], *, summary: bool = False) -
     """Page title, employer and dates of each role at these projects' employers,
     or for a summary of every page role, once each: never a held title or an
     off-page role (§2.6). A summary's also hold each earlier work role that never prints, its title and dates
-    without its employer (earlier_roles; Robin, Nov 9)."""
+    without its employer (earlier_roles)."""
     employers = {p.get("employer") for p in projects}
     lines = []
     for role in corpus.ledger.get("roles") or []:
@@ -1890,7 +1886,7 @@ def never_rewritten(corpus: Corpus) -> set[str]:
 
 
 def fall_back(reply: dict, bid: str, check: str, why: str) -> dict:
-    """left out of the public code: the working candidate's own material"""
+    """your own text goes here"""
     bullet = next(b for b in reply["bullets"] if b["id"] == bid)
     bullet.update(rewrite=None, facts=[])
     return {"id": bid, "check": check, "why": why}
@@ -1941,7 +1937,7 @@ def outsider_failures(where: str, read: dict) -> list[str]:
 def check_readers(corpus: Corpus, reply: dict, readers: Readers) -> tuple[list[dict], list[dict], list[str]]:
     """Layer 4 on the summary, once, and on a sentence that used the waiver: (failures, interview
     prep, warnings). A rewrite is the before-and-after judge's (§2.6). A version's summary, word for word, is approved
-    text and makes no call (Robin, Nov 12)."""
+    text and makes no call."""
     failures, prep, warnings = [], [], []
     if is_version_summary(corpus, reply):
         return failures, prep, warnings
@@ -1999,7 +1995,7 @@ def ledger_field(corpus: Corpus, only: set[str] | None = None) -> str:
         row["facts"] = [{k: f[k] for k in ("id", "kind", "text") if f.get(k)} for f in p.get("facts", []) if ledger.page_fact(f, p)]
         projects.append(row)
     out = yaml.safe_dump(projects, allow_unicode=True, sort_keys=False, width=1000)
-    if skills := record.skills_block(corpus.ledger):   # his own years in a skill, which the summary may state (Robin, Nov 8)
+    if skills := record.skills_block(corpus.ledger):   # the user's own years in a skill, which the summary may state
         out += "\n# skills: his own years in each skill; a summary states a skill's years from here only\n" + yaml.safe_dump(
             {"skills": skills}, allow_unicode=True, sort_keys=False, width=1000)
     return out
@@ -2021,7 +2017,7 @@ def founding_printed(corpus: Corpus, reply: dict) -> tuple:
 
 def bank_field(corpus: Corpus) -> str:
     """Every unheld bullet: ID, its projects, the role it prints under, its printed lines, its text; L21 under Software
-    Engineer, where it prints first (issue 76, Robin, Nov 13)."""
+    Engineer, where it prints first (issue 76)."""
     counts = line_counts(corpus)["bullets"]
     lines = []
     for bid in offered_bullets(corpus):
@@ -2206,7 +2202,7 @@ def record_page(conn, posting: dict, path: str, *, model: str, prompt_hash: str,
 
 
 def record_stop(history: list[dict], n: int, kept_pass: int, stop: Exception) -> None:
-    """left out of the public code: the working candidate's own material"""
+    """your own text goes here"""
     why = getattr(stop, "reason", None) or f"{type(stop).__name__}: {stop}"
     failure = fail("revise_stopped", "page", f"pass {n} stopped, so pass {kept_pass}'s page lands: {why}"[:STOP_CHARS],
                    n=n, kept=kept_pass, why=why[:STOP_CHARS])
@@ -2278,7 +2274,7 @@ def accept_review_park(conn, job_id: int) -> dict:
                 "interview_prep": detail.get("interview_prep", []), "models": detail.get("models", {}),
                 **({"last_reply": detail["last_reply"]} if detail.get("last_reply") else {})}
         jobs.finish_parked(conn, job_id, done)
-        for item in form_successor(conn, application_id):   # a landed page whose form isn't read yet (Robin, Nov 12)
+        for item in form_successor(conn, application_id):   # a landed page whose form isn't read yet
             jobs.enqueue(conn, item["kind"], item["payload"], priority=jobs.CONSOLE_PRIORITY, parent_job_id=job_id)
     retire_pages(posting["id"], path)
     shutil.rmtree(work_dir(job_id), ignore_errors=True)
@@ -2312,20 +2308,20 @@ class Run:
         self.company = db.posting_company(conn, posting["id"])
         self.jd, self.variant = posting["jd_text"] or "", posting["variant"]
         self.domain = "travel" if TRAVEL.search(self.jd) else ""
-        self.ai_asked = ai_asked(self.corpus, posting)   # rule R2: Jobigent on a plan page only for AI work (Robin, Nov 12)
+        self.ai_asked = ai_asked(self.corpus, posting)   # rule R2: Jobigent on a plan page only for AI work
         self.research: dict | None = None            # Jev's research read, asked once a run (page_research, issue 558)
         self.degree: dict | None = None              # Jev's degree read, asked once a run (page_degree, issue 627)
-        self.own_summary: tuple | None = None        # a summary Robin's own change wrote on the page a Revise starts from
+        self.own_summary: tuple | None = None        # a summary the user's own change wrote on the page a Revise starts from
         self.start_summary: list | None = None       # a Revise's: the summary of the page it starts from (fix round 5 of #79)
         self.fixed = prompt_fields(self.corpus)
-        self.planned = llm.tailor_select() == "plan"     # Robin, Nov 10: requirements first, the sections ordered
+        self.planned = llm.tailor_select() == "plan"     # requirements first, the sections ordered
         self.readers = Readers(conn, job_id)
         self.names = names_reader(conn, job_id)       # the name reader's answers, kept across the job's passes (#72)
         self.history: list[dict] = []
         self.revision = "none"
         self.standing: list[dict] = []               # what every later revision repeats: a Revise's fixes (§2.6)
         self.last_reply: dict | None = None
-        self.change: str | None = None               # a Revise's change in Robin's words, None for any other run (issue #37)
+        self.change: str | None = None               # a Revise's change in the user's words, None for any other run (issue #37)
         self.rewrites: bool | None = None            # layer 0's rewrites: None reads policy.rewrites; a change runs with them off
         self.pre_applied: list[dict] = []            # what code did before the first pass: a plan page's ticked fixes
         self.restored: list[str] = []                # the bullets code put back to the bank's wording before the first pass
@@ -2335,8 +2331,7 @@ class Run:
 
 def core_texts(posting: dict) -> list[str] | None:
     """The texts the summary's tool rule reads, when the posting's list is the extractor's; else None, and the rule waits
-    for one: its core items' while core is judged, else every required item's (review_typed.summary_rule_texts, Robin,
-    Nov 9)."""
+    for one: its core items' while core is judged, else every required item's (review_typed.summary_rule_texts)."""
     if posting.get("requirement_list_source") != "extractor":
         return None
     return review_typed.summary_rule_texts(review.extract.reverify(posting.get("requirement_list") or []))
@@ -2503,7 +2498,7 @@ def plan_page_failures(corpus: Corpus, compiled: Compiled, view: dict, page: lis
 
 def rule_layers(corpus: Corpus, reply: dict, *, domain: str, posting: dict,
                 reader: ledger.Reading | None = None) -> tuple[list[dict], list[str], dict]:
-    """left out of the public code: the working candidate's own material"""
+    """your own text goes here"""
     planned = "plan" in reply
     failures = check_claims(corpus, reply, reader)
     tells, report = check_tells(corpus, reply)
@@ -2549,7 +2544,7 @@ def skills_overflow(failures: list[dict], compiled: Compiled) -> bool:
 def page_checked(run: Run, n: int, reply: dict, applied: list | None = None) -> tuple[list[dict], list[str], dict, Compiled]:
     """The rule layers on a reply, then its page built and checked (checked_page's one build)."""
     corpus = run.corpus
-    planned = "plan" in reply                        # policy.tailor_select plan (Robin, Nov 10)
+    planned = "plan" in reply                        # policy.tailor_select plan
     failures, warnings, report = rule_layers(corpus, reply, domain=run.domain, posting=getattr(run, "posting", None) or {},
                                              reader=run_names(run))
     allowed = founding_printed(corpus, reply)        # L21's own words, on every page that prints them (issue 76)
@@ -2610,7 +2605,7 @@ def run_pass(run: Run, n: int, *, reviewed: bool, fill: bool = False) -> Page | 
                        revision=run.revision)
     reply = run.last_reply = got.fields
     own = json.loads(json.dumps(reply))               # the pass's own reply, before code touches it (the check of 35b545d)
-    said = {"change": run.change} if run.change else {}   # his words, on each pass they reached (issue #37)
+    said = {"change": run.change} if run.change else {}   # the user's words, on each pass they reached (issue #37)
     if not run.history and run.restored:             # put back to the bank's wording before the first pass (fix round 1)
         said["restored"] = run.restored
     if planned and run.change and (refused := (reply.get("change_refused") or "").strip()):   # the tailor can't follow it: no page lands
@@ -2621,7 +2616,7 @@ def run_pass(run: Run, n: int, *, reviewed: bool, fill: bool = False) -> Page | 
     reply["research"] = research                     # Jev's read, once a run: Publications or the one line (issue 558)
     applied = education_rule(reply, degree)          # the degree read on the reply, before the order is set (issue 627)
     applied += apply_plan_rules(corpus, reply, run.posting) if planned else []   # what a rule decides, code does (rf-final)
-    applied += settle_summary(run, reply)            # with rewrites off, the version's summary word for word (Robin, Nov 12)
+    applied += settle_summary(run, reply)            # with rewrites off, the version's summary word for word
     applied += publications_rule(corpus, reply, reply["research"])   # after the summary: it picks G10 or G10b (issue 558)
     failures = check_structure(corpus, reply, variant=run.variant, jd=jd, shaped=not planned, rewrites=run.rewrites)
     if planned:
@@ -2756,7 +2751,7 @@ def tailor_resume(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> di
         mine = result.get("built") == VERSION or (page["tailor_model"] is None and Path(page["resume_path"]).parent.name == f"job-{job_id}")
         if mine or review_follows(conn, found["posting_id"], page["resume_path"]):
             enqueue.append({"kind": "review_resume", "payload": found})
-    if result.get("skipped") in (None, "tailored"):   # a landed page whose form isn't read yet, chain or not (Robin, Nov 12)
+    if result.get("skipped") in (None, "tailored"):   # a landed page whose form isn't read yet, chain or not
         enqueue += form_successor(conn, result.get("application_id"))
     return {**result, "enqueue": enqueue} if enqueue else result
 
@@ -2883,9 +2878,9 @@ def tailor_loop(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> dict
 
 # ---------------------------------------------------------------- page 1 filled, in code (issue 952)
 
-FILL_LIMIT = pdf.PAGE_ONE_EMPTY                      # body lines page 1 may leave empty at its foot (Robin, Dec 5)
+FILL_LIMIT = pdf.PAGE_ONE_EMPTY                      # body lines page 1 may leave empty at its foot
 SENIOR_HEADER, ENGINEER_HEADER = "northwindSeniorHeader", "northwindEngHeader"
-SENIOR_FLOOR = 4                                     # Senior Software Engineer's bullets on every page (Robin, Dec 5)
+SENIOR_FLOOR = 4                                     # Senior Software Engineer's bullets on every page
 FILL_BUILDS = 24                                     # compiles one page's fill may spend, a hard cap (rule 8's spirit)
 FILLED = "filled"                                    # the reply's key: the bullets the fill added, code's, in no plan item
 LENGTHENED = "lengthened"                            # the reply's key: each [printed, longer] the fill swapped (issue 1018)
@@ -2895,23 +2890,23 @@ FILL_SHORT = "page 1 leaves {n} lines empty at its foot, over the limit of {limi
 NO_ROOM = "no other bank bullet of its roles fits there"
 NO_BULLET = "its roles have no other bank bullet the page's rules allow"
 RESEARCH_HEADER = "graHeader"                        # Graduate Research Assistant, the research role
-TRIM_FLOOR = 4                                       # the research role's bullets the trim tries first, at the least (Robin, Dec 5)
-TRIM_FALLBACK = 2                                    # where 4 can't fit, 3, then 2, never fewer (issue 1018, Robin, Dec 6)
+TRIM_FLOOR = 4                                       # the research role's bullets the trim tries first, at the least
+TRIM_FALLBACK = 2                                    # where 4 can't fit, 3, then 2, never fewer (issue 1018)
 TRIM_SHORT = ("Graduate Research Assistant prints on page 1 with its {n} strongest bullet{s}: {floor} did not fit "
-              "(issue 1018, Robin, Dec 6)")             # the page-check line for a fallback count
+              "(issue 1018)")             # the page-check line for a fallback count
 LONGER_WHAT = "swapped {out} for {new}, its longer version, in {role}"
 LONGER_WHY = "page 1 left {n} lines empty at its foot, over the limit of {limit}: a longer version fills it (issue 1018)"
 TRIM_WHY = ("the posting cares about no research: Graduate Research Assistant prints whole on page 1 with its {n} strongest "
-            "bullet{s} for this posting, and the full publications list on page 2 (issue 952, Robin, Dec 5)")
+            "bullet{s} for this posting, and the full publications list on page 2 (issue 952)")
 SENIOR_SHORT = ("Senior Software Engineer prints {n} bullets, under {floor}: no other bank bullet of the role fits without "
                 "pushing a pinned entry or Education off page 1 or breaking a check")
 TRIM_RESEARCH_WHY = ("page 1 left lines empty: Graduate Research Assistant prints whole on page 1 with its {n} strongest "
-                     "bullet{s} for this posting (issue 994, Robin, Dec 6)")   # a research page: its list prints as before
+                     "bullet{s} for this posting (issue 994)")   # a research page: its list prints as before
 TRIM_MOVED = "moved Graduate Research Assistant to page 1 with {n} bullet{s}"   # the record's line, and the dry run's (issue 994)
-RAISE_ORDER = ("Projects", "Skills")                 # what moves up to page 1's foot, whole, in this order (Robin, Dec 6)
+RAISE_ORDER = ("Projects", "Skills")                 # what moves up to page 1's foot, whole, in this order
 RAISE_WHAT = "moved {section} up to page 1's foot"
 RAISE_WHY = ("page 1 left {n} lines empty at its foot, over the limit of {limit}: the next whole section on page 2 that "
-             "fits prints there, ahead of {before} (issue 994, Robin, Dec 6)")
+             "fits prints there, ahead of {before} (issue 994)")
 NO_RAISE = "no section on page 2 fits whole at its foot"
 LEFT_EMPTY = "page 1 leaves {n} line{s} empty at its foot"   # the dry run's line for a page within the limit (issue 994)
 
@@ -2969,7 +2964,7 @@ def fill_candidates(corpus: Corpus, reply: dict, header: str) -> list[str]:
 def page_one_roles(corpus: Corpus, reply: dict, first: str) -> list[str]:
     """The roles and entries page 1 prints (`first`, its text), Senior Software Engineer first, then Software Engineer,
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     flat = pdf.squeezed(first)
     shown = blocks(corpus, {"bullets": [b for b in reply["bullets"] if b["id"] in corpus.backers]})
@@ -3001,7 +2996,7 @@ def page_one(built: "Compiled | None") -> tuple[str, int] | None:
 
 
 def research_strength(corpus: Corpus, reply: dict) -> list[str]:
-    """The research role's printed bullets, strongest for this posting first (issue 952, Robin, Dec 5): the plan's order
+    """The research role's printed bullets, strongest for this posting first (issue 952): the plan's order
     where the page has a plan, else the variant's, then the rest in print order."""
     ids = role_ids(corpus, reply, RESEARCH_HEADER)
     if reply.get("plan"):
@@ -3035,7 +3030,7 @@ def longer_versions(corpus: Corpus, reply: dict, header: str) -> list[tuple[str,
 def fill_page(corpus: Corpus, posting: dict, reply: dict, compiled: "Compiled",
               build: Callable[[dict], tuple[list, "Compiled", object]], *, reader: ledger.Reading | None = None,
               rewrites: bool | None = None) -> Fill:
-    """Page 1 filled in code, with no model call (issue 952, Robin, Dec 5), on a page that passed every check. First
+    """Page 1 filled in code, with no model call (issue 952), on a page that passed every check. First
     Senior Software Engineer is brought to SENIOR_FLOOR bullets, each add kept only when Education, the pins and the
     Jobigent entry stay on page 1; then, while page 1 leaves more than FILL_LIMIT lines empty at its foot, a bullet is
     added to a role page 1 prints, Senior Software Engineer first, then Software Engineer, then the rest, never past a
@@ -3045,13 +3040,13 @@ def fill_page(corpus: Corpus, posting: dict, reply: dict, compiled: "Compiled",
     (`plan_revision`: last under its heading, ahead of a selection), checked by every rule layer, then built and checked
     by `build(reply)`, which returns (its failures, its compile, its own result); a failure the page didn't have takes
     it back, and the next bullet is tried. At most FILL_BUILDS builds. Then, on every page whose page 1 is still over the
-    limit with Graduate Research Assistant past it (issue 994, Robin, Dec 6; #955 did it only where Jev reads no research),
+    limit with Graduate Research Assistant past it (issue 994; #955 did it only where Jev reads no research),
     that role moves whole to page 1 with only its strongest bullets for the posting (`research_strength`), TRIM_FLOOR
     or more first, in both rooms below, and only where that can't fit 3, then TRIM_FALLBACK (issue 1018); on a page with the publications line (`line_page`) the line is dropped first and the full list printed on
     page 2 instead (PUBLICATIONS_MOVED), and a research page, which prints the list already, keeps it as it is. The role
     is fitted in what the fill left, else in what page 1 had after Senior Software Engineer's adds, the rest then filled
     again; at each count the strongest set every rule allows (a plan page's Brackwater beside Marlpit among them), and
-    fewer than TRIM_FALLBACK never, the role then staying whole on page 2 (Robin, Dec 5 and 6); a count under TRIM_FLOOR
+    fewer than TRIM_FALLBACK never, the role then staying whole on page 2; a count under TRIM_FLOOR
     is named in `warnings` (TRIM_SHORT). Each drop is Revise's drop, held
     to the same rules and checks. Then, while page 1 is still over the limit, a whole section page 2 prints after the one
     it starts with moves up to page 1's foot, directly before that one (issue 994): Projects first, then Skills
@@ -3102,7 +3097,7 @@ def fill_page(corpus: Corpus, posting: dict, reply: dict, compiled: "Compiled",
         return True
 
     senior = role_ids(corpus, reply, SENIOR_HEADER)
-    if senior and len(senior) < SENIOR_FLOOR:        # step 2: Senior Software Engineer first, to 4 (Robin, Dec 5)
+    if senior and len(senior) < SENIOR_FLOOR:        # step 2: Senior Software Engineer first, to 4
         why = SENIOR_WHY.format(n=len(senior), floor=SENIOR_FLOOR)
         for bid in fill_candidates(corpus, reply, SENIOR_HEADER):
             if len(role_ids(corpus, state["reply"], SENIOR_HEADER)) >= SENIOR_FLOOR:
@@ -3159,7 +3154,7 @@ def fill_page(corpus: Corpus, posting: dict, reply: dict, compiled: "Compiled",
         return bool(role_ids(corpus, state["reply"], RESEARCH_HEADER)) \
             and RESEARCH_HEADER not in page_one_roles(corpus, state["reply"], state["first"])
 
-    def trim_research(least: int, most: int | None = None) -> bool:   # step 5: the research role whole on page 1 (Robin,
+    def trim_research(least: int, most: int | None = None) -> bool:   # step 5: the research role whole on page 1 (the user,
         nonlocal builds                              # Dec 5; every page, Dec 6), at a count from `most` down to `least`
         if not (state["empty"] > FILL_LIMIT and research_off()):
             return False
@@ -3243,7 +3238,7 @@ def fill_page(corpus: Corpus, posting: dict, reply: dict, compiled: "Compiled",
         fill.applied.append({"what": RAISE_WHAT.format(section=section), "why": why})
         return True
 
-    def raise_sections() -> bool:                    # Projects, then Skills, each then filled around (Robin, Dec 6)
+    def raise_sections() -> bool:                    # Projects, then Skills, each then filled around
         moved_any = False
         for section in RAISE_ORDER:
             if state["empty"] > FILL_LIMIT and raise_one(section):
@@ -3265,7 +3260,7 @@ def fill_page(corpus: Corpus, posting: dict, reply: dict, compiled: "Compiled",
 
     def move_research(least: int, most: int | None = None) -> bool:
         """The research role trimmed onto page 1 at a count from `most` down to `least`: in what the fill left, else in
-        the room page 1 had after step 2, then what is left filled (Robin, Dec 5)."""
+        the room page 1 had after step 2, then what is left filled."""
         nonlocal base_room
         if trim_research(least, most):               # the role fit in what the fill left: fill what's left after it
             base_room = saved()
@@ -3537,17 +3532,17 @@ def page_reply(conn: sqlite3.Connection, posting_id: int, resume_path: str) -> d
 @dataclass(frozen=True)
 class RevisePlan:
     """What a Revise starts from: the application, its page, its review (None on a page with none), the reply, the
-    fixes and Robin's change in his words (§2.6)."""
+    fixes and the user's change in the user's words (§2.6)."""
     application: dict
     pdf_path: Path
     earlier: review.Review | None
     reply: dict
     fixes: list[dict]
-    revised: dict | None = None                      # a plan page's reply with the fixes applied in code (Robin, Nov 12)
-    change: str | None = None                        # his own change, in words (issue #37)
+    revised: dict | None = None                      # a plan page's reply with the fixes applied in code
+    change: str | None = None                        # the user's own change, in words (issue #37)
     start: dict | None = None                        # `reply` with the bank's wording put back where rewrites are off (fix round 1)
     restored: tuple = ()                             # the bullets that took the bank's wording back
-    gone: tuple = ()                                 # the bullets taken out since the bank deleted them (Robin, Nov 12)
+    gone: tuple = ()                                 # the bullets taken out since the bank deleted them
     moved: tuple = ()                                # what code moved before the fixes: L21 placed, a tag settled (issue 76)
     structural: bool = False                         # all moves, swaps, drops and adds, applied in code: no model call (issue #96)
     fallback: tuple = ()                             # why code couldn't land the fixes alone, in plain words: a model pass runs (#96)
@@ -3571,7 +3566,7 @@ def ticks_refused(application: dict) -> str:
 def bank_wording(reply: dict) -> tuple[dict, list[str]]:
     """`reply` with every rewritten bullet put back to the bank's current wording, in code and for free, and the bullets
     put back: a revise with rewrites off starts from it, so no page is locked by rewrites an earlier tailor made while
-    they were on (Robin, Nov 12, fix round 1). A bank bullet's text is read at render time, so one the bank changed since
+    they were on. A bank bullet's text is read at render time, so one the bank changed since
     prints its new wording anyway."""
     out = json.loads(json.dumps(reply))
     restored = [b["id"] for b in out["bullets"] if b.get("rewrite") is not None]
@@ -3583,8 +3578,7 @@ def bank_wording(reply: dict) -> tuple[dict, list[str]]:
 
 def without_deleted(corpus: Corpus, reply: dict) -> tuple[dict, list[str]]:
     """`reply` without the bullets no page may print now, in code and for free, from its bullets and its plan, and the
-    IDs taken out: one the bank no longer holds or holds back. A page landed before a bullet was deleted (J3, L6, L8, G8
-    and G9 in Robin's bullet review, Nov 12) or held (L13, the same day) still revises (§2.6). The fill's adds (FILLED)
+    IDs taken out: one the bank no longer holds or holds back. A page landed before a bullet was deleted (J3, L6, L8) or held (L13, the same day) still revises (§2.6). The fill's adds (FILLED)
     and its longer versions (LENGTHENED) lose them too, so no retired ID (J4, issue 984) reaches a role lookup (issue 1093)."""
     out = json.loads(json.dumps(reply))
     keep = lambda bid: bid in corpus.bank and bid not in corpus.held
@@ -3600,18 +3594,18 @@ def without_deleted(corpus: Corpus, reply: dict) -> tuple[dict, list[str]]:
     return out, gone
 
 
-JOBAGENT_OUT_SAID = "Took out the Jobigent entry: this posting asks for no AI work."   # left out of the public code: the working candidate's own material
-                                                     # left out of the public code: the working candidate's own material
+JOBAGENT_OUT_SAID = "Took out the Jobigent entry: this posting asks for no AI work."   # your own text goes here
+                                                     # your own text goes here
 
 
 def deleted_applied(gone) -> list[dict]:
     """The bullets without_deleted took out, as a pass's `applied` lists them: one entry for all of them, their IDs in
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
-    return [{"what": f"dropped {', '.join(gone)}", "why": "the bank deleted or holds them since the page landed (Robin's bullet review, Nov 12)",
+    return [{"what": f"dropped {', '.join(gone)}", "why": "the bank deleted or holds them since the page landed",
              "said": f"Took out {plain.count(len(gone), 'bullet')} the bank has deleted or holds back since this page landed."}
-            ] if gone else []                         # left out of the public code: the working candidate's own material
+            ] if gone else []                         # your own text goes here
 
 
 def revise_start_point(conn: sqlite3.Connection, posting: dict, corpus: Corpus | None = None) -> tuple[str | None, tuple | None]:
@@ -3628,16 +3622,16 @@ def revise_start_point(conn: sqlite3.Connection, posting: dict, corpus: Corpus |
     reply = page_reply(conn, posting["id"], application["resume_path"])
     if reply is None:
         return "no_reply_kept", None
-    if "entries" in reply:                           # a facts-mode page names no bank bullets for a fix to swap (Robin, Nov 9)
+    if "entries" in reply:                           # a facts-mode page names no bank bullets for a fix to swap
         return "facts_page", None
-    if current_review(application) is None:          # no review, or an outdated one: his words alone (issue #37, fix round 1)
+    if current_review(application) is None:          # no review, or an outdated one: the user's words alone (issue #37, fix round 1)
         return None, (application, pdf_path, None, reply, [], [])
     corpus = corpus or Corpus()
     bank = review_inputs.spares(pdf_path.with_suffix(".tex").read_text(encoding="utf-8"), CONFIG / "latex",
                                 requirements=posting.get("requirement_list") or [])   # the review's own spares (§2.6)
     earlier = review.stored(application, bank)       # its one stored score: migration 21 rescored an older review (§1, §2.6)
     usable, rest = fixes_of(corpus, reply, earlier)
-    if "plan" in reply:                              # a plan page takes its drops and swaps, in code (Robin, Nov 12)
+    if "plan" in reply:                              # a plan page takes its drops and swaps, in code
         usable, later = plan_fixes(usable)
         rest = [*rest, *({**f, PLAN_PAGE: True} for f in later)]
     return None, (application, pdf_path, earlier, reply, usable, rest)
@@ -3652,14 +3646,14 @@ def fixes_of(corpus: Corpus, reply: dict, earlier: review.Review) -> tuple[list[
 
 
 STRUCTURAL = ("move", "swap", "drop", "add")         # the fixes code applies with no tailor call, on any page (issue #96)
-PLAN_ACTIONS = STRUCTURAL                            # what a Revise of a plan page does, in code (Robin, Nov 12; issue #96)
+PLAN_ACTIONS = STRUCTURAL                            # what a Revise of a plan page does, in code (issue #96)
 UNDOABLE = ("drop", "swap")                          # a ticked fix a later pass could undo by printing its bullet again
 PLAN_PAGE = "plan_page"                              # a fix that waits for build 25: its mark and its Gaps-row reason
 
 
 def plan_fixes(fixes: list[dict]) -> tuple[list[dict], list[dict]]:
     """(the fixes a Revise of a plan page acts on, the rest): its moves, swaps, drops and adds, a swap across roles as its
-    two halves (issue #96). A rewrite and a trim wait for build 25, on the Gaps row as `plan_page` (Robin, Nov 12)."""
+    two halves (issue #96). A rewrite and a trim wait for build 25, on the Gaps row as `plan_page`."""
     ok = [f for f in fixes if f["action"] in PLAN_ACTIONS]
     return ok, [f for f in fixes if not any(f is o for o in ok)]
 
@@ -3698,15 +3692,15 @@ def move_place(corpus: Corpus, bullets: list[dict], bid: str) -> int:
 def plan_revision(corpus: Corpus, reply: dict, posting: dict, fixes: list[dict], moved: list | None = None,
                   rewrites: bool | None = None, reader: ledger.Reading | None = None) -> tuple[dict, list[dict]]:
     """A page's reply with the ticked moves, swaps, drops and adds applied in code, and why it can't land, [] when it can
-    (Robin, Nov 12, for a plan page; issue #96, for every page). The order and every other bullet stay in place: a
+    (for a plan page; issue #96, for every page). The order and every other bullet stay in place: a
     dropped bullet leaves the page (and a plan page's plan), a swapped-in bullet takes the dropped one's place in both, a
     moved bullet goes first under its heading, after a pin printed at its own place (`move_place`), and an added bullet
     last under its heading, ahead of a selection (`add_place`), on a plan page under the plan's items for the
     requirements its fix names. Before the fixes, code puts the résumé role's pin, L21, in
     place and tags a bank bullet with the project that backs it today, so a page landed before issue 76 still revises,
     each change added to `moved` as a pass's `applied` lists it; and with rewrites off it sets the summary the page will
-    print, his own where his words wrote it, else the version's (fix rounds 1 and 2 of #79). `rewrites` is the Revise's own
-    setting, policy.rewrites by default: a change in his words runs with them off, so it is checked on the summary it will
+    print, the user's own where the user's words wrote it, else the version's (fix rounds 1 and 2 of #79). `rewrites` is the Revise's own
+    setting, policy.rewrites by default: a change in the user's words runs with them off, so it is checked on the summary it will
     print, never the written one it won't (fix round 4 of #79). Then the rule layers that
     need no compile run as on any page, structure (a plan page's plan checks too), the ledger, the tells and clarity (the role cap,
     the pins, versions, the founding rule), each failure a reason: a layer failure, its `message` the layer's line, a fix
@@ -3861,8 +3855,8 @@ REFUSALS = [   # a plan page's rule layers' lines, as rule_said words them: (pat
      lambda m, b, h, n: "Research Experience has to keep the Brackwater bullet beside Marlpit."),
     (re.compile(re.escape(RESEARCH_FULL)),
      lambda m, b, h, n: f"Research Experience holds at most {clarity.MAX_PER_ROLE} papers, the Brackwater paper among them."),
-    (re.compile(r"Put \S+ \(Marlpit\) directly after the Brackwater bullet or the AI-project 11's\."),
-     lambda m, b, h, n: "In Research Experience, Marlpit has to follow the Brackwater paper or the AI-project 11's."),
+    (re.compile(r"Put \S+ \(Marlpit\) directly after the Brackwater bullet or the project 11's\."),
+     lambda m, b, h, n: "In Research Experience, Marlpit has to follow the Brackwater paper or the project 11's."),
     (re.compile(r"Move \S+ \(Marlpit\) up: .*"),
      lambda m, b, h, n: "Marlpit is never the last paper in Research Experience."),
     (re.compile(r"Drop (\S+) from Research Experience: it holds published papers only\."),
@@ -3924,7 +3918,7 @@ def fix_named(names: plain.Names, fix: dict) -> str:
 
 
 ALREADY_BROKEN = "The page already breaks this as it stands, so no untick mends it: tailor it again."   # (issue #26)
-TAILOR_AGAIN = "tailor_again"                        # a refusal's way out: the console's Tailor again (Robin, Nov 14, issue #65)
+TAILOR_AGAIN = "tailor_again"                        # a refusal's way out: the console's Tailor again (issue #65)
 
 
 def way_out(refused: str | None) -> str | None:
@@ -4032,7 +4026,7 @@ def fix_choices(conn: sqlite3.Connection, posting: dict, corpus: Corpus | None =
     application, pdf_path, earlier, reply, usable, rest = start
     remembered = remembered_revise(conn, posting["id"], application, usable)
     words = {"words_refused": None, "change": (remembered or {}).get("change") or "",
-             "change_refused": (remembered or {}).get("refused")}   # the tailor's line on his last words, above the box (fix round 1)
+             "change_refused": (remembered or {}).get("refused")}   # the tailor's line on the user's last words, above the box (fix round 1)
     words |= asking_fixes(conn, posting["id"], application if earlier is not None else None)   # issue #153
     if earlier is None:                              # no review, or an outdated one: the box alone (issue #37, fix round 1)
         return {"fixes": [], "gaps": [], "refused": ticks_refused(application), "rows": [], "groups": [], "ticked": [], "remembered": remembered is not None,
@@ -4043,11 +4037,11 @@ def fix_choices(conn: sqlite3.Connection, posting: dict, corpus: Corpus | None =
     find = lambda target: review.target_bullet(target, [(b["id"], printed(corpus, b)) for b in reply["bullets"]])
     reasons = review.sorted_fixes(earlier, [(b["id"], printed(corpus, b)) for b in reply["bullets"]], corpus.selections, role_of, corpus.versions,
                                    corpus.pins_of(reply), corpus.exclusive, fixed=frozenset(corpus.entry_pins))[1]
-    reasons += [(f, PLAN_PAGE) for f in rest if f.get(PLAN_PAGE)]   # tickable elsewhere, not yet on a plan page (Robin, Nov 12)
+    reasons += [(f, PLAN_PAGE) for f in rest if f.get(PLAN_PAGE)]   # tickable elsewhere, not yet on a plan page
     rows, groups, ticked = scorecard.fix_table(usable, earlier.stored, names, role_of, find)
     projected = projected_rows(corpus, posting, reply, earlier, usable, groups)
     if projected is not None:                        # the best combination starts ticked, each row its real effect (build 7.7);
-        # an unprojected rewrite or trim keeps its tick from before 7.7 (Robin, Nov 14)
+        # an unprojected rewrite or trim keeps its tick from before 7.7
         ticked = [i in projected["chosen"] or (projected["kept"][i] and ticked[i]) for i in range(len(groups))]
         for row, said in zip(rows, projected["effects"]):
             row["effect"] = said
@@ -4112,7 +4106,7 @@ def projected_rows(corpus: Corpus, posting: dict, reply: dict, earlier: review.R
                    groups: list[list[int]]) -> dict | None:
     """The projection over the Scorecard's rows (build 7.7): {now, score, chosen, effects, kept}, the page's projection as
     it stands, the best combination's, the rows it ticks, each row's effect in words, and the rows that keep their tick
-    from before 7.7 (an unprojected rewrite or trim, Robin, Nov 14); None for a review the
+    from before 7.7 (an unprojected rewrite or trim); None for a review the
     projection can't read (one from before 7.7, or a v2 or typed review that kept no view)."""
     try:
         proj = scorecard.Projector(earlier.stored, candidates(corpus, reply, earlier))
@@ -4209,7 +4203,7 @@ def revise_plan(conn: sqlite3.Connection, posting: dict, chosen: list[dict] | No
                 job_id: int | None = None, told: dict | None = None) -> tuple[str | None, RevisePlan | None]:
     """(why a Revise can't run on this posting, None), or (None, what it starts from).
     `chosen` is the fixes you ticked, each of which must still be a usable fix of this
-    review; None takes them all, for a job queued before the ticks. `change` is Robin's own
+    review; None takes them all, for a job queued before the ticks. `change` is the user's own
     change in words, which may go alone, on a page with no review too (issue #37). The route
     and the job both ask, so every other refusal is the same one (§2.6, §5). The ticked moves, swaps, drops and
     adds are applied in code on every page (issue #96): with no change in words and no rewrite or trim, the Revise is
@@ -4242,13 +4236,13 @@ def revise_plan(conn: sqlite3.Connection, posting: dict, chosen: list[dict] | No
     planned = "plan" in reply
     built = structural(fixes, change)                # code builds the page: no model call (issue #96)
     begin, restored = bank_wording(reply) if (change and planned) or not rewrites_enabled() else (reply, [])   # (fix round 1)
-    begin, gone = without_deleted(corpus, begin)     # a bullet deleted from the bank since the page landed (Robin, Nov 12)
+    begin, gone = without_deleted(corpus, begin)     # a bullet deleted from the bank since the page landed
     if change and (broken := change_refusal(corpus, begin, change)):   # a change code can read as breaking a pin or a cap (issue #37)
         return broken, None
     kept_parts = dict(start=begin, restored=tuple(restored), gone=tuple(gone))
     in_code = [f for f in fixes if f["action"] in STRUCTURAL]
-    if planned or built or in_code:                  # applied and checked in code before anything is queued (Robin, Nov 12)
-        rewrites = False if change and planned else rewrites_enabled()   # his words on a plan page run with rewrites off (#37)
+    if planned or built or in_code:                  # applied and checked in code before anything is queued
+        rewrites = False if change and planned else rewrites_enabled()   # the user's words on a plan page run with rewrites off (#37)
         reader = reader or names_reader(conn, job_id)   # the job's real reader; the route defers (#72, fix round 5)
         kept: dict = {}
 
@@ -4288,10 +4282,10 @@ def revise_plan(conn: sqlite3.Connection, posting: dict, chosen: list[dict] | No
     return None, RevisePlan(application, pdf_path, earlier, reply, fixes, change=change, **kept_parts)
 
 
-# ---------------------------------------------------------------- Robin's own change, in words (issue #37)
+# ---------------------------------------------------------------- the user's own change, in words (issue #37)
 
 CHANGE_LEAD = "Your change would leave the page breaking a rule."   # a change refused in code: its first sentence
-CHANGE_LAYER = "your_change"                         # his words as a revision lists them, beside the review's fixes
+CHANGE_LAYER = "your_change"                         # the user's words as a revision lists them, beside the review's fixes
 TAKES_OUT = re.compile(r"\b(?:drop|remove|cut|delete|take out|lose|swap|replace|instead of|in place of)\b", re.I)
 CLAUSES = re.compile(r"[.;,]|\b(?:and|but)\b", re.I)   # a pin blocks a change only when the move is in its clause (fix round 1)
 MOVES = re.compile(r"\b(?:drop|remove|cut|delete|take out|lose|swap|replace|move|reorder|rewrite|reword|shorten|trim)\b", re.I)
@@ -4311,7 +4305,7 @@ def named_in(text: str, phrases: dict[str, list[str]]) -> list[str]:
 
 
 def change_refusal(corpus: Corpus, reply: dict, change: str) -> str | None:
-    """Why Robin's change can't run, read in code before anything is queued, or None: a change that names a pinned
+    """Why the user's change can't run, read in code before anything is queued, or None: a change that names a pinned
     bullet the page prints (by its ID or its first words) beside a word that takes it out, moves or rewords it, in the
     same clause (split at a period, semicolon or comma, and at "and" and "but"); or one
     that adds, with no word that takes a bullet out, to a heading already at the role cap, naming the heading or a bank
@@ -4349,8 +4343,8 @@ def change_refusal(corpus: Corpus, reply: dict, change: str) -> str | None:
 
 
 class ChangeRefused(Exception):
-    """The plan call's reply says it can't follow Robin's change: the job ends done with the line, no page lands, and the
-    Scorecard shows the line above his words (fix round 1)."""
+    """The plan call's reply says it can't follow the user's change: the job ends done with the line, no page lands, and the
+    Scorecard shows the line above the user's words (fix round 1)."""
 
     def __init__(self, line: str):
         super().__init__(line)
@@ -4358,7 +4352,7 @@ class ChangeRefused(Exception):
 
 
 def undone_fixes(corpus: Corpus, reply: dict, ticked: list[dict]) -> list[dict]:
-    """A pass's failures for undoing what Robin ticked: a bullet he ticked to drop back on the page, the bullet a ticked
+    """A pass's failures for undoing what the user ticked: a bullet the user ticked to drop back on the page, the bullet a ticked
     swap took out put back or the one it brought in missing, a bullet a ticked add brought in missing (issue #96), or a
     bullet a ticked move placed no longer where the ticked moves, read in order, put it (`move_place`; issue #96): first
     under its heading after a pin in its place, or, when a later ticked move leads that heading, right after the bullet
@@ -4385,19 +4379,19 @@ def undone_fixes(corpus: Corpus, reply: dict, ticked: list[dict]) -> list[dict]:
         bid = fix.get("target_id")
         if fix["action"] in UNDOABLE and bid in ids:
             what = "drop" if fix["action"] == "drop" else f"swap for {fix['with']}"
-            out.append(fail("revise", bid, f"Leave {bid} off the page: Robin ticked its {what}, and no pass undoes a fix he ticked.",
+            out.append(fail("revise", bid, f"Leave {bid} off the page: the user ticked its {what}, and no pass undoes a fix he ticked.",
                             said=f"{plain.capital(names.bullet(bid))} is back on the page, and you ticked its "
                                  f"{'drop' if fix['action'] == 'drop' else 'swap'}."))
         if fix["action"] == "swap" and (new := fix.get("with")) and new in corpus.backers and new not in ids:
-            out.append(fail("revise", new, f"Put {new} back on the page, in {bid}'s place: Robin ticked its swap, and no pass "
+            out.append(fail("revise", new, f"Put {new} back on the page, in {bid}'s place: the user ticked its swap, and no pass "
                                            "undoes a fix he ticked.",
                             said=f"{plain.capital(names.bullet(new))} is off the page, and you ticked its swap."))
         elif fix["action"] == "add" and (new := fix.get("with")) and new in corpus.backers and new not in ids:
-            out.append(fail("revise", new, f"Put {new} back on the page, last under its heading: Robin ticked its add, and no pass "
+            out.append(fail("revise", new, f"Put {new} back on the page, last under its heading: the user ticked its add, and no pass "
                                            "undoes a fix he ticked.",
                             said=f"{plain.capital(names.bullet(new))} is off the page, and you ticked its add."))
         elif fix["action"] == "move" and bid in corpus.backers and bid not in ids:
-            out.append(fail("revise", bid, f"Put {bid} back on the page, where its move put it: Robin ticked its move, and no pass "
+            out.append(fail("revise", bid, f"Put {bid} back on the page, where its move put it: the user ticked its move, and no pass "
                                            "undoes a fix he ticked.",
                             said=f"{plain.capital(names.bullet(bid))} is off the page, and you ticked its move."))
         elif fix["action"] == "move" and bid in corpus.backers and heading(reply["bullets"], bid).index(bid) != heading(moved, bid).index(bid):
@@ -4407,20 +4401,20 @@ def undone_fixes(corpus: Corpus, reply: dict, ticked: list[dict]) -> list[dict]:
             else:
                 message, said = (f"Put {bid} right after {prev} under its heading",
                                  f"{plain.capital(names.bullet(bid))} no longer prints right after {names.bullet(prev)}")
-            out.append(fail("revise", bid, f"{message}: Robin ticked its move, and no pass undoes a fix he ticked.",
+            out.append(fail("revise", bid, f"{message}: the user ticked its move, and no pass undoes a fix he ticked.",
                             said=f"{said}, and you ticked its move."))
     return out
 
 
 def change_line(change: str) -> dict:
-    """Robin's change as one more line of a variant page's revision, beside the review's fixes (issue #37)."""
-    return fail(CHANGE_LAYER, "page", f"Robin's change, in his words; follow it unless a rule of the page forbids it: {change}")
+    """The user's change as one more line of a variant page's revision, beside the review's fixes (issue #37)."""
+    return fail(CHANGE_LAYER, "page", f"The user's change, in his words; follow it unless a rule of the page forbids it: {change}")
 
 
 def change_revision(reply: dict) -> str:
-    """A plan page's previous attempt for his change: the landed page, the ticked fixes applied, nothing failed (issue #37)."""
+    """A plan page's previous attempt for the user's change: the landed page, the ticked fixes applied, nothing failed (issue #37)."""
     shown = {k: v for k, v in reply.items() if k not in ("changes", "change_refused", SUMMARY_CHANGE, "summary_asked", *CODE_KEYS)}
-    return "Your reply:\n" + db.to_json(shown) + "\n\nWhat failed:\nnothing: change only what Robin's change below asks"
+    return "Your reply:\n" + db.to_json(shown) + "\n\nWhat failed:\nnothing: change only what the user's change below asks"
 
 
 def half_swap(chosen: list[dict]) -> bool:
@@ -4441,7 +4435,7 @@ def revise_start(conn: sqlite3.Connection, posting: dict) -> tuple:
 def page_changes(corpus: Corpus, earlier: dict, revised: dict, fixes=()) -> dict:
     """What a revised page changed, by role: bullets moved, swapped (one out and one in, paired by
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     earlier = {**earlier, "bullets": [b for b in earlier["bullets"] if b["id"] in corpus.bank]}
     before, after = blocks(corpus, earlier), blocks(corpus, revised)
@@ -4468,7 +4462,7 @@ def revise_resume(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> di
     """Revise (§2.6). A structural Revise, all moves, swaps, drops and adds with no change in words, is built in code
     (`structural_pass`): no tailor call and no review, the page compiled and checked by the code layers, then waiting
     beside the current one with its projected score (issue #96). A page that fails a check there, and a Revise with a
-    rewrite, a trim or his words, runs the model pass: tailor passes with the fixes you ticked and your change in words,
+    rewrite, a trim or the user's words, runs the model pass: tailor passes with the fixes you ticked and your change in words,
     up to policy.tailor_passes while layers fail, the moves applied in code first; the first page that passes is reviewed
     where a review follows (`review_follows`, issue 2019), and waits beside the current one for Use revised or Keep current. On a plan page a change makes a plan
     call a pass (issue #37), and so does a fallback. A change the plan call refuses ends the job done with `refused`, its
@@ -4495,8 +4489,8 @@ def revise_resume(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> di
     projected = projected_score(run.corpus, posting, plan.reply, plan.earlier, plan.fixes)
     run.planned = False                              # a variant page's passes; a plan page's fixes are applied in code
     run.change, run.restored = plan.change, list(plan.restored)
-    run.pre_applied = deleted_applied(plan.gone)     # the deleted bullets code took out before the first pass (Robin, Nov 12)
-    if plan.reply.get(SUMMARY_CHANGE):               # a summary his own change wrote stays through later Revises (Robin, Nov 12)
+    run.pre_applied = deleted_applied(plan.gone)     # the deleted bullets code took out before the first pass
+    if plan.reply.get(SUMMARY_CHANGE):               # a summary the user's own change wrote stays through later Revises
         run.own_summary = (plan.reply["summary"], plan.reply[SUMMARY_CHANGE])
     run.start_summary = (plan.start or plan.reply).get("summary") or []   # every Revise's first pass names a summary line
                                                      # against the page it started from, never the call's reply (issue #89)
@@ -4507,14 +4501,14 @@ def revise_resume(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> di
         run.ticked = list(plan.ticked)
         run.pre_applied += list(plan.moved) + fixes_applied(run.corpus, plan, plan.ticked)
     page = refused = None
-    reviewed = review_follows(conn, posting_id, plan.application["resume_path"])   # else his Review reads it (issue 2019)
+    reviewed = review_follows(conn, posting_id, plan.application["resume_path"])   # else the user's Review reads it (issue 2019)
     fallback, failed = list(plan.fallback), list(plan.failed)
     try:
         if plan.structural:                          # code builds the page: no tailor call and no review (issue #96)
             page, failed = structural_pass(run, plan)
             if page is None:                         # a check of the built page failed: the model pass, saying why
                 fallback = list(fallback_said(run.corpus, run.last_reply, failed))
-        if page is None and plan.revised is not None and "plan" in plan.reply:   # a plan page and his words, or a fallback: a plan
+        if page is None and plan.revised is not None and "plan" in plan.reply:   # a plan page and the user's words, or a fallback: a plan
                                                      # call a pass (issue #37); a variant page's fallback is today's pass (#96)
             run.planned = True
             if plan.change:
@@ -4525,14 +4519,14 @@ def revise_resume(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> di
                 run.pre_applied = (deleted_applied(plan.gone) + list(plan.moved)
                                    + fixes_applied(run.corpus, plan))   # applied in code before the call; the summary's line
                                                      # is settle_summary's, after it (fix round 5)
-            run.ticked, run.standing = list(plan.fixes), []     # his words ride in {change}; no pass undoes a tick (fix round 1)
+            run.ticked, run.standing = list(plan.fixes), []     # the user's words ride in {change}; no pass undoes a tick (fix round 1)
         if page is None:
             first = len(run.history) + 1             # after a structural pass that failed, the model's passes follow it
             for n in range(first, first + passes):
                 jobs.write_progress(conn, job_id, **{"pass": n - first + 1, "passes": passes})   # "Pass 2 of 3" (issue 457)
                 if (page := run_pass(run, n, reviewed=reviewed)) is not None:
                     break
-    except ChangeRefused as said:                    # the tailor can't follow his words: back to the box, no page (fix round 1)
+    except ChangeRefused as said:                    # the tailor can't follow the user's words: back to the box, no page (fix round 1)
         refused = said.line
     except jobs.NeedsInput as parked:                # it keeps every pass, the last reply and the working folder, as the loop does (§2.6)
         parked.detail = {"last_reply": run.last_reply, **(parked.detail or {}), "passes": run.history, "work_dir": relative(work_dir(job_id))}
@@ -4592,14 +4586,14 @@ def projected_of(corpus: Corpus, posting: dict, reply: dict, earlier: review.Rev
 
 
 def structural_pass(run: Run, plan: RevisePlan) -> tuple[Page | None, list[dict]]:
-    """A structural Revise's page (issue #96; on a plan page since Robin, Nov 12): the ticked moves, swaps, drops and adds
+    """A structural Revise's page (issue #96): the ticked moves, swaps, drops and adds
     applied in code (`plan_revision`), the page compiled and checked by the code layers (structure, the ledger, the
     tells, clarity, the PDF checks), and nothing else: no tailor call, no page read and no review. Its text is the landed
     page's, so its model and prompt hash stay that page's. One pass, recorded in `layers` as a pass is, each fix under
     `applied`, marked `code`. (the Page, []), or (None, the failures) when the page fails a check."""
     corpus, reply = run.corpus, json.loads(json.dumps(plan.revised))
     applied = (deleted_applied(plan.gone) + list(plan.moved) + fixes_applied(corpus, plan)
-               + settle_summary(run, reply))   # the version's summary, or his, named against the page it started from
+               + settle_summary(run, reply))   # the version's summary, or the user's, named against the page it started from
     failures, warnings, report, compiled = checked_page(run, 1, reply, applied)
     entry = {"pass": 1, "code": True, "failures": failures, "warnings": warnings, "applied": applied, "placed": placed(corpus, reply),
              **({"restored": list(plan.restored)} if plan.restored else {}),
@@ -4817,7 +4811,7 @@ def version_built(conn: sqlite3.Connection, posting_id: int, resume_path: str | 
 def review_follows(conn: sqlite3.Connection, posting_id: int, resume_path: str | None) -> bool:
     """Is the page at `resume_path`, or the page a Revise makes from it, reviewed with no click: under
     policy.review_on_land always, and for a page the version route built whatever the knob says, since its fixes and its
-    revise in code read its review (§2.1, The chain; §2.6; issue 2019, Robin, Dec 28: "review only when I ask")."""
+    revise in code read its review (§2.1, The chain; §2.6; issue 2019)."""
     return llm.review_on_land() == "always" or version_built(conn, posting_id, resume_path)
 
 
@@ -4891,7 +4885,7 @@ def code_fixes(run, posting: dict, reply: dict, earlier: review.Review | None, f
 
 
 def auto_revise(conn: sqlite3.Connection, job_id: int, posting: dict) -> dict:
-    """A version page's revise, with no click (issue 383; Robin, Nov 22): its review's fixes that code builds applied one
+    """A version page's revise, with no click (issue 383): its review's fixes that code builds applied one
     at a time (`code_fixes`), each kept only while the page passes every check the version page passed. No model call
     and no review. The revised page lands by itself, through Use revised's checks (`landed_revised`), when at least one
     fix was kept and its projected score is above the version page's review score; otherwise the version page stays.
@@ -4967,13 +4961,13 @@ def auto_revise(conn: sqlite3.Connection, job_id: int, posting: dict) -> dict:
     return {**done, **{k: summary[k] for k in (AUTO, "fixes_kept", "fixes_skipped", "version_failures")}}
 
 
-# ---------------------------------------------------------------- Form questions: read the form, then draft when due (Robin, Nov 12)
+# ---------------------------------------------------------------- Form questions: read the form, then draft when due
 
 ANSWER_PROMPT = "tailor_answer"                      # every written answer and the cover letter of one form, in one call (§2.6, §3)
 ANSWER_PASSES = 2                                    # the draft and one rewrite told its failures; never a third (rule 8)
 DRAFT_MODES = ("due", "read", "again", "one")        # payload.draft: a landed page's, Read the form's, Draft again's and a
-                                                     # paste's, and Redraft's: one question, `key`, with his `note` (#142),
-                                                     # or his added questions, `keys`, with none (issue 741)
+                                                     # paste's, and Redraft's: one question, `key`, with the user's `note` (#142),
+                                                     # or the user's added questions, `keys`, with none (issue 741)
 DRAFTED = ("written", "cover_letter")                # the groups a draft is written for (§2.7)
 SKIPPED_LINE = "Not drafted: you write this company's answers yourself."
 MISSING_LINE = "Not drafted: config/profile.yaml has no {missing}, which drafting the answers needs."
@@ -5098,9 +5092,9 @@ def company_of(conn: sqlite3.Connection, posting: dict) -> str:
 def form_successor(conn: sqlite3.Connection, application_id: int | None, priority: int | None = None) -> list[dict]:
     """The tailor_answer a landed page enqueues, from state (§2.1): only while its application is unsent, its form not yet
     read and no form job for it pending, so a re-tailor or a re-run never reads or drafts it a second time by itself. A
-    company on policy.by_hand_companies gets it as any company does (issue 549; Robin, Nov 23, 6:00 PM). Under
+    company on policy.by_hand_companies gets it as any company does (issue 549). Under
     policy.draft_on_land read, absent included, the job only reads the form (`draft: "read"`) and nothing is drafted or
-    researched until he asks; under draft it drafts too, the company's research ahead of it (issue 1125, Robin, Dec 9)."""
+    researched until the user asks; under draft it drafts too, the company's research ahead of it (issue 1125)."""
     if application_id is None:
         return []
     app = db.get(conn, "application", application_id)
@@ -5207,7 +5201,7 @@ def stories_field(corpus: Corpus) -> str:
     out += [f"closing:{e['id']}\n{e['text'].strip()}" for e in bank["closings"]]
     if bank["pairs"]:                                # near-duplicates, never both, and which to keep (issue 357)
         out.append("### Pairs")
-        out += ["left out of the public code: the working candidate's own material"
+        out += ["your own text goes here"
                 f"first: {p.first}\nsecond: {p.second}" for i, p in enumerate(bank["pairs"], 1)]
     return "\n\n".join(out)
 
@@ -5298,9 +5292,9 @@ def unknown_names(text: str, known: str, reader: ledger.Reading | None = None) -
     return list(dict.fromkeys(ledger._unknown_names(text, f"{known} {SELF.lower()}", reader, capital_parts=True)))
 
 
-ECHO_WORDS = 8                                       # a run this long copied from the posting fails a draft (Robin, Nov 12, part 6)
+ECHO_WORDS = 8                                       # a run this long copied from the posting fails a draft (part 6)
 WORD = re.compile(r"[a-z0-9]+(?:['’][a-z]+)?")
-SELF = "I me my myself"                              # the first person, never a name in his own answer
+SELF = "I me my myself"                              # the first person, never a name in the user's own answer
 
 
 def echoed(text: str, posting: str) -> str | None:
@@ -5379,7 +5373,7 @@ def free_failures(field: dict, free: list[dict], masked: tuple) -> list[str]:
     numbered: dict[int, list[str]] = {}
     for p in free:
         bare = p["text"]
-        for name in masked:                          # the company's and the title's own words are no number of his
+        for name in masked:                          # the company's and the title's own words are no number of the user's
             if name:
                 bare = re.sub(re.escape(name), " ", bare, flags=re.I)
         if ledger.NUM.search(bare):
@@ -5400,7 +5394,7 @@ def answer_failures(field: dict, answer: dict | None, *, corpus: Corpus, posting
     the model's own, free, sentences at most two per answer and four per letter, one with a number per paragraph, none in
     the prompt's words for its inputs (free_failures). Then today's checks, on the free sentences, since a sentence of
     the bank is approved text: the tells (rule 4, an em dash fails) and the stock phrases (part 6), a standard
-    compound keeping its hyphen (Robin, Nov 21, issue 341); each sentence citing projects held to their facts, `tech`
+    compound keeping its hyphen (issue 341); each sentence citing projects held to their facts, `tech`
     and `never_say`, and its names to those projects', the company's and the title's (rule 5); a sentence citing none
     naming no number, no technology the posting doesn't name, and no name the posting, the ledger or the page doesn't
     hold; a run of eight words copied from the posting. Last the length, of the whole text, a cover letter under its
@@ -5435,7 +5429,7 @@ def answer_failures(field: dict, answer: dict | None, *, corpus: Corpus, posting
         elif not unknown:
             uncited.append(sentence)
             bare = sentence
-            for name in masked:                      # the company's and the title's own words are no number of his
+            for name in masked:                      # the company's and the title's own words are no number of the user's
                 if name:
                     bare = re.sub(re.escape(name), " ", bare, flags=re.I)
             if numbers := ledger.NUM.findall(bare) + [m[0] for m in ledger.NUMBER_WORD.finditer(bare)]:
@@ -5483,30 +5477,30 @@ def redraft_revision(others: dict) -> str:
         " Answers already kept, which this answer must not repeat:\n" + "\n".join(kept) if kept else ""))
 
 
-NOTE_CHARS = 500                                     # his note on a redraft, at most (#142)
+NOTE_CHARS = 500                                     # the user's note on a redraft, at most (#142)
 
 
 def note_field(note: str | None) -> str:
-    """The prompt's {note}: his own instruction for a redraft's one answer, quoted, else "none" (#142)."""
+    """The prompt's {note}: the user's own instruction for a redraft's one answer, quoted, else "none" (#142)."""
     return json.dumps(note.strip(), ensure_ascii=False) if note and note.strip() else "none"
 
 
 def answer_fields(corpus: Corpus, posting: dict, company: str, page: str, asked: list[dict], revision: str,
                   note: str | None = None) -> dict:
-    """tailor_answer.md's fields, and nothing else (Robin, Nov 12): the ledger's page projects and facts, the story bank
-    in full (issue 347), the page as printed, the posting, its company and title, the questions, and his note on a
+    """tailor_answer.md's fields, and nothing else: the ledger's page projects and facts, the story bank
+    in full (issue 347), the page as printed, the posting, its company and title, the questions, and the user's note on a
     redraft (#142); never candidate.md, never a profile value."""
     return {"ledger": ledger_field(corpus), "stories": stories_field(corpus), "page": page, "company": company or "the company",
             "title": posting.get("title") or "", "posting": posting.get("jd_text") or "", "questions": answer_questions(asked),
             "revision": revision, "note": note_field(note)}
 
 
-GREETING = "Dear Hiring Manager,"                    # a cover letter's first line, added in Python (Robin, Nov 12, part 6)
-SIGN_OFF = "Best,"                                   # above his name, from identity.first_name and identity.last_name
+GREETING = "Dear Hiring Manager,"                    # a cover letter's first line, added in Python (part 6)
+SIGN_OFF = "Best,"                                   # above the user's name, from identity.first_name and identity.last_name
 
 
 def signed_name() -> tuple[str | None, list[str]]:
-    """His name for a cover letter's last line, from the profile, never a default (rule 6): (name, the keys missing)."""
+    """The user's name for a cover letter's last line, from the profile, never a default (rule 6): (name, the keys missing)."""
     from jobagent.agents import apply
     prof = apply.profile()
     got = {k: apply.value_of(prof, k) for k in apply.NAME_KEYS}
@@ -5515,7 +5509,7 @@ def signed_name() -> tuple[str | None, list[str]]:
 
 
 def letter(body: str, name: str) -> str:
-    """The cover letter as stored and copied: the greeting, the model's paragraphs, the sign-off and his name."""
+    """The cover letter as stored and copied: the greeting, the model's paragraphs, the sign-off and the user's name."""
     return f"{GREETING}\n\n{body}\n\n{SIGN_OFF}\n{name}"
 
 
@@ -5566,7 +5560,7 @@ VOICE_PROMPT = "jev_voice"                           # the second reader, a deci
 EDIT_PASSES = 2                                      # rule 8: voice edit, 2 passes; never a third
 PERSON, AI = "this person", "an AI assistant"        # jev_voice.md's two choices, in its order
 SECTION_QUESTION = "section"                         # the whole-section question: recorded, never sends a section alone
-EXAMPLES = 3                                         # his paragraphs the reader sees beside the section
+EXAMPLES = 3                                         # the user's paragraphs the reader sees beside the section
 SENTENCE_RULES = {"third person about himself": "third person", "the prompt's own words": "a leaked prompt word"}
 OPENING_RULE = "colon in the opening sentence"       # the voice rule that sends a free opening sentence
 ROLE_VERBS = re.compile(r"\b(?:led|leads|leading|owned|owns|owning|architected|architects|architecting)\b", re.I)   # rule 5
@@ -5581,7 +5575,7 @@ class EditedSentence(BaseModel):
 
 class VoiceEditReply(BaseModel):
     """voice_edit's reply (§3, issue 351): each flagged sentence it changes, by its number, `after` empty to delete it;
-    `drop`, the one sentence of his it drops where a rewritten join no longer needs it, else None."""
+    `drop`, the one sentence of the user's it drops where a rewritten join no longer needs it, else None."""
     sentences: list[EditedSentence]
     drop: int | None = None
 
@@ -5606,7 +5600,7 @@ def parts_answer(key: str, parts: list[dict]) -> dict:
 
 
 def voice_examples(corpus: Corpus, parts: list[dict]) -> list[str]:
-    """Three of his paragraphs for the reader's state: the first paragraph of each story, the stories this section
+    """Three of the user's paragraphs for the reader's state: the first paragraph of each story, the stories this section
     doesn't use first, in the file's order (issue 351)."""
     used = {p["source"] for p in parts}
     told = corpus.story_bank()["stories"]
@@ -5619,7 +5613,7 @@ def section_kind(field: dict) -> str:
 
 
 def voice_state(field: dict, body: str, examples: list[str]) -> str:
-    """The second reader's state: his paragraphs, labelled as his own writing, then the section (issue 351)."""
+    """The second reader's state: the user's paragraphs, labelled as the user's own writing, then the section (issue 351)."""
     return ("== The applicant's own writing: three paragraphs he wrote himself ==\n\n" + "\n\n".join(examples)
             + f"\n\n== The section: {section_kind(field)}, from his application ==\n\n" + body)
 
@@ -5698,7 +5692,7 @@ def voice_flags(parts: list[dict], checked: dict, reading: dict | None, *, thres
 
 
 def section_lines(parts: list[dict]) -> str:
-    """voice_edit's {section}: each paragraph's sentences numbered across the section, marked his or written."""
+    """voice_edit's {section}: each paragraph's sentences numbered across the section, marked the user's or written."""
     out, last = [], None
     for n, p in enumerate(parts, 1):
         if p["paragraph"] != last:
@@ -5709,8 +5703,8 @@ def section_lines(parts: list[dict]) -> str:
 
 
 def edit_fields(corpus: Corpus, field: dict, parts: list[dict], flags: list[dict]) -> dict:
-    """voice_edit.md's fields (issue 351): the section numbered, its flagged sentences with their reasons, his stories as
-    the examples of his writing, and the ledger slice the writer had for the projects this section draws on."""
+    """voice_edit.md's fields (issue 351): the section numbered, its flagged sentences with their reasons, the user's stories as
+    the examples of the user's writing, and the ledger slice the writer had for the projects this section draws on."""
     bank = corpus.story_bank()
     used = {pid for p in parts for pid in (p["projects"] if p["source"] == FREE else bank["projects"].get(p["source"], []))}
     return {"kind": section_kind(field), "section": section_lines(parts),
@@ -5781,7 +5775,7 @@ def edited_section(corpus: Corpus, field: dict, parts: list[dict], flags: list[d
                    readers: "Readers", check: dict, name: str | None) -> tuple[list[dict], list[dict]]:
     """One edit pass's reply applied, then held in Python, in the issue's order (issue 351): the fact lock, the draft's
     checks with the projects of the sentence each rewrite replaces, and the before-and-after judge; a rewrite failing
-    any keeps its Before. A dropped sentence of his stays unless it sits beside a rewritten or deleted one. The edited
+    any keeps its Before. A dropped sentence of the user's stays unless it sits beside a rewritten or deleted one. The edited
     section must pass every check of the draft as a whole, else the pass keeps the section it started from. Returns
     (the section's sentences, each fallback {pass, sentence, check, why})."""
     flagged = {f["n"] for f in flags}
@@ -5936,10 +5930,10 @@ def store_form(conn: sqlite3.Connection, application_id: int, form: dict) -> Non
 
 
 def tailor_answer(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> dict:
-    """The form questions' job (§2.1, §2.6): draft_answers, which leaves out `then`, the questions he added after its
+    """The form questions' job (§2.1, §2.6): draft_answers, which leaves out `then`, the questions the user added after its
     batch request was already asked (issue 936). Those are never sent in the request it replays, so its paid reply is
     used as asked; once it ends done, a successor drafts them alone (`draft` "one", their `keys`), one call. A run that
-    parks keeps `then` on its payload, so Run again or his answer still drafts them after."""
+    parks keeps `then` on its payload, so Run again or the user's answer still drafts them after."""
     then = list(payload.get("then") or [])
     result = draft_answers(payload, conn=conn, job_id=job_id)
     if not then:
@@ -5949,10 +5943,10 @@ def tailor_answer(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> di
 
 
 def draft_answers(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> dict:
-    """The form questions (Robin, Nov 12; §2.1, §2.6, §2.7): read the application's form, free and with no model, then
+    """The form questions (§2.1, §2.6, §2.7): read the application's form, free and with no model, then
     draft its written answers and its cover letter when due, in one call, every draft checked in code, at most one
     rewrite told its failures. Drafts that pass are stored; any still failing after the rewrite parks `needs_input`,
-    the passing ones kept. A redraft (`draft: "one"`, #142) asks one question, `key`, with his `note`, lists the form's
+    the passing ones kept. A redraft (`draft: "one"`, #142) asks one question, `key`, with the user's `note`, lists the form's
     other passing drafts as kept, and replaces only that draft, the old one kept as its `earlier`. It never fills or
     submits anything, and never writes to the answer bank. A `due` run whose stored drafts are its own, for the current
     page, is Run again of this job after it parked: it drafts only the failing or missing questions, told each failing
@@ -5963,7 +5957,7 @@ def draft_answers(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> di
     mode = payload.get("draft") if payload.get("draft") in DRAFT_MODES else "read"   # no word never drafts (issue 1799)
     if (added := payload.get("added")) and (mode == "read" or (mode == "due" and application["form_drafts"]
                                                                and not own_drafts(conn, job_id, application))):
-        mode, payload = "one", {**payload, "keys": added}   # his questions joined this job: they are drafted (issue 893)
+        mode, payload = "one", {**payload, "keys": added}   # the user's questions joined this job: they are drafted (issue 893)
     base = {"posting_id": posting["id"], "application_id": application["id"]}
     if application["submitted_at"] is not None:
         return {**base, "skipped": "sent"}
@@ -5981,8 +5975,8 @@ def draft_answers(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> di
         form = {**before, "gone": True, "why": apply.GONE}
     else:
         if before.get("source") == "pasted" and read["source"] not in apply.API_SOURCES:
-            read = {key: before[key] for key in ("source", "fields")}   # his pasted questions stay until a site's data is read
-        read = {**read, "fields": [f for f in read["fields"] if not apply.is_added(f)]}   # his added ones go back below
+            read = {key: before[key] for key in ("source", "fields")}   # the user's pasted questions stay until a site's data is read
+        read = {**read, "fields": [f for f in read["fields"] if not apply.is_added(f)]}   # the user's added ones go back below
         read = {**read, "fields": [f for f in read["fields"] if not f.get("standard")]}   # added below, as of today
         form = {**read, "read_at": db.now(conn), "counts": apply.form_counts(read["fields"])}
         decide = fields.mode() == "decide"
@@ -5996,7 +5990,7 @@ def draft_answers(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> di
         form = with_standard(form, posting, company_of(conn, posting), application["form_drafts"])
         form = apply.with_added(form, [f for f in before.get("fields") or [] if apply.is_added(f)])   # kept (issue 741)
     store_form(conn, application["id"], form)
-    # a form holding only his added questions has no source until a site's form is read (issue 1060)
+    # a form holding only the user's added questions has no source until a site's form is read (issue 1060)
     done = {**base, "form": form.get("source"), "counts": form.get("counts") or apply.form_counts(form.get("fields") or []),
             **({"kept": kept} if kept else {})}
     if form.get("gone"):                              # a closed posting is never drafted, Draft again included (fix round 2)
@@ -6007,7 +6001,7 @@ def draft_answers(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> di
     if mode != "read" and (unread & set(keys) if mode == "one" else unread):   # never skipped without a word (issue 1803)
         store_form(conn, application["id"], {**form, "note": UNREAD_LINE})
         return {**done, "drafted": 0, "not_drafted": "unread"}
-    if mode == "one":                                 # Redraft: that one question only (#142); his added ones (issue 741)
+    if mode == "one":                                 # Redraft: that one question only (#142); the user's added ones (issue 741)
         asked = [f for f in asked if f["name"] in keys]
         if not asked:
             return {**done, "drafted": 0, "not_drafted": "no_question"}
@@ -6052,7 +6046,7 @@ def stories_answer(conn: sqlite3.Connection, job_id: int, application: dict, pos
         store_form(conn, application["id"], {**form, "note": MISSING_LINE.format(missing=" or ".join(missing))})
         return {**done, "drafted": 0, "not_drafted": "settings", "missing": missing}
     name, unsigned = signed_name() if any(f["group"] == "cover_letter" for f in asked) else (None, [])
-    if unsigned:                                     # his name signs the letter: never a default (rule 6), before anything is paid
+    if unsigned:                                     # the user's name signs the letter: never a default (rule 6), before anything is paid
         raise jobs.NeedsInput("missing_profile_key", detail={
             "why": f"config/profile.yaml has no {' or '.join(unsigned)}, which signs the cover letter."})
     page = answer_page(application)
@@ -6100,7 +6094,7 @@ def stories_answer(conn: sqlite3.Connection, job_id: int, application: dict, pos
     read = read_drafts(conn, job_id, application["id"], asked, corpus=corpus, check=check, name=name)
     result = {**done, "drafted": len(drafting), "passed": sum(drafts[f["name"]]["passed"] for f in asked),
               "calls": len(calls), "read": read}
-    if todo:                                         # never a third pass: the failing ones wait for him (rule 8)
+    if todo:                                         # never a third pass: the failing ones wait for the user (rule 8)
         listed = [{"name": f["name"], "label": f["label"], "failures": drafts[f["name"]]["failures"]} for f in todo]
         why = (f"{len(todo)} of {len(asked)} drafts didn't pass after the rewrite; the drafts that passed are stored. "
                + " ".join(f"{q['label']}: {'; '.join(q['failures'])}." for q in listed))
@@ -6135,7 +6129,7 @@ def drafted_fields(form: dict) -> list[dict]:
 
 def redrafted(before: dict, stored: dict, note: str | None) -> dict:
     """form_drafts after a redraft (#142): the drafts as they were, the one redrafted replaced by the new draft, which
-    names its own call (`redraft`: model, prompt_hash, at, llm_call_ids and his note) and keeps the old one's draft as
+    names its own call (`redraft`: model, prompt_hash, at, llm_call_ids and the user's note) and keeps the old one's draft as
     `earlier`, its own `redraft` with it so a draft brought back still names its call and note (fix round 1), never an
     earlier's earlier."""
     fields = dict(before.get("fields") or {})
@@ -6166,7 +6160,7 @@ def use_earlier(conn: sqlite3.Connection, application_id: int, key: str) -> bool
 def form_view(conn: sqlite3.Connection, application: dict, pending: dict | None = None) -> dict:
     """What the form section shows (§6), built on read with no call: where the form was read from and when, its counts,
     why it wasn't read, the flags, each drafted question with its draft, words and characters, whether it passed and why
-    not, whether the drafts were written for an earlier page, his questions with their options and the consents at submit,
+    not, whether the drafts were written for an earlier page, the user's questions with their options and the consents at submit,
     and the form job still to finish, a parked text of the form aside (`standing_form_job`); `parked`, that text's job
     and its line, only when it is the application's newest form job, which every change of one answer is refused for."""
     from jobagent.agents import apply
@@ -6174,7 +6168,7 @@ def form_view(conn: sqlite3.Connection, application: dict, pending: dict | None 
     every = form.get("fields") or []
     kept = [f for f in every if not apply.bare_consent(f)]     # a stored "gdpr" names nothing on the form (#72)
     aimed = {f["name"] for f in kept if f["group"] in DRAFTED and apply.ai_aimed(f)}   # stored before #72 under written
-    fields = [{**f, "group": "yours"} if f["name"] in aimed else f for f in kept]       # his, under For you (fix round 2)
+    fields = [{**f, "group": "yours"} if f["name"] in aimed else f for f in kept]       # the user's, under For you (fix round 2)
     drafts = stored.get("fields") or {}
     changed = len(kept) < len(every) or aimed               # the line's numbers match what the section shows
     counts = apply.form_counts(fields) if changed else form.get("counts") or apply.form_counts(fields)
@@ -6189,7 +6183,7 @@ def form_view(conn: sqlite3.Connection, application: dict, pending: dict | None 
         d = drafts.get(f["name"])
         limit = d["limit"] if d and d.get("limit") else answer_limit(f)   # a topics draft keeps its own (issue 711)
         drafted.append({"name": f["name"], "label": "Cover letter" if f["group"] == "cover_letter" else f["label"],
-                        **({"his": True} if apply.is_added(f) else {}),   # a question he added, his to remove (issue 741)
+                        **({"his": True} if apply.is_added(f) else {}),   # a question the user added, the user's to remove (issue 741)
                         "cover_letter": f["group"] == "cover_letter", "required": f["required"], "limit": limit_line(limit),
                         **({"standard": f["standard"]} if f.get("standard") else {}),   # YC's standard question (issue 714)
                         "characters_limit": "characters" in limit_caps(limit),
@@ -6203,7 +6197,7 @@ def form_view(conn: sqlite3.Connection, application: dict, pending: dict | None 
                             **({"plan": letter_plan_view(d.get("plan"))} if letter_plan_view(d.get("plan")) else {})}
                            if d else {"text": None})})
     group = lambda g: [{"label": f["label"], "options": f["options"], "required": f["required"],
-                        **({"name": f["name"], "his": True} if apply.is_added(f) else {}),   # his to remove (issue 741)
+                        **({"name": f["name"], "his": True} if apply.is_added(f) else {}),   # the user's to remove (issue 741)
                         **({"note": apply.AI_AIMED_LINE} if apply.ai_aimed(f) else {})} for f in fields if f["group"] == g]
     consents = [{"label": apply.first_sentence(f["label"]), "options": f["options"], "required": f["required"],
                  **({"name": f["name"], "his": True} if apply.is_added(f) else {})}
@@ -6224,7 +6218,7 @@ def form_view(conn: sqlite3.Connection, application: dict, pending: dict | None 
             "sent": application.get("submitted_at") is not None}
 
 
-FORM_JOINS = ("queued", "held", "waiting")         # a form job not started: his added question joins it (issue 893)
+FORM_JOINS = ("queued", "held", "waiting")         # a form job not started: the user's added question joins it (issue 893)
 PENDING_LINES = {"queued": "Queued to read and draft the form; it hasn't started.",
                  "held": "Held: reading and drafting the form waits until it is let go.",
                  "night": "Waiting for tonight's batch.",
@@ -6240,7 +6234,7 @@ def pending_said(pending: dict) -> str:
 
 
 def joined_keys(payload: dict, add: list[str] = (), drop: str | None = None, *, after: bool = False) -> dict:
-    """A waiting form job's payload with his added questions joined to it or one dropped (issue 893): a draft of named
+    """A waiting form job's payload with the user's added questions joined to it or one dropped (issue 893): a draft of named
     questions (`draft` "one") takes them in its `keys`; a draft of every question has them in `added`, which its run
     drafts when it would draft none of them otherwise (a read, or a `due` run that keeps the drafts it finds). With
     `after`, the job's batch request already asked without them (issue 936): they go in `then`, which its run leaves
@@ -6282,10 +6276,10 @@ def apply_not_read() -> str:
 # ---------------------------------------------------------------- the topics writer (issue 711, behind policy.answer_writer)
 #
 # The answer writer's seventh build (§2.6, The form questions: the topics writer; Fable's design of Nov 27, sections 2,
-# 5.2, 6 and 7.2, and of Nov 28, sections 10.5 to 10.7, with Robin's answers of Nov 28). Under policy.answer_writer
+# 5.2, 6 and 7.2, and of Nov 28, sections 10.5 to 10.7). Under policy.answer_writer
 # topics, tailor_answer reads each written question with the classifier and the gate (questions.py, issue 709), chooses
-# the topic and the interest by his order of precedence, writes each question's brief, and sends tailor_answer.md's
-# wording t: his topics, interests, closings, rewrites and passages of his own writing above the mark, the posting's
+# the topic and the interest by the user's order of precedence, writes each question's brief, and sends tailor_answer.md's
+# wording t: the user's topics, interests, closings, rewrites and passages of the user's own writing above the mark, the posting's
 # sections and the company's notes below it. Python checks facts and structure only (check_topics_answer); the readers
 # and the edit pass on Jev are the next build's. Under stories, or with the knob absent, the story-bank writer runs as
 # before, wording s.
@@ -6316,7 +6310,7 @@ TOPIC_KINDS = {"proud_work": 1, "hard_problem": 1, "fit": 3, "why_role": 1, "wor
 COVER_TOPICS, COVER = 2, "cover_letter"
 QUESTION_MARKS = {"About the company only": "company_only", "Part of this is yours": "part_yours"}   # §2.6's `mark` codes
 NOT_TOLD = re.compile(r"(?:(?:over|about|nearly|more than)\s+)?(?:\d+|[a-z]+)\+?[ -](?:years?|papers?)\b", re.I)   # not figures
-TOPIC_PARK = "unresolved_field"                       # a required question left to him parks, as rule 2's field does
+TOPIC_PARK = "unresolved_field"                       # a required question left to the user parks, as rule 2's field does
 DECLINED = "writer_declined"
 
 
@@ -6353,7 +6347,7 @@ def letter_writer(pol: dict | None = None) -> str:
 def letter_writer_errors(pol: dict) -> list[str]:
     """policy.letter_writer's error in the start check's words, [] when absent or one of the five; mindset is refused
     unless policy.answer_writer is mindset too, since the letter's plan feeds the form read (issue 972), and whole unless
-    policy.answer_writer is whole, since the first call of a form divides his material among its texts (issue 1167);
+    policy.answer_writer is whole, since the first call of a form divides the user's material among its texts (issue 1167);
     onecall unless policy.answer_writer is topics, mindset or whole, since under stories that writer drafts every field
     (issue 1349)."""
     value = pol.get("letter_writer")
@@ -6361,7 +6355,7 @@ def letter_writer_errors(pol: dict) -> list[str]:
         return []
     if value not in LETTER_WRITERS:
         return [f"letter_writer ({value!r}, not one of {', '.join(LETTER_WRITERS)})"]
-    if value == WHOLE:                               # the first call of a form divides his material between the
+    if value == WHOLE:                               # the first call of a form divides the user's material between the
         return [] if pol.get("answer_writer") == WHOLE else [WHOLE_ALONE]   # letter and the answers (issue 1167)
     if value == ONECALL:                             # the letter alone: answer_writer stories drafts every field itself
         return [] if pol.get("answer_writer") in ONECALL_WITH else [ONECALL_ALONE]   # (issue 1349)
@@ -6461,10 +6455,10 @@ class TopicReply(BaseModel):
     answers: list[TopicAnswer]
 
 
-# ------------------------------------------------------------- his material, as the prompt reads it
+# ------------------------------------------------------------- the user's material, as the prompt reads it
 
 def topic_material(config: Path | None = None) -> dict:
-    """config/topics.yaml loaded and checked by topics.load (issue 706), with the ledger, his documents and the Jev
+    """config/topics.yaml loaded and checked by topics.load (issue 706), with the ledger, the user's documents and the Jev
     prompts' options: a file it refuses fails loudly (rule 6)."""
     from jobagent import topics
     config = Path(config or CONFIG)
@@ -6560,7 +6554,7 @@ def research_view(ctx: dict) -> dict:
 # ------------------------------------------------------------- YC's standard question (issue 714)
 #
 # §2.6, The form questions: YC's standard question (Fable's design of Nov 28, section 10.2; jev-additions 7). Every YC
-# posting's form asks why he is interested in the company, and that form is never read, so under policy.answer_writer
+# posting's form asks why the user is interested in the company, and that form is never read, so under policy.answer_writer
 # topics the form job adds the question (apply.standard_fields), its class fixed to company_interest with no
 # classifier call, its gate the company side's three lines in their order, and the writer sent About the company with
 # YC's description under it. A pasted question Jev reads as company_interest replaces it.
@@ -6573,7 +6567,7 @@ def standard_of(field: dict) -> str | None:
 
 
 def replacing(fields: list[dict], reads: dict) -> str | None:
-    """The written question that replaces the standard one (Fable 10.2, When he pastes the form): the first of `fields`,
+    """The written question that replaces the standard one (Fable 10.2, When the user pastes the form): the first of `fields`,
     not itself standard, that jev_question.md read as company_interest at its 0.60 or above. `reads` holds each read by
     its question's name, {label, probabilities}, this run's or a stored draft's; a read counts only for a field whose
     label is the one it read, case and punctuation aside, since a pasted question's name is only its place in the paste
@@ -6613,8 +6607,8 @@ def with_standard(form: dict, posting: dict, company: str, stored: dict | None) 
 
 
 def fixed_class(field: dict, pol: dict | None = None) -> dict:
-    """The standard question's class (Fable 10.2): route job, asks company_interest, by his own words; no call. An
-    optional question, so policy.answers_optional skip leaves it to him as it does any optional one."""
+    """The standard question's class (Fable 10.2): route job, asks company_interest, by the user's own words; no call. An
+    optional question, so policy.answers_optional skip leaves it to the user as it does any optional one."""
     from jobagent import questions
     out = {"state": "ask", "route": "job", "kinds": ["company_interest"], "reason": None, "mark": None,
            "link_line": False, "names": False, "who_did_what": False, "classified": "fixed", "fixed": standard_of(field)}
@@ -6627,7 +6621,7 @@ def standard_gate(conn: sqlite3.Connection, job_id: int, field: dict, classified
     """The standard question's gate (Fable 10.2, The gate), its order fixed: no source, a card and no call
     (no_company_source); then company_is_described, a no a card (company_too_thin); then interest_meets_company once for
     each interest whose speaks_to holds company, none a card (no_company_reason). Never asks_beyond_material: the
-    question is his own wording. A failed call decides nothing: drafted, marked "Not checked"."""
+    question is the user's own wording. A failed call decides nothing: drafted, marked "Not checked"."""
     from jobagent import questions
     if classified["state"] != "ask":
         return questions._finish({"state": classified["state"], "reason": None, "mark": classified.get("mark")}, field, None)
@@ -6684,7 +6678,7 @@ def topic_limit(field: dict, plan: dict) -> dict:
     if all(k in kinds for k in ("company_interest", "working_there")):   # the pair is one kind, "both" (Fable 10.6)
         kinds = [k for k in kinds if k not in ("company_interest", "working_there")] + ["both"]
     words = [apply.TOPIC_WORDS.get(k, apply.TOPIC_WORDS[None]) for k in kinds] or [apply.TOPIC_WORDS[None]]
-    return {"max": min(words), "unit": "words", "stated": False}   # two kinds: the stricter, the shorter (Robin, Nov 29)
+    return {"max": min(words), "unit": "words", "stated": False}   # two kinds: the stricter, the shorter
 
 
 COVER_LEEWAY = 0.10                                  # a letter with no stated limit: its target, about 10% either side (issue 1061)
@@ -6703,8 +6697,8 @@ def checked_limit(limit: dict, field: dict) -> dict:
 
 
 def figures_allowed(plan: dict) -> int:
-    """How many figures the answer may hold (Fable 6.3), by its kind, the fewest of its kinds when it asks several
-    (Robin, Nov 29); a starting point none; a letter 2."""
+    """How many figures the answer may hold (Fable 6.3), by its kind, the fewest of its kinds when it asks several;
+    a starting point none; a letter 2."""
     if plan["group"] == COVER:
         return COVER_FIGURES[0]
     if plan["route"] == "personal":
@@ -6715,7 +6709,7 @@ def figures_allowed(plan: dict) -> int:
 def plan_questions(conn: sqlite3.Connection, job_id: int, asked: list[dict], ctx: dict, mat: dict,
                    level: dict | None, reads: dict | None = None) -> tuple[list[dict], dict]:
     """Each asked field's plan (Fable, steps 3 to 6): the classifier's read and the gate's, then the topic and the
-    interest chosen by his order of precedence, the second question of a kind taking the next choice. The cover letter
+    interest chosen by the user's order of precedence, the second question of a kind taking the next choice. The cover letter
     is never classified, nor a standard question, whose class is fixed (fixed_class) and whose gate is its own
     (standard_gate); one a pasted question replaces is planned `replaced`, never gated (`reads`, the stored drafts'
     probabilities by name, with this run's). Returns (plans, the level read), the level asked once and only where an
@@ -7117,7 +7111,7 @@ def check_topics_answer(plan: dict, answer: dict | None, *, mat: dict, sent: lis
     sentence citing nothing names no number, no technology and no name the sections, the notes and the ledger lack; 4, a
     company sentence's names and numbers in a note it cites or in the sections, no eight words copied from a quote or
     the posting; 5, what each kind must do; 6, the figure count; 8, rule 4's tells and every length limit. A voice rule
-    fails nothing here: the readers judge them. An empty answer is no failure: it is his to answer."""
+    fails nothing here: the readers judge them. An empty answer is no failure: it is the user's to answer."""
     f = plan["field"]
     text = draft_text(answer or {})
     parts, fails = topic_parts(answer or {})
@@ -7166,7 +7160,7 @@ def check_topics_answer(plan: dict, answer: dict | None, *, mat: dict, sent: lis
             fails += [f"'{x}' names {term}, which isn't among {', '.join(t['id'] for t in told)}'s names"
                       for term in tech_in(bare, every) if term.lower() not in names]
         else:
-            p["figures"] = 0                         # a count of years or papers is no figure, but still a number of his
+            p["figures"] = 0                         # a count of years or papers is no figure, but still a number of the user's
             if left := topics_mod()._numbers(bare, known):
                 fails.append(f"'{x}' holds the number {left[0]} and cites no topic")
             cited = [notes[i] for i in p["company"] if i in notes]
@@ -7339,7 +7333,7 @@ def letter_layout(lp: dict) -> list[str]:
 
 
 def other_letters(conn: sqlite3.Connection, application_id: int | None, company: str | None) -> list[dict]:
-    """Check 7's material: each sentence of his stored cover letters to other companies that cites no topic or says a
+    """Check 7's material: each sentence of the user's stored cover letters to other companies that cites no topic or says a
     closing, {company, text}."""
     from jobagent.ats import greenhouse_form as gh
     rows = conn.execute(
@@ -7359,7 +7353,7 @@ def other_letters(conn: sqlite3.Connection, application_id: int | None, company:
 
 
 def _interchangeable(parts: list[dict], ctx: dict) -> list[str]:
-    """Check 7: a sentence that cites no topic, or says a closing, that 80% of whose words stand in a sentence of his
+    """Check 7: a sentence that cites no topic, or says a closing, that 80% of whose words stand in a sentence of the user's
     letter to another company, each company's name aside."""
     fails = []
     for p in parts:
@@ -7427,7 +7421,7 @@ def why_failures(plan: dict, parts: list[dict]) -> list[str]:
 def check_plan(plan: dict, parts: list[dict], *, ctx: dict) -> list[str]:
     """Python's checks of a section written under policy.letter_plan on (Fable 4.6, checks 1 to 8; issue 744), each
     failure in plain words for the rewrite. A letter with a plan: 1, its first sentence is the lead line's work, resting
-    on Responsibilities or About the role and citing no note; 2, sentence 1 or 2 ties him to it, by the plan's interest
+    on Responsibilities or About the role and citing no note; 2, sentence 1 or 2 ties the user to it, by the plan's interest
     or the lead topic; 3, the claim paragraph where the brief puts it, citing only the lead topic, or with no closing the
     opening's last sentence citing it; 4, the proof citing only the lead topic, the second-line paragraph opening on the
     second line and citing only the second, background and domain topics; 5, no topic the plan lacks; 6, the closing;
@@ -7547,7 +7541,7 @@ MARK_KEYS = ("state", "reason", "mark", "lacks", "withdrawn", "asks_link", "topi
 
 
 def manual_draft(plan: dict, ctx: dict, reason: str | None = None) -> dict:
-    """A question left to him: no text, the card's reason, never a failure (Fable step 4)."""
+    """A question left to the user: no text, the card's reason, never a failure (Fable step 4)."""
     f, g = plan["field"], plan.get("gate") or {}
     code = reason or g.get("reason")
     return {"label": f["label"], "group": f["group"], "text": None, "body": "", "words": 0, "characters": 0,
@@ -7620,7 +7614,7 @@ def letter_plan_record(plan: dict) -> dict:
 def topics_draft(plan: dict, answer: dict | None, n: int, name: str | None, *, mat, sent, ctx, corpus, read) -> dict:
     """One planned field's draft from one reply, checked: its text and counts, each sentence's topics, beat, notes,
     interest and section, the projects its topics rest on, its voice report, pass and failures, and the marks. An
-    empty answer is his to answer, `writer_declined`."""
+    empty answer is the user's to answer, `writer_declined`."""
     f, g = plan["field"], plan.get("gate") or {}
     body = draft_text(answer) if answer else ""
     if not body:
@@ -7671,10 +7665,10 @@ def topics_revision(drafts: dict, failed: list[str], others: dict | None = None,
 
 DRAFT_PROMPT = "jev_draft"                           # the draft reader, a prompt of blocks sent to Jev (§3, Decisions)
 OPENING_WORK, OPENING_NO = "opens_on_the_work", 0.5   # the one block whose fault is a no, at 0.50 or under (Fable 4.6)
-WITHDRAWS = ("answers_another_question", "says_nothing_specific", "drifts_to_working_there")   # past the rewrite: his
+WITHDRAWS = ("answers_another_question", "says_nothing_specific", "drifts_to_working_there")   # past the rewrite: the user's
 DID_NOT_ANSWER = "draft_did_not_answer"
 # Fable's five blocks of Nov 29 (4.6), asked only of a section written while policy.letter_plan is on, so nothing
-# changes until Robin sets it (issue 744); the two opening blocks withdraw a letter they still fault past the rewrite.
+# changes until the user sets it (issue 744); the two opening blocks withdraw a letter they still fault past the rewrite.
 PLAN_BLOCKS = ("opens_on_the_work", "opening_halves_unrelated", "evidence_without_tie", "could_go_to_any_company",
                "restates_the_posting")
 OPENING_WITHDRAWS = ("opens_on_the_work", "opening_halves_unrelated")
@@ -7784,10 +7778,10 @@ def shares_run(a: str, b: str, n: int = RUN_WORDS) -> bool:
 
 
 def topic_voice_examples(mat: dict, told: list[str]) -> list[str]:
-    """The voice reader's three passages of his own writing (Fable 7.3): one voice sample from each of his two
+    """The voice reader's three passages of the user's own writing (Fable 7.3): one voice sample from each of the user's two
     documents, in the file's order, word for word, the first that is not about the section's own topics (shares no
     RUN_WORDS words in a row with one of their his_words quotes), else the document's first; and one built from the
-    `after` lines of his rewrites, in the file's order."""
+    `after` lines of the user's rewrites, in the file's order."""
     quotes = [q["quote"] for t in mat["topics"] if t["id"] in told for q in t.get("his_words") or []]
     about = lambda text: any(shares_run(text, q) for q in quotes)   # noqa: E731
     samples = mat.get("voice_samples") or []
@@ -7941,7 +7935,7 @@ def topics_section_lines(parts: list[dict]) -> str:
 
 def topics_edit_fields(plan: dict, parts: list[dict], flags: list[dict], mat: dict, sent: list[dict]) -> dict:
     """voice_edit wording t's fields (Fable 7.4): the section's kind, the question, the section numbered, its flagged
-    sentences with why, his rewrites as the examples of his writing, and the topics the section draws on."""
+    sentences with why, the user's rewrites as the examples of the user's writing, and the topics the section draws on."""
     told = {t for p in parts for t in p["topics"]}
     return {"kind": section_kind(plan["field"]), "question": draft_question(plan["field"]),
             "section": topics_section_lines(parts),
@@ -8020,7 +8014,7 @@ def edited_topics(plan: dict, parts: list[dict], flags: list[dict], reply: dict,
 
 def withdrawn_draft(plan: dict, draft: dict, reading: dict, ctx: dict, reason: str = DID_NOT_ANSWER,
                     blocks: tuple = WITHDRAWS) -> dict:
-    """A draft that did not answer (Fable, step 11): the question is his, `draft_did_not_answer`, a required one
+    """A draft that did not answer (Fable, step 11): the question is the user's, `draft_did_not_answer`, a required one
     parking (rule 2); the withdrawn draft kept folded under the card, with the blocks that withdrew it. A letter whose
     opening still missed the role's work is withdrawn the same way, `opening_missed_the_work` (Fable 4.6)."""
     out = manual_draft(plan, ctx, reason)
@@ -8105,10 +8099,10 @@ def topics_answer(conn: sqlite3.Connection, job_id: int, application: dict, post
                   *, mode: str, payload: dict, done: dict, company: str, finishing: bool,
                   share: dict | None = None) -> dict:
     """tailor_answer under policy.answer_writer topics (§2.6, The form questions: the topics writer): the settings it
-    needs and his name checked before anything is paid; the posting's sections and the company's notes read; each
-    question planned (plan_questions); a question left to him stored as his, with its card; the rest drafted in one call
+    needs and the user's name checked before anything is paid; the posting's sections and the company's notes read; each
+    question planned (plan_questions); a question left to the user stored as the user's, with its card; the rest drafted in one call
     of wording t, checked in Python, and rewritten once, told why (rule 8: never a third pass). A draft still failing
-    parks as the story-bank writer's do; a required question left to him, or in part his, parks too (rule 2)."""
+    parks as the story-bank writer's do; a required question left to the user, or in part the user's, parks too (rule 2)."""
     if missing := llm.answer_entry_errors(llm.policy()):
         store_form(conn, application["id"], {**form, "note": MISSING_LINE.format(missing=" or ".join(missing))})
         return {**done, "drafted": 0, "not_drafted": "settings", "missing": missing}
@@ -8217,12 +8211,12 @@ def topics_answer(conn: sqlite3.Connection, job_id: int, application: dict, post
               "manual": sum(1 for f in asked if (drafts.get(f["name"]) or {}).get("state") == "manual"),
               "calls": len(calls), "writer": "topics", "read": len(readings),
               "withdrawn": sum(1 for f in asked if (drafts.get(f["name"]) or {}).get("reason") in WITHDRAWN_REASONS)}
-    if left:                                         # never a third pass: the failing ones wait for him (rule 8)
+    if left:                                         # never a third pass: the failing ones wait for the user (rule 8)
         listed = [{"name": f["name"], "label": f["label"], "failures": drafts[f["name"]]["failures"]} for f in left]
         why = (f"{len(left)} of {len(asked)} drafts didn't pass after the rewrite; the drafts that passed are stored. "
                + " ".join(f"{q['label']}: {'; '.join(q['failures'])}." for q in listed))
         raise jobs.NeedsInput(CHECKS_FAILED, detail={"why": why, "failed": listed, **result})
-    if yours := [f for f in asked if (drafts.get(f["name"]) or {}).get("parks")]:   # rule 2: a required one is his
+    if yours := [f for f in asked if (drafts.get(f["name"]) or {}).get("parks")]:   # rule 2: a required one is the user's
         why = (f"{len(yours)} required written question{'s are' if len(yours) > 1 else ' is'} yours to answer: "
                + " ".join(f"{f['label']}." for f in yours))
         raise jobs.NeedsInput(TOPIC_PARK, detail={"why": why, "yours": [f["name"] for f in yours], **result})
@@ -8232,31 +8226,31 @@ def topics_answer(conn: sqlite3.Connection, job_id: int, application: dict, post
 # ---------------------------------------------------------------- the form read and wording m (issue 971)
 #
 # §2.6, The form questions: the form read and wording m (issue 971; Fable's CHANGES of Dec 6, sections 1 and 2, the
-# prompts form_read.md and tailor_answer.md's wording m used as given; Robin's five choices of Dec 6, each reversible).
+# prompts form_read.md and tailor_answer.md's wording m used as given).
 # Under policy.answer_writer mindset a form's cover letter is drafted first, as policy.letter_writer drafts it today, in
 # a call of its own; then each written question is classified and gated as today; the form read (questions.read_form)
-# left out of the public code: the working candidate's own material
-# left out of the public code: the working candidate's own material
-# sentence of his own text word for word against it, as the story bank's are (approved text since issue 986, below). A
-# question that asks company_interest alone stays his (choice 4), and every written answer is his after two failed form
+# your own text goes here
+# your own text goes here
+# sentence of the user's own text word for word against it, as the story bank's are (approved text since issue 986, below). A
+# question that asks company_interest alone stays the user's (choice 4), and every written answer is the user's after two failed form
 # reads (choice 2).
 #
-# Issue 986 (Robin, Dec 6): rule 5 names the blocks `answer`, `jobigent` and `form_answers` as approved text, so a
-# sentence of his own text is checked word for word and no longer held to rule 5's checks. A personal question goes to
-# the form read with the gate's "not in his topics" line; one whose plan is one of his `form_answers` texts whole (no
+# Issue 986: rule 5 names the blocks `answer`, `jobigent` and `form_answers` as approved text, so a
+# sentence of the user's own text is checked word for word and no longer held to rule 5's checks. A personal question goes to
+# the form read with the gate's "not in the user's topics" line; one whose plan is one of the user's `form_answers` texts whole (no
 # opening, no say line, no interest, no mention, no closing) is drafted in Python from that text, word for word, with no
-# writer call; any other personal question stays his, `own_view`, as ruled Dec 2.
+# writer call; any other personal question stays the user's, `own_view`, as ruled Dec 2.
 
 MIND_PARTS = ("opening", "story", "closing")
 NOT_PHD = re.compile(r"\bPh\.?\s?D\b|\bdoctora(?:l|te)\b", re.I)   # no PhD in a sentence of the writer's own (Fable 2.2)
-MIND_YOURS = "own_view"                              # a personal or company_interest-alone question: his (choice 4)
-OWN_TEXT = "own_text"                                # a personal question his form_answers text answers whole (issue 986)
-TEXT_STORIES = ("form", "hard", "jobigent", "text")  # a story that is one of his own texts
+MIND_YOURS = "own_view"                              # a personal or company_interest-alone question: the user's (choice 4)
+OWN_TEXT = "own_text"                                # a personal question the user's form_answers text answers whole (issue 986)
+TEXT_STORIES = ("form", "hard", "jobigent", "text")  # a story that is one of the user's own texts
 
 
 class MindSentence(BaseModel):
     part: str = "story"                              # opening, story or closing
-    source: str = "own"                              # own, or the id of his text the sentence is
+    source: str = "own"                              # own, or the id of the user's text the sentence is
     topics: list[str] = []                           # the topics a sentence of the writer's own draws on, or jobigent
     beat: str | None = None
     interest: str | None = None
@@ -8326,7 +8320,7 @@ def mindset_route(conn: sqlite3.Connection, job_id: int, application: dict, post
 def letter_uses(drafts: dict) -> dict | None:
     """What the form's cover letter already uses (Fable 2.1, {letter}). A letter of the mindset writer (issue 972;
     CHANGES 3.4), whatever its text's checks said: what the job is, what should lead, its main story (the spine's
-    telling as topic:<id> and the spine's texts of his), what the spine tells, its opening and its closing (none when
+    telling as topic:<id> and the spine's texts of the user's), what the spine tells, its opening and its closing (none when
     the posting names no field). Before build 2: its main story, the topic a letter by wording p led with, else the
     first topic a letter by wording t told, else none (the story-bank writer's names no topic); no opening and no
     closing. None with no letter drafted or planned."""
@@ -8485,7 +8479,7 @@ def mind_brief(entry: dict, texts: dict, mat: dict, domain: dict, parts: dict) -
 
 def mind_fields(entries: list[dict], ctx: dict, mat: dict, texts: dict, read: dict, revision: str,
                 note: str | None) -> dict:
-    """wording m's fields, and nothing else (Fable 2.2): his rewrites and voice passages above the mark, the job's name
+    """wording m's fields, and nothing else (Fable 2.2): the user's rewrites and voice passages above the mark, the job's name
     and title and each planned question's block below it. Never a topic the plan left out, the posting, the company's
     notes, the printed page, the ledger, the story bank, candidate.md or a profile value."""
     reply = read.get("reply") or {}
@@ -8518,8 +8512,8 @@ def mind_parts(answer: dict) -> tuple[list[dict], list[str]]:
 
 
 def mind_allowed(plan: dict, texts: dict, domain: dict) -> dict:
-    """The texts of his a planned answer may quote, by id, each as said: its opening, its story when that is a text of
-    his, his text on why he built Jobigent beside a Jobigent story or mention, and its closing, its slot filled."""
+    """The texts of the user's a planned answer may quote, by id, each as said: its opening, its story when that is a text of
+    the user's, the user's text on why the user built Jobigent beside a Jobigent story or mention, and its closing, its slot filled."""
     out = {}
     oid = questions_mod().opening_id((plan.get("opening") or {}).get("id") or "none")
     if oid in texts:
@@ -8545,7 +8539,7 @@ def check_mind_answer(entry: dict, answer: dict | None, *, texts: dict, domain: 
     tells, no eight words copied from the posting; on `jobigent`, to job-agent with no number; citing nothing, no number
     and no technology. An answer whose plan gave a form: story and no say line holds none of its own; the writer's own
     sentences hold at most one figure, the plan's; none says PhD, doctoral or doctorate. An empty answer is no failure:
-    it is his to answer."""
+    it is the user's to answer."""
     f, plan = entry["field"], entry["form_plan"]
     text = draft_text(answer or {})
     parts, fails = mind_parts(answer or {})
@@ -8568,7 +8562,7 @@ def check_mind_answer(entry: dict, answer: dict | None, *, texts: dict, domain: 
         x = p["text"]
         if p["part"] not in MIND_PARTS:
             fails.append(f"'{x}' is in the part {p['part']!r}, not one of {', '.join(MIND_PARTS)}")
-        if p["source"] != "own":                     # his text: word for word, in his order, only one the plan gave
+        if p["source"] != "own":                     # the user's text: word for word, in the user's order, only one the plan gave
             src = p["source"]
             if src not in allowed:
                 fails.append(f"'{x}' gives {src} as its source, which its plan doesn't give")
@@ -8651,7 +8645,7 @@ def mind_draft(entry: dict, answer: dict | None, n: int, *, texts: dict, domain:
                corpus: Corpus, read) -> dict:
     """One planned question's draft from one reply, checked: its text and counts, each sentence's part, source, topics,
     beat, interest and job, the projects its topics rest on, its voice report, pass and failures, the marks, and the
-    plan it was written from (`form_plan`). An empty answer is his to answer, `writer_declined`."""
+    plan it was written from (`form_plan`). An empty answer is the user's to answer, `writer_declined`."""
     f, g = entry["field"], entry.get("gate") or {}
     body = draft_text(answer) if answer else ""
     if not body:
@@ -8684,7 +8678,7 @@ def mind_draft(entry: dict, answer: dict | None, n: int, *, texts: dict, domain:
 
 
 def whole_form_text(plan: dict, texts: dict) -> bool:
-    """Whether a plan is one of his `form_answers` texts as the whole answer (issue 986): its story `form:<id>`, his,
+    """Whether a plan is one of the user's `form_answers` texts as the whole answer (issue 986): its story `form:<id>`, the user's,
     and no opening, say line, interest, mention or closing beside it."""
     sid = (plan.get("story") or {}).get("id") or ""
     opening = plan.get("opening") or {}
@@ -8695,7 +8689,7 @@ def whole_form_text(plan: dict, texts: dict) -> bool:
 
 
 def own_text_answer(entry: dict, texts: dict) -> dict:
-    """A personal question's answer made in Python from his form_answers text the plan names, word for word, each
+    """A personal question's answer made in Python from the user's form_answers text the plan names, word for word, each
     sentence's source that text (issue 986): what wording m would return, with no call."""
     sid = entry["form_plan"]["story"]["id"]
     text = texts[sid]["text"]
@@ -8705,7 +8699,7 @@ def own_text_answer(entry: dict, texts: dict) -> dict:
 
 
 def his_draft(entry: dict, ctx: dict, reason: str, *, sentence: str | None = None, quote: str | None = None) -> dict:
-    """A question left to him under wording m: no text, the card's reason, a required one parking (rule 2)."""
+    """A question left to the user under wording m: no text, the card's reason, a required one parking (rule 2)."""
     g = {**(entry.get("gate") or {}), "reason": reason, "parks": bool(entry["field"].get("required"))}
     g.pop("sentence", None)
     if quote and reason == "not_in_material":        # the card's sentence ends with the words lacks quotes (§2.6)
@@ -8723,8 +8717,8 @@ def his_draft(entry: dict, ctx: dict, reason: str, *, sentence: str | None = Non
 
 
 def mind_voice(conn: sqlite3.Connection, job_id: int, entry: dict, draft: dict, pol: dict) -> list[str]:
-    """His voice rules on the writer's own sentences of a passing draft (§4, His voice rules; jev_rules.md): a sentence
-    Jev reads as breaking a rule is a failure, as it is in every written section; his own sentences are his and are not
+    """The user's voice rules on the writer's own sentences of a passing draft (§4, The user's voice rules; jev_rules.md): a sentence
+    Jev reads as breaking a rule is a failure, as it is in every written section; the user's own sentences are the user's and are not
     read. A call that fails decides nothing for its sentence."""
     own = [s["text"] for s in draft.get("sources") or [] if s.get("source") == "own"]
     if not own:
@@ -8740,9 +8734,9 @@ def mindset_answer(conn: sqlite3.Connection, job_id: int, application: dict, pos
                    share: dict | None = None) -> dict:
     """The written questions under policy.answer_writer mindset (issue 971; §2.6, The form questions: the form read and
     wording m): the settings checked before anything is paid; each question classified and gated as today; a personal
-    question and one asking company_interest alone left to him (choice 4); the rest read by the form read, two calls at
+    question and one asking company_interest alone left to the user (choice 4); the rest read by the form read, two calls at
     most; the planned answers drafted in one call of wording m, checked in Python, and rewritten once, told why (rule 8:
-    never a third pass). A draft still failing parks; a required question left to him parks too (rule 2)."""
+    never a third pass). A draft still failing parks; a required question left to the user parks too (rule 2)."""
     q = questions_mod()
     pol = llm.policy()
     if missing := llm.answer_entry_errors(pol) + llm.form_read_entry_errors(pol):
@@ -8778,10 +8772,10 @@ def mindset_answer(conn: sqlite3.Connection, job_id: int, application: dict, pos
             e["gate"] = q.gate(conn, job_id, f, found, gate_ctx, mat)
             e["state"] = "manual"
             continue
-        if e["kinds"] == ["company_interest"]:     # choice 4: his
+        if e["kinds"] == ["company_interest"]:     # choice 4: the user's
             e["state"], e["yours"] = "his", MIND_YOURS
             continue
-        if e["route"] == "personal":                 # issue 986: read, and planned only from his own texts
+        if e["route"] == "personal":                 # issue 986: read, and planned only from the user's own texts
             e["kinds"], e["passed_gate"], e["state"] = sent_kinds(found["kinds"]), False, "read"
             sending.append(e)
             continue
@@ -8818,8 +8812,8 @@ def mindset_answer(conn: sqlite3.Connection, job_id: int, application: dict, pos
         key = e["field"]["name"]
         e["form_plan"] = plans.get(key)
         if read["his_all"] or key in read["by_plan"] or e["form_plan"] is None:
-            e["state"], e["yours"] = "his", DECLINED  # after two failed form reads, his (choice 2; open question 9)
-        elif e["route"] == "personal":               # issue 986: his form_answers text whole, or his (Dec 2)
+            e["state"], e["yours"] = "his", DECLINED  # after two failed form reads, the user's (choice 2; open question 9)
+        elif e["route"] == "personal":               # issue 986: the user's form_answers text whole, or the user's (Dec 2)
             e["state"] = OWN_TEXT if whole_form_text(e["form_plan"], texts) else "his"
             e["yours"] = None if e["state"] == OWN_TEXT else MIND_YOURS
         elif e["form_plan"].get("his"):
@@ -8828,18 +8822,18 @@ def mindset_answer(conn: sqlite3.Connection, job_id: int, application: dict, pos
             e["state"] = "draft"
     for e in entries:
         key = e["field"]["name"]
-        if e["state"] == OWN_TEXT:                   # issue 986: his text, word for word, no writer call
+        if e["state"] == OWN_TEXT:                   # issue 986: the user's text, word for word, no writer call
             d = mind_draft(e, own_text_answer(e, texts), 1, texts=texts, domain={}, mat=mat, ctx=ctx, corpus=corpus,
                            read=lambda todo_: read_names(conn, job_id, todo_))
             if d.get("passed"):
                 drafts[key] = {**d, "own_text": e["form_plan"]["story"]["id"]}
                 continue
-            e["state"], e["yours"] = "his", MIND_YOURS   # his text doesn't fit the question's length: his
+            e["state"], e["yours"] = "his", MIND_YOURS   # the user's text doesn't fit the question's length: the user's
         if e["state"] == "manual":
             drafts[key] = manual_draft(e, ctx)
         elif e["state"] == "his":
             quote = None
-            if e["yours"] == "not_in_material":      # a plan that is his goes on to answer_lacks.md, as a gate refusal does
+            if e["yours"] == "not_in_material":      # a plan that is the user's goes on to answer_lacks.md, as a gate refusal does
                 g = e["gate"]
                 quote = g.get("quote") if g.get("reason") == "not_in_material" else q.lacks(
                     conn, job_id, e["field"], q.gate_state(e["field"], gate_ctx, e["kinds"], mat), pol)
@@ -8879,7 +8873,7 @@ def mindset_answer(conn: sqlite3.Connection, job_id: int, application: dict, pos
             if key in drafts and extra:
                 drafts[key] = {**drafts[key], "failures": list(dict.fromkeys([*drafts[key]["failures"], *extra])),
                                "passed": False}
-        for e in drafting:                           # his voice rules on the writer's own sentences (§4)
+        for e in drafting:                           # the user's voice rules on the writer's own sentences (§4)
             d = drafts[e["field"]["name"]]
             if d.get("passed") and d.get("state") == "drafted" and not unread_why:
                 if broken := mind_voice(conn, job_id, e, d, pol):
@@ -8904,12 +8898,12 @@ def mindset_answer(conn: sqlite3.Connection, job_id: int, application: dict, pos
                             and drafts[f["name"]].get("state") == "drafted"),
               "manual": sum(1 for f in asked if (drafts.get(f["name"]) or {}).get("state") == "manual"),
               "calls": len(calls), "writer": "mindset", "form_read": read.get("tries", 0)}
-    if left:                                         # never a third pass: the failing ones wait for him (rule 8)
+    if left:                                         # never a third pass: the failing ones wait for the user (rule 8)
         listed = [{"name": f["name"], "label": f["label"], "failures": drafts[f["name"]]["failures"]} for f in left]
         why = (f"{len(left)} of {len(asked)} drafts didn't pass after the rewrite; the drafts that passed are stored. "
                + " ".join(f"{x['label']}: {'; '.join(x['failures'])}." for x in listed))
         raise jobs.NeedsInput(CHECKS_FAILED, detail={"why": why, "failed": listed, **result})
-    if yours := [f for f in asked if (drafts.get(f["name"]) or {}).get("parks")]:   # rule 2: a required one is his
+    if yours := [f for f in asked if (drafts.get(f["name"]) or {}).get("parks")]:   # rule 2: a required one is the user's
         why = (f"{len(yours)} required written question{'s are' if len(yours) > 1 else ' is'} yours to answer: "
                + " ".join(f"{f['label']}." for f in yours))
         raise jobs.NeedsInput(TOPIC_PARK, detail={"why": why, "yours": [f["name"] for f in yours], **result})
@@ -8921,10 +8915,10 @@ def mindset_answer(conn: sqlite3.Connection, job_id: int, application: dict, pos
 # prompts letter_judgment.md, letter_mindset_judgment.md and letter_write.md used as given). Under policy.letter_writer
 # mindset, which only answer_writer mindset takes, a form's cover letter is made from the two reads of the posting (or
 # the one call, policy.letter_reads one), their plan held to Python's checks (mindset.plan_problems) with one retry, and
-# letter_write.md's one call and one rewrite. The letter opens with his opening and ends on his closing, its slot filled
-# from the plan's domain, and tells Jobigent in his own texts, each sentence of his checked word for word in his order;
+# letter_write.md's one call and one rewrite. The letter opens with the user's opening and ends on the user's closing, its slot filled
+# from the plan's domain, and tells Jobigent in the user's own texts, each sentence of the user's checked word for word in the user's order;
 # the writer's own sentences are held to the facts their paragraph cites (rule 5), the figure and names it allows, the
-# tells and his voice rules. The plan's opening, closing and main story are then the letter's on the form: the form read
+# tells and the user's voice rules. The plan's opening, closing and main story are then the letter's on the form: the form read
 # is told them (letter_uses) and plans none of them again.
 
 LETTER_WRITE_PROMPT = "letter_write"
@@ -8934,7 +8928,7 @@ LETTER_PARTS = ("opening", "spine", "support", "close")
 
 class LetterSentence(BaseModel):
     part: str = "spine"                              # opening, spine, support or close
-    source: str = "own"                              # own, or the id of his text the sentence is
+    source: str = "own"                              # own, or the id of the user's text the sentence is
     facts: list[str] = []                            # the fact ids a sentence of the writer's own rests on, or jobigent
 
 
@@ -8977,9 +8971,9 @@ def _cited(para: dict) -> list[str]:
 def check_mind_letter(answer: dict | None, *, reply: dict, texts: dict, sources: dict, field: dict, ctx: dict,
                       corpus: Corpus, reader: ledger.Reading | None = None) -> list[str]:
     """Every check Python makes of a letter by letter_write.md (revision 2, CHANGES 3.3), its failures in plain words,
-    [] when it passes. A sentence with a text's id as its source is word for word a sentence of that text, in his order,
+    [] when it passes. A sentence with a text's id as its source is word for word a sentence of that text, in the user's order,
     and only of a text the plan gave (`sources`, mindset.letter_sources), and that check is all it is held to: rule 5
-    names the three blocks as approved text (issues 986 and 1037). The letter starts with his opening, says all of it and all of his closing,
+    names the three blocks as approved text (issues 986 and 1037). The letter starts with the user's opening, says all of it and all of the user's closing,
     which ends it; a text a point gives is said whole or left out whole, and leaving it out is no failure (issue 1061). A sentence of the writer's own cites only facts its paragraph's
     plan cites and is held to them (ledger.check_generated), names only its paragraph's tools, says no number but its
     paragraph's figure, and never PhD, doctoral or doctorate; on `jobigent`, held to job-agent with no number; citing
@@ -9004,7 +8998,7 @@ def check_mind_letter(answer: dict | None, *, reply: dict, texts: dict, sources:
         x, src = p["text"], p["source"]
         if p["part"] not in LETTER_PARTS:
             fails.append(f"'{x}' is in the part {p['part']!r}, not one of {', '.join(LETTER_PARTS)}")
-        if src != "own":                             # his text: word for word, in his order, only one the plan gave
+        if src != "own":                             # the user's text: word for word, in the user's order, only one the plan gave
             if src not in sources:
                 fails.append(f"'{x}' gives {src} as its source, which its plan doesn't give")
                 continue
@@ -9058,7 +9052,7 @@ def check_mind_letter(answer: dict | None, *, reply: dict, texts: dict, sources:
     fails += [f"{n} figures in the {part}, over the one its plan allows" for part, n in figures.items() if n > 1]
     flat_said = [stories.flat(p["text"]) for p in parts]
     oid = mindset_mod().opening_of(plan)
-    if oid in sources:                               # all of his opening, first; all of his closing, last
+    if oid in sources:                               # all of the user's opening, first; all of the user's closing, last
         opening = topics_mod().own_sentences({"text": sources[oid]})
         if flat_said[:len(opening)] != opening:
             fails.append(f"the letter does not start with his opening {oid}, every sentence of it as it stands")
@@ -9066,7 +9060,7 @@ def check_mind_letter(answer: dict | None, *, reply: dict, texts: dict, sources:
         closing = topics_mod().own_sentences({"text": sources["closing"]})
         if flat_said[-len(closing):] != closing:
             fails.append("the letter does not end on his closing, every sentence of it as it stands")
-    for tid, at in seen.items():                     # a text of his said whole or left out whole (issue 1061)
+    for tid, at in seen.items():                     # a text of the user's said whole or left out whole (issue 1061)
         if tid not in (oid, "closing") and len(at) < len(topics_mod().own_sentences({"text": sources[tid]})):
             fails.append(f"says only part of his text {tid}: say it whole, every sentence as it stands, or leave it out whole")
     own = [p for p in parts if p["source"] == "own"]
@@ -9103,9 +9097,9 @@ def letter_reads_record(rec: dict) -> dict:
 
 def mind_letter_draft(f: dict, answer: dict | None, n: int, name: str, *, reads: dict, sources: dict, texts: dict,
                       ctx: dict, corpus: Corpus, read) -> dict:
-    """The letter's draft from one reply, checked: the greeting, its paragraphs, the sign-off and his name; its counts,
+    """The letter's draft from one reply, checked: the greeting, its paragraphs, the sign-off and the user's name; its counts,
     each sentence's part, source and facts, the projects they rest on, its voice report, pass and failures, and what it
-    keeps of the reads (`mindset_letter`). An empty letter is his to write, `writer_declined`."""
+    keeps of the reads (`mindset_letter`). An empty letter is the user's to write, `writer_declined`."""
     entry = letter_entry(f)
     body = draft_text(answer) if answer else ""
     if not body:
@@ -9195,10 +9189,10 @@ def mindset_letter(conn: sqlite3.Connection, job_id: int, application: dict, pos
                    asked: list[dict], *, mode: str, payload: dict, done: dict, company: str, finishing: bool,
                    share: dict | None = None) -> dict:
     """A form's cover letter under policy.letter_writer mindset (issue 972; §2.6, The mindset writer: the letter): the
-    lines it needs checked and his name read before anything is paid; the reads of the posting as policy.letter_reads
+    lines it needs checked and the user's name read before anything is paid; the reads of the posting as policy.letter_reads
     says, their plan held to Python's checks and asked once more told what failed (rule 8: two calls a stage); then
     letter_write.md, one call and one rewrite told why. A plan that fails twice, or a reply that never parses, leaves
-    the letter his (`writer_declined`), parking the job when the letter is required (rule 2); a letter still failing
+    the letter the user's (`writer_declined`), parking the job when the letter is required (rule 2); a letter still failing
     after the rewrite parks it with the draft kept (rule 8). A failed call (network, refusal, budget) is the job's.
     The reads are stored on the letter's draft as soon as they finish, before the writer's first call, so a call that is
     refused or fails never loses a paid plan; Run again of a parked job, whatever its draft mode, writes from that plan
@@ -9209,7 +9203,7 @@ def mindset_letter(conn: sqlite3.Connection, job_id: int, application: dict, pos
         store_form(conn, application["id"], {**form, "note": MISSING_LINE.format(missing=" or ".join(missing))})
         return {**done, "drafted": 0, "not_drafted": "settings", "missing": missing}
     name, unsigned = signed_name()
-    if unsigned:                                     # his name signs the letter: never a default (rule 6)
+    if unsigned:                                     # the user's name signs the letter: never a default (rule 6)
         raise jobs.NeedsInput("missing_profile_key", detail={
             "why": f"config/profile.yaml has no {' or '.join(unsigned)}, which signs the cover letter."})
     mm = mindset_mod()
@@ -9247,7 +9241,7 @@ def mindset_letter(conn: sqlite3.Connection, job_id: int, application: dict, pos
             calls += [i for k in ("mindset", "judgment") for i in ((rec.get(k) or {}).get("calls") or [])]
             calls[:] = list(dict.fromkeys(calls))
             reads = letter_reads_record(rec)
-        if reads["failure"]:                         # a plan that failed twice, or no reply that parsed: his (rule 8)
+        if reads["failure"]:                         # a plan that failed twice, or no reply that parsed: the user's (rule 8)
             drafts[f["name"]] = {**manual_draft(letter_entry(f), ctx, DECLINED), "mindset_letter": reads}
             with db.transaction(conn):
                 db.update(conn, "application", application["id"], {"form_drafts": stored(), "form": {**form, "note": None}})
@@ -9258,7 +9252,7 @@ def mindset_letter(conn: sqlite3.Connection, job_id: int, application: dict, pos
                 db.update(conn, "application", application["id"], {"form_drafts": stored(), "form": {**form, "note": None}})
         sources = mm.letter_sources(reads["reply"], mat)
         view = mm.plan_view(reads["reply"], material=mat, ledger=corpus.ledger)
-        revision, got = "none", None                 # a redraft's own instruction is his note, which the reads had too
+        revision, got = "none", None                 # a redraft's own instruction is the user's note, which the reads had too
         for n in range(1, ANSWER_PASSES + 1):
             got = llm.call(LETTER_WRITE_PROMPT, conn=conn, job_id=job_id, reply=LetterReply,
                            rewrites=rewrites_field(mat), voice=voice_field(mat), company=ctx["company"] or "the company",
@@ -9268,7 +9262,7 @@ def mindset_letter(conn: sqlite3.Connection, job_id: int, application: dict, pos
             d = mind_letter_draft(f, got.fields, n, name, reads=reads, sources=sources, texts=texts, ctx=ctx,
                                   corpus=corpus, read=lambda todo: read_names(conn, job_id, todo))
             if d.get("passed") and d.get("state") == "drafted" and not llm.voice_entry_errors(pol):
-                if broken := mind_voice(conn, job_id, letter_entry(f), d, pol):   # his voice rules (§4)
+                if broken := mind_voice(conn, job_id, letter_entry(f), d, pol):   # the user's voice rules (§4)
                     d = {**d, "failures": broken, "passed": False}
             drafts[f["name"]] = d
             with db.transaction(conn):               # each pass stored, so a passing letter stays whatever comes next
@@ -9282,12 +9276,12 @@ def mindset_letter(conn: sqlite3.Connection, job_id: int, application: dict, pos
     result = {**done, "drafted": len(asked), "passed": sum(1 for f in asked if (drafts.get(f["name"]) or {}).get("passed")
                                                            and drafts[f["name"]].get("state") == "drafted"),
               "calls": len(calls), "writer": LETTER_WRITER}
-    if parked:                                       # never a third pass: the failing letter waits for him (rule 8)
+    if parked:                                       # never a third pass: the failing letter waits for the user (rule 8)
         listed = [{"name": f["name"], "label": f["label"], "failures": drafts[f["name"]]["failures"]} for f in parked]
         why = ("The cover letter didn't pass after the rewrite; the draft is stored. "
                + " ".join(f"{x['label']}: {'; '.join(x['failures'])}." for x in listed))
         raise jobs.NeedsInput(CHECKS_FAILED, detail={"why": why, "failed": listed, **result})
-    if yours := [f for f in asked if (drafts.get(f["name"]) or {}).get("parks")]:   # rule 2: a required one is his
+    if yours := [f for f in asked if (drafts.get(f["name"]) or {}).get("parks")]:   # rule 2: a required one is the user's
         why = "The cover letter is required and yours to write: its plan didn't pass after the second read."
         raise jobs.NeedsInput(TOPIC_PARK, detail={"why": why, "yours": [f["name"] for f in yours], **result})
     return result
@@ -9303,7 +9297,7 @@ def mindset_mod():
 # §2.6, The form questions: the whole-text writer (docs/writer/DESIGN.md §18; step 4 of 5). Under policy.answer_writer
 # whole, tailor_answer drafts one text a job through writer.run_text: pass 1, the cold reader, the checks and at most two
 # mends (rule 8). The first job of a form writes its first text, the cover letter or with none the first written
-# question, and with it the division of his material among the form's texts, then queues one tailor_answer job for each
+# question, and with it the division of the user's material among the form's texts, then queues one tailor_answer job for each
 # other text (`draft` "one", its `key`, `of_form` the first job), as Draft again queues one, whether or not its own text
 # parks; each of those reads the division the first stored. A cover letter goes to policy.letter_writer's writer, in the
 # first job, unless that is whole too. Nothing else in this module changes until the retirement (§17).
@@ -9362,10 +9356,10 @@ def whole_route(conn: sqlite3.Connection, job_id: int, application: dict, postin
     """tailor_answer under policy.answer_writer whole (issue 1167; DESIGN.md §18): one text a job. A Draft again, or a
     landed page's draft, writes the form's first text with the division and queues a job for each other text; a job of
     that form (`of_form`) or a redraft (`draft` "one") writes its one text from the stored division, a redraft keeping
-    the draft it replaces as `earlier` and sending his note, any further key it names queued as its own job. A cover
+    the draft it replaces as `earlier` and sending the user's note, any further key it names queued as its own job. A cover
     letter goes to policy.letter_writer's writer, before the first text, unless that is whole. The settings it needs
-    and his name, which signs a letter, are checked before anything is paid. A text still failing a check after its two
-    mends parks the job, `drafts_failed`; a required question left to him, or holding an open mark, parks it too (rule
+    and the user's name, which signs a letter, are checked before anything is paid. A text still failing a check after its two
+    mends parks the job, `drafts_failed`; a required question left to the user, or holding an open mark, parks it too (rule
     2); the drafts that passed stay stored, and the queued texts run all the same."""
     from jobagent import mindset, writer
     pol = llm.policy()
@@ -9381,7 +9375,7 @@ def whole_route(conn: sqlite3.Connection, job_id: int, application: dict, postin
         store_form(conn, application["id"], {**form, "note": MISSING_LINE.format(missing=" or ".join(missing))})
         return {**done, "drafted": 0, "not_drafted": "settings", "missing": missing}
     name, unsigned = signed_name() if any(f["group"] == COVER for f in texts) else (None, [])
-    if unsigned:                                     # his name signs the letter: never a default (rule 6)
+    if unsigned:                                     # the user's name signs the letter: never a default (rule 6)
         raise jobs.NeedsInput("missing_profile_key", detail={
             "why": f"config/profile.yaml has no {' or '.join(unsigned)}, which signs the cover letter."})
     parked: list[jobs.NeedsInput] = []
@@ -9455,7 +9449,7 @@ def whole_route(conn: sqlite3.Connection, job_id: int, application: dict, postin
 #
 # §2.6, The form questions: the one-call letter. Under policy.letter_writer onecall a form's cover letter is written by
 # write_text_onecall.md, read by the fact check and the reading note on the outside model, and revised once where
-# either left something, as Robin's round 5e ran it (writer.run_letter_onecall); the form's other texts keep
+# either left something, as the user's round 5e ran it (writer.run_letter_onecall); the form's other texts keep
 # policy.answer_writer's writer.
 
 ONECALL_DRAFTED = "The cover letter didn't pass its checks; the draft is stored. "
@@ -9464,12 +9458,12 @@ ONECALL_DRAFTED = "The cover letter didn't pass its checks; the draft is stored.
 def onecall_letter(conn: sqlite3.Connection, job_id: int, application: dict, posting: dict, form: dict,
                    asked: list[dict], *, mode: str, payload: dict, done: dict, company: str, finishing: bool,
                    share: dict | None = None) -> dict:
-    """A form's cover letter under policy.letter_writer onecall (issue 1349): the lines it needs and his name, which
+    """A form's cover letter under policy.letter_writer onecall (issue 1349): the lines it needs and the user's name, which
     signs it, checked before anything is paid; then writer.run_letter_onecall for each letter field, its draft stored
     after pass 1 and again at the end with its reads, beside the form's other drafts (`joined`), a redraft keeping the
     draft it replaces as `earlier`. Run again of a parked job keeps a letter of this writer that passed and writes the
     others. A letter still failing a check, a limit the form stated among them, parks the job, `drafts_failed`, the
-    draft kept; a required letter left to him, or holding an open mark, parks it too (rule 2). A failed writer call is
+    draft kept; a required letter left to the user, or holding an open mark, parks it too (rule 2). A failed writer call is
     the job's; a failed read decides nothing."""
     from jobagent import mindset, writer
     pol = llm.policy()
@@ -9477,7 +9471,7 @@ def onecall_letter(conn: sqlite3.Connection, job_id: int, application: dict, pos
         store_form(conn, application["id"], {**form, "note": MISSING_LINE.format(missing=" or ".join(missing))})
         return {**done, "drafted": 0, "not_drafted": "settings", "missing": missing}
     name, unsigned = signed_name()
-    if unsigned:                                     # his name signs the letter: never a default (rule 6)
+    if unsigned:                                     # the user's name signs the letter: never a default (rule 6)
         raise jobs.NeedsInput("missing_profile_key", detail={
             "why": f"config/profile.yaml has no {' or '.join(unsigned)}, which signs the cover letter."})
     before = application["form_drafts"] or {}
@@ -9519,11 +9513,11 @@ def onecall_letter(conn: sqlite3.Connection, job_id: int, application: dict, pos
     failed = [f for f in drafted if not drafts[f["name"]].get("passed")]
     result = {**done, "drafted": len(drafted), "passed": len(drafted) - len(failed), "calls": len(calls),
               "writer": writer.ONECALL}
-    if failed:                                       # no second revise: the failing letter waits for him (rule 8)
+    if failed:                                       # no second revise: the failing letter waits for the user (rule 8)
         listed = [{"name": f["name"], "label": f["label"], "failures": drafts[f["name"]]["failures"]} for f in failed]
         why = ONECALL_DRAFTED + " ".join(f"{x['label']}: {'; '.join(x['failures'])}." for x in listed)
         raise jobs.NeedsInput(CHECKS_FAILED, detail={"why": why, "failed": listed, **result})
-    if yours := [f for f in asked if (drafts.get(f["name"]) or {}).get("parks")]:   # rule 2: a required one is his
+    if yours := [f for f in asked if (drafts.get(f["name"]) or {}).get("parks")]:   # rule 2: a required one is the user's
         why = " ".join(f"{f['label']}: {'it holds a part only you can give' if drafts[f['name']].get('state') == 'drafted' else 'it is yours to answer'}, "
                        "and the form requires it." for f in yours)
         raise jobs.NeedsInput(TOPIC_PARK, detail={"why": why, "yours": [f["name"] for f in yours], **result})

@@ -1,5 +1,5 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Applications; issue 1011), in jsdom: an unsent form
-// filled in his browser, its tab open or "Did it go through?" asked, stays in Applications' filled list.
+// filled in the user's browser, its tab open or "Did it go through?" asked, stays in Applications' filled list.
 
 import { describe, expect, it } from "vitest";
 import { type AppRow, isFilled } from "../src/pages/applications/model";

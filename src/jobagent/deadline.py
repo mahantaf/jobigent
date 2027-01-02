@@ -13,7 +13,7 @@ call decides nothing and stores nothing, so the posting is read again.
 policy.jev_deadline, absent `off` (§7): off reads nothing and archives nothing; report reads and stores and archives
 nothing; decide archives a posting whose stored deadline is before today, Pacific, with the reason "deadline passed
 (<date>, <its words>)": at the read, and each night in the open check (`archive_passed`, no model call). The read
-runs at triage, in the triage lane (`at_triage`; Robin, Dec 19), and by `cli deadlines --read` for the postings stored
+runs at triage, in the triage lane (`at_triage`), and by `cli deadlines --read` for the postings stored
 before it did. Never an
 applied posting or one with a sent application, a null deadline, a deadline earlier than the board's own published date
 (the employer posted after it, so the words are old), or a posting brought back by hand after a deadline archive for
@@ -34,7 +34,7 @@ OPTIONS = ("apply_by", "not_final", "start_or_event", "other")
 MODES = ("off", "report", "decide")                  # policy.jev_deadline; absent is off (§7)
 AT = 0.90                                            # apply_by at or above counts: the gate's clear yes, since it archives
 UNSURE = 0.60                                        # apply_by from here to AT is recorded as unsure, deciding nothing
-FLOOR = 0.80                                         # AT never goes under this, whatever his marks show (Robin, Dec 18)
+FLOOR = 0.80                                         # AT never goes under this, whatever the user's marks show
 MAX_LINES = 12
 WORDS_MAX, CONTEXT_MAX, REASON_MAX = 300, 160, 160   # characters: a line's words, its above and below, a reason's words
 YEARLESS_DAYS = 183                                  # a date with no year further than this from its anchor: none
@@ -363,12 +363,12 @@ TRIAGE_SKIP = "deadline passed"                      # a triage the deadline rea
 
 
 def at_triage(conn: sqlite3.Connection, posting: dict, job_id: int, *, overridden: bool = False) -> dict | None:
-    """The read at triage (§2.3, The deadline: where it runs; Robin, Dec 19, option b), in the triage lane, after gate
+    """The read at triage (§2.3, The deadline: where it runs), in the triage lane, after gate
     1's Python rules and before Jev's gate and Claude's call: once for a posting not yet read, under policy.jev_deadline
     report or decide. None when nothing is read (off, read already, an ATS deadline, no description). A failed call
     stores nothing and the triage goes on: {error}. Otherwise the read as stored, with `archived` when decide archived
     the posting, which ends the triage with no Claude call. An overridden posting (skip_gate_1) is read and kept, never
-    archived here: he asked for its triage."""
+    archived here: the user asked for its triage."""
     pol = llm.policy()
     if mode(pol) == "off" or (posting.get("deadline_read") or {}).get("at") or posting.get("deadline_source") == ATS_SOURCE \
             or not (posting.get("jd_text") or "").strip():

@@ -1,6 +1,6 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: The workspace, Form; docs/console/workspace.md), in
-// jsdom: what he types on the Form tab and doesn't save is kept in this browser (issue 2368). Each box, an edit of a
-// draft, his own answer, a parked question's answer, Redraft's note, the questions he adds and the pasted form: typed,
+// jsdom: what the user types on the Form tab and doesn't save is kept in this browser (issue 2368). Each box, an edit of a
+// draft, the user's own answer, a parked question's answer, Redraft's note, the questions the user adds and the pasted form: typed,
 // left and back; saved or sent, left and back; an answer that changed underneath; Cancel; a question removed; an
 // application sent; and a browser that refuses storage. No network.
 

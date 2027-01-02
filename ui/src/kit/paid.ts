@@ -48,7 +48,7 @@ export const PAID = {
   fill: { method: "post", path: "/api/applications/{application_id}/fill", kind: "fill_application", now: false },
   draft: { method: "post", path: "/api/applications/{application_id}/form/draft", kind: "tailor_answer" },
   redraft: { method: "post", path: "/api/applications/{application_id}/form/redraft", kind: "tailor_answer" },
-  // The pasted questions drafted, and his own questions added and drafted: each a draft's call that takes no quote
+  // The pasted questions drafted, and the user's own questions added and drafted: each a draft's call that takes no quote
   // (issue 473), so the range is shown and never sent, as Triage all's.
   paste: { method: "post", path: "/api/applications/{application_id}/form/paste", kind: "tailor_answer", quotes: false },
   "add-own": { method: "post", path: "/api/applications/{application_id}/form/add", kind: "tailor_answer", quotes: false },
@@ -253,7 +253,7 @@ export function tailoredWords(queued: number, left: Parameters<typeof leftOutWor
 
 // --------------------------------------------------------------- two paid routes sent with no question (issue 476)
 
-/** Add for Tonight: `POST /api/ingest` with `when: "tonight"` and never `confirm`. It is the night's budget, which he
+/** Add for Tonight: `POST /api/ingest` with `when: "tonight"` and never `confirm`. It is the night's budget, which the user
  * set, that pays, and later; an add that would start a paid triage now (a posting the poller found) is refused by the
  * API itself with its 409 that asks first (`api.ask_before_triage`), which Add then asks through the Ask. So a Tonight
  * add never asks (the plan's §17.2), and nothing paid runs unasked. */
@@ -263,7 +263,7 @@ export function addForTonight(body: object): Promise<unknown> {
   return send("post", PAID.add.path, { body: sent as never });
 }
 
-/** Unarchive of a posting that comes back with no triage: one he added, or one that stays expired (§5's bring-back).
+/** Unarchive of a posting that comes back with no triage: one the user added, or one that stays expired (§5's bring-back).
  * The caller asks through the Ask for any other (`unarchive`, which triages it again). */
 export function bringBackFree(postingId: number): Promise<unknown> {
   return send("post", PAID.unarchive.path, { path: { posting_id: postingId }, body: {} });

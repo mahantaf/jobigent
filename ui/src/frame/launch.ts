@@ -3,7 +3,7 @@
 // drawn: at once when the page's content is in (`[data-page]`) or its read failed (`[data-page-error]`); and when its
 // data is slower than the script, it gives way to the page's loading state (the heading and grey rows) after a short
 // wait, never to a blank page. It is removed once faded. Issue 670: it fades at once, too, when the router draws the
-// frame while the first page's code loads (`<Frame starting />`, `data-starting`), so he sees the frame and its top bar
+// frame while the first page's code loads (`<Frame starting />`, `data-starting`), so the user sees the frame and its top bar
 // running instead of a still launch screen for the whole load.
 
 /** How long the launch screen fades. */

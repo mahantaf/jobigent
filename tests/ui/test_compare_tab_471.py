@@ -212,7 +212,7 @@ def test_motion_check_13_one_page_switch(harness, width, theme, reduced):
         still(page)
     stage = f"{BODY} [data-stage]"
     tab = page.get_by_role("tab", name="Current 81.2")
-    tab.scroll_into_view_if_needed()                                           # the switch on screen, as he'd click it
+    tab.scroll_into_view_if_needed()                                           # the switch on screen, as the user would click it
     page.wait_for_timeout(100)
     before = page.evaluate("scrollY")
     track = {"cur": f"{stage} [data-side=current]", "rev": f"{stage} [data-side=revised]", "stage": stage}

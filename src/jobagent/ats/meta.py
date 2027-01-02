@@ -1,16 +1,16 @@
 """
-Meta's career site, www.metacareers.com: Robin's search on it read through the GraphQL call its search page makes, and a
+Meta's career site, www.metacareers.com: the user's search on it read through the GraphQL call its search page makes, and a
 job's description from the job's own page. Implements docs/architecture.md §2.3 (Search boards, The Meta reader;
 Reading a site through Playwright), with the search links of §2.2 and the link shapes of §5 (issue 393).
 
-A search link is the page Robin filtered, `https://www.metacareers.com/jobsearch/?{query}`, kept as he gave it
-(company.searches, §1). Recorded in Playwright from his link on Nov 23, the page sends `POST /graphql`, a form whose
-`variables` hold his filters as `search_input` (`q`, and the lists `roles` and `teams` from his `roles[0]`, `teams[0]`
+A search link is the page the user filtered, `https://www.metacareers.com/jobsearch/?{query}`, kept as the user gave it
+(company.searches, §1). Recorded in Playwright from the user's link on Nov 23, the page sends `POST /graphql`, a form whose
+`variables` hold the user's filters as `search_input` (`q`, and the lists `roles` and `teams` from the user's `roles[0]`, `teams[0]`
 to `teams[3]`) and whose `doc_id` names the stored query, `CareersJobSearchResultsDataQuery`; its reply lists every
 result of the search at once, `all_jobs`, which the page pages itself. A second call, `CareersJobSearchHideFiltersBarQuery`,
 gives the search's count. Both carry the token the page hands out, `lsd`, from its `["LSD",[],{"token":..}]` entry,
 in the form and as `x-fb-lsd`. The reader does the same; a link with a filter beyond `q`, `roles` and `teams` fails its
-search rather than being read wider than he asked. A result names no date, no description and no remote field: its
+search rather than being read wider than the user asked. A result names no date, no description and no remote field: its
 `title`, its `locations` (each a name, "Menlo Park, CA") and its `id`. A job's description is its page's JSON-LD
 `JobPosting`, the same in a plain client's page and a browser's.
 
@@ -18,7 +18,7 @@ When the site refuses the plain client (a 400 or 403, a search page carrying no 
 its JSON data), the rest of the company's read goes through Playwright, as the form filler reads a page: one headless
 Chromium for the read, launched then and closed by the poll after the company (Site.close), on every path; a job page
 read outside a poll (a link added, an overridden job's details) launches its own and closes it at once. The browser
-opens his link, and the reader reads the two replies the page itself receives; a job's page is read from the browser's
+opens the user's link, and the reader reads the two replies the page itself receives; a job's page is read from the browser's
 own navigation. The pace and the caps are the same. The JSON never leaves this module; the pace is ats/sites.py's.
 """
 
@@ -41,7 +41,7 @@ HOSTS = {"www.metacareers.com", "metacareers.com"}   # the hosts its links come 
 GRAPHQL = f"https://{HOST}/graphql"
 RESULTS = ("CareersJobSearchResultsDataQuery", "40084319704492118")   # (friendly name, doc_id), recorded Nov 23
 COUNT = ("CareersJobSearchHideFiltersBarQuery", "29014565394804958")
-LISTS = ("roles", "teams")                           # his link's list filters the reader reads, `name[i]` (§2.3)
+LISTS = ("roles", "teams")                           # the user's link's list filters the reader reads, `name[i]` (§2.3)
 SEARCH_INPUT = {"q": "", "divisions": [], "offices": [], "roles": [], "leadership_levels": [], "saved_jobs": [],
                 "saved_searches": [], "sub_teams": [], "teams": [], "is_leadership": False, "is_remote_only": False,
                 "sort_by_new": False}                # as the page sends it, every field in its order
@@ -116,8 +116,8 @@ def posting_url(host: str, job_id) -> str:
 
 
 def filters(link: str) -> dict:
-    """His link as the page's `search_input` (§2.3): `q`, and `roles` and `teams` in their indexes' order. A parameter
-    the reader doesn't read raises BoardError, so the search fails rather than being read wider than his link."""
+    """The user's link as the page's `search_input` (§2.3): `q`, and `roles` and `teams` in their indexes' order. A parameter
+    the reader doesn't read raises BoardError, so the search fails rather than being read wider than the user's link."""
     parts = _parts(link)
     asked, lists = dict(SEARCH_INPUT), {name: {} for name in LISTS}
     for key, value in parse_qsl(parts.query if parts else "", keep_blank_values=True):
@@ -230,7 +230,7 @@ class Browser:
             sleep(wait)
 
     def search(self, link: str) -> tuple[bytes, bytes]:
-        """His search opened in the browser: the replies to its results call and its count call, as the page got them."""
+        """The user's search opened in the browser: the replies to its results call and its count call, as the page got them."""
         response, got = self._navigate(link, (RESULTS[0], COUNT[0]))
         if response is None or response.status != 200:
             status = None if response is None else response.status
@@ -287,7 +287,7 @@ def fetch(client: httpx.Client, url: str, params: list | None = None, **sent) ->
 
 
 def _token(client: httpx.Client, link: str) -> str:
-    """The token his search page hands out (§2.3); a refusal, or a page that carries none, raises Refused."""
+    """The token the user's search page hands out (§2.3); a refusal, or a page that carries none, raises Refused."""
     parts = _parts(link) or urlsplit(home(HOST))
     status, body = fetch(client, f"https://{HOST}{parts.path}", parse_qsl(parts.query, keep_blank_values=True))
     if status in REFUSED:

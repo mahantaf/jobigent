@@ -31,7 +31,7 @@ export interface Query {
   /** On focus: asked every time, only when older than staleMs, or not at all. */
   readonly onFocus: "always" | "stale" | "never";
   readonly staleMs: number | null;
-  /** It is asked again after an action of his. */
+  /** It is asked again after an action of the user's. */
   readonly afterAction: boolean;
   /** The issue that serves its route, while the route is in planned.ts. */
   readonly planned?: number;
@@ -86,7 +86,7 @@ export const QUERIES = {
   posting: { key: ["postings", "one"], path: "/api/postings/{posting_id}", ...ON_DEMAND },
   postingCost: { key: ["postings", "cost"], path: "/api/postings/{posting_id}/cost", ...ON_DEMAND },
   gate1: { key: ["gate-1"], path: "/api/gate-1", ...ON_DEMAND },
-  // Search and jump's one search across the console, its words in the key; asked as he types, never again by itself
+  // Search and jump's one search across the console, its words in the key; asked as the user types, never again by itself
   // (issue 999).
   search: { key: ["search"], path: "/api/search", everyMs: null, while: null, whileVisible: false, waitForLast: false,
             onOpen: true, onFocus: "never", staleMs: null, afterAction: false },

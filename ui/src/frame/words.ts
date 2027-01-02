@@ -1,5 +1,5 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: The frame). The frame's words worked out from GET
-// /api/activity, with no React: the spend in dollars, how full the day is, the overdraft beside it, the reset in his
+// /api/activity, with no React: the spend in dollars, how full the day is, the overdraft beside it, the reset in the user's
 // words with the hour worked out in the browser, and what runs now in one line. Nothing here invents a number: a
 // value the read doesn't hold gives no words.
 

@@ -1,12 +1,12 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Tonight; docs/console/tonight.md). The list, the plan's
 // §4.1: the lanes under Needs you (Cards.tsx, issue 466): Ready to send, Almost ready, In motion, Next to tailor and
 // Worth a look. Each row: the company with its tags (a listed company's Priority
-// tag, in its own color in whatever lane it sits, the row's only mark of it; "yours" on his own postings; never a
+// tag, in its own color in whatever lane it sits, the row's only mark of it; "yours" on the user's own postings; never a
 // wave), the title on up to two lines, the track with the step in words, the review in words ("page 78.4, send"), the
 // next step in words and one button; a posting's row its fit as "fit 71%", the reason on two lines with all of it on
 // hover, and a company rule that leaves it no place as the rule's tag, its sentence on hover (`place_refused_said`,
 // issue 487). No row draws a flag or a status pill (issue 669): the flags wait where the row opens. A posting with a
-// note of his has the kit's muted note icon after its title, and nothing else (issue 700). The reason and the
+// note of the user's has the kit's muted note icon after its title, and nothing else (issue 700). The reason and the
 // title wrap before they are cut. A job working on a row shows its progress (§4.15), one waiting for its batch how long and
 // Now, and a row that offers Tailor has a tick for its list's Tailor selected (issue 2079). Rows and cards are keyed, so a refresh
 // keeps focus, scroll and what is open. Each row's button, Skip and its menu (RowActions.tsx) and its motion as a read
@@ -14,7 +14,7 @@
 // its button, Skip and its menu opens where Enter on it goes (issue 859): the posting's drawer over Tonight, at
 // #/tonight/posting/:id, whose Open full page goes on to a page's workspace (issue 892). Each row carries Job page
 // (issue 1091), and on a page CV and Questions (issue 1092), as buttons under its title (postings/RowLinks.tsx), and a
-// row with a page shows its fit beside its review (issue 1092, Robin's review of Dec 6, items 6, 9 and 11). A posting
+// row with a page shows its fit beside its review (issue 1092). A posting
 // the night's open check found closed has a "closed" tag with its date after its title (§2.3, issue 1278). A link whose
 // page isn't read yet says it is being read, or Failed, why, Retry and Paste the description (postings/LinkRead.tsx,
 // issue 1706), and goes by its link while it has no title.
@@ -64,7 +64,7 @@ function useAct() {
   };
 }
 
-/** The title on up to two lines, and the note icon after it when he wrote a note on the posting (issue 700); under it
+/** The title on up to two lines, and the note icon after it when the user wrote a note on the posting (issue 700); under it
  * the row's Job page (issue 1091), and on a page its CV and Questions (issue 1092): Questions opens the posting's drawer
  * over Tonight at its form. */
 function Title({ row }: { readonly row: Row }) {

@@ -6,13 +6,13 @@
 // loading this. Try again; it is noted." when the API fails, "Can't reach the server. Is Tailscale on?" with Retry when
 // nothing answers at all, issue 486) with Try again, never a fixture; a
 // later read that fails keeps the rows and says so above them; a section that can't be drawn says so in its place with
-// Try again. Rows are keyed, so a refresh keeps scroll, focus, an open fold and what he typed. Issue 467 adds the rows'
+// Try again. Rows are keyed, so a refresh keeps scroll, focus, an open fold and what the user typed. Issue 467 adds the rows'
 // actions: Skip hides a row at once and its toast offers Restore; a row a read moves changes section (moment 5, moves.ts);
 // focus on a row a read moved follows it; and the keys (keys.ts). Issue 484 adds This week to the side column
 // (ThisWeek.tsx), from GET /api/stats/daily, read with Tonight's (issue 670). A row opens the posting's drawer over the
 // page at #/tonight/posting/:id (issue 892): Tonight stays behind it with its scroll, Back or Close closes it, a reload
 // reopens it, and focus goes back to the row that opened it. Issue 1085: Needs you sits under Ready to send and Almost
-// ready, closed with its count until he opens it, and stays as he left it while the page is open. Issue 1081 sorts and
+// ready, closed with its count until the user opens it, and stays as the user left it while the page is open. Issue 1081 sorts and
 // filters the lanes' rows (arrange.ts): the queue's order, the fit or the review best first, kept in this browser, and
 // words in the company or title, both asked of GET /api/tonight, which arranges each lane on the server; the rows on
 // screen stay while the next read is out. Words or an order whose read fails leave the page, the box and the words, and
@@ -96,7 +96,7 @@ function useRunning(): Jobs {
 
 /** The cards the API took an action on: each leaves (moment 4) and is drawn until it has, even when a newer read no
  * longer holds it, then is gone; a key a read no longer holds is forgotten once its card has left, so a job that parks
- * again later shows again. `visible` is what still needs him, for the count and the one filled button. */
+ * again later shows again. `visible` is what still needs the user, for the count and the one filled button. */
 function useClearing(needs: readonly Need[]) {
   const [leaving, setLeaving] = useState<ReadonlyMap<string, { need: Need; at: number }>>(new Map());
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
@@ -195,7 +195,7 @@ function Loading() {
   );
 }
 
-/** Skip and Restore, and the jobs he asked to stop: what the page lends its rows. A skipped row is hidden at once and
+/** Skip and Restore, and the jobs the user asked to stop: what the page lends its rows. A skipped row is hidden at once and
  * leaves (moment 4); Restore shows it again, back where it was, and it lands (moment 5). */
 function useRowActions(read: TonightRead) {
   const client = useQueryClient();
@@ -284,11 +284,11 @@ const BESIDE = "(min-width: 1280px)";
 function Page({ read: raw, retry, now, version, week, arranging, failed }: {
   readonly read: TonightRead; readonly retry: () => void; readonly now: Date; readonly version: number;
   readonly week: WeekRead; readonly arranging: Arranging;
-  /** Why the rows he asked for couldn't be read: said in their place (issue 1913). */
+  /** Why the rows the user asked for couldn't be read: said in their place (issue 1913). */
   readonly failed: string | null }) {
   const jobs = useRunning();
   const [all, setAll] = useState(false);
-  const [needsOpen, setNeedsOpen] = useState(false);       // closed until he opens it (issue 1085)
+  const [needsOpen, setNeedsOpen] = useState(false);       // closed until the user opens it (issue 1085)
   const actions = useRowActions(raw);
   const side = useOwnScroll(BESIDE);
   const moves = useMoves(raw, actions.hidden);
@@ -433,7 +433,7 @@ export function Component() {
   const [left] = useState(() => leftOf(leftOn(location)));     // as this entry of the history was left (issue 2373)
   const [order, setOrderState] = useState<TonightOrder>(() => left?.order ?? rememberedOrder());   // kept in this browser (issue 1081)
   const [words, setWords] = useState(left?.words ?? "");
-  const [asked, setAsked] = useState(words);                 // the words once he stops typing: what the read asks
+  const [asked, setAsked] = useState(words);                 // the words once the user stops typing: what the read asks
   useEffect(() => {
     const timer = window.setTimeout(() => setAsked(words), FILTER_WAIT_MS);
     return () => window.clearTimeout(timer);

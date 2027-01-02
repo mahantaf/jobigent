@@ -1,6 +1,6 @@
-// Implements docs/architecture.md §6 (Proof, the new interface: The workspace, Form; docs/console/workspace.md, What he
-// hasn't saved), in jsdom: Cancel under the pasted form, and under his own questions, drops the tick kept with the text,
-// so the next form he pastes doesn't start with it. No network.
+// Implements docs/architecture.md §6 (Proof, the new interface: The workspace, Form; docs/console/workspace.md, What the user
+// hasn't saved), in jsdom: Cancel under the pasted form, and under the user's own questions, drops the tick kept with the text,
+// so the next form the user pastes doesn't start with it. No network.
 
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, createElement as h } from "react";

@@ -9,9 +9,9 @@ jev_voice.md: the voice reader of the form answers (architecture.md 2.6, The for
 3, Decisions). Sent by llm.decide to Jev, never by llm.call. One call per drafted section, an answer or the cover
 letter.
 
-The state is three passages of Robin's own writing, two taken word for word from his career story and his
+The state is three passages of the user's own writing, two taken word for word from the user's career story and the user's
 statement of purpose (config/writing/, the voice_samples of config/topics.yaml first) and one built from the
-`after` lines of his rewrites, labelled as the applicant's own writing, then the section as drafted. One question asks about each
+`after` lines of the user's rewrites, labelled as the applicant's own writing, then the section as drafted. One question asks about each
 sentence, named s<n> by its place in the section from 1, and one, `section`, about the whole section. {question}
 names which. The instructions are filled per question. Each section after them is one option, its text the
 criteria sent for it, in this order. Code reads the probability of "an AI assistant": a sentence at or above
@@ -20,10 +20,10 @@ policy.voice_reader_threshold goes to the edit pass, and the whole-section answe
 Wording s.
 jev_voice.md: the second reader of the form answers (architecture.md 2.6, The form questions: the second
 reader; 3, Decisions; issue 351). Sent by llm.decide to Jev, never by llm.call. One call per drafted
-section, an answer or the cover letter, and only where it holds a sentence of the model's own: his own
-sentences are his, so no question asks about them.
+section, an answer or the cover letter, and only where it holds a sentence of the model's own: the user's own
+sentences are the user's, so no question asks about them.
 
-The state is three of Robin's own paragraphs from config/stories.yaml, labelled as the applicant's own
+The state is three of the user's own paragraphs from config/stories.yaml, labelled as the applicant's own
 writing, then the section as drafted. One question asks about each free sentence, named s<n> by its place
 in the section from 1, and one, `section`, about the whole section; {question} names which. The
 instructions are filled per question; each section after them is one option, its text the criteria sent

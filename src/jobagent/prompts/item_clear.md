@@ -14,7 +14,7 @@ what it changed.
 
 - "yes": plain enough to restate after one read. Leave the quote empty: no quote proves clarity.
 - "no": it needs one industry's domain knowledge, an internal name, an acronym no engineer would know or a
-  [left out of the public code: the working candidate's own material]
+  [your own text goes here]
   SOTA) read as plain to an engineer in any field.
 
 <!-- explained -->

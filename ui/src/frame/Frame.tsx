@@ -7,14 +7,14 @@
 // Above every page, when the API serves a newer build, "A new version is ready." with Reload; at the top edge of the
 // page column, the bar that shows while a request has waited 150 ms (Busy, the plan's §4.15), or while the router loads
 // a page's code. `starting`: drawn by the router before the app's first page has loaded (issue 670), so the frame and
-// its bar show at once instead of an empty window. For the app on his phone
+// its bar show at once instead of an empty window. For the app on the user's phone
 // (issue 486, The installable app): Reload in More, since an app has no reload button, and a link to another site opens
 // in a browsing context of its own, the phone's browser sheet, so Proof stays where it was. Issue 476: the Add button,
 // ink, in the rail and the top bar, opening Add (ui/src/add/) through its address; Search, in the rail with its key and
 // in the top bar, and Ctrl K or Cmd K, opening Search and jump (ui/src/search/); and the frame's own Toaster, drawn on a
 // page that holds none, so their toasts show on every page. Issue 477: the bell, in the rail under Search and in the
 // top bar, with the count of new ones, and its menu, opened by a click or N (ui/src/notifications/). Issue 1923: how long
-// he waits for each page and search, timed (Waits). Issue 2420: the paid question that outlives its row (AskHost).
+// the user waits for each page and search, timed (Waits). Issue 2420: the paid question that outlives its row (AskHost).
 
 import { useQuery } from "@tanstack/react-query";
 import { type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";

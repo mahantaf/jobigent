@@ -5,7 +5,7 @@
 // 1280 px and wider 1.3 parts to the pane's 1 and never under 640 px, from 1100 to 1279 px 58%, and below 1100 px the
 // pane's first tab at full width up to 900 px; the pane, which sticks and scrolls by itself, with Review, Revise, Form,
 // Posting and History (and Compare while a revised page waits); Review draws the review, whichever engine made it
-// (ReviewTab.tsx, issue 469); Revise turns the fixes and his words into a revised page (ReviseTab.tsx, issue 470);
+// (ReviewTab.tsx, issue 469); Revise turns the fixes and the user's words into a revised page (ReviseTab.tsx, issue 470);
 // Compare sets the two pages side by side, built from the pages (CompareTab.tsx, issue 471); Form draws the writer's
 // marks (FormTab.tsx, issue 713) and where the form is (FormLine.tsx, issue 472); under the header, the fill bar on the
 // extension's path (FillBar.tsx, issue 472), whose state is held here, so the read is asked every 3 s while it is open

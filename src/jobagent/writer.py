@@ -1,7 +1,7 @@
 """The whole-text writer for form answers and cover letters. Implements docs/architecture.md §2.6, the whole-text writer
 (docs/writer/DESIGN.md; since issue 1273, docs/writer/dec15/).
 
-Fable's design of Dec 7 (docs/writer/DESIGN.md, LETTER-DESIGN.md) and Dec 9 (LETTER-DESIGN-REVISED.md), with Robin's
+Fable's design of Dec 7 (docs/writer/DESIGN.md, LETTER-DESIGN.md) and Dec 9 (LETTER-DESIGN-REVISED.md), with the user's
 rulings of Dec 10 (DEC10-CHANGES.md, which wins where they disagree), built in five steps (DESIGN.md §18, Order). The
 first (issue 1164): the material block every prompt opens with (`material`, DESIGN.md §3) and the reader, pass 2
 (`read`), with Test 0's bench (`cli bench-read`, bench.bench_read). The second (issue 1165): pass 1, the writer (`write`,
@@ -12,43 +12,43 @@ checks of DESIGN.md §7.2 (`jev_read`, with Fable's jev_text.md beside jev_rules
 1167): the routing, one text end to end (`run_text`), which tailor.whole_route runs one tailor_answer job a text under
 policy.answer_writer whole, and what the filler may type of a text (`typed`: never an open [[YOURS: ...]] mark).
 
-Issue 1273 (Robin's marks of Dec 15 on the writer's rules and Fable's three prompts, docs/writer/dec15/): the reviewer
+Issue 1273 (docs/writer/dec15/): the reviewer
 is a model of another maker, read_text.md sent through llm.outside on policy.models.read_outside, and Claude never
 reviews. It returns notes and rewrites nothing (`ReadReply`): each on a sentence copied from the draft, with its kind,
 why and what to do; a note's level comes from its kind in code (`level_of`: `unsupported` facts, `style` style, the
 rest quality). Its notes go to the mend pass beside the code checks' flags (`note_flags`); after two mends an
-`unsupported` note still on its sentence fails the text, which is never typed and is shown to him marked, and a note of
+`unsupported` note still on its sentence fails the text, which is never typed and is shown to the user marked, and a note of
 quality or style is shown and blocks nothing. When it gives `redo`, the writer drafts the text once more told it, and
-the redraft is reviewed once more. A sentence breaking one of his style rules is a note, and no long sentence is flagged
+the redraft is reviewed once more. A sentence breaking one of the user's style rules is a note, and no long sentence is flagged
 by its count of words; only a long dash among the style rules fails a text (rule 4's tells stand as they were). The
 outside reader of issue 1197 (`outside`) is part of read_text.md now and runs only from its kept copy, for
 `cli bench-outside`.
 
-Issue 1324 (Robin's round 5c, Dec 16): under policy.letter_review off, absent included, a cover letter is the writer's
+Issue 1324: under policy.letter_review off, absent included, a cover letter is the writer's
 first draft (`path_of`, `first_draft`): no review, no redraft, no mend pass; Python's checks run on it, the facts checks
 and rule 4's tells, the long dash among them, and a limit the form stated failing it as before, every other check shown. Form answers keep the path above.
 
 What Python does here, and nothing more: it builds the material block from config/claims.yaml and config/topics.yaml,
-selecting nothing by the posting and leaving out what his review of Dec 14 withdrew (issue 1271), so the block above
+selecting nothing by the posting and leaving out what the user's review of Dec 14 withdrew (issue 1271), so the block above
 the prompt's cache mark, the system message of a call on the outside model, is the same bytes for every call of a form;
 it renders the one text to read, its form's other texts and the company's notes; it parses the replies; and it checks and stores. Pass 1's plan is never sent to the
 reviewer: `draft_field` renders only the text's key, kind, label, help text, limit and text. A failed call (a refusal,
 a reply cut at max_tokens, the network, the budget) decides nothing and is not retried.
 
 Pass 1 writes one text a call (§4): the cover letter first, or with none the first written question, that call also
-dividing his material among the form's texts; later calls receive the division and the texts already written. Its reply,
+dividing the user's material among the form's texts; later calls receive the division and the texts already written. Its reply,
 the plan before the text, is parsed by `WriteReply` (`LetterWriteReply` for a letter) and held to its shape alone: every
 id it names exists and is on, its quotes stand in the posting or the question, its outcome is one its wording allows, a
 `his` outcome has no text, and the first call's division has one line for every text. A reply that fails is asked once
-more, told what failed in `{revision}`; a second failure leaves the text his, as today (rule 8). A failed call raises to
+more, told what failed in `{revision}`; a second failure leaves the text the user's, as today (rule 8). A failed call raises to
 the job and is not retried. The text is stored with today's draft keys plus `plan`, `first_text` and
 `drafted_by.writer: "whole"`, right after pass 1 (§7.3).
 
 The checks flag; they choose nothing. Each flag is a sentence's or the text's, with its reason in plain words, and goes
 to the mend pass, but those only reported (a bracket outside the plan, an open [[YOURS: ...]] mark). After two mends a
 flag of FAILS still standing fails the text and parks the form, `drafts_failed`, the texts that passed kept; a length
-outside its span is shown with its count and fails nothing. No sentence is compared with his text word for word to pass
-or fail it; how many are his word for word is only counted.
+outside its span is shown with its count and fails nothing. No sentence is compared with the user's text word for word to pass
+or fail it; how many are the user's word for word is only counted.
 """
 
 import copy
@@ -86,8 +86,8 @@ def _quoted(items) -> str:
 
 def record_field(ledger: dict, topics: dict) -> str:
     """{record}: the ledger view both reading prompts open with (mindset.ledger_view), the facts of job-agent left out:
-    Jobigent is told only from his own words (§3, assumption A7). Its project stays, with its role and tech. What the
-    topics file's `withdrawn` list holds back is left out too, and a project whose only telling he deleted is not there
+    Jobigent is told only from the user's own words (§3, assumption A7). Its project stays, with its role and tech. What the
+    topics file's `withdrawn` list holds back is left out too, and a project whose only telling the user deleted is not there
     (issue 1271)."""
     trimmed = copy.deepcopy(ledger)
     for p in trimmed.get("projects") or []:
@@ -119,8 +119,8 @@ def tellings_field(material: dict) -> str:
 
 
 def own_field(material: dict) -> str:
-    """{own}: his openings with the kind of job each is for, what he brings, what he wants next, why industry, his
-    closing and his form answers, each under its id from topics.own_texts (§3)."""
+    """{own}: the user's openings with the kind of job each is for, what the user brings, what the user wants next, why industry, the user's
+    closing and the user's form answers, each under its id from topics.own_texts (§3)."""
     texts = topics_file.own_texts(material)
     order = [k for k, e in texts.items() if e["kind"] == "opening"]
     order += ["text:brings", "wants_next", "text:why_industry", "closing"]
@@ -135,8 +135,8 @@ def own_field(material: dict) -> str:
 
 
 def jobigent_field(material: dict) -> str:
-    """{jobigent}: why he built it, his part, his line on Jev, the hard problems in his order, the mistakes, what it
-    taught him, what he would do again, each under its id; then two notes, what he is proud of and the ordinary list (§3)."""
+    """{jobigent}: why the user built it, the user's part, the user's line on Jev, the hard problems in the user's order, the mistakes, what it
+    taught the user, what the user would do again, each under its id; then two notes, what the user is proud of and the ordinary list (§3)."""
     j = material.get("jobigent") or {}
     if not j:
         return NONE
@@ -188,7 +188,7 @@ def asked_lines(text: dict) -> list[str]:
 
 def draft_field(text: dict) -> str:
     """{draft}: the one text to read, its key, kind, label and help text in quotation marks, its limit, and the text as
-    pass 1 wrote it, brackets and all; a text left to him with its one-line reason and no text. Only these keys are
+    pass 1 wrote it, brackets and all; a text left to the user with its one-line reason and no text. Only these keys are
     read from `text`: nothing of pass 1's plan reaches the reader (§5, Never sent)."""
     lines = asked_lines(text)
     if (text.get("text") or "").strip():
@@ -215,7 +215,7 @@ def notes_field(notes: list[dict] | None) -> str:
 
 
 def read_fields(text: dict, *, material: dict, company: str, title: str, posting: str | None, notes, others) -> dict:
-    """Every field of read_text.md: the material block above the mark but his rewrites and voice passages, which a
+    """Every field of read_text.md: the material block above the mark but the user's rewrites and voice passages, which a
     reviewer that does not write has no use for (READ_FIELDS; FABLE-REVIEW.md §4), the job and the text below it."""
     return {**{k: material[k] for k in READ_FIELDS}, "company": company or "the company", "title": title or "",
             "posting": mindset.posting_text(posting)["text"], "notes": notes_field(notes), "others": others_field(others),
@@ -325,7 +325,7 @@ def note_flags(notes: list[dict], runs: list[dict], *, unplaced: bool = False) -
 
 
 def needs_last_review(notes: list[dict] | None, mended: dict) -> bool:
-    """Whether a mended text is reviewed once more (issue 1273's fix round; Robin, Dec 16): the draft's review gave an
+    """Whether a mended text is reviewed once more (issue 1273's fix round): the draft's review gave an
     `unsupported` note and the mends changed the text since. A pass that ran and changed nothing leaves the text that
     review read, and no second one is paid for (issue 2116)."""
     return any(level_of(n.get("kind")) == FACTS for n in notes or []) \
@@ -333,8 +333,8 @@ def needs_last_review(notes: list[dict] | None, mended: dict) -> bool:
 
 
 def after_last_review(mended: dict, last: dict, notes: list[dict] | None = None) -> dict:
-    """The mended text's flags once the last review has read it (Robin, Dec 16, 3:29 AM: "Answer to question I am on
-    the same page as your recommendations"): an `unsupported` note stands only where the last review still names one in
+    """The mended text's flags once the last review has read it:
+    an `unsupported` note stands only where the last review still names one in
     the text, a reworded sentence that keeps the claim included; every note of facts from the draft's review gives way
     to the last review's, and quality and style notes stand as before. After a last review that failed, nothing has read
     the mended sentences, so every note of facts of the draft's review, `notes`, stands: on its sentence where the text
@@ -373,7 +373,7 @@ def read(conn, text: dict, *, material: dict, company: str, title: str, posting:
          job_id: int | None = None, model: str | None = None) -> dict:
     """The reviewer on one drafted text (issue 1273; docs/writer/dec15/): one call of read_text.md on the outside model,
     through llm.outside, never retried (rule 8), its reply parsed by ReadReply and kept whatever it says; Claude never
-    reviews (Robin, Dec 15). `text` is {key, kind, label, help, limit, text}, the text with its brackets; nothing else of
+    reviews. `text` is {key, kind, label, help, limit, text}, the text with its brackets; nothing else of
     it is sent. `model` is policy.models.read_outside where None. A refused call, a failed one or a reply not the shape
     decides nothing: `failure` holds its reason, and the text goes on with no notes. Returns {key, prompt, model,
     prompt_hash, llm_call_id, at, tries, calls, problems, failure, reply, notes}: `notes` the reply's notes, each with
@@ -427,12 +427,12 @@ NO_SHEET = ("config/topics.yaml holds no sheet of how he tells his path (LETTER-
 REVISION = ("The reply you gave to this request fails these checks:\n{problems}\nWrite the reply again, in the shape "
             "given above.")
 CITE = re.compile(r"(?<!\[)\[(?!\[)([^\[\]\n]*)\](?!\])")   # a source bracket, never a [[YOURS: ...]] mark
-GAP = re.compile(r"\[\[YOURS(?:, optional)?:[^\[\]]*\]\]")   # his part of a gap (§4, Three outcomes)
+GAP = re.compile(r"\[\[YOURS(?:, optional)?:[^\[\]]*\]\]")   # the user's part of a gap (§4, Three outcomes)
 
 
 def ids(ledger: dict, topics: dict) -> dict:
     """{id: the projects it rests on}: every id the writer may cite or choose, as the material block shows it (§3, §4,
-    What is true): `topic:<id>` for each telling sent, his own texts under their `topics.own_texts` ids, `interest:<id>`
+    What is true): `topic:<id>` for each telling sent, the user's own texts under their `topics.own_texts` ids, `interest:<id>`
     for each interest that is on, and `project:<id>` for each project of the record. Nothing else is on."""
     out = {f"topic:{t['id']}": list(t.get("projects") or []) for t in topics.get("topics") or []
            if topics_file.on(t) and not mindset.jobigent_alone(t)}
@@ -443,7 +443,7 @@ def ids(ledger: dict, topics: dict) -> dict:
 
 
 def sheet_field(topics: dict) -> str:
-    """{sheet}: the claims of how he tells his path, each with his own line as evidence (LETTER-DESIGN-REVISED.md §6),
+    """{sheet}: the claims of how the user tells the user's path, each with the user's own line as evidence (LETTER-DESIGN-REVISED.md §6),
     from the topics file's `sheet`, a list of {claim, evidence}. "" while the file holds none: never a default (rule 6),
     and `write` records NO_SHEET."""
     lines = []
@@ -483,7 +483,7 @@ def division_field(division: dict | None) -> str:
 
 
 def note_field(note: str | None) -> str:
-    """{note}: his own instruction for a redraft, in quotation marks, or "none"."""
+    """{note}: the user's own instruction for a redraft, in quotation marks, or "none"."""
     return _said(note) if (note or "").strip() else NONE
 
 
@@ -493,7 +493,7 @@ def write_fields(text: dict, *, material: dict, posting: dict, notes, form, divi
     division, the texts already written and the one to write below it; {sheet} only in the letter's wording. `prompt`
     (issue 1329), the one-call writer's or the split writer's fields: neither takes {sheet}; the one-call writer's
     {division} is the choice its form's first call made (`choice_field`), and the split writer takes {choice} and
-    {chosen}, the choice call's reply and his own text of what it chose (`chosen_field`), in place of {division}."""
+    {chosen}, the choice call's reply and the user's own text of what it chose (`chosen_field`), in place of {division}."""
     prompt = prompt or WRITE_PROMPT
     out = {**{k: material[k] for k in FIELDS}, "company": posting.get("company") or "the company",
            "title": posting.get("title") or "", "posting": mindset.posting_text(posting_jd(posting))["text"],
@@ -607,7 +607,7 @@ def cited(text: str) -> list[list[str]]:
 
 
 def stripped(text: str) -> str:
-    """The text with its source brackets removed, as he reads it (§4, What is true); [[YOURS: ...]] marks kept."""
+    """The text with its source brackets removed, as the user reads it (§4, What is true); [[YOURS: ...]] marks kept."""
     out = CITE.sub("", text or "")
     out = re.sub(r"[ \t]+([.,!?;:])", r"\1", out)
     out = re.sub(r"[ \t]{2,}", " ", out)
@@ -712,9 +712,9 @@ UNKNOWN_ID = "no id of his material that is on"
 
 
 def dropped_ids(reply: dict, known: dict, wording: str) -> list[dict]:
-    """The ids a plan list names that are no id of his material that is on (`known`), each {list, id, reason}: dropped
+    """The ids a plan list names that are no id of the user's material that is on (`known`), each {list, id, reason}: dropped
     from their list before the reply is used, never a failure (issue 1314; Dec 16, `wants:product` in a letter's
-    `rests_on.ids`). Only the text's brackets bind a sentence to his material, and they are not read here. A list the
+    `rests_on.ids`). Only the text's brackets bind a sentence to the user's material, and they are not read here. A list the
     drop would leave empty where it must hold one (`MUST_HOLD`, a draft's `rests_on.ids`) is left whole, for
     `shape_problems` to fail as before. `job` is an id of `rests_on.ids`, as before."""
     out = []
@@ -855,9 +855,9 @@ def write(conn, field_or_letter: dict, *, material: dict, posting: dict, notes, 
     checked (`shape_problems`). `field_or_letter` is {key, kind, label, help, limit}; `material` is `material(...)`;
     `posting` {company, title, text}; `form` every text of the form, in its order, each {key, kind, label}; `division`
     None on the form's first call, which then returns one, and on later calls the first call's; `written` the texts
-    already written, {key, text}; `note` his note on a redraft; `second_try` what a caller's second try is told. A reply
+    already written, {key, text}; `note` the user's note on a redraft; `second_try` what a caller's second try is told. A reply
     not the schema, or one that fails its shape, is asked once more, told what failed in {revision} (rule 8); a second
-    leaves `failure` SHAPE_FAILED or NOT_PARSED and the text his. A failed call raises and is not retried. `lean`
+    leaves `failure` SHAPE_FAILED or NOT_PARSED and the text the user's. A failed call raises and is not retried. `lean`
     sends the prompt's lean blocks, the lines code and Jev can check taken out: Test 0b's second run alone (§14).
     `tries`, the calls it may make: one for the reviewer's redraft, which adds at most one writer call a text (issue
     1273), a reply that fails then keeping the first draft.
@@ -930,7 +930,7 @@ def write(conn, field_or_letter: dict, *, material: dict, posting: dict, notes, 
 
 # ---------------------------------------------------------------- the three-way test's writers (issue 1329)
 #
-# docs/writer/dec17/ (Fable, Dec 16 and 17; Robin, Dec 16 and 17): the choice made by its own call, one an application,
+# docs/writer/dec17/ (Fable, Dec 16 and 17): the choice made by its own call, one an application,
 # before any text (select_text.md, SPLIT.md), the writer that takes it (write_text_split.md), the same new wording in one
 # call (write_text_onecall.md), and the letter's new review (read_letter.md on the outside model, then revise_letter.md,
 # REVIEW.md). cli bench-whole round 5d alone calls them; nothing live does.
@@ -1017,7 +1017,7 @@ REPLY_MODELS = {(WRITE_PROMPT, ANSWER): WriteReply, (WRITE_PROMPT, LETTER): Lett
 
 def choice_field(choice: dict | None) -> str:
     """{choice} of the split writer, and the one-call writer's {division} on a form's later texts (issue 1329): the job,
-    the passages it rests on, each weighed piece, the lead and what else, what does not lead, what is not his, and each
+    the passages it rests on, each weighed piece, the lead and what else, what does not lead, what is not the user's, and each
     text's line with its work (SPLIT.md, What passes from the choice to the writer, item 1)."""
     if not choice:
         return NONE
@@ -1051,7 +1051,7 @@ def chosen_ids(choice: dict | None, key: str | None = None) -> list[str]:
 
 def piece_text(sid: str, material: dict) -> str | None:
     """One id's text as the material block above the mark gives it, copied from it (SPLIT.md, item 2: "No summary stands
-    in for a source"): a telling's block, a project's section of the record, an interest's entry, one of his texts'
+    in for a source"): a telling's block, a project's section of the record, an interest's entry, one of the user's texts'
     line; None for an id the block does not hold."""
     if sid.startswith("topic:"):
         return next((b for b in (material.get("tellings") or "").split("\n\n")
@@ -1070,7 +1070,7 @@ def piece_text(sid: str, material: dict) -> str | None:
 
 
 def chosen_field(choice: dict | None, material: dict, key: str | None = None) -> str:
-    """{chosen} of the split writer (issue 1329): his own text for each id the choice names for this text
+    """{chosen} of the split writer (issue 1329): the user's own text for each id the choice names for this text
     (`chosen_ids`), copied by Python from the material block under the same id (`piece_text`)."""
     out = [f"### {sid}\n{text}" for sid in chosen_ids(choice, key) if (text := piece_text(sid, material))]
     return "\n\n".join(out) or NONE
@@ -1079,7 +1079,7 @@ def chosen_field(choice: dict | None, material: dict, key: str | None = None) ->
 def choice_problems(reply: dict, *, known: dict, posting: str, form: list[dict]) -> list[str]:
     """Python's checks of a choice (SPLIT.md, Validation; ACCEPTED.md: "ids exist, passages are copied"), each in plain
     words, [] when it passes: the lead names one piece at least, every id of the lead, what else, the weighed pieces and
-    the division lines is one of his material that is on, every passage stands in the posting as it is, and the
+    the division lines is one of the user's material that is on, every passage stands in the posting as it is, and the
     division has one line for every text of the form."""
     out = []
     if not [i for i in (reply.get("lead") or {}).get("work") or [] if i != JOB]:
@@ -1103,7 +1103,7 @@ def choice_problems(reply: dict, *, known: dict, posting: str, form: list[dict])
 
 
 def select_fields(*, material: dict, posting: dict, notes, form: list[dict], note: str | None = None) -> dict:
-    """Every field of select_text.md: the material block above the mark, the job, the notes, the form and his note."""
+    """Every field of select_text.md: the material block above the mark, the job, the notes, the form and the user's note."""
     return {**{k: material[k] for k in FIELDS}, "company": posting.get("company") or "the company",
             "title": posting.get("title") or "", "posting": mindset.posting_text(posting_jd(posting))["text"],
             "notes": notes_field(notes), "form": form_field(form), "note": note_field(note)}
@@ -1196,7 +1196,7 @@ def read_letter(conn, body: str, *, company: str, title: str, posting: str | Non
                 job_id: int | None = None) -> dict:
     """The letter's reader (REVIEW.md; issue 1329): one call of read_letter.md on the outside model through llm.outside,
     never retried and never repeated (rule 8), reading the posting and the letter as the company reads it, its brackets
-    removed, and nothing of his record. A refused call, a failed one or a reply not the shape leaves `failure` and no
+    removed, and nothing of the user's record. A refused call, a failed one or a reply not the shape leaves `failure` and no
     comment. Returns {prompt, model, prompt_hash, llm_call_id, at, calls, failure, reply, comments, dropped}."""
     record = {"prompt": READ_LETTER_PROMPT, "model": model, "prompt_hash": None, "llm_call_id": None, "at": _stamp(),
               "calls": [], "failure": None, "reply": None, "comments": [], "dropped": []}
@@ -1322,7 +1322,7 @@ def _read_once(conn, prompt: str, fields: dict, reply, *, model: str | None, job
 def read_facts(conn, letter: str, *, material: dict, company: str, title: str, posting: str | None, notes,
                model: str | None = None, job_id: int | None = None) -> dict:
     """The fact check (docs/writer/dec17/facts/DESIGN.md; issue 1342): one call of read_facts.md on the outside model
-    through llm.outside, never retried and never repeated (rule 8), reading his pages (READ_FIELDS), the posting, the
+    through llm.outside, never retried and never repeated (rule 8), reading the user's pages (READ_FIELDS), the posting, the
     company's notes and the letter as the company reads it, its brackets removed. A finding is kept only when its
     `sentence` stands in the letter, the first FINDINGS_KEPT. A refused call, a failed one or a reply not the shape
     leaves `failure` and no finding. Returns {prompt, model, prompt_hash, llm_call_id, at, calls, failure, reply,
@@ -1384,8 +1384,8 @@ def comments_field(comments: list[dict]) -> str:
 def revise_problems(draft: str, revised: str, *, asked: dict, ctx: dict, cut: bool) -> list[str]:
     """Why a revised letter is dropped and its draft stands (REVIEW.md, Guards; issue 1329), [] when it is kept: a check
     the draft passed that it fails (`check`, a fitting letter pushed over the limit among them); a number, name, tool or
-    role verb the draft did not hold (tailor.added_facts, the mend pass's fact lock); a sentence of his own, word for
-    word in the draft, reworded or cut; a bracket naming no id of his material; and with `cut`, the limit's cut, a
+    role verb the draft did not hold (tailor.added_facts, the mend pass's fact lock); a sentence of the user's own, word for
+    word in the draft, reworded or cut; a bracket naming no id of the user's material; and with `cut`, the limit's cut, a
     sentence that is not one of the draft's word for word, or a letter still over the limit."""
     from jobagent import stories
     from jobagent.agents import tailor
@@ -1465,7 +1465,7 @@ def revise(conn, body: str, comments: list[dict], *, asked: dict, ctx: dict, mat
 
 # ---------------------------------------------------------------- the one-call letter, live (issue 1349)
 #
-# Robin's rounds 5d and 5e (Dec 17): A2, write_text_onecall.md with thinking on, the only writer to meet his bar, then
+# The user's rounds 5d and 5e (Dec 17): A2, write_text_onecall.md with thinking on, the only writer to meet the user's bar, then
 # the fact check and the reading note on the outside model and one revise held by revise_problems ("Reviewer is good
 # and I accepted all the ones after the review"). Under policy.letter_writer onecall a form's cover letter goes this
 # way, as round 5e ran it; the form's answers keep policy.answer_writer's writer.
@@ -1562,12 +1562,12 @@ def run_letter_onecall(conn, field: dict, *, form: list[dict], material: dict, t
 def draft(field: dict, record: dict, mended: dict | None = None) -> dict:
     """The text's entry in `application.form_drafts.fields` (§18): today's keys, so the console, the filler and Draft
     again read it unchanged, and `plan`, `first_text` and `drafted_by` with `writer: "whole"`. `field` is the form's
-    field, {name, label, group, required, limit}. A reply that failed twice, or a `his` outcome, leaves the text his:
-    no text, `state: manual`, its reason and the question's words he must answer, parking a required one (rule 2).
+    field, {name, label, group, required, limit}. A reply that failed twice, or a `his` outcome, leaves the text the user's:
+    no text, `state: manual`, its reason and the question's words the user must answer, parking a required one (rule 2).
     `mended`, what `mend` returned (issue 1166), gives the text as it stands after the checks and the mend pass: its
     failures, the flags still standing that fail the text (§7.3), `passed` when there are none; `flags`, every flag still
     standing with its reason, a long sentence or a length with its count, shown and failing nothing; `his`, how many of
-    its sentences are his word for word; `waits`, an open mark that is not optional; and `mend`, its passes, calls and
+    its sentences are the user's word for word; `waits`, an open mark that is not optional; and `mend`, its passes, calls and
     fallbacks; `jev`, Jev's reading (`jev_record`), whose flags stand on `flags` with the words the card shows.
     `dropped_ids`, the unknown ids pass 1 took out of the plan's lists, each with its list and reason (issue 1314);
     `resolved`, the ids pass 1 wrote without their kind, each {from, to} (`id_fixer`). Without `mended`, only the shape
@@ -1627,7 +1627,7 @@ def settle(drafts: dict, asked: list[dict]) -> dict:
     result = {"drafted": sum(1 for f in asked if (drafts.get(f["name"]) or {}).get("state") == "drafted"),
               "passed": sum(1 for f in asked if (drafts.get(f["name"]) or {}).get("passed")
                             and drafts[f["name"]].get("state") == "drafted"), "writer": WRITER}
-    if left:                                         # never a third mend: the failing ones wait for him (rule 8)
+    if left:                                         # never a third mend: the failing ones wait for the user (rule 8)
         listed = [{"name": f["name"], "label": f["label"], "failures": drafts[f["name"]]["failures"]} for f in left]
         why = (f"{len(left)} of {len(asked)} drafts didn't pass after the mend; the drafts that passed are stored. "
                + " ".join(f"{x['label']}: {'; '.join(x['failures'])}." for x in listed))
@@ -1659,13 +1659,13 @@ def store(conn, application_id: int, name: str, entry: dict, record: dict, *, pa
 
 # ---------------------------------------------------------------- the checks (DESIGN.md §7.1; issue 1166)
 
-# No long sentence is flagged by its count of words since issue 1273 (Robin's r45, Dec 15): a sentence hard to follow is
+# No long sentence is flagged by its count of words since issue 1273: a sentence hard to follow is
 # the reviewer's `style` note, judged by how it reads.
 ANSWER_MOST = 160                                    # an answer with no stated limit: over this is a length flag (§7.1)
 LETTER_SPAN = (180, 260)                             # a letter with no stated limit: outside this is a length flag (§7.1)
 DEGREE = re.compile(r"\bPh\.?\s?D\b|\bdoctora(?:l|te)\b", re.I)   # the three degree words: PhD, doctoral, doctorate (Dec 5)
 JOBIGENT = re.compile(r"\bJobigent\b", re.I)
-SELF = "I me my myself"                              # the first person, never a name in his own text
+SELF = "I me my myself"                              # the first person, never a name in the user's own text
 # Each check's class (§7.1, §7.3): FAILS, still there after two mends, fails the text and parks the form (drafts_failed);
 # SHOWN is shown on the card with its count and fails nothing; REPORTED is recorded and never mended.
 FAILS = ("rule_4", "degree", "limit", "rule_5", "jobigent_figure", "interest", "posting_copy", "shared")
@@ -1686,7 +1686,7 @@ def _flag(n: int | None, check_: str, why: str, **extra) -> dict:
 
 
 def plain(text: str) -> str:
-    """A run as he reads it: its brackets removed and its [[YOURS: ...]] marks taken out, which the filler never types."""
+    """A run as the user reads it: its brackets removed and its [[YOURS: ...]] marks taken out, which the filler never types."""
     return " ".join(GAP.sub(" ", stripped(text)).split())
 
 
@@ -1710,7 +1710,7 @@ def context(*, material: dict, topics: dict, corpus, posting: dict, others: list
 
 
 def source_text(sid: str, ctx: dict) -> str:
-    """The words of one cited id that are his: a telling's beats, one of his texts, an interest's text; "" for a
+    """The words of one cited id that are the user's: a telling's beats, one of the user's texts, an interest's text; "" for a
     project, whose facts the ledger holds, and for `job`."""
     if sid.startswith("topic:"):
         t = ctx["by_topic"].get(sid[6:]) or {}
@@ -1721,7 +1721,7 @@ def source_text(sid: str, ctx: dict) -> str:
 
 
 def his_sentences(ctx: dict) -> set[str]:
-    """Every sentence of his own words, flat: his texts, the tellings' beats and the interests' texts (§7.1, reported)."""
+    """Every sentence of the user's own words, flat: the user's texts, the tellings' beats and the interests' texts (§7.1, reported)."""
     from jobagent import stories
     texts = [e["text"] for e in ctx["own"].values()]
     texts += [str(v) for t in ctx["by_topic"].values() for v in (t.get("beats") or {}).values()]
@@ -1730,7 +1730,7 @@ def his_sentences(ctx: dict) -> set[str]:
 
 
 def jobigent_counts(ctx: dict) -> list[str]:
-    """The counting phrases his texts on Jobigent keep (`counts`), let through the number check as today (§7.1)."""
+    """The counting phrases the user's texts on Jobigent keep (`counts`), let through the number check as today (§7.1)."""
     return list(dict.fromkeys(c for e in ctx["own"].values() if topics_file.JOBIGENT_PROJECT in e["projects"]
                               for c in e.get("counts") or []))
 
@@ -1743,10 +1743,10 @@ def _uncounted(text: str, counts: list[str]) -> str:
 
 
 def limit_flags(body: str, asked: dict) -> list[dict]:
-    """The length of the text as he reads it: a stated limit exactly, a failure (tailor.over_limit's caps: characters,
+    """The length of the text as the user reads it: a stated limit exactly, a failure (tailor.over_limit's caps: characters,
     words, sentences), mended; with none stated, over ANSWER_MOST words for an answer or outside LETTER_SPAN for a
-    letter, a flag shown with its count that fails nothing and is never mended, whether over or under (§7.1; Robin,
-    Dec 13: the length of a text with no stated limit is judged by the brief, docs/writer/judgment/, issue 1213)."""
+    letter, a flag shown with its count that fails nothing and is never mended, whether over or under (§7.1;
+    the length of a text with no stated limit is judged by the brief, docs/writer/judgment/, issue 1213)."""
     from jobagent.agents import tailor
     said = plain(body)
     limit = asked.get("limit") if isinstance(asked.get("limit"), dict) and asked["limit"].get("max") else None
@@ -1767,8 +1767,8 @@ def limit_flags(body: str, asked: dict) -> list[dict]:
 
 
 def _source_flags(n: int, said: str, cites: list[str], key: str, ctx: dict) -> list[dict]:
-    """Rule 5's deterministic part on one sentence that cites his material (§7.1): ledger.check_generated, answer=True,
-    against the projects of what it cites, the Jobigent ban among its failures (no figure, his counts let through where it cites Jobigent); a
+    """Rule 5's deterministic part on one sentence that cites the user's material (§7.1): ledger.check_generated, answer=True,
+    against the projects of what it cites, the Jobigent ban among its failures (no figure, the user's counts let through where it cites Jobigent); a
     sentence that cites only interests, which list no projects, held to their own text: each number and each
     technology it holds stands in that text."""
     from jobagent.agents import tailor
@@ -1792,7 +1792,7 @@ def _source_flags(n: int, said: str, cites: list[str], key: str, ctx: dict) -> l
     names = [nm for t in told for nm in [*(t.get("names") or []), *((t.get("names_when_asked") or []) if tools else [])]]
     posting = ctx["posting"]
     known = " ".join([posting.get("company") or "", posting.get("title") or "", SELF, *names, texts])
-    counts = jobigent_counts(ctx) if topics_file.JOBIGENT_PROJECT in pids else []   # his counts on Jobigent, only there
+    counts = jobigent_counts(ctx) if topics_file.JOBIGENT_PROJECT in pids else []   # the user's counts on Jobigent, only there
     out = []
     for e in ledger.check_generated(key, _uncounted(said, counts), backers, ledger=corpus.ledger,
                                     inventory=corpus.inventory, waivable=corpus.waivable, known_extra=known,
@@ -1804,16 +1804,16 @@ def _source_flags(n: int, said: str, cites: list[str], key: str, ctx: dict) -> l
 
 def check(body: str, asked: dict, ctx: dict) -> dict:
     """Every Python check of DESIGN.md §7.1 on one text with its brackets, `body` (issue 1166). `asked` is the text
-    {key, kind, label, help, limit, group}; `ctx` is `context(...)`. Returns {flags, runs, his, open, waits, outside_ids}:
+    {key, kind, label, help, limit, group}; `ctx` is `context(...)`. Returns {flags, runs, the user's, open, waits, outside_ids}:
     each flag {n, check, why, kind, mend}, `n` the run's number from 1 (None for the whole text), `kind` fails, shown or
-    reported; `runs` the text's runs as `sentences` gives them; `his` {sentences, of}, how many of its sentences are his
+    reported; `runs` the text's runs as `sentences` gives them; `his` {sentences, of}, how many of its sentences are the user's
     word for word, reported and never a check (§7.1); `open` its [[YOURS: ...]] marks, `waits` whether one is not
     optional; `outside_ids` the ids its brackets name outside the plan's `rests_on`, reported only (assumption A3).
 
     Per sentence: the long dash and rule 4's tells (verify/ai_tells.py's hard list), the three degree words (no long
     sentence by its count since issue 1273: the reviewer's style note), eight words in a row from the posting, a sentence that stands in
-    another text of the form, rule 5's deterministic part on a sentence citing his material and the Jobigent ban on any
-    sentence naming Jobigent. Per text: its length (`limit_flags`). No sentence is compared with his text word for word
+    another text of the form, rule 5's deterministic part on a sentence citing the user's material and the Jobigent ban on any
+    sentence naming Jobigent. Per text: its length (`limit_flags`). No sentence is compared with the user's text word for word
     to pass or fail it: that is only counted (§7.1, the three things Python stops doing)."""
     from jobagent import stories
     from jobagent.agents import tailor
@@ -1910,7 +1910,7 @@ def section_field(runs: list[dict]) -> str:
 
 def flagged_field(flags: list[dict], runs: list[dict] | None = None) -> str:
     """{flagged}: one line a flag (§6), a length flag on the whole text. Since issue 1273 the reviewer's notes stand
-    beside the code checks' flags: each line the sentence's number, the sentence as he reads it, the note's kind (a
+    beside the code checks' flags: each line the sentence's number, the sentence as the user reads it, the note's kind (a
     check's flag: "a check"), the reason, and for a note what to do (FABLE-REVIEW.md §4, mend_text)."""
     out = []
     for f in flags:
@@ -1927,7 +1927,7 @@ def flagged_field(flags: list[dict], runs: list[dict] | None = None) -> str:
 
 
 def sources_field(runs: list[dict], ctx: dict) -> str:
-    """{sources}: the text of everything the section's brackets cite (§6): a telling's beats, one of his texts, an
+    """{sources}: the text of everything the section's brackets cite (§6): a telling's beats, one of the user's texts, an
     interest's text, a project's role line, its tech and its facts (job-agent's facts left out, as in {record})."""
     from jobagent.agents import tailor
     view = mindset.view_projects(ctx["corpus"].ledger, topics_file.withdrawn(ctx["topics"]))
@@ -1992,7 +1992,7 @@ def applied(runs: list[dict], flags: list[dict], reply: dict, asked: dict, ctx: 
     a sentence may be cut; a change is one sentence or two; an id its bracket names without its kind is given it, the
     sentence's own cite of that name first, then as in pass 1's reply (`id_fixer`); the fact lock (tailor.added_facts: no number, technology,
     name or role verb the text did not hold); a bracket changes only for a flag about the source, and names only ids
-    of his material or `job`; then the checks run again with the change in the text, and a change whose new sentences
+    of the user's material or `job`; then the checks run again with the change in the text, and a change whose new sentences
     fail one keeps its Before. Returns (the runs, each fallback {pass, sentence, check, why})."""
     from jobagent.agents import tailor
     flagged = {f["n"] for f in flags if f["n"] and f["mend"]}
@@ -2115,8 +2115,7 @@ def mend(text: str, flags: list[dict], *, conn, asked: dict, ctx: dict, job_id: 
 # never a text that holds an open [[YOURS: ...]] mark, and an optional mark left empty taken out (§7.1, last row); and a
 # text holding an `unsupported` note after its mends does not pass, so it is never typed (FABLE-REVIEW.md question 5a).
 
-# policy.letter_review (issue 1324; Robin, Dec 16, round 5c: "I favored all the first drafts, regardless of the comments.
-# Most of comments were wrong. ... Or we can just remove the review part."): off, absent included, a cover letter is the
+# policy.letter_review (issue 1324): off, absent included, a cover letter is the
 # writer's first draft. No review, no redraft and no mend pass run on it; Python's checks run on the draft and are shown
 # beside it, and of them only the facts checks (rule 5) and rule 4's tells, the long dash among them, and a limit the
 # form stated fail it (FIRST_DRAFT_FAILS); every other check is shown and changes nothing. on: today's path. Form
@@ -2225,7 +2224,7 @@ def review_view(got: dict) -> dict:
 
 def _finish(entry: dict, field: dict, *, name: str | None, earlier: dict | None, note: str | None) -> dict:
     """A stored text's last touches: the length it was held to, a letter's greeting, sign-off and name (the prompt
-    writes neither: "Both are added for you"), a required question whose text waits on him parking (rule 2), and a
+    writes neither: "Both are added for you"), a required question whose text waits on the user parking (rule 2), and a
     redraft's earlier draft and note, as `tailor.redrafted` keeps them."""
     from jobagent.agents import tailor
     out = dict(entry)
@@ -2258,13 +2257,13 @@ def run_text(conn, field: dict, *, application_id: int, form: list[dict], materi
     redraft read once more and kept when it drafted, the first draft, its review and the ids dropped from its plan
     (`first_dropped_ids`) kept under `read.redo`, a second
     `redo` recorded and not acted on; then the checks of §7.1 with the notes beside them and at most two mends (`mend`);
-    stored a last time. A text pass 1 left to him is not reviewed. A cover letter while policy.letter_review is off,
+    stored a last time. A text pass 1 left to the user is not reviewed. A cover letter while policy.letter_review is off,
     absent included (issue 1324), is the writer's first draft: pass 1 alone, then the checks, its flags as
     `first_draft` holds them, no review, redraft or mend, stored with `path` FIRST_DRAFT; every other text is stored
     with `path` REVIEWED. `field` is the form's field, `form` every field of
     the form that is drafted, in its order; `posting` {company, title, text}; `division` None on the form's first text,
     which makes it; `fresh` the first text of a whole form drafted again, which replaces the form's earlier drafts;
-    `earlier` the draft a redraft replaces, kept as its `earlier`; `name` his name, which signs a letter; `reader` the
+    `earlier` the draft a redraft replaces, kept as its `earlier`; `name` the user's name, which signs a letter; `reader` the
     name reader (a ledger.Reading), None in the tests' fallback. Returns (entry, record): the stored entry, and pass 1's
     record with every call of the text. A failed writer call raises to the job (rule 8: never retried)."""
     from jobagent import db
@@ -2282,7 +2281,7 @@ def run_text(conn, field: dict, *, application_id: int, form: list[dict], materi
                 written=others, note=note, job_id=job_id)
     store(conn, application_id, key, keep(draft(field, rec)), rec, page=page, fresh=fresh)
     reply1 = rec.get("reply") or {}
-    if rec.get("failure") or reply1.get("outcome") == "his":   # his: not reviewed, nothing to mend
+    if rec.get("failure") or reply1.get("outcome") == "his":   # the user's: not reviewed, nothing to mend
         return keep(draft(field, rec)), rec
 
     def checks(body: str, plan: dict) -> tuple[dict, dict]:
@@ -2325,7 +2324,7 @@ def run_text(conn, field: dict, *, application_id: int, form: list[dict], materi
             second = review(again)
             rec = calls({**again, "calls": [*rec["calls"], *(again.get("calls") or [])]}, second)
             reading, view = second, review_view(second)
-        else:                                        # a redraft that failed or left it to him: the first draft stays
+        else:                                        # a redraft that failed or left it to the user: the first draft stays
             rec = calls(rec, again)
         view = {**view, "redo": redone}
     reply1 = rec.get("reply") or {}
@@ -2336,7 +2335,7 @@ def run_text(conn, field: dict, *, application_id: int, form: list[dict], materi
     flags = checked["flags"] + note_flags(found, checked["runs"])
     mended = mend(body, flags, conn=conn, asked=asked, ctx=c, job_id=job_id, notes=found)
     rec = calls(rec, mended)
-    if needs_last_review(found, mended):              # the last review: what still blocks typing (Robin, Dec 16)
+    if needs_last_review(found, mended):              # the last review: what still blocks typing
         last = review({"reply": {"text": mended["body"]}})
         rec = calls(rec, last)
         mended = after_last_review(mended, last, found)
@@ -2364,17 +2363,17 @@ STATE_KEYS = {SENTENCE: ("question", "say", "before", "after", "facts", "project
               ENDING: ("body", "ending"), LEAD: ("paragraph", "rest"), PAIR: ("a", "b")}
 LEDGER_FOUR = ("number_not_in_facts", "number_on_no_number_project", "tech_not_in_record", "role_claim_beyond_facts")
 SAYS_BEYOND = "says_beyond_source"                   # flags only where no block of mode fail did (rule 3)
-FACT_BLOCKS = (*LEDGER_FOUR, SAYS_BEYOND, "fact_without_source")   # never asked of a sentence of his word for word
+FACT_BLOCKS = (*LEDGER_FOUR, SAYS_BEYOND, "fact_without_source")   # never asked of a sentence of the user's word for word
 SHOW_CARD = "Check this sentence against your material"   # a `show` yes that survives the mends, on the card (rule 2)
-WANTS = ("wants_next", "text:why_industry")          # "what he wants next": his ids that are no interest's
+WANTS = ("wants_next", "text:why_industry")          # "what the user wants next": the user's ids that are no interest's
 RULES_CHECK = "jev_rules"                            # a voice rule's flag (DESIGN.md §7.2)
 SUPPORTED_CHECK = "jev_supported"                    # a sentence about the job its sources do not hold (§7.2)
 SUPPORT_WHY = "says more about the company than its sources do"   # jev_supported's reason, as the older writers give it
 NOT_IN = "not in his material"
 # A jev_text.md block's `applies` line -> (the unit it asks, whether it asks this one). A line not here refuses the
 # prompt before anything is sent (`text_problems`). A sentence's features: `letter`, `first` (the text's first
-# sentence), `his` (a bracket names his material), `job` (a bracket names the job), `bare` (no bracket), `interest`
-# (it cites an interest or what he wants next), `no_number` and `not_his` (those fields are not "none").
+# sentence), `his` (a bracket names the user's material), `job` (a bracket names the job), `bare` (no bracket), `interest`
+# (it cites an interest or what the user wants next), `no_number` and `not_his` (those fields are not "none").
 APPLIES = {
     "sentences that cite his material": (SENTENCE, lambda u: u["his"]),
     'sentences that cite his material, when `no_number` is not "none"': (SENTENCE, lambda u: u["his"] and u["no_number"]),
@@ -2427,7 +2426,7 @@ def text_blocks() -> list[dict]:
 
 def asked_blocks(unit: str, features: dict, blocks: list[dict]) -> list[str]:
     """The blocks a unit is asked, in the file's order: each whose `applies` line asks this unit, never a block of mode
-    test (`cli bench-whole`'s alone), and of a sentence of his word for word (`own`) none of FACT_BLOCKS."""
+    test (`cli bench-whole`'s alone), and of a sentence of the user's word for word (`own`) none of FACT_BLOCKS."""
     out = []
     for b in blocks:
         kind, asks = APPLIES[b["meta"]["applies"]]
@@ -2444,7 +2443,7 @@ def _flat(text) -> str:
 
 
 def own_path(tid: str) -> str:
-    """One of his texts' id (topics.own_texts) as its place in config/topics.yaml, the name its `facts` line gives it:
+    """One of the user's texts' id (topics.own_texts) as its place in config/topics.yaml, the name its `facts` line gives it:
     opening:startup is answer.openings.startup, form:failure form_answers.failure, hard:cost jobigent.hard_problems.cost."""
     kind, _, rest = tid.partition(":")
     single = {"closing": "answer.closing", "wants_next": "answer.wants_next", "text:brings": "answer.brings",
@@ -2470,7 +2469,7 @@ def telling_lines(topic: dict) -> list[str]:
 
 
 def own_lines(tid: str, entry: dict) -> list[str]:
-    """One of his own texts, "- <block>.<id>, <its project ids> (his text): <the text>"; what he wants next as an
+    """One of the user's own texts, "- <block>.<id>, <its project ids> (the user's text): <the text>"; what the user wants next as an
     interest, "- <id> (interest): <the text>"."""
     if tid in WANTS:
         return [f"- {own_path(tid)} (interest): {_flat(entry['text'])}"]
@@ -2479,7 +2478,7 @@ def own_lines(tid: str, entry: dict) -> list[str]:
 
 def path_lines(path: str, topics: dict) -> list[str]:
     """The `facts` lines of one source named by its place in config/topics.yaml, as text_regression.yaml's `sources`
-    name them: a telling or an interest by its id, one of his texts by its block and id, a closing as closings.<id>.
+    name them: a telling or an interest by its id, one of the user's texts by its block and id, a closing as closings.<id>.
     KeyError for a name the file does not hold."""
     own = topics_file.own_texts(topics)
     by_path = {own_path(k): k for k in own}
@@ -2509,7 +2508,7 @@ def _view(ctx: dict) -> tuple[dict, str]:
 
 def cite_lines(sid: str, ctx: dict) -> list[str]:
     """The `facts` lines of one id a bracket names, in the four forms of the prompt's notes: a telling's five beats, one
-    of his texts, an interest or what he wants next, a project's fact lines as the ledger view writes them."""
+    of the user's texts, an interest or what the user wants next, a project's fact lines as the ledger view writes them."""
     projects, _ = _view(ctx)
     if sid.startswith("topic:") and sid[6:] in ctx["by_topic"]:
         return telling_lines(ctx["by_topic"][sid[6:]])
@@ -2581,7 +2580,7 @@ def jev_sentence_state(say: str, cites: list[str], *, before: str, after: str, q
 
 
 def his_own(ctx: dict) -> set[str]:
-    """Every sentence that is his word for word, approved text (CLAUDE.md rule 5): config/stories.yaml's and those of the
+    """Every sentence that is the user's word for word, approved text (CLAUDE.md rule 5): config/stories.yaml's and those of the
     blocks answer, jobigent and form_answers of config/topics.yaml (topics.own_texts), each as stories.split cuts it,
     whitespace made one. Made once a context."""
     from jobagent import stories
@@ -2748,7 +2747,7 @@ def jev_read(conn, body: str, asked: dict, ctx: dict, *, prior: dict | None = No
     plain_said = [u["state"]["say"] for u in said]
     pol = llm.policy()
     rblocks, threshold = voice.rule_blocks(), llm.voice_rules_threshold(pol)
-    for i, u in enumerate(said):                     # his voice rules, on the sentences the writer worded itself
+    for i, u in enumerate(said):                     # the user's voice rules, on the sentences the writer worded itself
         if u["own"]:
             continue
         state = rules_state(u["state"]["say"], i, plain_said, asked)
@@ -2897,8 +2896,8 @@ def regression_bars(results: list[dict], blocks: dict) -> dict:
 # ---------------------------------------------------------------- the outside reader (docs/writer/judge/DESIGN.md; issue 1197)
 #
 # A model of another maker than the writer's reads the text as it will be shown, with the company, the title, the
-# posting, the question and the form's other texts, and nothing of his: not his material, the ledger, the plan, the
-# cold reader's record, the company notes, his name. Its reply, `point` and at most eight comments on numbered
+# posting, the question and the form's other texts, and nothing of the user's: not the user's material, the ledger, the plan, the
+# cold reader's record, the company notes, the user's name. Its reply, `point` and at most eight comments on numbered
 # sentences, is parsed and kept; nothing reads it back: no flag, no mend, no park. One call a text, never retried
 # (rule 8). Since issue 1273 its prompt is part of read_text.md, the reviewer, and nothing live runs it: it reads from
 # the kept copy, OUTSIDE_FILE, for `cli bench-outside` alone; a draft stored before keeps its `outside` record, which

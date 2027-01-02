@@ -5,7 +5,7 @@
 // tag's hover and a listed company's page with no server fill; the tailor's warning; the night that takes nothing and
 // Turn it on; the chain's line with the tailor's estimate; Revise on a page with no review; Cancel last in the
 // workspace's menu and Postings' Cancel asking Tonight's question; the form search's waiting line and a failed
-// search's sentence; and Remove on a question he added. Recorded fixtures, no network.
+// search's sentence; and Remove on a question the user added. Recorded fixtures, no network.
 
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, createElement as h, type ReactElement } from "react";
@@ -230,7 +230,7 @@ describe("Tonight's row", () => {
     expect(dialog.querySelector("h2")!.textContent).toBe("Record as sent: Meridian Rail");
     const day = dialog.querySelector<HTMLInputElement>("input[type=date]")!;
     expect(day.value).toBe(today());
-    expect(posts(sent)).toEqual([]);                      // nothing goes before his click
+    expect(posts(sent)).toEqual([]);                      // nothing goes before the user's click
     act(() => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(day, "2026-12-01");
       day.dispatchEvent(new Event("input", { bubbles: true }));

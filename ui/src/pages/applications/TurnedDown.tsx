@@ -1,6 +1,6 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Applications, The workspace; docs/console/applications.md).
 // A company's no, marked from a row, a row's detail, the ticked rows and the job's own page (issue 2518): the small
-// dialog with its day, today unless he changes it and never before the send, and an optional note; the same over several
+// dialog with its day, today unless the user changes it and never before the send, and an optional note; the same over several
 // rows, one day for all, each named before it is pressed and each recorded on its own; and Undo, which takes the mark
 // back to the outcome before it. Each ticked row is read again before it is marked, so a day recorded elsewhere since the
 // list was read stays, and the toast offers Undo only where it puts back what the mark replaced (issue 2562), saying how

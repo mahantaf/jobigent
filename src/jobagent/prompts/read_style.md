@@ -1,6 +1,5 @@
 <!--
-read_style.md, proposed Dec 17: the reading note on a cover letter, beside read_facts.md (fable-facts-dec17/DESIGN.md;
-Robin, Dec 17, 6:36 PM). Written for a model of another maker, sent through llm.outside on models.read_outside. One
+read_style.md, proposed Dec 17: the reading note on a cover letter, beside read_facts.md (fable-facts-dec17/DESIGN.md). Written for a model of another maker, sent through llm.outside on models.read_outside. One
 read, never repeated. It sees the letter as the company reads it, with no brackets, and the company and title. No
 posting, no record. Fields: {company} {title} {letter}. Python drops a note whose `about` is neither a sentence of the
 letter nor "paragraph N" for a paragraph the letter has, and keeps the first three. Built by issue 1342 for cli bench-whole round 5e alone; nothing live sends it.

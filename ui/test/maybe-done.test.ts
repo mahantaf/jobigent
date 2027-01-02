@@ -60,7 +60,7 @@ function api(writes: (url: string) => Response, reads: () => Response = () => an
   return asked;
 }
 
-/** The Revise tab over its application's read, asked as the workspace asks it, his words sent. */
+/** The Revise tab over its application's read, asked as the workspace asks it, the user's words sent. */
 async function revise(): Promise<void> {
   const observer = new QueryObserver(client, queryOptions("application", { applicationId: id }));
   const show = () => {

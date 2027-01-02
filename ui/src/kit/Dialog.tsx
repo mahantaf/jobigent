@@ -1,7 +1,7 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: The kit, kit two; docs/console/kit.md). Dialog (the
 // plan's §4.10, §9 and §17.2): anchored at the top, so it never moves when its content does; 560 px wide, or wider;
 // on a phone a sheet of one fixed height from the bottom. Its header stays put and its body scrolls. Its error line
-// sits above its buttons and clears on his next edit inside it. It traps focus, Escape closes it (one layer: a menu
+// sits above its buttons and clears on the user's next edit inside it. It traps focus, Escape closes it (one layer: a menu
 // open inside it closes first), a click on the scrim closes it, focus goes back to what opened it or to the page's
 // heading, and it clears any toast as it opens. It comes in over 200 ms and leaves in 150 ms (moment 11); with `ease`
 // its body's height eases over 200 ms when its content changes (moment 10). Drawn as the browser's `<dialog open>`

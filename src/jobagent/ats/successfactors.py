@@ -1,13 +1,13 @@
 """
-SAP SuccessFactors career sites (its Recruiting Marketing sites): Robin's searches on a company's SuccessFactors site
+SAP SuccessFactors career sites (its Recruiting Marketing sites): the user's searches on a company's SuccessFactors site
 read from the results page the site's server renders, `GET /search/`, 25 a page under `startrow`, and a job's
 description from the job's own page. Implements docs/architecture.md §2.3 (Search boards, The SuccessFactors reader),
 with the search links of §2.2 and the link shapes of §5 (issue 418).
 
 SAP's own site, `jobs.sap.com`, refuses the server (Cloudflare's challenge, §2.3), and the same site, the same jobs
 under the same ids, answers on `careers.sap.com`, so a link on `jobs.sap.com` is read there (ALIASES): its search link,
-`/{lang}/jobs/?team=..&country=..`, becomes careers.sap.com's search with the filters that site supports, his country
-and the teams it lists as departments, and the rest dropped (Robin, Nov 23: "My answer to SAP is yes"). The page's
+`/{lang}/jobs/?team=..&country=..`, becomes careers.sap.com's search with the filters that site supports, the user's country
+and the teams it lists as departments, and the rest dropped. The page's
 markup never leaves this module; the pace is ats/sites.py's.
 """
 
@@ -121,7 +121,7 @@ def posting_url(host: str, job_id) -> str:
 
 
 def facets(link: str) -> list[tuple[str, str]]:
-    """The filters of a link the site applies, in his link's order, each pair once, a blank one dropped (§2.3). On the
+    """The filters of a link the site applies, in the user's link's order, each pair once, a blank one dropped (§2.3). On the
     site itself: `q`, `locationsearch` and every `optionsFacetsDD_..`. On jobs.sap.com: `country` as the site's country
     code (COUNTRIES; a name it doesn't list kept as given, so a search the site can't answer lists nothing) and each
     `team` the site lists as a department (DEPARTMENTS); its other filters (company, work pattern, employment type,
@@ -143,7 +143,7 @@ def facets(link: str) -> list[tuple[str, str]]:
 
 def lost_teams(link: str) -> list[str]:
     """The teams a jobs.sap.com link names when none of them is a careers.sap.com department, else []: read without
-    them, the search would be wider than he asked (every job in his country), so it isn't read (issue 640, §2.3)."""
+    them, the search would be wider than the user asked (every job in the user's country), so it isn't read (issue 640, §2.3)."""
     parts = _parts(link)
     if parts.hostname.lower() not in ALIASES or not SAP_SEARCH_PATH.fullmatch(parts.path):
         return []
@@ -162,7 +162,7 @@ def queries(link: str) -> list[list[tuple[str, str]]]:
 
 
 def search_key(link: str) -> tuple:
-    """What makes two links one search (§2.2): the site and the filters it applies, in any order, so his jobs.sap.com
+    """What makes two links one search (§2.2): the site and the filters it applies, in any order, so the user's jobs.sap.com
     link and the careers.sap.com link holding the same filters are one."""
     return (host_of(link), tuple(sorted(facets(link))))
 
@@ -326,7 +326,7 @@ def search(client: httpx.Client, link: str, where: Site | None = None) -> dict:
     end; `complete` is False only when MAX_PAGES ended one. A page that fails raises BoardError, Stopped on a second
     429; a row that won't parse is listed in errors, still on the site; a job two pages or two queries list is one
     posting. A jobs.sap.com link whose teams are none of the site's departments (lost_teams) reads nothing and lists
-    why in errors, so it counts toward empty_streak rather than reading every job in his country (issue 640)."""
+    why in errors, so it counts toward empty_streak rather than reading every job in the user's country (issue 640)."""
     if lost := lost_teams(link):
         return {"postings": [], "complete": True, "pages": 0, "errors": [
             {"url": None, "error": f"team: {', '.join(lost)} is no careers.sap.com department, so the search isn't read "

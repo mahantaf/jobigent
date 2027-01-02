@@ -3,7 +3,7 @@ write_text.md, one-call version, proposed Dec 16: column A2 of TEST.md. The word
 write_text.split.proposed.md in one prompt, so that the only difference from the split is the number of calls. The
 choice is made in the call that writes a form's first text, as in the live prompt.
 Against the live write_text.md:
-- Placeholders: all the live ones, {division} included, except {sheet}, which is gone (his answer of Dec 16: no path
+- Placeholders: all the live ones, {division} included, except {sheet}, which is gone (the user's answer of Dec 16: no path
   sheet). No new placeholder. {choice} and {chosen} of the split are not used: {division} carries the choice to later
   texts, and it now also holds passages, weighed and not_his.
 - Reply keys added: passages, weighed (with the choice, first call of a form only), changed, missing.

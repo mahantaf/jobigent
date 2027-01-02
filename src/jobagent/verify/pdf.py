@@ -3,7 +3,7 @@ A compiled CV read the way the checks need it, and the ATS, layout and
 accuracy assertions it must pass before it is sent. Implements
 docs/architecture.md §2.6.
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
 
 import functools
@@ -152,7 +152,7 @@ def overflow_lines(path, pages):
 
 TEXT_BOTTOM = 28.8                                   # PDF points from the paper's foot to the text area's: resume-common.sty's
                                                      # geometry on letter paper, 1in + \topmargin + \textheight from the top (issue 952)
-PAGE_ONE_EMPTY = 3                                   # body lines page 1 may leave empty at its foot (issue 952, Robin, Dec 5)
+PAGE_ONE_EMPTY = 3                                   # body lines page 1 may leave empty at its foot (issue 952)
 
 
 def foot_lines(path):
@@ -180,7 +180,7 @@ def page_one_empty(path):
 PAGES = 2                                            # every variant is two pages (§2.6, 2026-11-03)
 MIN_LAST_PAGE_LINES = 15                             # page 2 holds at least this many printed lines: no stub page (§2.6)
 MIN_LAST_PAGE_LINES_NO_LIST = 9                      # page 2's floor on a page without the publications list (issue 558;
-                                                     # left out of the public code: the working candidate's own material
+                                                     # your own text goes here
 ANCHOR = {"A": "graHeader", "B": "graHeader", "C": "northwindSeniorHeader",
           "D": "northwindSeniorHeader", "E": "graHeader"}   # the role printed whole on page 1, by variant (§2.6)
 LIST_ON_PAGE_TWO = ("C", "D")                        # G10 on page 1, the publications list from page 2, where it prints (§2.6, #558)
@@ -302,7 +302,7 @@ def layout_checks(path, *, anchor=None, headings=(), starts=None, list_start=Non
         check(ok, f"{name} prints on page 1", "" if ok else "it prints past page 1")
     if list_start:
         on = [i + 1 for i, p in enumerate(pages) if squeezed(list_start) in squeezed(p)]
-        check(on[:1] == [2], "left out of the public code: the working candidate's own material", f"on page {on[0] if on else 'none'}")
+        check(on[:1] == [2], "your own text goes here", f"on page {on[0] if on else 'none'}")
     if skills is not None:
         breaks = skill_breaks(pages, skills, headings)
         check(not breaks["lone"], "no skills line holds a single item", "; ".join(breaks["lone"]))
@@ -311,8 +311,8 @@ def layout_checks(path, *, anchor=None, headings=(), starts=None, list_start=Non
     return out
 
 
-# left out of the public code: the working candidate's own material
-# left out of the public code: the working candidate's own material
+# your own text goes here
+# your own text goes here
 # "classifier" while the PDF looked perfect. On TeX Live 2024+ the CM fonts
 # carry mappings regardless, so this check rarely fires, but older installs
 # and non-poppler extractors still break, and Overleaf lets you pick the TeX
@@ -366,7 +366,7 @@ def checks(*, pages, expected_pages, log_lines, raw, layout, urls, keywords=(), 
     text of each founding bullet the page may print (claims.yaml meta.founding_bullets, its
     posting asking for founding experience): a `forbidden` rule marked `allow: founding` is
     searched with those sentences cut out, so it still fails anywhere else on the page (§2.6).
-    The Jobigent entry prints on any page since issue 556 (Robin, Nov 23), so no check reads it
+    The Jobigent entry prints on any page since issue 556, so no check reads it
     (rule R2's, Nov 12, is gone). public: the public build of E, whose
     contact line has no phone; every other page must print the phone (`phone`, issue 76)."""
     facts = facts if facts is not None else load_checks()

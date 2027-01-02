@@ -1,7 +1,6 @@
 <!--
 company_notes.md: what a company does, from its own website (architecture.md 2.6, The form questions: company
-research. Robin, Nov 25: "check their websites and see what they actually do, and what products and services they
-provide"). One call per company, after research_company has stored its pages. Extraction with exact quotes, never
+research). One call per company, after research_company has stored its pages. Extraction with exact quotes, never
 a rating.
 
 Fields: {company} {pages}

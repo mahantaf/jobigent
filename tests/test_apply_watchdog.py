@@ -2,7 +2,7 @@
 The submit wait's deadline watchdog against the wait's own clock (docs/architecture.md §2.7; issue 1439). The watchdog
 is a threading.Timer, which wakes on its own clock, and the wait reads time.monotonic(); where the two disagree, as a
 timed lock wait on the wall clock can on macOS, the kill lands a moment before time.monotonic() reaches the deadline.
-The wait then has to call it the deadline, never a window he closed. No browser, no thread and no real clock: the
+The wait then has to call it the deadline, never a window the user closed. No browser, no thread and no real clock: the
 page calls the watchdog itself, at the instant the kill would land.
 """
 
@@ -84,5 +84,5 @@ def test_a_kill_with_no_call_running_ends_the_wait_timed_out(lands):
 
 def test_a_browser_gone_with_no_watchdog_kill_is_still_a_closed_window():
     form = apply.Form(Gone(), None)
-    form.page = KilledMidCall(lambda: None)           # the driver ends with no watchdog: his window, closed
+    form.page = KilledMidCall(lambda: None)           # the driver ends with no watchdog: the user's window, closed
     assert apply.watch(form, time.monotonic() + 3600) == "closed"

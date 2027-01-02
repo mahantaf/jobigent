@@ -1,9 +1,9 @@
 <!--
-read_text.md, proposed Dec 15: the reviewer of the whole-text writer, rewritten from Robin's marks of Dec 15
+read_text.md, proposed Dec 15: the reviewer of the whole-text writer, rewritten from the user's marks of Dec 15
 (FABLE-REVIEW.md). Written for a model of another maker, sent through llm.outside. It returns notes and rewrites
 nothing. Fields above the mark: {record} {tellings} {own} {jobigent} {interests}. Below it: {company} {title} {posting}
 {notes} {others} {draft}. Dropped: {rewrites} {voice}. The reply's keys are new; FABLE-REVIEW.md, section 4. Not built,
-pending his approval.
+pending the user's approval.
 -->
 You review one text of a job application. An engineer applies for the job below, and a writer drafted the text for him in the first person. You return notes on the draft. You do not rewrite it.
 

@@ -199,7 +199,7 @@ def role_title(line):
 def founding_allowed(tex, latex_dir):
     """The printed text of each founding bullet (claims.yaml meta.founding_bullets) the page in `tex` prints as the bank
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     d = pathlib.Path(latex_dir)
     founding, bank = founding_bullets(read_claims(d)), load_bank(str(d / "bullets.tex"))
@@ -243,7 +243,7 @@ def layout_targets(tex, bullets_src, bank, letter, *, skills=False):
     one = [(name, printed[bid]) for bid, name in PAGE_ONE.get(letter, {}).items() if bid in printed]
     if one and re.search(r"\\pubsAll\b", tex):         # only beside the list: a page without it has no pairing (issue 558)
         out["page_one"] = one
-    if education := education_target(tex, bullets_src):   # left out of the public code: the working candidate's own material
+    if education := education_target(tex, bullets_src):   # your own text goes here
         out["page_one"] = [*out.get("page_one", []), education]
     if not re.search(r"\\pubsAll\b", tex):       # no publications list: page 2 may run shorter (issue 558)
         out["min_last"] = MIN_LAST_PAGE_LINES_NO_LIST

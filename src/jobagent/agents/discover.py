@@ -3,7 +3,7 @@ discover_company, stages 1 and 2 (an ATS probe on name-derived slugs, and a
 careers-page fingerprint scan), and ingest_url. Implements
 docs/architecture.md §2.2 ("Stages 1 and 2") and §5 ("How ingest_url ingests").
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
 
 import datetime as dt
@@ -144,7 +144,7 @@ def _triage(conn: sqlite3.Connection, *, placed: bool = False, **scope) -> list[
 LINK_UNREAD = "The site of the link you gave couldn't be read, so the link may still be right."   # refused or an error (#2090)
 
 
-PAGE_UNREAD = "Its careers site couldn't be read, so its jobs board may still be there."   # no link of his (issue 2335)
+PAGE_UNREAD = "Its careers site couldn't be read, so its jobs board may still be there."   # no link of the user's (issue 2335)
 
 
 REFUSED_DAYS = 3                                     # tries on different days before Notifications says its site refuses (issue 2335)
@@ -152,13 +152,13 @@ UNREAD_SAID = (LINK_UNREAD, PAGE_UNREAD, plain.SITE_REFUSES)   # a review_reason
 
 
 def _day(at: str) -> dt.date:
-    """A stored time's day in his clock."""
+    """A stored time's day in the user's clock."""
     return dt.datetime.strptime(at, jobs.TIME_FORMAT).replace(tzinfo=dt.timezone.utc).astimezone(plain.PACIFIC).date()
 
 
 def refused_days(conn: sqlite3.Connection, company: dict) -> int:
     """On how many different days in a row, this try's included, a company's careers page couldn't be read: the count its
-    last such search kept in its result, one more on another day; from one again once a read went through or he let it
+    last such search kept in its result, one more on another day; from one again once a read went through or the user let it
     go, either of which empties its unread `review_reason` (§2.2, issue 2335)."""
     if company["review_reason"] not in UNREAD_SAID:
         return 1
@@ -181,7 +181,7 @@ def _same_page(url: str) -> str:
 
 
 def reads_own_page(company: dict, page: str) -> bool:
-    """Is `page` the one the company's searches ask, its `careers_url` or its domain's: a read of another, a link he
+    """Is `page` the one the company's searches ask, its `careers_url` or its domain's: a read of another, a link the user
     pasted, says nothing of whether that one still refuses (§2.2, issue 2470). With neither stored, any is."""
     own = company["careers_url"] or (f"https://{company['domain']}" if company["domain"] else None)
     return own is None or _same_page(page) == _same_page(own)
@@ -190,7 +190,7 @@ def reads_own_page(company: dict, page: str) -> bool:
 def keep_link(conn: sqlite3.Connection, company: dict, link: str, job_id: int) -> bool:
     """An unread link kept as the company's `careers_url`, so the scheduled searches ask it again; whether it changed. Not
     over one stored since this try read the company, nor over one a newer search kept, `link_kept` in its result: a
-    scheduled search that waited behind the link he pasted holds the old one (§2.2, issue 2470)."""
+    scheduled search that waited behind the link the user pasted holds the old one (§2.2, issue 2470)."""
     stored = db.get(conn, "company", company["id"])["careers_url"]
     if link == stored or stored != company["careers_url"] or conn.execute(
             """SELECT 1 FROM job WHERE kind = 'discover_company' AND state = 'done' AND id > ?
@@ -217,8 +217,8 @@ def says_held(reason: str | None) -> bool:
 
 
 def let_go_since(conn: sqlite3.Connection, company: dict) -> bool:
-    """Did he let the company go since this try read it, as `company`: one stopped by hand was `dormant` already, so for
-    it only the reason his letting it go writes tells (§2.2; #2134, #2142)."""
+    """Did the user let the company go since this try read it, as `company`: one stopped by hand was `dormant` already, so for
+    it only the reason the user's letting it go writes tells (§2.2; #2134, #2142)."""
     now = db.get(conn, "company", company["id"])
     return now["status"] == "dormant" and (company["status"] != "dormant" or now["review_reason"] == plain.DROPPED_REASON)
 
@@ -229,14 +229,14 @@ def discover_company(payload: dict, *, conn: sqlite3.Connection, job_id: int) ->
     if company is None:
         db.insert(conn, "company", {"name": name})
         company = db.company_by_name(conn, name)
-    # He let it go before this try; adding it again clears it (#2090). By its reason: a try that got no answer writes review_at too (#2125).
+    # The user let it go before this try; adding it again clears it (#2090). By its reason: a try that got no answer writes review_at too (#2125).
     if company["status"] == "dormant" and company["review_reason"] == plain.DROPPED_REASON:
         return {"company_id": company["id"], "resolved": False, "stages": [], "reason": "dropped"}
     link = (payload.get("url") or "").strip()
-    asked: list = []                                 # his link's page, when telling what it is read it
+    asked: list = []                                 # the user's link's page, when telling what it is read it
     if link and is_search_link(link, asked):         # never to stage 1's probe (issue 373)
         return add_search(conn, company, link)
-    moving = bool(company["ats_slug"] and link and company["empty_streak"])   # his link for a board that lists nothing (issue 2073)
+    moving = bool(company["ats_slug"] and link and company["empty_streak"])   # the user's link for a board that lists nothing (issue 2073)
     if company["ats_slug"] and not moving:
         return {"company_id": company["id"], "resolved": True, "already": True, **_gate(conn, company["id"]),
                 "enqueue": _triage(conn, company_id=company["id"], placed=True)}   # never lifts a board's backlog (§2.1)
@@ -424,7 +424,7 @@ def _failed(read: dict) -> list[dict]:
 
 def uncounted(result: dict) -> bool:
     """A zero-yield attempt that doesn't count toward needs_review: YC refused it, or a stop kept its YC board unread
-    (issue 180, §2.2), its careers page couldn't be read (issue 2335), or he let the company go while it ran (issue
+    (issue 180, §2.2), its careers page couldn't be read (issue 2335), or the user let the company go while it ran (issue
     2073)."""
     return "yc_stop" in result or result.get("reason") in ("yc_stopped", "page_unread", "dropped")
 
@@ -476,7 +476,7 @@ COMPANY_MADE = "company_made"                        # payload: the add made its
 
 
 def given_company(conn: sqlite3.Connection, name: str | None) -> tuple[int | None, bool]:
-    """(its id, whether this made it) for a company he named: found by name in any case, keeping its status, else
+    """(its id, whether this made it) for a company the user named: found by name in any case, keeping its status, else
     inserted `dormant`, so it is neither polled nor discovered (§5); (None, False) for no name."""
     if not name:
         return None, False
@@ -487,10 +487,10 @@ def given_company(conn: sqlite3.Connection, name: str | None) -> tuple[int | Non
 
 def save_link(conn: sqlite3.Connection, url: str, *, title: str | None = None, name: str | None = None) -> tuple[int, bool]:
     """The posting a job link names, written before anything reads its page, inside the caller's transaction (issue 1705,
-    §5; Robin, Dec 24: "Save the job row the moment I press add"): its canonical URL, `source` `manual`, and only what
-    he gave, his title and company, or the company already holding the board; no text and no `jd_fetched_at`, so it is
+    §5): its canonical URL, `source` `manual`, and only what
+    the user gave, the user's title and company, or the company already holding the board; no text and no `jd_fetched_at`, so it is
     `db.unfilled` until its read. An older add of the same link parked with no posting ends as this one's. (its id,
-    whether his company was made for it)."""
+    whether the user's company was made for it)."""
     kind, slug, posting_id = ats.recognize(url)
     slug, canonical = _stored_url(conn, kind, slug, posting_id)
     holder = db.company_by_slug(conn, kind, slug)
@@ -524,7 +524,7 @@ def _todays(conn: sqlite3.Connection, job_id: int, payload: dict) -> None:
 
 def wants_triage(payload: dict) -> bool:
     """Does the add ask for a triage once its page is read: a one-click Add under add_triage now (issue 178), or Tonight,
-    which is his asking too (issue 1017); never a held one, added while nothing runs tonight (issue 214)."""
+    which is the user's asking too (issue 1017); never a held one, added while nothing runs tonight (issue 214)."""
     return payload.get(jobs.HOLD) is not True and (payload.get(jobs.TRIAGE_NOW) is True
                                                    or payload.get(jobs.TONIGHT_ASKED) is True)
 
@@ -569,7 +569,7 @@ def ingest_url(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> dict:
     name, named_by = link_name(conn, payload, kind, slug)
     with db.transaction(conn):
         _todays(conn, job_id, payload)
-        saved = db.posting_by_url(conn, url, nocase=True)   # read again: he may have pasted its description meanwhile
+        saved = db.posting_by_url(conn, url, nocase=True)   # read again: the user may have pasted its description meanwhile
         if saved is not None and not db.unfilled(conn, saved):
             return _known(conn, saved, payload)
         company = db.company_by_slug(conn, kind, slug)
@@ -601,7 +601,7 @@ def ingest_url(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> dict:
 
 def _known(conn: sqlite3.Connection, known: dict, payload: dict) -> dict:
     """A link whose posting has its text already: nothing read, nothing written (§5). You started it, so earlier triage
-    failures don't count; one you added yourself waits for you (Robin, Nov 8), unless the add asked for its triage."""
+    failures don't count; one you added yourself waits for you, unless the add asked for its triage."""
     if payload.get(jobs.HOLD) is True:
         items = []
     elif known["source"] == "manual":
@@ -617,7 +617,7 @@ IN_QUEUE = "It is in the queue."
 
 def skip_said(conn, reply: dict) -> dict:
     """What an add's reply, and a link's ingest_url result once its page is read (issue 1686), says when a rule skips the
-    posting he added (issue 1678, §5): `skip_said`, the rule's reason and that it is in the queue; {} when no rule does,
+    posting the user added (issue 1678, §5): `skip_said`, the rule's reason and that it is in the queue; {} when no rule does,
     or the queue doesn't hold it. The reason is the stored one once triage or a hard stop decided it (`blocked` already
     gives it for one blocked by this add), else gate 1's own rules' read of an untriaged one: a read alone, no verdict
     written and no model asked."""
@@ -646,7 +646,7 @@ COMPANY_FIELD = "company_name"                       # the answer a link parked 
 
 def link_name(conn: sqlite3.Connection, payload: dict, kind: str, slug: str) -> tuple[str | None, str]:
     """(the name a company made from this link takes, never a URL; where it came from, the result's `named_by`) (§2.3, A
-    company named from a link; issues 1002 and 1707): the name sent with the link, `given`, or his answer to
+    company named from a link; issues 1002 and 1707): the name sent with the link, `given`, or the user's answer to
     `company_unnamed`, `answer`; None when a company already holds the board, `board`, so none is made; a Greenhouse,
     Lever, Ashby or YC slug percent-decoded, as written, `slug`; a search platform's site's own company, `own`, or the
     name its page gives, `page` (ats/names.py); the one stored company a Workday site's first label spells, `label`. A
@@ -688,7 +688,7 @@ def label_company(conn: sqlite3.Connection, kind: str, slug: str) -> str | None:
 def search_job(conn: sqlite3.Connection, kind: str, host: str, job_id: str, *, client) -> dict:
     """A search platform's job link's posting, read on its own (§5, issues 373, 390, 391 and 392): an Eightfold job from
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     try:
         where = search_site(conn, kind, host, client=client)

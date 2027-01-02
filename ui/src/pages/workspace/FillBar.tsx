@@ -33,7 +33,7 @@ interface Local {
   readonly state: BarState | "closed";
   readonly line: string | null;
   readonly version: string | null;
-  /** The read's submit as it was when he closed the bar: a later one may open it again. */
+  /** The read's submit as it was when the user closed the bar: a later one may open it again. */
   readonly closedOn?: string;
 }
 
@@ -42,7 +42,7 @@ export interface Fill {
   readonly view: BarView | null;
   /** Fill the form on the extension's path: the page it opens, or null with none, which opens Where the form is. */
   readonly start: (url: string | null) => void;
-  /** The header's one button is Record as sent while the form is open in his browser. */
+  /** The header's one button is Record as sent while the form is open in the user's browser. */
   readonly records: boolean;
   /** Filling: the header's button reads Filling, disabled. */
   readonly opening: boolean;
@@ -53,7 +53,7 @@ export interface Fill {
   readonly watching: boolean;
   /** A fill this page started is open: Record as sent says nothing, since the bar's green says it. */
   readonly started: boolean;
-  /** Whether the bar should take focus as it opens: he clicked a fill, whose button is now Filling and disabled. Asked
+  /** Whether the bar should take focus as it opens: the user clicked a fill, whose button is now Filling and disabled. Asked
    * once, then cleared. */
   readonly takeFocus: () => boolean;
   /** The workspace's read, settled, which the server path's dialogs read. */
@@ -247,7 +247,7 @@ export function FillBar() {
     const lost = () => document.activeElement === null || document.activeElement === document.body
       || (wrap.current?.contains(document.activeElement) ?? false);
     if (state !== null && fillBar?.takeFocus()) {
-      box.current?.focus({ preventScroll: true });       // the button he clicked is now Filling, disabled
+      box.current?.focus({ preventScroll: true });       // the button the user clicked is now Filling, disabled
     } else if (state === null && was.current !== null && lost()) {
       document.querySelector<HTMLElement>("[data-head-button]")?.focus({ preventScroll: true });
     }

@@ -1,9 +1,9 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Notifications; docs/console/notifications.md). The rules
 // of a notification opened in place, with no React (issue 2075): which row of the list the address's `?at=<id>` names,
-// since a group's id changes as its items are fixed; the list as it is drawn, the opened row kept in its place until he
+// since a group's id changes as its items are fixed; the list as it is drawn, the opened row kept in its place until the user
 // closes it; the items in the order first drawn; which button is the main one; and what a button does when clicked: a
 // page opens, a paid route asks first through the Ask, Add it again opens Add, a parked form's Answer opens its
-// questions, Dismiss asks first, and any other route is sent where he is. No kind of notification is named here: every
+// questions, Dismiss asks first, and any other route is sent where the user is. No kind of notification is named here: every
 // word and every button is the API's (GET /api/notifications/:id, issue 2073).
 
 import { type PaidAction, type PaidKind, paidRoute } from "../../kit/paid";
@@ -81,7 +81,7 @@ export function drawn<Row extends { readonly id: string }>(listed: readonly Row[
   return [...listed.slice(0, kept.index), { ...kept.row, read: true }, ...listed.slice(kept.index)];
 }
 
-/** The items in the order they were first drawn, a new one last, so one that is done stays where he reads. */
+/** The items in the order they were first drawn, a new one last, so one that is done stays where the user reads. */
 export function inOrder(order: readonly string[], items: readonly NoticeItem[]): readonly NoticeItem[] {
   const at = (item: NoticeItem) => {
     const i = order.indexOf(item.key);
@@ -157,7 +157,7 @@ export function planOf(action: NoticeAction): Plan {
   return /^\/api\/jobs\/\d+\/dismiss$/.test(action.path) ? { does: "dismiss" } : { does: "send" };
 }
 
-/** A box's button with what he pasted in the key it fills, trimmed. */
+/** A box's button with what the user pasted in the key it fills, trimmed. */
 export function filledIn(input: NonNullable<NoticeItem["input"]>, typed: string): RouteAction {
   return { ...input.action, body: { ...bodyOf(input.action), [input.field]: typed.trim() } } as RouteAction;
 }

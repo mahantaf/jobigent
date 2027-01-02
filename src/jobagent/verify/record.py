@@ -3,14 +3,14 @@ The candidate's record as the typed review reads it: years from role and project
 profile. Implements docs/architecture.md §2.6 ("The review, typed", build 7.6).
 
 Years are never asked of a model and never "named": code computes them from the record (config/claims.yaml), overall
-from his work roles and per skill from the projects whose `tech` lists the skill. Degrees and clearance come from
+from the user's work roles and per skill from the projects whose `tech` lists the skill. Degrees and clearance come from
 config/profile.yaml's `record` block (rule 2): a key it lacks fails loudly (rule 6), naming it.
 
   parse_period   a ledger period ("2017-04 to 2022-09", "about 2019-2020", "2018", "2026-10 to present") as months
-  record_months  the months a years item's experience kind counts: industry (work roles), research (his stated research
+  record_months  the months a years item's experience kind counts: industry (work roles), research (the user's stated research
                  years), any (both, each month once)
-  skill_years    a skill's years from the ledger's `skills:` block, Robin's own figures; None when he didn't list it
-  profile_record his degrees and clearance from the profile
+  skill_years    a skill's years from the ledger's `skills:` block, the user's own figures; None when the user didn't list it
+  profile_record the user's degrees and clearance from the profile
 """
 
 import datetime
@@ -61,12 +61,12 @@ def parse_period(text: str | None, today: datetime.date | None = None) -> set | 
     return months
 
 
-EXPERIENCE_KINDS = ("industry", "research", "any")    # a years item's `experience_kind` (Robin, Nov 8)
+EXPERIENCE_KINDS = ("industry", "research", "any")    # a years item's `experience_kind`
 LEVELS = ("expert", "advanced", "intermediate", "beginner")   # a `skills:` entry's level
 
 
 def work_months(claims: dict, today: datetime.date | None = None) -> tuple[set, list]:
-    """(the months his work roles cover, counted once; the work roles with no readable period, never guessed)."""
+    """(the months the user's work roles cover, counted once; the work roles with no readable period, never guessed)."""
     months, unread = set(), []
     for role in claims.get("roles") or []:
         if role.get("kind") not in ROLE_KINDS:
@@ -83,8 +83,8 @@ def work_months(claims: dict, today: datetime.date | None = None) -> tuple[set, 
 
 
 def research_months(claims: dict, today: datetime.date | None = None) -> tuple[set, list]:
-    """(his research months: each research role's `research_years`, Robin's stated figure, as the months ending today;
-    the research roles stating none). A research role's period never counts: his figure does (Robin, Nov 8)."""
+    """(the user's research months: each research role's `research_years`, as the months ending today;
+    the research roles stating none). A research role's period never counts: the user's figure does."""
     today = today or datetime.date.today()
     months, unread = set(), []
     for role in claims.get("roles") or []:
@@ -102,8 +102,8 @@ def research_months(claims: dict, today: datetime.date | None = None) -> tuple[s
 
 
 def record_months(claims: dict, kind: str = "any", today: datetime.date | None = None) -> dict:
-    """{months, unread}: the months a years item of this `experience_kind` counts (Robin, Nov 8): industry, his work roles
-    only; research, his research years; any, both, each month counted once. A role with no kind or no readable period,
+    """{months, unread}: the months a years item of this `experience_kind` counts: industry, the user's work roles
+    only; research, the user's research years; any, both, each month counted once. A role with no kind or no readable period,
     or a research role stating no years, is listed in `unread`, never guessed."""
     if kind not in EXPERIENCE_KINDS:
         raise ValueError(f"experience kind {kind!r}: one of {', '.join(EXPERIENCE_KINDS)}")
@@ -112,7 +112,7 @@ def record_months(claims: dict, kind: str = "any", today: datetime.date | None =
     return {"months": len(work | research), "unread": work_unread + research_unread}
 
 
-# Names read in their exact case only, never case aside (Robin, Nov 11): "ReAct", the agent pattern, is never React.js's
+# Names read in their exact case only, never case aside: "ReAct", the agent pattern, is never React.js's
 # alias "React". tech_name keeps such a name's case, so it can't equal any other name, all of which it folds.
 EXACT_CASE = frozenset({"ReAct"})
 EXACT_WORD = re.compile(r"(?<![\w.])(?:" + "|".join(map(re.escape, sorted(EXACT_CASE))) + r")(?![\w+#])")
@@ -135,9 +135,9 @@ def mentions(text: str, name: str) -> bool:
 
 
 def skills_block(claims: dict) -> list[dict]:
-    """claims.yaml's `skills:` block, Robin's own figures (Nov 8): [{name, years, level, aliases, row}], each checked, `row`
+    """claims.yaml's `skills:` block, the user's own figures (Nov 8): [{name, years, level, aliases, row}], each checked, `row`
     the label of the versions' skills row it prints under or none (issue 364); ValueError
-    naming every entry held wrongly, never a default (rule 6). A skill he chose not to list isn't in it."""
+    naming every entry held wrongly, never a default (rule 6). A skill the user chose not to list isn't in it."""
     entries = claims.get("skills") or []
     problems = []
     for n, s in enumerate(entries, 1):
@@ -159,7 +159,7 @@ def listed_skills(claims: dict) -> dict:
 
 def skills_lists(inventory: list[str], familiar: list[str], claims: dict) -> tuple[list[str], list[str], dict]:
     """candidate.md's "not in the inventory" and "working familiarity" lists with the skills block applied, the block
-    winning where they disagree (Robin, Nov 8): a skill the block lists leaves "not in the inventory"; one listed at
+    winning where they disagree: a skill the block lists leaves "not in the inventory"; one listed at
     expert, advanced or intermediate leaves "working familiarity"; every beginner skill is working familiarity. Returns
     (inventory, familiar, changes): each term that moved, by direction. candidate.md itself is never edited."""
     listed = listed_skills(claims)
@@ -189,7 +189,7 @@ def skills_lists(inventory: list[str], familiar: list[str], claims: dict) -> tup
 
 def skill_years(skill: str, claims: dict) -> dict | None:
     """The `skills:` entry a skill names, its name or an alias matched case aside through ALIASES, or None: a skill not
-    in the block is unread, never counted from the ledger's tech lists (Robin, Nov 8)."""
+    in the block is unread, never counted from the ledger's tech lists."""
     want = tech_name(skill)
     for s in skills_block(claims):
         if want in {tech_name(x) for x in [s["name"], *(s.get("aliases") or [])]}:
@@ -200,11 +200,11 @@ def skill_years(skill: str, claims: dict) -> dict | None:
 NUMBER_WORDS = {w: n for n, w in enumerate(("zero one two three four five six seven eight nine ten eleven twelve "
                                              "thirteen fourteen fifteen").split())}
 YEARS_CLAIM = re.compile(r"\b(\d+|" + "|".join(NUMBER_WORDS) + r")\+?\s+years?\s+(of|in|with|as|on|at)\s+([^.;,]+)", re.I)
-ROLE_YEARS = ("as", "on", "at")                      # left out of the public code: the working candidate's own material
+ROLE_YEARS = ("as", "on", "at")                      # your own text goes here
 
 
 def role_names(claims: dict) -> tuple[set, set]:
-    """left out of the public code: the working candidate's own material"""
+    """your own text goes here"""
     names, heads = set(), set()
     for role in claims.get("roles") or []:
         found = [role.get(k) for k in ("employer", "project_employer", "title", "page_title")]
@@ -213,7 +213,7 @@ def role_names(claims: dict) -> tuple[set, set]:
             names.add(" ".join(str(name).lower().split()))
             if k := re.sub(r"[^a-z]", "", str(name).split()[-1].lower()):
                 heads.add(k)
-        for described in filter(None, (role.get("product"), role.get("discipline"))):   # left out of the public code: the working candidate's own material
+        for described in filter(None, (role.get("product"), role.get("discipline"))):   # your own text goes here
             words = re.split(r"[;(]", str(described))[0].lower().split()
             if len(words) >= 2:
                 names.add(" ".join(words[-3:]))
@@ -229,9 +229,9 @@ def names_role(words: str, claims: dict) -> bool:
 
 
 def summary_years(summary: list[str], claims: dict, today: datetime.date | None = None) -> list[tuple[int, str]]:
-    """The summary's years claims that match neither the `skills:` block nor his overall years (Robin, Nov 8): [(sentence
+    """The summary's years claims that match neither the `skills:` block nor the user's overall years: [(sentence
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     skills = skills_block(claims)
     overall = {record_months(claims, k, today)["months"] // 12 for k in ("industry", "any")}
@@ -246,7 +246,7 @@ left out of the public code: the working candidate's own material
             if named is not None:
                 if n not in {int(named["years"]), round(named["years"])}:
                     out.append((i, f"states {n} years of {named['name']}; the skills block holds {named['years']:g}"))
-            elif n not in overall:                      # "twelve years at top companies": his overall years (0128)
+            elif n not in overall:                      # "twelve years at top companies": the user's overall years (0128)
                 out.append((i, f"states {n} years of {rest.strip()}; his overall years are {' or '.join(map(str, sorted(overall)))}"))
     return out
 
@@ -274,6 +274,6 @@ def profile_record(path: Path) -> dict:
 
 
 def highest_degree(degrees: list[dict], *, in_progress: bool) -> int:
-    """The level of his highest degree (DEGREES' index), a degree in progress counted only when `in_progress`; -1 with none."""
+    """The level of the user's highest degree (DEGREES' index), a degree in progress counted only when `in_progress`; -1 with none."""
     levels = [DEGREES.index(d["degree"]) for d in degrees if d["status"] == "completed" or in_progress]
     return max(levels, default=-1)

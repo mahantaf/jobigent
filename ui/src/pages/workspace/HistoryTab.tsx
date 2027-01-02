@@ -2,7 +2,7 @@
 // History tab (the plan's §4.3 and §17.3): how the page was built, each pass in plain sentences with the check's own
 // line one click away (a job from before the sentences shows that line alone), which page stands; what it cost so far,
 // a table of what each step cost beside what it was quoted (§4.9), each step opening to its prompts (issue 931); Tailor again, through the Ask; and Drop, with why
-// and a note, no reason chosen for him, then an Undo toast that restores it. After sending it is read only.
+// and a note, no reason chosen for the user, then an Undo toast that restores it. After sending it is read only.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -103,7 +103,7 @@ function CostBlock({ read }: { readonly read: Read }) {
   );
 }
 
-/** Drop's question: why, from the closed list with none chosen, and his note. */
+/** Drop's question: why, from the closed list with none chosen, and the user's note. */
 function DropDialog({ read, open, onClose }: { readonly read: Read; readonly open: boolean; readonly onClose: () => void }) {
   const client = useQueryClient();
   const [reason, setReason] = useState("");

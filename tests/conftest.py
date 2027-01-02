@@ -724,8 +724,8 @@ def headless_submit(monkeypatch, scratch):
 # written in lowercase the reader returns unlisted when its sentence holds them. tests/test_form_truth.py replays the
 # real name_reader call from hand-written replies.
 NAME_TABLE = {t: "name" for t in (
-    "Cassandra", "Flink", "left out of the public code: the working candidate's own material", "Snowflake", "Kafka", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "Go", "Rust", "Terraform", "left out of the public code: the working candidate's own material",
-    "Marlpit", "Pydantic", "Atlas", "Zoekt", "left out of the public code: the working candidate's own material", "Spark", "Kubernetes", "left out of the public code: the working candidate's own material", "Python")}
+    "Cassandra", "Flink", "your own text goes here", "Snowflake", "Kafka", "your own text goes here", "your own text goes here", "Go", "Rust", "Terraform", "your own text goes here",
+    "Marlpit", "Pydantic", "Atlas", "Zoekt", "your own text goes here", "Spark", "Kubernetes", "your own text goes here", "Python")}
 OTHER_NAMES = ("pandas",)
 
 

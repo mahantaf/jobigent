@@ -1,6 +1,6 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: The workspace, Form; docs/console/workspace.md; issue
 // 936), in jsdom: Add and draft's Ask while the form's draft waits for its batch. A draft whose request is still to be
-// sent takes his questions at no extra call; one whose request was already sent drafts them after it, one call with
+// sent takes the user's questions at no extra call; one whose request was already sent drafts them after it, one call with
 // the range. No network.
 
 import { describe, expect, it } from "vitest";

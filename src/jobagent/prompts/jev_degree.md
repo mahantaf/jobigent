@@ -1,6 +1,6 @@
 <!--
 jev_degree: decides whether a tailored page prints Education first, directly
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 page 1 either way; this read only moves it up.
 Called once per tailored page by llm.decide. State: title, the posting's job
 title; description, the posting's text, cut to 12,000 characters.
@@ -55,8 +55,8 @@ The hard cases, decided, for graduates:
 - "Completing or recently completed a Bachelor's or Master's degree",
   "recent or upcoming BS, MS, or PhD": yes. "New grads welcome" in a posting
   that also takes experienced engineers: yes, the posting hires them.
-- A window he may not fall in ("graduated between 2023 and 2025"): yes. Jev
-  does not know his date, and a reader checking a window looks for the date
+- A window the user may not fall in ("graduated between 2023 and 2025"): yes. Jev
+  does not know the user's date, and a reader checking a window looks for the date
   first either way.
 - "0-2 years of experience", "entry level", "junior", "Software Engineer I",
   each alone: no. Few years is a level, and says nothing of when the
@@ -125,7 +125,7 @@ Examples: "Senior Software Engineer", "Scrum Master", "Master Data Engineer", "M
 # asks_advanced_degree
 - since: issue 627
 ## instructions
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 ## true
 The qualifications name a master's, a doctorate, an advanced degree or a graduate degree as something the candidate holds or is finishing. Preferred, a plus and nice to have count. So does a bachelor's required with the higher degree preferred above it.
 Examples: "Master's degree in Computer Science required", "MS or PhD preferred", "PhD in CS a plus", "Advanced degree in a quantitative field", "Bachelor's required, master's preferred", "Nice to have: MS/PhD", "PhD or equivalent experience".

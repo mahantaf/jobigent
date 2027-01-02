@@ -1,10 +1,10 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Tonight, Postings and the posting drawer;
-// docs/console/tonight.md, docs/console/postings.md) and §5 (A link is saved first; issues 1705 and 1706). A link he
-// added is in his queue before anything reads its page. While its page isn't read its row carries `link_read`, and
+// docs/console/tonight.md, docs/console/postings.md) and §5 (A link is saved first; issues 1705 and 1706). A link the user
+// added is in the user's queue before anything reads its page. While its page isn't read its row carries `link_read`, and
 // Tonight, Postings and the drawer draw it here, alike: "Reading the page" while a read is on its way; else a Failed
 // tag with the API's reason, Retry, which reads the page again, and Paste the description, a box for the text with the
 // title and the company only where the posting has none. A row with no title goes by its link, never a made-up title.
-// The drawer's link control is here too: Add its link on a posting he pasted, Change its link on any other he added.
+// The drawer's link control is here too: Add its link on a posting the user pasted, Change its link on any other the user added.
 // No model call starts here but the triage an add had already asked for, which the reply tells.
 
 import { useQueryClient } from "@tanstack/react-query";
@@ -23,7 +23,7 @@ import "./links.css";
 
 export type LinkState = components["schemas"]["LinkRead"];
 
-/** What a saved link's row gives: its own two names, null until he or its page gives them. */
+/** What a saved link's row gives: its own two names, null until the user or its page gives them. */
 export interface SavedLink {
   readonly id: number;
   readonly title: string | null;
@@ -54,7 +54,7 @@ export function titleOf(row: Pick<SavedLink, "title" | "link_read">): string | n
   return row.title ?? (row.link_read ? linkWords(row.link_read.link) : null);
 }
 
-/** Whether a row has a read that failed with something for him to do: an archived one is only brought back. */
+/** Whether a row has a read that failed with something for the user to do: an archived one is only brought back. */
 export function readFailed(row: Pick<SavedLink, "archived_at" | "link_read">): boolean {
   return row.link_read?.state === "failed" && row.archived_at === null;
 }
@@ -68,13 +68,13 @@ export function descriptionBody(row: Pick<SavedLink, "title" | "company">, text:
   return { jd_text: jd, ...(row.title === null ? { title: t } : {}), ...(row.company === null ? { company_name: c } : {}) };
 }
 
-/** What a saved description did, from its reply: a hard stop, the triage its add had asked for, or it waits for his. */
+/** What a saved description did, from its reply: a hard stop, the triage its add had asked for, or it waits for the user's. */
 export function describedWords(reply: { readonly job_id: number | null; readonly blocked: string | null }): string {
   if (reply.blocked) return `Description saved, blocked: ${reply.blocked}`;
   return `Description saved. ${reply.job_id !== null ? "Its triage is queued." : ASK_LINE}`;
 }
 
-/** The drawer's link control: Add its link on a posting he pasted with none, Change its link on any other he added;
+/** The drawer's link control: Add its link on a posting the user pasted with none, Change its link on any other the user added;
  * null for the poller's, an archived one, and a link whose page isn't read yet. */
 export function linkControl(p: Pick<SavedLink, "archived_at" | "link_read"> & { readonly added_by: string; readonly url: string }):
     typeof ADD_LINK | typeof CHANGE_LINK | null {
@@ -102,7 +102,7 @@ export function LinkReadActions({ row, kind = "tonal" }: { readonly row: SavedLi
   const [text, setText] = useState("");
   const [title, setTitle] = useState("");
   const [company, setCompany] = useState("");
-  // The two fields hold as the dialog opened: a refresh under it never takes one away while he types.
+  // The two fields hold as the dialog opened: a refresh under it never takes one away while the user types.
   const [asks, setAsks] = useState({ title: false, company: false });
   if (!open && !readFailed(row)) return null;
   const retry = async () => {
@@ -126,7 +126,7 @@ export function LinkReadActions({ row, kind = "tonal" }: { readonly row: SavedLi
       toast(describedWords(reply));
     } catch (e) {
       if (!(e instanceof Error && e.message === SAMPLE_WRITE)) {
-        setError(saidOf(e, UNREACHABLE));               // the box keeps his text
+        setError(saidOf(e, UNREACHABLE));               // the box keeps the user's text
         return;
       }
       toast(e.message);

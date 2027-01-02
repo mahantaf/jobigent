@@ -1,8 +1,8 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Postings, The posting drawer; docs/console/postings.md).
 // The posting drawer at #/postings/:id (the plan's R3, §4.2, §8, §17.1 and §17.5): the job title its heading, wrapped
-// and never cut, the company under it, and his notes under them (kit/Notes.tsx, issue 700); locations, the job page, "Also posted at" with Split; the track; verdict, fit and version; one meta line saying where it came from, with
-// no wave; how it was decided ("Sent to the model" for a rule's decision he sent on); "Archived <time> ..." on an
-// archived one; the dates the table folds away; the role; where the fit lost points; the flags in his words; the
+// and never cut, the company under it, and the user's notes under them (kit/Notes.tsx, issue 700); locations, the job page, "Also posted at" with Split; the track; verdict, fit and version; one meta line saying where it came from, with
+// no wave; how it was decided ("Sent to the model" for a rule's decision the user sent on); "Archived <time> ..." on an
+// archived one; the dates the table folds away; the role; where the fit lost points; the flags in the user's words; the
 // requirement table in every drawer that shows a fit, open by default on a skip, each part's reading by the evidence
 // check and a brief reply's why said, never an empty cell; the evidence check's line and its two lists beyond the rows;
 // a knockout's items; the stored text in the serif face, quoted from the document; and cost so far with what each step
@@ -17,9 +17,9 @@
 // panel everywhere (issue 998): Go to job posting beside it on any posting with a site, and on a posting with a page
 // its page block (PageBlock.tsx), the page's next step and its review's comments; a posting's text and its
 // requirements are drawn without the escapes its board wrote (kit/plain.ts).
-// Issue 1092 (Robin's review of Dec 6): a posting with a page has Your CV, opened or downloaded, and Form questions,
+// Issue 1092: a posting with a page has Your CV, opened or downloaded, and Form questions,
 // its form's questions and drafts (DrawerPage.tsx), which a row's Questions opens the drawer at. Issue 1706: a link whose
-// page isn't read yet says so, with Retry and Paste the description once its read failed, and a posting he added has Add
+// page isn't read yet says so, with Retry and Paste the description once its read failed, and a posting the user added has Add
 // its link, or Change its link, under its places (LinkRead.tsx).
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -273,10 +273,10 @@ function Lost({ p }: { p: PostingDetail }) {
 }
 
 /** A reply with no notes: the same list on every render, since the note box takes a new one as a new read and drops the
- * note he just wrote (issue 1462). */
+ * note the user just wrote (issue 1462). */
 const NO_NOTES: readonly BoxNote[] = [];
 
-/** The flags in his words, what each tests: those to review first on a line of their own, then the rest. */
+/** The flags in the user's words, what each tests: those to review first on a line of their own, then the rest. */
 function Flags({ p }: { p: PostingDetail }) {
   const first = p.review_first_said ?? [];
   const rest = p.triage_flags_said.filter((f) => !first.includes(f));
@@ -434,7 +434,7 @@ export function jobPostingOf(p: Pick<PostingDetail, "url">): string | null {
   return p.url.startsWith("pasted:") ? null : p.url;
 }
 
-/** Go to job posting: the posting on its own site, in a new tab (issue 998, Robin, Dec 6, item 8). */
+/** Go to job posting: the posting on its own site, in a new tab (issue 998). */
 function JobPosting({ url }: { readonly url: string }) {
   return (
     <a className="btn outlined sm pd-site" href={url} target="_blank" rel="noopener noreferrer"

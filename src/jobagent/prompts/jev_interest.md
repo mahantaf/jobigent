@@ -1,6 +1,6 @@
 <!--
 jev_interest.md: which of the applicant's stated interests is closest to one section of a job posting
-(architecture.md 2.6, The form questions: the opening. 3, Decisions. Robin, Nov 27, on the order of precedence).
+(architecture.md 2.6, The form questions: the opening. 3, Decisions, on the order of precedence).
 Sent by llm.decide to Jev, never by llm.call. One call per section read, at most three per choice.
 
 The state is {title, section, text}: the job's title, which section of the posting `text` is (responsibilities,

@@ -3,7 +3,7 @@ The page functions the plan route, the page fill and `cli refresh-pages` build a
 of a page in its order from the shared blocks, its layout and page checks, and the skills rows' order. Implements
 docs/architecture.md §2.6 (The facts mode).
 
-They were half of the tailor's facts mode (Robin, Nov 9), which wrote bullets from the ledger's facts and is retired
+They were half of the tailor's facts mode, which wrote bullets from the ledger's facts and is retired
 (issue 1637): no job runs it, whatever policy.tailor_mode says. A page takes its shape here: the sections in order, and
 entries, each a role header with its bullets (`tailor.plan_view` puts a plan page's reply in it). Python writes every URL
 and all the LaTeX.
@@ -26,7 +26,7 @@ ROLE_SECTIONS = (RESEARCH, INDUSTRY, PROJECTS)
 SHARED = {PUBLICATIONS: "\\pubsAll", SERVICE: "\\serviceAll"}   # fixed blocks
 BASES = ("E", "A", "B", "C", "D")                    # the exemplar whose preamble, contact line and education the page takes
 PAPERS_LINE = "G10"                                  # the five-papers line, printed verbatim where the research role summarizes
-RESEARCH_TITLE = re.compile(r"\bresearch", re.I)     # a title that says Research: Research leads (Robin, Nov 9)
+RESEARCH_TITLE = re.compile(r"\bresearch", re.I)     # a title that says Research: Research leads
 NUMBER = re.compile(r"(?<![\w.])\d+(?:[.,]\d+)*\+?%?x?(?!\w)")
 
 
@@ -72,7 +72,7 @@ def base(corpus: Corpus) -> dict:
 
 
 def section_body(src: str, name: str) -> str:
-    """left out of the public code: the working candidate's own material"""
+    """your own text goes here"""
     m = re.search(rf"\\section\{{{re.escape(name)}\}}\n", src)
     if not m:
         return ""
@@ -81,7 +81,7 @@ def section_body(src: str, name: str) -> str:
 
 
 def is_research(posting: dict) -> bool:
-    """A title that says Research (Research Engineer, Research Scientist and the like): the hard rule (Robin, Nov 9)."""
+    """A title that says Research (Research Engineer, Research Scientist and the like): the hard rule."""
     return bool(RESEARCH_TITLE.search(posting.get("title") or ""))
 
 
@@ -105,7 +105,7 @@ class Marks:
     links: dict = field(default_factory=dict)        # plain words -> URL
     bold: set = field(default_factory=set)           # phrases the bank bolds
     numbers: set = field(default_factory=set)        # numbers inside them
-    citation: str = ""                               # left out of the public code: the working candidate's own material
+    citation: str = ""                               # your own text goes here
 
 
 def marks(corpus: Corpus, project_id: str) -> Marks:
@@ -234,7 +234,7 @@ def layout(corpus: Corpus, reply: dict) -> dict:
         out["min_last"] = pdf.MIN_LAST_PAGE_LINES_NO_LIST
     exemplar = corpus.exemplars.get(reply.get("variant")) or base(corpus)
     if EDUCATION in reply["order"] and (education := review_inputs.education_target(exemplar["src"], corpus.bank_src)):
-        out["page_one"] = [education]               # left out of the public code: the working candidate's own material
+        out["page_one"] = [education]               # your own text goes here
     anchor = next((s for s in reply["order"] if s in ROLE_SECTIONS), None)
     entries = [e for e in printed_entries if section_of(e["header"]) == anchor]
     if entries and entries[0]["header"] in corpus.roles:

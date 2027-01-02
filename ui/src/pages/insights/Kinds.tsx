@@ -2,7 +2,7 @@
 // role tab, chart first (decision 9, the plan's §4.6): Read by the model, by kind, stacked by verdict; Not read yet, by
 // kind, hollow bars, each a button that sends that pile to the model through the Ask with its price; Stopped by rules,
 // by kind; and Tailored and sent, by kind. The table behind each is the full grid, every kind against every pile, each
-// pile's count a button. From GET /api/stats/kinds, the source he picks its own reply; a pile's question from GET
+// pile's count a button. From GET /api/stats/kinds, the source the user picks its own reply; a pile's question from GET
 // /api/triage-all, then POST /api/triage-all through the Ask.
 
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
@@ -36,8 +36,8 @@ function pileId(pile: Pile): string {
 }
 
 /** A pile's question: GET /api/triage-all for it, then the Ask with its price, or a toast when the pile is empty. One
- * question at a time: a press while one is out is ignored, and one still out when he picks another source is dropped,
- * since its pile is no longer the one he sees (issue 1463). */
+ * question at a time: a press while one is out is ignored, and one still out when the user picks another source is dropped,
+ * since its pile is no longer the one the user sees (issue 1463). */
 function usePile(stats: RoleStats, source: Source) {
   const [asking, setAsking] = useState<Asking | null>(null);
   const [open, setOpen] = useState(false);
@@ -72,7 +72,7 @@ function usePile(stats: RoleStats, source: Source) {
   }, [source, stats.groups]);
   const latest = useRef(ask);
   latest.current = ask;
-  /** Stable, so a chart whose numbers didn't change keeps its marks and still asks for the pile he sees now. */
+  /** Stable, so a chart whose numbers didn't change keeps its marks and still asks for the pile the user sees now. */
   const askKind = useCallback((kind: KindRow) => void latest.current({ kind, group: null }), []);
   const dialog = asking ? (
     <Ask open={open} onClose={() => setOpen(false)} action="triage-all" data-k="pile"

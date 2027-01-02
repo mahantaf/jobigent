@@ -3,7 +3,7 @@
    narrower), the spend meter's three forms, the page change's two steps (§7.1 moment 1, §7.3) and the theme's
    cross-fade (moment 14), from the prototype's css/app.css. Every color is a token; every distance that moves is
    multiplied by --m, which is 0 under reduced motion. Nothing is wider than the window at any width.
-   The safe areas of the app on his phone (The installable app, issue 486; the plan's §10.1): the four insets are the
+   The safe areas of the app on the user's phone (The installable app, issue 486; the plan's §10.1): the four insets are the
    variables --inset-top, --inset-right, --inset-bottom and --inset-left, the phone's own (env()) unless a test sets
    them, and nothing reads env() but these four. The top bar sits below the top inset, the tab bar's color fills the
    bottom inset under 44 px tabs, the rails and the bars pad by the side insets in landscape, sheets keep clear of

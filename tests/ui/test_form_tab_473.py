@@ -2,10 +2,10 @@
 Issue 473: the Form tab's questions and Tonight's answers card in a browser (docs/architecture.md §6, Proof, the new
 interface: The workspace, Form; Tonight, Needs you's cards; docs/console/workspace.md and docs/console/tonight.md), on
 the harness's fixtures (tests/ui/harness.py) in Chromium, one browser a module, each test checking as much as it can in
-one page load. Every section and row of the tab; a draft's live count against its limit; his edit saved, the request
-carrying his text as typed, and shown after a refresh that moves no typed text, open fold or focus; Redraft through the
+one page load. Every section and row of the tab; a draft's live count against its limit; the user's edit saved, the request
+carrying the user's text as typed, and shown after a refresh that moves no typed text, open fold or focus; Redraft through the
 Ask with replace_edit, Use the earlier draft, and both waiting while a form job runs and gone once the posting closed;
-a close wording used only on his click; the parked fill's card on Tonight, its questions, the posting's part, the live
+a close wording used only on the user's click; the parked fill's card on Tonight, its questions, the posting's part, the live
 count, Use it here too and Save answers through the Ask; a sent application read only; the page's scans in tests/ui/test_scans.py (issue 1227); and nothing
 sideways at 1440, 1024 or 390 px. Marked slow: they need the build and a browser.
 """
@@ -111,7 +111,7 @@ def test_every_section_and_row_an_edit_saved_and_shown_after_a_refresh(harness):
     toast(page, "Your edit is saved")
     assert sent == [("POST", "/api/applications/302/form/answer", {"question": "cover_letter", "answer": COVER})]
 
-    saved = json.loads(json.dumps(FULL))                                     # the read after the save holds his edit
+    saved = json.loads(json.dumps(FULL))                                     # the read after the save holds the user's edit
     cover = next(q for q in saved["form"]["drafted"] if q["name"] == "cover_letter")
     cover.update({"edit": {"text": COVER, "at": "2026-11-29T20:00:00Z", "words": 17, "characters": len(COVER)},
                   "edit_said": "Your edit is saved"})
@@ -139,7 +139,7 @@ def test_redraft_and_the_earlier_draft_their_rules_and_the_ask(harness):
     dialog.wait_for()
     assert "Redrafting replaces your edit with a new draft, and your edit is not kept." in dialog.inner_text()
     assert "Your note: Say more about the clinics." in dialog.inner_text()
-    assert sent == []                                                        # nothing before his yes
+    assert sent == []                                                        # nothing before the user's yes
     h.answer("POST", "/api/applications/{application_id}/form/redraft", {"job_id": 4891, "form": FULL["form"]})
     dialog.locator("[data-go]").click()
     toast(page, "Redrafting the answer.")
@@ -199,7 +199,7 @@ def test_the_parked_fill_s_card_on_tonight(harness):
     h.answer("GET", ROUTE, fixture="cards")
     page = h.open("#/tonight", wait="#view [data-page]")
     sent = writes(page)
-    open_needs(page)                                                        # closed until he opens it (issue 1085)
+    open_needs(page)                                                        # closed until the user opens it (issue 1085)
     page.locator(".tn-more button").click()                                 # the list shows 8; the card is past them
     card = page.locator('[data-stop="answers"]')
     answer = card.locator("[data-action='0']")

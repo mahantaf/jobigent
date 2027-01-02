@@ -1,9 +1,9 @@
 """
 Issue 470: the workspace's Revise tab in a browser (docs/architecture.md §6, Proof, the new interface: The workspace,
 Revise; docs/console/workspace.md), on the harness's fixtures (tests/ui/harness.py) in Chromium, one browser a module.
-The ticks and their defaults, and his words, kept across a refresh; Ask for fixes, its question and the 3 s rereads of
+The ticks and their defaults, and the user's words, kept across a refresh; Ask for fixes, its question and the 3 s rereads of
 the fixes until they land; a structural revise free, and its question saying it replaces the revised page waiting; a
-change the tailor refused and a refused send, each above the box with his words kept and Tailor again where that is
+change the tailor refused and a refused send, each above the box with the user's words kept and Tailor again where that is
 the way out; the page's scans in tests/ui/test_scans.py (issue 1227); and nothing sideways at 1440, 1024 or 390 px. Marked slow: they need the build and a
 browser.
 """
@@ -169,7 +169,7 @@ def test_a_refusal_above_the_box_with_his_words_kept(harness):
 
     area.fill("Drop the linter and say J7 comes first.")
     sent = posts(page)
-    body.locator("[data-send-revise]").click()                               # Not now: nothing sent, his words kept
+    body.locator("[data-send-revise]").click()                               # Not now: nothing sent, the user's words kept
     page.wait_for_selector("dialog[data-k=ask][open] [data-figure]")
     page.click("dialog[data-k=ask][open] .btn.quiet")
     page.wait_for_timeout(250)

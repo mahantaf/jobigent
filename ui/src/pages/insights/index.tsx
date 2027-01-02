@@ -1,7 +1,7 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Insights; docs/console/insights.md). The Insights
 // page, at #/insights/:tab: the plan's R7 (§4.6, §6.6, §12.5, §17.6), chart first (decision 9). Two tabs, Funnel
 // (#/insights/funnel) and By kind of role (#/insights/kinds); any other tab opens Funnel. Each tab is one read, a
-// query of queries.ts: GET /api/funnel, or GET /api/stats/kinds with the source he picks, each its own reply; on open,
+// query of queries.ts: GET /api/funnel, or GET /api/stats/kinds with the source the user picks, each its own reply; on open,
 // on focus when older than 30 s, and after an action, never on a timer. Its heading and tabs draw at once; while the
 // first read is out the tab shows grey panels; a first read that fails says the client's sentence with Try again, never
 // a fixture; a later read that fails keeps what was drawn and says so above it. Charts are keyed by their numbers and

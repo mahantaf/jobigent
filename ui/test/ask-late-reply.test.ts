@@ -1,5 +1,5 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: The kit, The paid question; issue 2429): the frame's one
-// AskHost. The reply to a question he left, landing late, leaves the next question open.
+// AskHost. The reply to a question the user left, landing late, leaves the next question open.
 
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, createElement as h } from "react";

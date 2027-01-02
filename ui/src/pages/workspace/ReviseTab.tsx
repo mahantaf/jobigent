@@ -1,17 +1,17 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: The workspace, Revise; docs/console/workspace.md). The
-// Revise tab (the plan's E6, §4.3, §17.3): Your change, Fixes to send with their ticks (Python's defaults, or as he
+// Revise tab (the plan's E6, §4.3, §17.3): Your change, Fixes to send with their ticks (Python's defaults, or as the user
 // last sent them from this page), Other changes you can make (the rows whose projection lowers the score, each with
-// why he might want it), the projected score and Gaps; then Revise, asked first through the Ask with its range, or
+// why the user might want it), the projected score and Gaps; then Revise, asked first through the Ask with its range, or
 // "Free" and why for a structural revise, its question saying when it replaces a revised page already waiting. Ask
 // for fixes in its two forms, its progress while it runs, GET /api/applications/{application_id}/fixes read every 3 s
 // until the fixes land. A refused send comes back above the box, "Your change was not made" and the route's sentence,
-// his words still in it, with Tailor again when that is the way out; so does a change the tailor couldn't follow
+// the user's words still in it, with Tailor again when that is the way out; so does a change the tailor couldn't follow
 // (`change_refused`). When the refusal is that a revise already runs, the tab reads that state at once, so the reason
-// and his words in their box show under the progress, and stay his until he sends them (issue 2323): the box after a
+// and the user's words in their box show under the progress, and stay the user's until the user sends them (issue 2323): the box after a
 // change of tab too, and the reason only until that revise ends (issue 2364), or, when it ended before the tab was
 // read again, a toast in its place (issue 2392), which says to send it again only when the tab still takes a change
-// (issue 2405). A send that may have gone through shows its sentence alone, with no "Your change was not made". His
-// ticks and his words are the page's own state, kept while the rows stay the same, so a refresh moves no tick and no
+// (issue 2405). A send that may have gone through shows its sentence alone, with no "Your change was not made". The user's
+// ticks and the user's words are the page's own state, kept while the rows stay the same, so a refresh moves no tick and no
 // typed text.
 
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -34,7 +34,7 @@ import {
 } from "./revise";
 import { TailorAsk } from "./TailorAsk";
 
-/** His ticks and words per application, kept while the rows they were made on stay the same, so changing tab or a
+/** The user's ticks and words per application, kept while the rows they were made on stay the same, so changing tab or a
  * refresh never loses them. `refused`: the route refused these words, so new rows never replace them. */
 const KEPT = new Map<number, { key: string; ticks: boolean[]; change: string; refused?: boolean }>();
 
@@ -147,7 +147,7 @@ export function ReviseTab({ read }: { readonly read: Read }) {
 
   const revising = fixes.revising != null;
   const ran = useRef(revising);
-  useEffect(() => {                                   // that revise ended: a refusal because it ran is over, his words stay
+  useEffect(() => {                                   // that revise ended: a refusal because it ran is over, the user's words stay
     if (ran.current && !revising) setRefusal((r) => (r?.said.includes(REVISE_RUNS) ? null : r));
     ran.current = revising;
   }, [revising]);

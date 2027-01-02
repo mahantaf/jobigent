@@ -1,8 +1,8 @@
 """
-left out of the public code: the working candidate's own material
+your own text goes here
 with no model call. Implements docs/architecture.md §2.6 ("A fix's fields", "What a
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
 
 import datetime as dt
@@ -21,7 +21,7 @@ NO_SHARE = "—"                                       # a What changed row the 
 BULLET_WORDS = 12                                    # a fix row's Bullet: the first words of each (§6)
 SCREENING_NOTE = "Requirements a recruiter can filter on, such as location, degree or years."
 NO_REASON = "No reason recorded"
-UNNAMED = "a line the review didn't quote"            # a review's key in a fix's why that nothing names (Robin, Nov 12)
+UNNAMED = "a line the review didn't quote"            # a review's key in a fix's why that nothing names
 UNQUOTED = "a bullet the review didn't quote"         # a fix's target that names no printed bullet: never its key or an ID (§6)
 PAGE_KEY = re.compile(r"B\d+")                       # a review input's key for a printed bullet (review_inputs.page_bullets)
 ID_LIKE = re.compile(rf"[BSX]\d+|{ledger.BULLET_ID}|{plain.ID.pattern}")   # a page key, a bank, fact or requirement ID (§6)
@@ -38,7 +38,7 @@ V2_FACTOR_NAMES = {**FACTOR_NAMES, "title": "Title (a screen, no points)"}   # t
 GATE_WORDS = {"inflated_number": "A number the record doesn't hold",
               "date_conflict": "Dates that don't fit", "duplicate": "One result counted twice", "spelling": "A spelling error",
               "core_doubt": "A doubt about a core claim"}   # why a v2 page can't be sent, in words (§6)
-# A gate a v2 review stored before a later rule removed it (a0212cb: no missing-requirement gate, Robin, Nov 6). The stored
+# A gate a v2 review stored before a later rule removed it (a0212cb: no missing-requirement gate). The stored
 # verdict is never rescored; the Scorecard says the gate in words and that the review was made under earlier rules.
 LEGACY_GATE_WORDS = {"missing_requirement": "A missing requirement (an earlier rule)"}
 EARLIER_RULES = ("Made under earlier rules: its verdict counted a gate a later rule removed. The review is kept as it was "
@@ -57,8 +57,8 @@ GAP_LINES = {                                        # why a fix is on the Gaps 
     "founding_pair": "{do} {incoming}: it never prints on one page with {other}, which {source}, so no pass can use it. {why}",
     "role_full": "Add {incoming}: {role} already prints {cap} bullets, the most a role prints, so it takes a swap, never an add. {why}",
     "pinned": "{bullet} always prints on this page, so no pass drops, swaps or rewords it.",
-    "plan_page": "Not on a requirement-first page yet: {do} {bullet}. {why}",   # Revise there drops and swaps only (Robin, Nov 12)
-    "summary": "The summary changes only in your own words, in Revise's change box: no review fix rewrites it. {why}",   # Robin, Nov 12
+    "plan_page": "Not on a requirement-first page yet: {do} {bullet}. {why}",   # Revise there drops and swaps only
+    "summary": "The summary changes only in your own words, in Revise's change box: no review fix rewrites it. {why}",
 }
 VERSION_SOURCE = {"page": "the page already prints", "fix": "an earlier fix brings in"}
 
@@ -69,8 +69,7 @@ QUESTION_WORDS = {"coverage": "requirements", "impact": "outcome", "clarity": "c
 
 def unscored(computed: dict | None) -> str | None:
     """The unscored flag in words, or None: each question that had items and answered none, its score at 0 (as shown)
-    and at full credit, and that the verdict reads both; a doubt question that answered none never sends (Claude's rule
-    under Robin's Nov 7 delegation of the verdict design)."""
+    and at full credit, and that the verdict reads both; a doubt question that answered none never sends."""
     left = (computed or {}).get("unscored") or []
     if not left:
         return None
@@ -87,7 +86,7 @@ def unscored(computed: dict | None) -> str | None:
 def borderline(score: float | None, computed: dict | None = None) -> str | None:
     """The hover sentence when a review score is within SPREAD of its engine's lines, v1's 75 or 60, else None (§2.6,
     §6). A v2 review is borderline when its cautious and hopeful scores fall on opposite sides of the send or the park
-    line (`computed.borderline`): a warning beside the verdict, never a change to it (Robin, Nov 7)."""
+    line (`computed.borderline`): a warning beside the verdict, never a change to it."""
     if score is None:
         return None
     if (computed or {}).get("engine") == "v2":
@@ -193,7 +192,7 @@ def keyed_target(target: str, reply: dict, find) -> str | None:
     return row.get("bullet_id") or (find(row["start"]) if row.get("start") else None)
 
 
-SUMMARY_WHERE = "Summary"                            # a fix's Where for a summary sentence (Robin, Nov 12)
+SUMMARY_WHERE = "Summary"                            # a fix's Where for a summary sentence
 
 
 def page_roles(review: dict | None) -> dict[str, str]:
@@ -202,7 +201,7 @@ def page_roles(review: dict | None) -> dict[str, str]:
 
 
 def target_of(target: str, review: dict, names: Names, role_of=lambda b: None, find=lambda t: None, target_id: str | None = None) -> dict:
-    """What a fix's target means, as every view shows it (Robin, Nov 12, issue #50): {id, text, where, shown}. A bank ID,
+    """What a fix's target means, as every view shows it (issue #50): {id, text, where, shown}. A bank ID,
     or a review's key for a bullet (B1, X1), is its printed line under its role; an S key the summary's sentence, Where
     "Summary"; a fact or a requirement ID its words; a review's quote its bullet, or its own first words; a key or an ID
     that neither the review's view nor the bank names UNQUOTED, never itself. `names` knows the review's keys (with_review)."""
@@ -306,7 +305,7 @@ def gap_line(fix: dict, reason: str, review: dict, names: Names) -> str:
     """One Gaps-row sentence: a gap names what nothing proves; any other says why no pass can act (§6)."""
     names = names.with_review(review, review_score.scored_reply(review).get("requirements", []))
     why = names.replace(fix.get("serves", ""), UNNAMED)
-    if reason == "gap" or fix["action"] == "gap":   # a requirement quoted as written, never run into the sentence (Robin, Nov 12)
+    if reason == "gap" or fix["action"] == "gap":   # a requirement quoted as written, never run into the sentence
         named = [f"'{names.requirements[r]}'" for r in fix.get("requirements") or [] if r in names.requirements]
         return (f"Nothing on the page or in the bank proves {plain.or_list(named)}." if named
                 else f"Nothing on the page or in the bank covers it: {why}")
@@ -401,7 +400,7 @@ def projected_line(review: dict) -> str:
 
 
 def title_line(skim: dict) -> str:
-    """The title the review read, not scored, or "" when it read none: a labelled line never prints empty (Robin, Nov 12)."""
+    """The title the review read, not scored, or "" when it read none: a labelled line never prints empty."""
     read, match = (skim.get("title_read") or "").strip(), (skim.get("title_match") or "").strip()
     if not read:
         return ""
@@ -409,7 +408,7 @@ def title_line(skim: dict) -> str:
 
 
 def gut_line(gut: dict) -> str:
-    """The gut call, not scored, or "" when the review gave none: a labelled line never prints empty (Robin, Nov 12)."""
+    """The gut call, not scored, or "" when the review gave none: a labelled line never prints empty."""
     call, reason = (gut.get("interview") or "").strip(), (gut.get("reason") or "").strip()
     if not call:
         return ""
@@ -417,14 +416,14 @@ def gut_line(gut: dict) -> str:
 
 
 MUST_HAVE = "missing must-have, nothing in your bank proves it"
-DEAL_BREAKER = "possible deal-breaker"               # a must-have gap under CORE_MODE "flag" (Robin, Nov 9, 08:09)
+DEAL_BREAKER = "possible deal-breaker"               # a must-have gap under CORE_MODE "flag"
 
 
 def must_have_lines(computed: dict, texts: dict | None = None) -> list[str]:
     """Each item of `uncovered_core`, by its words: under CORE_MODE "park", why the core rule parked the page (0151),
     shown only on a core-rule park (0157); under "flag", each must-have gap as a possible deal-breaker, shown only beside
-    a revise (Robin, Nov 9, 08:09), never beside a send or a park the score rule made. An item is named by its words,
-    from its deduction or `texts` (its ID -> its text), never by its ID (Robin, Nov 12)."""
+    a revise, never beside a send or a park the score rule made. An item is named by its words,
+    from its deduction or `texts` (its ID -> its text), never by its ID."""
     deducted = {d.get("id"): d.get("why") for d in (computed.get("readings") or {}).get("score", {}).get("deductions") or []}
     why = lambda rid: deducted.get(rid) or (texts or {}).get(rid) or "an item of the posting's list"
     why = {rid: why(rid) for rid in computed.get("uncovered_core") or []}
@@ -437,11 +436,11 @@ def must_have_lines(computed: dict, texts: dict | None = None) -> list[str]:
     return [f"'{why[rid]}': {MUST_HAVE}" for rid in computed.get("uncovered_core") or []]
 
 
-RULED_TWO = "ruled two achievements by Robin"
+RULED_TWO = "ruled two achievements by the user"
 
 
 def ruled_two_lines(computed: dict) -> list[str]:
-    """Each repeat the review listed on a pair Robin ruled two achievements (meta.two_achievements, issue 221), by its
+    """Each repeat the review listed on a pair the user ruled two achievements (meta.two_achievements, issue 221), by its
     words: shown, never counted, no fix and no block."""
     return [f"'{opening(a)}' and '{opening(b)}' were listed as repeating one achievement: {RULED_TWO}, so not counted."
             for a, b in (r.get("texts") or ["", ""] for r in computed.get("ruled_two") or [])]
@@ -469,7 +468,7 @@ def v2_lines(review: dict, computed: dict, names: Names | None = None) -> dict:
     uncertain = (f"{count(n, 'item')} where the votes split, counted against the page in the pessimistic score "
                  f"({computed.get('pessimistic')}) and for it in the optimistic one ({computed.get('optimistic')}).") if n else None
     reported = [g["said"] for g in checks.get("gaps", [])] + [g["said"] for g in checks.get("generic", [])]
-    if skipped := review.get("not_scored"):          # logistics and mission: stored, never scored (Robin, Nov 7)
+    if skipped := review.get("not_scored"):          # logistics and mission: stored, never scored
         reported.append("Not scored (logistics or mission): " + "; ".join(f"'{u['text']}'" for u in skipped) + ".")
     if left := computed.get("unanswered"):           # no vote after its re-asks: in no share, never full credit or zero
         said = (names or Names()).replace
@@ -766,7 +765,7 @@ def measured(earlier: dict | None, revised: dict | None) -> dict | None:
     if weighed and number(before.get("penalty")) and number(after.get("penalty")) and before["penalty"] != after["penalty"]:
         factors.append(f"errors and doubts {before['penalty'] - after['penalty']:+.1f}")
     said = [m["said"] for m in moves] + factors
-    shown = lambda v: "none" if v is None else v      # left out of the public code: the working candidate's own material
+    shown = lambda v: "none" if v is None else v      # your own text goes here
     line = f"Score {shown(before.get('score'))} → {shown(after.get('score'))}." + (f" Moved: {'; '.join(said)}." if said else "")
     if not weighed:
         line += f" {FACTORS_UNSCORED}"
@@ -931,7 +930,7 @@ def changed(result: dict, history: list[dict], earlier: dict | None, revised: di
     return {"rows": rows, "measured": found["line"] if found else unlike or NO_EARLIER}
 
 
-# left out of the public code: the working candidate's own material
+# your own text goes here
 
 
 def job_view(job: dict, names: Names, role_of, find, versions=()) -> dict:
@@ -953,8 +952,8 @@ def job_view(job: dict, names: Names, role_of, find, versions=()) -> dict:
             "fallbacks": [{"said": fb.get("said"), "original": f"{fb['id']} fell back ({fb['check']}): {fb['why']}"} for fb in e.get("fallbacks", [])],
             "applied": [{"said": a.get("said") or f"Code {names.replace(a['what'])}: {names.replace(a['why'])}.",
                          "original": f"applied: {a['what']}"}
-                        for a in e.get("applied", [])],   # rf-final, Nov 10; its bullets by their words (Robin, Nov 12); its own line (#47)
-            "change": f"Your change: {e['change']}" if e.get("change") else None,   # his words, on the pass they reached (issue #37)
+                        for a in e.get("applied", [])],   # rf-final, Nov 10; its bullets by their words; its own line (#47)
+            "change": f"Your change: {e['change']}" if e.get("change") else None,   # the user's words, on the pass they reached (issue #37)
             "change_refused": f"Not made: {e['change_refused']}" if e.get("change_refused") else None,
             "restored": (f"Put back the bank's wording on {plain.count(len(e['restored']), 'bullet')} an earlier tailor had rewritten."
                          if e.get("restored") else None),   # rewrites off never locks a page (fix round 1)
@@ -1350,7 +1349,7 @@ def best_combination(proj: Projector, groups: list[list[dict]], valid=lambda pag
 def unprojected(proj: Projector, group: list[dict], terms: list[str] = ()) -> bool:
     """Is this row a rewrite or a trim the projection can't read, taking out no term the posting asks for? It keeps the
     tick it had before 7.7 (every row but a drop starts ticked); best_combination never picks one on its own, since it
-    never moves the projection (Robin, Nov 14)."""
+    never moves the projection."""
     return (any(f.get("action") in ("rewrite", "trim") for f in group)
             and not any(trims_term(f, proj, list(terms)) for f in group))
 

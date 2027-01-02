@@ -5,15 +5,15 @@ cli bench-select: no pipeline job reads it. The state is one requirement of one 
 preferred, and the posting's title and company. Each question is one bullet; the instructions section is filled per
 question ({bullet}); each section after it is one option, its text the criteria sent for it, in this order.
 
-The options follow Robin's codebook (config/review-codebook.md) for shown, named and missing, read for one bullet
-alone: shows is his shown, names his named, no his missing, so a bullet's answer and his label on the requirement
+The options follow the user's codebook (config/review-codebook.md) for shown, named and missing, read for one bullet
+alone: shows is the user's shown, names the user's named, no the user's missing, so a bullet's answer and the user's label on the requirement
 line up. A requirement's status is the strongest answer among the page's bullets. Jev writes no text, so the
 criteria carry the whole rule.
 -->
 ## instructions
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 ## shows
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 ## names
 The bullet mentions the thing without showing the candidate doing it, or implies it without stating it: the language only as code a tool analyzed, an example tool of the asked category in other work, "scalable" with no scale, or it shows one part of an "and" requirement while another part is only mentioned or absent. Communication, collaboration, code quality and testing read from the work the bullet describes are names, unless the bullet is about that very work.
 ## no

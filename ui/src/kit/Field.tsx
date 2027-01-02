@@ -1,6 +1,6 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: The kit; docs/console/kit.md). Field: a label, the
 // control (a line, a box of text, or a list to pick from), a hint, and an error line. The error is tied to the control
-// (`aria-invalid`, `aria-describedby`) and clears on the next key he types; a new error from the caller shows again.
+// (`aria-invalid`, `aria-describedby`) and clears on the next key the user types; a new error from the caller shows again.
 // On a phone the control is 16 px, so the browser never zooms into it, and 42 px tall.
 
 import { type ChangeEvent, useEffect, useId, useState } from "react";
@@ -35,7 +35,7 @@ export function Field(props: FieldProps) {
     id, name, disabled, className: "input", value, "aria-invalid": shown ? (true as const) : undefined,
     "aria-describedby": described,
     onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-      setShown(null);                                    // the next key he types clears it; Tab, moving on, doesn't
+      setShown(null);                                    // the next key the user types clears it; Tab, moving on, doesn't
       onChange(event.target.value);
     },
   };

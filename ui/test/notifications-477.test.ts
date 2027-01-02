@@ -1,5 +1,5 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Notifications; docs/console/notifications.md): the
-// notifications' model (issue 477): the one read's refresh, the sample, the bell's name and count, a time in his clock,
+// notifications' model (issue 477): the one read's refresh, the sample, the bell's name and count, a time in the user's clock,
 // the address a link opens, a read drawn before the server answers, and a count that went up. Issue 1084 took the tabs
 // away with every kind but Needs you.
 

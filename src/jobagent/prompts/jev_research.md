@@ -26,7 +26,7 @@ Examples: "Software Engineer", "Applied AI Engineer", "Machine Learning Engineer
 Does `description` ask the candidate for publications, a doctorate or a research track record, as required or as preferred?
 ## true
 The requirements or preferred qualifications name a PhD, published papers, named venues or prior research experience as something the candidate brings. Preferred or a plus counts.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 ## false
 The posting asks the candidate for none of them. A degree list that starts at a bachelor's is a no. So is research the company or another team does, and keeping up with papers.
 Examples: "BS, MS or PhD in Computer Science or equivalent experience", "Our researchers publish at top venues", "Stay current with the latest research", "Experience researching and evaluating vendors".

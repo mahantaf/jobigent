@@ -47,10 +47,10 @@ CEILING_OPTIONAL = ("research_company", "check_open")   # the open check too (is
 # model call, the main lane every other kind, so a kind added later runs in the main lane unless it is named here.
 FETCH_KINDS = ("poll_all", "discover_company", "ingest_url", "research_company",   # company research (issue 710)
                "check_open")                                                        # the open check (issue 1278)
-# The triage lane (issue 376, Robin, Nov 22) claims only the triages and the evidence checks, and runs as several
+# The triage lane (issue 376) claims only the triages and the evidence checks, and runs as several
 # processes at once, its slots, each named triage-<n> (slot_name); the main lane no longer claims them.
 TRIAGE_KINDS = ("triage_posting", "check_evidence")
-# The page kinds (issue 2084, Robin, Dec 28) are the main lane's, and a triage slot but the first claims them too while no
+# The page kinds (issue 2084) are the main lane's, and a triage slot but the first claims them too while no
 # triage or check is claimable (takes_pages), so up to four pages are made at once on the server. None opens a browser.
 PAGE_KINDS = ("tailor_resume", "revise_resume", "review_resume")
 MAIN, FETCH, TRIAGE = "main", "fetch", "triage"
@@ -304,9 +304,9 @@ OVERNIGHT_REVIEW = ("review_resume", "revise_resume")   # a structural Revise's 
 def enqueue(conn: sqlite3.Connection, kind: str, payload: dict | None = None, *,
             priority: int = 0, parent_job_id: int | None = None, overnight: bool = False,
             run_after: str | None = None) -> int:
-    """Insert a queued job and return its id. fill_application gets max_attempts 1 (§2.1). A successor of a job he asked
+    """Insert a queued job and return its id. fill_application gets max_attempts 1 (§2.1). A successor of a job the user asked
     for at once is at once too (`at_once`, §2.1, Batches, day and night; issue 2077), whoever enqueues it, and never
-    overnight, whatever its caller read of the parent before he asked.
+    overnight, whatever its caller read of the parent before the user asked.
     Only a triage_posting may start overnight; any other kind only as the successor of an
     overnight job, so nothing but the work you added spends the night's budget (§2.1, Overnight), and a review_resume
     as the successor of the revise_resume whose structurally revised page you landed (issue #96)."""
@@ -788,7 +788,7 @@ def claim_job(conn: sqlite3.Connection, job_id: int) -> dict:
 TRIAGE_NOW = "triage_now"                             # a link added under policy.add_triage now: triaged once fetched (issue 178)
 NIGHT = "night"                                       # a Tonight link's ingest_url payload: the start its triage waits for (§2.1)
 HOLD = "hold"                                         # an auto link added while nothing runs tonight: ingest_url enqueues nothing (issue 214)
-TONIGHT_ASKED = "tonight_asked"                       # a Tonight link: his asking, its posting triaged tonight whoever added it (issue 1017)
+TONIGHT_ASKED = "tonight_asked"                       # a Tonight link: the user's asking, its posting triaged tonight whoever added it (issue 1017)
 ARCHIVED = "archived"                                 # the reason a job for an archived posting was dismissed (§2.1)
 COPY = "copy"                                         # the reason a job for a copy was dismissed (issue 194, §2.1)
 BY_HAND = "by_hand"                                   # the reason a by-hand company's fill was dismissed; its form is drafted like any company's (issues 362, 549)
@@ -924,7 +924,7 @@ NOW_REFUSED = "This job isn't queued or waiting, so there is nothing to send now
 
 
 def go_now(conn: sqlite3.Connection, job_id: int) -> bool:
-    """A job he asked for now (POST /api/jobs/:id/now, and a route's `now`; §2.1, Batches, day and night; issue 2077), in
+    """A job the user asked for now (POST /api/jobs/:id/now, and a route's `now`; §2.1, Batches, day and night; issue 2077), in
     one transaction, the caller's when one is open: `at_once`, so its later calls and its successors' never wait for a
     batch; console work, off the night and claimable now, a Tonight link's triage at once too; and a request stored and not
     yet sent goes at the standard price on the run it wakes. One already in a batch is paid for, so the job waits for it
@@ -1141,7 +1141,7 @@ def _record_failure(conn: sqlite3.Connection, job_id: int, error: str, *, reason
         elif job["kind"] in NO_RETRY:
             _park(conn, job_id, {"reason": reason, "field": None, "screenshot_path": None}, error)
             if job["kind"] == "fill_application" and job["payload"].get("submit") is True \
-                    and (job["result"] or {}).get("window_opened"):   # only once his window opened (§2.7)
+                    and (job["result"] or {}).get("window_opened"):   # only once the user's window opened (§2.7)
                 _unconfirmed(conn, job["payload"].get("application_id"), reason)
         else:
             db.update(conn, "job", job_id, {"state": "failed", "error": error, "finished_at": _now(conn), "connection_deferred_at": None})

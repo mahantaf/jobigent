@@ -5,14 +5,14 @@ legal yes or no, offered as a choice or a multi, where no option's text is the p
 
 The state is one question of the form: {label, description, options}. `options` is an object keyed o1, o2, ... in the
 form's order, each the option's text, cleaned and cut as jev_fields.md's are. No profile value is ever in the state,
-and which option is his is never asked: Jev says what every option means, the same for every applicant.
+and which option is the user's is never asked: Jev says what every option means, the same for every applicant.
 
 One question per option, named by its key in `options`. The instructions are filled per question: {option} is that
 key and {text} the option's text. Each section after the instructions is one plain answer, its text the criteria
 sent for it. Python maps the plain answers to the profile's own words (yes and no also stand for true and false).
 
-Python reads the probability of each plain answer for each option. His plain answer is picked when exactly one option
-gives it at 0.90 or above and every other option gives it at 0.10 or under; anything else and the field is his. Jev
+Python reads the probability of each plain answer for each option. The user's plain answer is picked when exactly one option
+gives it at 0.90 or above and every other option gives it at 0.10 or under; anything else and the field is the user's. Jev
 writes no text, so the criteria carry the whole rule. Every answer's criteria are sent with every question: keep them
 short.
 -->
@@ -32,7 +32,7 @@ Female, as an answer about gender: "Female", "Woman", "Cisgender woman". An opti
 Non-binary, as an answer about gender: "Non-binary", "Nonbinary", "Genderqueer or non-binary".
 ## white
 White, as an answer about race or ethnicity: "White", "White (Not Hispanic or Latino)", "Caucasian".
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 Black or African American, as an answer about race or ethnicity: "Black or African American", "Black", "Black or African American (Not Hispanic or Latino)".
 ## asian
 Asian, as an answer about race or ethnicity, the whole group: "Asian", "Asian (Not Hispanic or Latino)". One part of it alone, such as "East Asian" or "South Asian", is something_else.

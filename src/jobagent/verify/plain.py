@@ -2,7 +2,7 @@
 The plain sentences the console shows for a tailor job's layers. Implements
 docs/architecture.md §2.6.
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
 
 import datetime as dt
@@ -191,7 +191,7 @@ class Names:
                 return f"the fact '{opening(self.facts[token])}'"
             if token in self.gone:
                 return self.bullet(token)
-            if unknown_key and PAGE_KEY.fullmatch(token):   # a review's key nothing names: never shown (Robin, Nov 12)
+            if unknown_key and PAGE_KEY.fullmatch(token):   # a review's key nothing names: never shown
                 return unknown_key
             return token
         return ID.sub(word, text or "")
@@ -201,7 +201,7 @@ class Names:
 
 
 # Why the Scorecard has no Revise button, in place of it: the classic console's REVISE_REFUSED word for word (§5, §6;
-# issue 407), and REFUSED_WORDS, every refusal of a Revise or a review, those and two more: never a code (Robin, Nov 12).
+# issue 407), and REFUSED_WORDS, every refusal of a Revise or a review, those and two more: never a code.
 REVISE_REFUSED = {
     "revise_running": "a revise of this page is running",
     "revise_parked": "this page's revise job is parked; run it again",
@@ -233,7 +233,7 @@ CODE = re.compile(r"[a-z][a-z_]*(?::.*)?", re.S)       # a refusal code, bare or
 
 def refused_said(code: str) -> str | None:
     """A refusal code in words; None for a code it has no words for, which never shows raw; a refusal already worded as
-    sentences (plan_refusal) as written (Robin, Nov 12)."""
+    sentences (plan_refusal) as written."""
     head = (code or "").partition(":")[0]
     if head in REFUSED_WORDS:
         return REFUSED_WORDS[head]
@@ -255,9 +255,9 @@ def job_state(state: str, *, night: bool = True) -> str:
 
 def refusal(lead: str, code: str) -> str:
     """A refusal as the console prints it: "<lead>: <why>." for a code, "<lead>. <sentence>" for a refusal already
-    worded as sentences (plan_refusal), never a code or a number (Robin, Nov 12)."""
+    worded as sentences (plan_refusal), never a code or a number."""
     said = (refused_said(code) or "").rstrip()
-    if not said:                                     # a code with no words: the console's own fallback (Robin, Nov 12)
+    if not said:                                     # a code with no words: the console's own fallback
         return f"{lead} right now."
     return f"{lead}: {said.rstrip('.')}." if said[:1].islower() else f"{lead}. {said}"
 
@@ -308,7 +308,7 @@ REASONS = {
 UNKNOWN_REASON = "It stopped and waits for you."
 
 
-# How a link he added stands while its posting has no text (issue 1705, §5): db.link_reads builds `link_read` with these.
+# How a link the user added stands while its posting has no text (issue 1705, §5): db.link_reads builds `link_read` with these.
 READING = "Reading the page"
 LINK_FAILED = {
     "unanswered": "The site didn't answer, or its answer couldn't be read, on every try.",
@@ -340,7 +340,7 @@ def link_failed_said(job: dict | None) -> tuple[str, str]:
 
 
 def reason_said(reason: str | None) -> str | None:
-    """A reason code as its sentence, UNKNOWN_REASON for one it has no words for, None for none (Robin, Nov 12)."""
+    """A reason code as its sentence, UNKNOWN_REASON for one it has no words for, None for none."""
     return REASONS.get(reason, UNKNOWN_REASON) if reason else None
 
 
@@ -369,7 +369,7 @@ BATCH_WAIT_SAID = {
 
 
 def batch_wait_said(*, sent: bool, asked: bool, held_for: str | None = None) -> str:
-    """A waiting job's line: whether a batch already holds its request, and whether he asked for it now. `held_for`, "page"
+    """A waiting job's line: whether a batch already holds its request, and whether the user asked for it now. `held_for`, "page"
     or "posting", when its request is held for the first one's batch, whose cached block it reads (issue 2175)."""
     if held_for and not sent and not asked:
         return (f"Waiting for the first {held_for}'s batch, so this one costs less, at half price."
@@ -391,7 +391,7 @@ def batch_line(what: str, *, sent: bool, asked: bool = False, night: bool = Fals
     """Work whose request waits for a batch, said as the work it is (issue 2456, §6): `line`, "Triaging, in a batch: sent 1
     minute ago, usually 2 to 4", and `short`, the same without `what` or the batch, for a narrow cell beside them. `minutes`
     since the batch was sent, `usual` the minutes past ones took (db.usual_minutes): past them it is taking longer than
-    usual, with how long. `asked` once he pressed Now; `many` when `what` is several jobs."""
+    usual, with how long. `asked` once the user pressed Now; `many` when `what` is several jobs."""
     if not sent:
         if asked:
             return {"line": f"{what}: going on at once, at the full price", "short": "Going on at once"}
@@ -421,7 +421,7 @@ def batches_out(*, sent: int, night: int, waiting: int, waiting_night: int, batc
     are in 2 batches at half price, the last sent 2:30 PM", and `free`, what a worker with nothing to claim says meanwhile,
     "Free: 3 jobs are in a batch"; both None with none. `sent` jobs are in one of the `batches`, `night` of them the
     night's, the newest sent at `last`; of the `waiting`, the rest go in the next, all of them the night's when
-    `waiting_night` says so. The time is in his clock, with its day when it isn't today's."""
+    `waiting_night` says so. The time is in the user's clock, with its day when it isn't today's."""
     if not waiting:
         return {"out": None, "free": None}
     rest, some = waiting - sent, lambda n: f"{count(n, 'job')} {'is' if n == 1 else 'are'} in"
@@ -442,7 +442,7 @@ def batches_out(*, sent: int, night: int, waiting: int, waiting_night: int, batc
 
 
 def sent_at_said(at, now) -> str | None:
-    """A past time in his clock: "2:30 PM" today, else with its day as when_said gives it; None for no time."""
+    """A past time in the user's clock: "2:30 PM" today, else with its day as when_said gives it; None for no time."""
     said, today = when_said(at, now), when_said(now, now)
     if said and today and said.split()[0] == today.split()[0]:   # when_said names a day within the week by its name alone
         return " ".join(said.split()[-2:])
@@ -454,7 +454,7 @@ STOPPED_ON_ERROR = "it stopped on an error; its log says why"
 
 def stop_said(why: str | None) -> str:
     """Why a pass stopped, in words: a reason code's sentence, lowered after "stopped: "; anything else, an exception's
-    message among them, "it stopped on an error; its log says why", as modalLayers says a job's error (Robin, Nov 12)."""
+    message among them, "it stopped on an error; its log says why", as modalLayers says a job's error."""
     if (why or "") in REASONS:
         said = REASONS[why]
         return said[0].lower() + said[1:]
@@ -490,7 +490,7 @@ JOB_TITLES = {"poll_all": "Poll", "discover_company": "Company search", "ingest_
               "review_resume": "Review", "revise_resume": "Revise", "tailor_answer": "Form questions",
               "tailor_cover_letter": "Cover letter", "fill_application": "Form fill"}
 JOB_TITLE_UNKNOWN = "A job"
-# left out of the public code: the working candidate's own material
+# your own text goes here
 JOB_DOING = {"poll_all": "reading the boards", "discover_company": "running a company search", "ingest_url": "fetching a link",
              "research_company": "doing company research", "check_open": "checking which postings are open",
              "triage_posting": "triaging", "check_evidence": "checking the evidence", "tailor_resume": "tailoring",
@@ -639,7 +639,7 @@ def flags_said(flags) -> list[str]:
     return [flag_said(f) for f in flags or []]
 
 
-# The morning calls and the drop reasons in his words, keyed by db.MORNING_CALLS and db.DROP_REASONS (§1, §5).
+# The morning calls and the drop reasons in the user's words, keyed by db.MORNING_CALLS and db.DROP_REASONS (§1, §5).
 CALL_LABELS = {"as_is": "Sent as is", "review_fix": "Sent after Revise with the review's fixes",
                "own_change": "Sent after my own changes, no review fix", "dropped": "Dropped"}
 DROP_LABELS = {"role": "The role, on a closer read", "page": "The page isn't good enough", "closed": "The posting closed",
@@ -728,19 +728,19 @@ def revise_refused_said(code) -> str | None:
 
 
 # ---------------------------------------------------------------- Tonight (issue 409)
-# The words of GET /api/tonight (§5): each thing that stopped and waits for him, last night in one line, and each lane's
+# The words of GET /api/tonight (§5): each thing that stopped and waits for the user, last night in one line, and each lane's
 # worker in one line. Words on read, never stored.
 
 # What stopped, one code each, which picks the card's title (docs/console/plan/DESIGN.md §4.1, Needs you).
 NEED_STOPS = ("answers", "went_through", "revised_page", "review_held", "stopped", "fill_stopped", "link_unread")
-NOTHING_TO_TYPE = ("readback", "not_on_page", "captcha")   # a fill's stops that ask him nothing (the console's NOTHING_TO_TYPE)
+NOTHING_TO_TYPE = ("readback", "not_on_page", "captcha")   # a fill's stops that ask the user nothing (the console's NOTHING_TO_TYPE)
 WENT_SAID = "Its submit ended with no confirmation, so it isn't marked sent."
 LINK_UNREAD = "A link you added could not be read"
 
 
 def need_stop(kind, result) -> str:
     """Which of NEED_STOPS a parked job is, from its kind and its result: a link that couldn't be read, a revised page
-    waiting, a page the review held, a fill that asks him for answers (a field, and not a stop that asks nothing), a fill
+    waiting, a page the review held, a fill that asks the user for answers (a field, and not a stop that asks nothing), a fill
     that stopped otherwise, or any other job that stopped."""
     result = result if isinstance(result, dict) else {}
     reason = result.get("reason")
@@ -756,14 +756,14 @@ def need_stop(kind, result) -> str:
 
 
 def answers_wanted(result) -> int:
-    """How many answers a fill's card asks for: its fields that need him, else the one field it names."""
+    """How many answers a fill's card asks for: its fields that need the user, else the one field it names."""
     detail = (result or {}).get("detail") if isinstance(result, dict) else None
     fields = detail.get("fields") if isinstance(detail, dict) else None
     return len(fields) if isinstance(fields, list) and fields else 1
 
 
 def need_title_said(stop: str, company, kind, answers: int = 1) -> str:
-    """left out of the public code: the working candidate's own material"""
+    """your own text goes here"""
     what = {"answers": f"the form needs {count(answers, 'answer')} from you", "went_through": "did it go through?",
             "revised_page": "a revised page is waiting", "review_held": "the review held this page",
             "fill_stopped": "the form fill stopped"}.get(stop) or f"the {job_name(kind)} stopped"
@@ -791,7 +791,7 @@ def worker_said(name: str) -> str:
 
 
 def working_said(name: str, lane: dict, idle_seconds) -> str:
-    """left out of the public code: the working candidate's own material"""
+    """your own text goes here"""
     label, n = worker_said(name), lane.get("claimable") or 0
     if lane["state"] == "stopped":
         return f"{label}: stopped, with {count(n, 'job')} waiting. Its log says why."
@@ -837,7 +837,7 @@ def nothing_ran(night: dict) -> str:
 
 
 def company_night_said(c: dict) -> str:
-    """left out of the public code: the working candidate's own material"""
+    """your own text goes here"""
     parts = [f"{c['triaged']} triaged"] if c.get("triaged") else []
     if c.get("waiting"):
         parts.append(f"{c['waiting']} {'waits' if c['waiting'] == 1 else 'wait'} for a later night")
@@ -861,7 +861,7 @@ def unsure_said(waiting: dict) -> str | None:
 
 def fields_day_said(day: dict | None) -> str | None:
     """Yesterday's form fields in one sentence, with the day's file, for the morning report (field_measure.day; §2.7, the
-    measurement; issue 1793): where Jev and the word patterns differed, or under `decide` what Jev left to him. None with
+    measurement; issue 1793): where Jev and the word patterns differed, or under `decide` what Jev left to the user. None with
     none."""
     if not day:
         return None
@@ -942,7 +942,7 @@ NEXT_SAID = {
     "refused": "See the form, then run it again or dismiss it.",
     "action_cap": "Run it again, or submit it yourself.",
     "crashed": "Run it again: it stopped only because the worker did.",
-    # the fill's stops that ask him nothing, the classic console's NOTHING_TO_TYPE words (§6)
+    # the fill's stops that ask the user nothing, the classic console's NOTHING_TO_TYPE words (§6)
     "readback": ("The page didn't keep what the fill entered; run it again, and if it stops here again, attach or fix "
                  "it in the window yourself."),
     "not_on_page": "A field the fill expected isn't on the page; run it again once the form loads as it should.",
@@ -1086,7 +1086,7 @@ def alarm_next(kind: str, data) -> dict:
 # The two sentences of each notification GET /api/notifications derives (§5; §6, Proof: notifications; the plan's §4.14):
 # its title and its one line of detail, and where it opens. Words on read, never stored.
 
-NOTIFICATION_KINDS = ("needs_you",)                # only what needs him (issue 1084); the rest stays on Activity
+NOTIFICATION_KINDS = ("needs_you",)                # only what needs the user (issue 1084); the rest stays on Activity
 TONIGHT_PAGE = "#/tonight"                           # Watch, where an alarm stands (docs/console/plan/DESIGN.md §3)
 YOU_PAGE = "#/you"
 # The workspace's tab a parked job opens on, by its stop (need_stop); any other stop opens its history.
@@ -1103,15 +1103,15 @@ def money(dollars) -> str:
 
 
 def headed(company, what: str) -> str:
-    """left out of the public code: the working candidate's own material"""
+    """your own text goes here"""
     return f"{company}: {what}" if company else capital(what)
 
 
-# An alarm as a notification (issue 2073): its title, its line, and once it is opened what happened, what happens if he
+# An alarm as a notification (issue 2073): its title, its line, and once it is opened what happened, what happens if the user
 # does nothing, true of the code, and the buttons for the whole of it. No name of a table, a knob or a job kind, and no
 # raw error. db.alarms keeps its own words, which the classic console and the server's log read.
 
-PACIFIC = ZoneInfo("America/Los_Angeles")            # his clock, for a time inside a sentence
+PACIFIC = ZoneInfo("America/Los_Angeles")            # the user's clock, for a time inside a sentence
 NOTHING_TO_DO = ("yc_stopped", "connection_errors", "ui_build_missing")   # listed, and not on the bell's count
 GROUPS = ("needs_review", "site_refused", "open_unknown", "failed_jobs")   # one notification for several, its id naming each one
 AGAIN_ALONE = "Nothing to do: it tries again on its own."
@@ -1173,11 +1173,11 @@ SEED_WHY = (("no name before it", "it has a link and no company name before it")
 SEED_WHY_ELSE = "it couldn't be read"
 SEED_HOW = ("A line is the company's name, then its careers page's link if you have one, as in \"Acme "
             "https://acme.com/careers\". A group starts with a line like \"[wave 2]\".")
-SEED_FILE = "data/companies.txt"                     # he fixes the line there, so he is told where
+SEED_FILE = "data/companies.txt"                     # the user fixes the line there, so the user is told where
 
 
 def when_said(at, now) -> str | None:
-    """A stored time in his clock, inside a sentence: "Sat 9:10 PM" within the last six days or the next, else "Dec 3,
+    """A stored time in the user's clock, inside a sentence: "Sat 9:10 PM" within the last six days or the next, else "Dec 3,
     9:10 PM"; None for no time."""
     try:
         then, today = (dt.datetime.strptime(t, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc).astimezone(PACIFIC)
@@ -1216,7 +1216,7 @@ def held_said(holder) -> str:
 
 
 def note_item(title: str, item) -> str:
-    """left out of the public code: the working candidate's own material"""
+    """your own text goes here"""
     from jobagent import db                          # db imports this module: its names are read at call time
     kind, _, ref = (item if isinstance(item, str) else "").partition(":")
     said = title.removeprefix("You marked ").removesuffix(" as wrong")
@@ -1231,13 +1231,13 @@ def note_item(title: str, item) -> str:
 
 
 def note_quoted(note) -> str:
-    """His note as a sentence: its own closing mark ends it."""
+    """The user's note as a sentence: its own closing mark ends it."""
     note = str(note or "")
     return f'Your note: "{note}"' + ("" if note.endswith((".", "!", "?")) else ".")
 
 
 def note_place_said(item) -> str:
-    """Where a note's item is fixed, for him: the file he opens, or his saved answers."""
+    """Where a note's item is fixed, for the user: the file the user opens, or the user's saved answers."""
     from jobagent import db
     item = item if isinstance(item, str) else ""
     return "your saved answers" if item.startswith("answer:") else db.note_place(item)
@@ -1321,7 +1321,7 @@ FAILED_OLD = "it failed over a day ago"
 
 def failed_next(job: dict, *, again: str | None = None, paused: bool = False, unread: bool = False,
                 asks_triage: bool = False) -> tuple[str, list[dict]]:
-    """(what the code does with a failed job if he does nothing, the end of "If you do nothing, ..."; the buttons of the
+    """(what the code does with a failed job if the user does nothing, the end of "If you do nothing, ..."; the buttons of the
     route that starts it again, none where no route does), by its kind (issue 2074, §5). `job` is db.failed_noticed's;
     `again`, what tries a triage (db.triage_again) or an evidence check (`poll`) again with no click; `paused`, the poller
     is; `unread`, the posting is a saved link whose page isn't read; `asks_triage`, that link's add asked for a triage."""
@@ -1377,7 +1377,7 @@ def failed_next(job: dict, *, again: str | None = None, paused: bool = False, un
             body = {"posting_id": pid, **({"fixes_only": True} if payload.get("fixes_only") else {})}
             return "the page stays as it is, without this review, until you ask", (
                 [route_action("Review again", "POST", "/api/review", body, kind)] if ready else [])
-        # an empty `fixes` is his words alone; left out, the route would take every usable fix of the review (§5)
+        # an empty `fixes` is the user's words alone; left out, the route would take every usable fix of the review (§5)
         body = {"posting_id": pid, **{k: payload[k] for k in ("fixes", "change") if payload.get(k) is not None}}
         if payload.get("auto"):                      # the one a version page's review starts lands by itself (tailor.AUTO)
             clause = "the page stays as it is, without its review's fixes, until you ask" + (
@@ -1421,7 +1421,7 @@ def _form_next(app: dict | None, payload: dict) -> tuple[str, list[dict]]:
     see = page_action("Open the form", workspace(app["id"], "form"))
     if draft in ("due", "again"):
         return "no new answers are drafted until you ask", [route_action("Draft again", "POST", f"{path}/draft", {}, "tailor_answer"), see]
-    if draft == "one":                               # one he edited, or several at once, only from the form, which asks first
+    if draft == "one":                               # one the user edited, or several at once, only from the form, which asks first
         keys = payload.get("keys") or [payload.get("key")]
         one = keys[0] if len(keys) == 1 and isinstance(keys[0], str) and keys[0] not in app["edited"] else None
         note = {"note": payload["note"]} if payload.get("note") else {}
@@ -1470,7 +1470,7 @@ def alarm_count(kind: str, data: dict) -> int | None:
 def alarm_words(alarm: dict, *, now: str, a_night: int) -> dict:
     """An alarm's row on Notifications (issue 2073, §5, GET /api/notifications): {title, body, count, acts}: a title that
     names the thing, or the count and what they are; one line, the names first; how many; and whether there is anything
-    for him to do. `now` is a §1 timestamp, `a_night` how many unsure postings a night may read (llm.unsure_per_night)."""
+    for the user to do. `now` is a §1 timestamp, `a_night` how many unsure postings a night may read (llm.unsure_per_night)."""
     kind, data = alarm["kind"], alarm["data"] if isinstance(alarm["data"], dict) else {}
     n = alarm_count(kind, data)
     title, body = capital(spaced(kind)), "Open it to see what happened."   # a kind with no words here: none today
@@ -1535,7 +1535,7 @@ def alarm_words(alarm: dict, *, now: str, a_night: int) -> dict:
 
 
 def reset_said(data: dict) -> str:
-    """", at 4:00 PM": when the day's budget resets, in his clock."""
+    """", at 4:00 PM": when the day's budget resets, in the user's clock."""
     try:
         at = dt.datetime.strptime(data.get("run_after"), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
     except (TypeError, ValueError):
@@ -1733,7 +1733,7 @@ def failure(f: dict, names: Names) -> str:
     """One layer failure as a sentence (§6)."""
     layer, where, message = f["layer"], f["where"], f["message"]
     place = names.where(where)
-    if layer == "revise" and f.get("said"):        # a pass that undid a fix he ticked: its own words (fix round 1)
+    if layer == "revise" and f.get("said"):        # a pass that undid a fix the user ticked: its own words (fix round 1)
         return f"{f['said']} {NEXT}"
     if layer == "pdf" and where.startswith("page count") and "over" in f:
         return page_count(f, names)
@@ -1857,7 +1857,7 @@ def page_read(read: dict, names: Names, failed: bool = False) -> list:
 def headline(entry: dict, last: bool) -> str:
     """What came of a pass, and what happened next."""
     n, failed = entry["pass"], len(entry["failures"])
-    if entry.get("change_refused"):                  # the tailor couldn't follow his change: nothing was built (issue #37)
+    if entry.get("change_refused"):                  # the tailor couldn't follow the user's change: nothing was built (issue #37)
         return f"Pass {n}: the tailor couldn't make your change, so no page was built."
     if not failed:
         return f"Pass {n}: every check passed."
@@ -1878,7 +1878,7 @@ NEXT_STEP_SAID = {"next": "Next: {company}", "back": "Back to Tonight", "went_th
                   "no_page": "No page yet", "compare": "Compare the pages",
                   "review_new": "Review the new page", "submit": "Submit in the live view", "fill": "Fill the form",
                   "revise": "Revise"}
-SUBMIT_HERE = "Submit"                               # with a screen, Submit opens his own window, not the live view (§2.7)
+SUBMIT_HERE = "Submit"                               # with a screen, Submit opens the user's own window, not the live view (§2.7)
 WORKING_SAID = {"tailor_resume": "Tailoring", "review_resume": "Reviewing", "revise_resume": "Revising",
                 "tailor_answer": "Drafting the answers", "tailor_cover_letter": "Drafting the cover letter",
                 "fill_application": "Filling"}   # the one button while a job on the page runs: disabled, the state's name
@@ -1892,7 +1892,7 @@ def workspace_step(*, sent: bool, triaged: bool, page: bool, reviewed: bool, pro
     """The workspace's track step and its one button's next step, each a code with its words (§5, GET
     /api/applications/:id): `step` and `step_said`, `next_step` and `next_step_said`. The button follows the plan's
     header (§4.3): a sent page offers the next application in Tonight's order, else Back to Tonight; a question of
-    whether it went through asks it; a fill in his browser fills, then is his to record; a job on the page in motion
+    whether it went through asks it; a fill in the user's browser fills, then is the user's to record; a job on the page in motion
     (`working`, its kind) names what it does; a tailor parked with no page is tailored again; then no page yet; a
     revised page waiting is compared; a projected page with no review is reviewed; a filled form is submitted; a page whose
     review says send, or with no review, since it passed every check (issue 2019), is filled; any other is revised."""
@@ -1993,7 +1993,7 @@ def compare_scores_said(current: dict, revised: dict) -> str:
 
 
 def fix_asked_said(action: str, target: str | None, into: str | None) -> str:
-    """A fix he ticked, in words: its action and the bullets it names by their first words."""
+    """A fix the user ticked, in words: its action and the bullets it names by their first words."""
     form = FIX_VERBS.get(action)
     if form is None:
         return capital(action or "a fix")

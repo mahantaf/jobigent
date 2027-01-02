@@ -4,9 +4,9 @@ Router's `GET https://www.shopify.com/careers.data`, and a new role's descriptio
 docs/architecture.md §2.3 (Search boards, The Shopify reader), with the search links of §2.2 and the link shapes of §5
 (issue 420).
 
-A search link is the careers page Robin gave, `https://www.shopify.com/careers#find-your-quest`, or the page of its open
-roles, `/careers/jobs`, either under a locale (`/ca/careers`), kept as he gave it (company.searches, §1). Recorded in
-Playwright from his link on Nov 23, the page makes no call for its roles: its document carries them inline, the same
+A search link is the careers page the user gave, `https://www.shopify.com/careers#find-your-quest`, or the page of its open
+roles, `/careers/jobs`, either under a locale (`/ca/careers`), kept as the user gave it (company.searches, §1). Recorded in
+Playwright from the user's link on Nov 23, the page makes no call for its roles: its document carries them inline, the same
 data React Router serves for the route at `{path}.data`, a turbo-stream (one JSON array, each value an index into it).
 Its `roles` are every listed role, 121 that day, the same on `/careers` and `/careers/jobs` and with any query: the page
 filters them in the browser and the data has no filter, so every link is one search and gate 1 decides as for any

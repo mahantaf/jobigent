@@ -1,6 +1,6 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: The workspace, Form; docs/console/workspace.md; issue
 // 893), in jsdom: Add and draft while the form's draft hasn't started. The form job's line by its state, Add and draft
-// enabled while a queued, held or batch-waiting draft can take his questions and disabled while one runs, its Ask's
+// enabled while a queued, held or batch-waiting draft can take the user's questions and disabled while one runs, its Ask's
 // line saying they join that draft, and every other button still waiting. No network.
 
 import { QueryClientProvider } from "@tanstack/react-query";

@@ -1,7 +1,7 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: The workspace; docs/console/workspace.md). Tailor
 // again, from the header or History: the same question Tonight's Tailor asks (docs/console/tonight.md), through the
 // Ask with its range, "Tailor a page for <company>?", what a tailor does, and Version to start from, the page's own
-// version chosen and sent only when he picks another; then "Tailoring queued.".
+// version chosen and sent only when the user picks another; then "Tailoring queued.".
 
 import { useEffect, useId, useState } from "react";
 import { Ask } from "../../kit/Ask";

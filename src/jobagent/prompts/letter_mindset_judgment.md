@@ -1,7 +1,7 @@
 <!--
-letter_mindset_judgment.md: the mindset and the judgment in one call (architecture.md 2.6, The mindset writer. Robin,
-Dec 2, 10:52 AM: if the reading already compares and settles each stretch, the judgment after it may be easier
-and maybe unnecessary; the architect's answer, which he
+letter_mindset_judgment.md: the mindset and the judgment in one call (architecture.md 2.6, The mindset writer,
+the judgment after it may be easier
+and maybe unnecessary; the architect's answer, which the user
 agreed to test: the spine still needs a step back over everything, and the step back can be the end of the same
 call). Sent by llm.call under policy.letter_reads one, one call a posting, in place of letter_mindset.md and
 letter_judgment.md. Fable's design of Dec 2 as revised, section 3.6.
@@ -15,16 +15,16 @@ block serves them.
 Its wording is the two prompts' own, joined: part one is letter_mindset.md's reading, part two is
 letter_judgment.md's step back, pick, plan and role answer. A change to either of those two is made here too.
 
-Its inputs and nothing else: the ledger view; one line a topic of config/topics.yaml that is on; his interests of
-that file that are on; the posting's whole text; his note for a re-judgment, when there is one.
+Its inputs and nothing else: the ledger view; one line a topic of config/topics.yaml that is on; the user's interests of
+that file that are on; the posting's whole text; the user's note for a re-judgment, when there is one.
 
 The reply holds every key of both replies, the reading's first. Python holds it to both prompts' checks and stores
 it as the two halves the two-call path stores. Revision 1 (Dec 3): findings and evidence only, `thought` replaced by
 `job_so_far`, as in the two prompts (CHANGES.md). No rank, count or threshold in Python or in this prompt touches the
 parts read, the spine, the supports, the pick or the plan.
 
-[left out of the public code: the working candidate's own material]
-closes on his own closing, and tells Jobigent only in his own texts. Three fields join below the mark: {openings}
+[your own text goes here]
+closes on the user's own closing, and tells Jobigent only in the user's own texts. Three fields join below the mark: {openings}
 (answer.openings of config/topics.yaml: id, for, text), {closing} (answer.closing's text, slot and all) and {jobigent}
 (jobigent.why, part, proud, letters, hard_problems in rank order and ordinary, each text under its id). {topics} no
 longer lists a topic that rests on job-agent alone. The plan gains `opening` and `domain`, each point gains `text`,

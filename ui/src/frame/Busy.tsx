@@ -1,15 +1,15 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: The frame, Progress and loading;
-// docs/console/progress.md). The plan's §4.15, a request is waiting: any read or write of his (issue 858, below) still
+// docs/console/progress.md). The plan's §4.15, a request is waiting: any read or write of the user's (issue 858, below) still
 // open after 150 ms shows a 3 px bar at the top edge of the page column, fixed to the frame so it never moves the page,
 // moving with no amount. When the last one settles it runs to the end and fades in 200 ms. A request that settles
 // within 150 ms shows nothing. The count is read from the query client itself when the 150 ms are up, so a reply that
 // landed a moment before never shows a bar. Issue 670: the router loading a page's code counts as a request open (its
 // navigation state `loading`, or the app's first page before the router has drawn anything), on the same 150 ms rule,
-// so moving between pages always shows the bar. Issue 858: the bar counts only the reads he asked for. A read counts
+// so moving between pages always shows the bar. Issue 858: the bar counts only the reads the user asked for. A read counts
 // when it is a query's first ask (no reply yet), when it begins as a page, a panel, a tab or a new key (a filter, a sort)
-// opens its query, or when it begins in the turn of his click or key (a Retry, a Try again); a timed refresh, a refresh
+// opens its query, or when it begins in the turn of the user's click or key (a Retry, a Try again); a timed refresh, a refresh
 // on focus and the refresh after a write, of a query that already holds its reply, never count. Every write counts
-// until its own request lands (queries.ts, `writeLanded`): the refresh after it, which the write waits for, is not his.
+// until its own request lands (queries.ts, `writeLanded`): the refresh after it, which the write waits for, is not the user's.
 
 import { useQueryClient, type Query, type QueryCacheNotifyEvent, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -50,21 +50,21 @@ export class PageCode {
   }
 }
 
-/** The reads he asked for, open now: each marked as its fetch begins, by `followAsked`, and unmarked when it ends. */
+/** The reads the user asked for, open now: each marked as its fetch begins, by `followAsked`, and unmarked when it ends. */
 const asked = new WeakSet<Query>();
 
-/** The events of his own that start a read in their turn: a click, a key, a form sent. */
+/** The events of the user's own that start a read in their turn: a click, a key, a form sent. */
 const HIS_INPUT = ["pointerdown", "click", "keydown", "submit"] as const;
 
-/** Whether a read that begins now is his: its query's first ask, one begun as its query was opened (an observer added
- * in the same turn), or one begun in the turn of his click or key. A timed refresh, a refresh on focus and the refresh
+/** Whether a read that begins now is the user's: its query's first ask, one begun as its query was opened (an observer added
+ * in the same turn), or one begun in the turn of the user's click or key. A timed refresh, a refresh on focus and the refresh
  * after a write, of a query that already holds its reply, are none of these. */
 export function isAsked(query: Query, opened: boolean, inHisTurn: boolean): boolean {
   const first = query.state.dataUpdatedAt === 0 && query.state.errorUpdatedAt === 0;   // never answered nor failed
   return first || opened || inHisTurn;
 }
 
-/** Marks each read of the query client as his or not as it begins, and unmarks it as it ends. Returns its stop. */
+/** Marks each read of the query client as the user's or not as it begins, and unmarks it as it ends. Returns its stop. */
 export function followAsked(client: QueryClient): () => void {
   const opening = new Set<Query>();
   let hisTurn = false;
@@ -102,14 +102,14 @@ export function followAsked(client: QueryClient): () => void {
   };
 }
 
-/** How many of his reads and writes are open now, a page's code loading counted as one: the reads `followAsked`
- * marked as his, and every write until its own request lands (the refresh after it is not his). */
+/** How many of the user's reads and writes are open now, a page's code loading counted as one: the reads `followAsked`
+ * marked as the user's, and every write until its own request lands (the refresh after it is not the user's). */
 export function openRequests(client: QueryClient, code?: PageCode): number {
   return client.isFetching({ predicate: (query) => asked.has(query) })
     + client.isMutating({ predicate: (mutation) => !writeLanded(mutation) }) + (code?.loading ? 1 : 0);
 }
 
-/** Watches the query client's reads he asked for and its writes, and a page's code loading when `code` is given, and calls `change` with
+/** Watches the query client's reads the user asked for and its writes, and a page's code loading when `code` is given, and calls `change` with
  * the bar's state: on once a request has been open 150 ms with one still open at that moment, ending once none is, off
  * when it has faded. Returns its stop. */
 export function watchBusy(client: QueryClient, change: (state: BusyState) => void, code?: PageCode): () => void {

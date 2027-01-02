@@ -3,7 +3,7 @@ The workspace in a browser (docs/architecture.md §6, Proof, the new interface: 
 docs/console/workspace.md; issues 468 and 475, gathered here by issue 1109), on the harness's fixtures
 (tests/ui/harness.py) in Chromium, one browser a module, and drawn in WebKit: only what a browser shows. The page column
 at each width and the pane that sticks; Read full screen at paper size; Picture and Text on a phone; previous and next
-with focus on the heading and the keys, none while he types; a reload reopening the tab with the page asked once across
+with focus on the heading and the keys, none while the user types; a reload reopening the tab with the page asked once across
 tabs; a refresh that moves nothing; motion checks 2 (row to workspace and back) and 3 (previous and next) with full
 motion at 1440 px light and reduced at 1024 px light; the page's scans in tests/ui/test_scans.py (issue 1227);
 the page drawn in WebKit on a phone. The highlight on an invented PDF of each of the five variants (`@highlight-a` to
@@ -280,7 +280,7 @@ def test_previous_and_next_at_each_end_and_the_keys(harness):
         document.querySelector('[data-pane]').append(i); i.focus(); }""")
     page.keyboard.type("2]")
     drawn(page)
-    assert page.url.endswith("#/page/301/review") and page.input_value("#typed") == "2]"   # none while he types
+    assert page.url.endswith("#/page/301/review") and page.input_value("#typed") == "2]"   # none while the user types
     page.locator("#view h1").focus()
     page.keyboard.press("Escape")                                           # Esc goes back
     settled(page, "Tonight")

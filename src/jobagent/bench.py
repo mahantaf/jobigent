@@ -659,8 +659,7 @@ def never_answered(names, path: str | Path | None, roots) -> list[str]:
 def first_run(items: list, prompts, *, path: str | Path | None, root: str | Path, everything: bool, out: TextIO,
               unit: str = "posting", name: Callable[[object], str] = str, rest: str | None = None,
               key: Callable[[object], object] | None = None) -> tuple[list, dict]:
-    """The first paid run of a new prompt goes to one posting (issue 890; §2.6, The first paid run of a new prompt;
-    Robin, Dec 3): when a prompt the run will send has never answered (never_answered, over the run's own root and
+    """The first paid run of a new prompt goes to one posting (issue 890; §2.6, The first paid run of a new prompt): when a prompt the run will send has never answered (never_answered, over the run's own root and
     out/bench/), the run is cut to its first item, said before the estimate with the prompt, the item and what to run
     for the rest once it passes; `everything` (--first-run-all) lifts the cut. With `key`, the items are pages and the
     first posting's are every item whose key is the first's (a page of no posting is its own). (the items to run, the
@@ -884,7 +883,7 @@ def bench_tailor(posting_ids: list[int], *, model: str, effort: str, label: str,
     measure = root / ".measure"                      # outside any run: a no leaves the label free
     switched = {} if rewrites is None else {"rewrites": rewrites}   # policy.rewrites otherwise; the prompt and the estimate read it too (§2.6)
     switched.update(tailor_mode=mode, page_read="skip")   # the page read is retired: neither priced nor sent (issue 1635)
-    if select:                                       # policy.tailor_select for this run alone (Robin, Nov 10)
+    if select:                                       # policy.tailor_select for this run alone
         switched["tailor_select"] = select
     with tailor_out(measure), llm.overlaid(switched):
         corpus = tailor.Corpus()
@@ -1154,7 +1153,7 @@ def resume_tailor(label: str, *, path: str | Path, cap: float | None = None, roo
 # ---- each page beside the posting's page as it stands (issue 2071)
 
 COMPARE_FILE = "compare.json"
-SAME_WORDS = 0.8                                     # the share of the shorter requirement's words the other holds, to be the same one (Robin, Dec 28)
+SAME_WORDS = 0.8                                     # the share of the shorter requirement's words the other holds, to be the same one
 
 
 def source_triage(conn: sqlite3.Connection, posting_id: int) -> dict:
@@ -1779,7 +1778,7 @@ def review_suite_run(*, engine: str, runs: int, label: str, path: str | Path, su
 
 # ---------------------------------------------------------------- review-suite --engine typed: the review's swing (§2.6, issue 168)
 
-SWING_LINE = 5.0                                     # Fable's line (Robin, Nov 17): a swing over 5 points shows no score
+SWING_LINE = 5.0                                     # Fable's line: a swing over 5 points shows no score
 SUITE_LETTER = re.compile(r"([a-e])-")               # a suite base is named for its variant's letter first: c-today is C's page
 
 
@@ -2264,7 +2263,7 @@ LABELLED_BANK = "53f4166"                            # bank.json's texts are thi
 
 
 def calibration_inputs(pairs_dir: Path = PAIRS, labels_dir: Path = LABELS, only: set | None = None) -> tuple[list[dict], dict, dict, Path]:
-    """(the frozen pairs as pages ready to review, his labels, bank.json's texts by ID, the labelled bank's folder), or
+    """(the frozen pairs as pages ready to review, the user's labels, bank.json's texts by ID, the labelled bank's folder), or
     ValueError: a changed pair, labels off their shape, or a labelled text that isn't the labelled bank's (§2.6)."""
     pairs = review_suite.load_pairs(pairs_dir)
     bank_json = json.loads((labels_dir / "bank.json").read_text(encoding="utf-8"))
@@ -2292,7 +2291,7 @@ def calibrate_review_run(*, engine: str, runs: int, label: str | None, path: str
                          pairs_dir: Path = PAIRS, labels_dir: Path = LABELS, only: set | None = None, beside: str | None = None,
                          lists: str | None = None, cap: float | None = None, core_from: str | None = None,
                          model: str | None = None, fallback: str | None = None, first_run_all: bool = False) -> int:
-    """cli calibrate-review: the typed review on the 38 frozen pairs against Robin's labels (calibrate_typed); or jev, Jev
+    """cli calibrate-review: the typed review on the 38 frozen pairs against the user's labels (calibrate_typed); or jev, Jev
     beside a stored typed run (calibrate_jev, issue 233); or with --from, the report again from a run's stored answers,
     with no call. The v1 and v2 engines are refused before anything is read (issue 1635). It changes no knob (§2.6)."""
     root = Path(root)
@@ -2491,7 +2490,7 @@ def eval_requirements(*, model: str | None, runs: int, label: str | None, path: 
     Prints the estimate first, refuses to run when it is above --cap, and stops at --cap. --from recomputes a run's report
     with no call; --baseline scores today's lists with no call."""
     root = Path(root)
-    if rejudge:                                      # requirement_items again on a stored run's lists (Robin, Nov 8)
+    if rejudge:                                      # requirement_items again on a stored run's lists
         return rejudge_requirements(source=rejudge, label=label, path=path, cap=cap, root=root, ask=ask, out=out,
                                     gold=gold, jds=jds, reworded=reworded, first_run_all=first_run_all)
     try:
@@ -2608,12 +2607,12 @@ TYPED_VOTED = ("review_requirements", "review_consistency")   # three votes each
 
 
 def typed_pages(pages: list[dict], gold: Path = GOLD, lists: dict | None = None) -> list[dict]:
-    """Each frozen page with its list typed (build 7.6): the pair's own items, keyed by their IDs as his labels are, each
+    """Each frozen page with its list typed (build 7.6): the pair's own items, keyed by their IDs as the user's labels are, each
     given its type from the confirmed key (config/review-labels/requirements-gold.json) where one matches it, and its
     core and closed fields (hard_minimum, years_skill, degree_floor and the rest) from a stored extraction run's items
     (`lists`, {posting: items}, eval-requirements' run.json) where one matches; an item neither matches is asked as
     technical (review_typed.scored_items). With `lists` holding the page's posting, the page is reviewed on that run's
-    own items instead, as extracted (Robin, Nov 8: his typed labels are on the key's items, which those match). No call."""
+    own items instead, as extracted (the user's typed labels are on the key's items, which those match). No call."""
     key = json.loads(Path(gold).read_text(encoding="utf-8"))
     closed = ("core", "hard_minimum", "minimum_quote", "years_skill", "preferred_years", "degree_floor", "in_progress_ok", "floor_kind")
     out = []
@@ -2704,7 +2703,7 @@ def estimate_typed(pages: list[dict], pol: dict, seen: dict, filled: set = froze
             **tally}
 
 
-TYPED_LABELS = LABELS / "typed-labels.json"           # Robin's typed labels, on the confirmed key's items (§2.6, Nov 8)
+TYPED_LABELS = LABELS / "typed-labels.json"           # The user's typed labels, on the confirmed key's items (§2.6, Nov 8)
 
 
 def typed_labels(path: Path = TYPED_LABELS, gold: Path = GOLD, pairs_dir: Path = PAIRS) -> dict | None:
@@ -2717,7 +2716,7 @@ def typed_labels(path: Path = TYPED_LABELS, gold: Path = GOLD, pairs_dir: Path =
 
 
 def old_key_labels(pages: list[dict], labels: dict, key: dict) -> dict:
-    """{"pid#n": his old labels.json status}, through each pair's R list matched to the key: the class a typed label's
+    """{"pid#n": the user's old labels.json status}, through each pair's R list matched to the key: the class a typed label's
     item had before, where it can be told."""
     out = {}
     for page in pages:
@@ -2856,7 +2855,7 @@ def rescore_reviews(path: str | Path, out: TextIO, latex: Path | None = None, wr
 
 
 def dropped_counts(entries: list[dict], credential, ruled=frozenset()) -> dict:
-    """How many repeated bullet pairs the stored views count with a credential line on either side, and on a pair Robin
+    """How many repeated bullet pairs the stored views count with a credential line on either side, and on a pair the user
     ruled two achievements, in all and on unsent pages (issue 953's ground truth)."""
     counts = {"credential": 0, "ruled": 0, "credential_unsent": 0, "ruled_unsent": 0}
     for e in entries:
@@ -2895,8 +2894,8 @@ def write_typed_calibration(folder: Path, run: dict, labels: dict, pages: list[d
                             typed: dict | None = None, gold: Path = GOLD) -> dict:
     # `typed` None: no typed-labels.json, and labels.json's verdicts stand; a file, even one with no verdicts, replaces them
     """The typed calibration's report from a run's stored pages, written beside them: report.json and report.md, with
-    the park line fitted on the reachable score and the send line held at 75 until his labels hold 8 sends; with his
-    typed labels (`typed`), the items against them, his verdicts in place of labels.json's, and his core answers with
+    the park line fitted on the reachable score and the send line held at 75 until the user's labels hold 8 sends; with the user's
+    typed labels (`typed`), the items against them, the user's verdicts in place of labels.json's, and the user's core answers with
     each page rescored. No call."""
     verdicts = None if typed is None else dict(typed.get("verdicts") or {})
     typed = typed or {}
@@ -2904,7 +2903,7 @@ def write_typed_calibration(folder: Path, run: dict, labels: dict, pages: list[d
         banks = {p["id"]: set(review_checks.bank_of(p["latex"])) for p in pages}
         run = {**run, "pages": rescored_pages(run["pages"], banks, page_ruled(pages), page_credential(pages))}
     report = review_calibration.typed_build(run["pages"], labels, verdicts)
-    report["core_mode"] = review_typed.CORE_MODE      # Robin, Nov 9: "off", "park" or "flag"
+    report["core_mode"] = review_typed.CORE_MODE      # "park" or "flag"
     if run.get("core_from"):                         # core taken from another run's stored lists (0163)
         report["core_from"] = run["core_from"]
     if pages is not None and (typed.get("items") or typed.get("core")):
@@ -2919,7 +2918,7 @@ def write_typed_calibration(folder: Path, run: dict, labels: dict, pages: list[d
             his = verdicts if verdicts is not None else {pid: lab.get("verdict") for pid, lab in labels["pairs"].items()}
             report["typed_core"] = review_calibration.typed_label_core(
                 run["pages"], typed, key, posting_of, lambda e, core: review_typed.rescored(e, core, banks.get(e["id"], ()), ruled=ruled.get(e["id"], frozenset()), credential=cred.get(e["id"], frozenset())), his)
-    if pages is not None:                            # both park rules on this run, with no call (Robin, Nov 8)
+    if pages is not None:                            # both park rules on this run, with no call
         key = json.loads(Path(gold).read_text(encoding="utf-8"))
         posting_of = {p["id"]: p["posting_id"] for p in pages}
         banks, ruled = {p["id"]: set(review_checks.bank_of(p["latex"])) for p in pages}, page_ruled(pages)
@@ -2929,7 +2928,7 @@ def write_typed_calibration(folder: Path, run: dict, labels: dict, pages: list[d
                      if typed.get("core") else None)
         report["park_rules"] = review_calibration.park_rules(
             run["pages"], his, lambda e, core, rule: review_typed.rescored(e, core, banks.get(e["id"], ()), rule, ruled=ruled.get(e["id"], frozenset()), credential=cred.get(e["id"], frozenset())), overrides)
-        if review_typed.CORE_MODE == "flag":         # must-haves flag, never park (Robin, Nov 9, 08:09)
+        if review_typed.CORE_MODE == "flag":         # must-haves flag, never park
             report["flags"] = review_calibration.flag_counts(
                 run["pages"], his, lambda e, core: review_typed.rescored(e, core, banks.get(e["id"], ()), ruled=ruled.get(e["id"], frozenset()), credential=cred.get(e["id"], frozenset())), overrides)
     (folder / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1, default=str) + "\n", encoding="utf-8")
@@ -2941,7 +2940,7 @@ def write_typed_calibration(folder: Path, run: dict, labels: dict, pages: list[d
 def calibrate_typed(*, label: str | None, path: str | Path | None, root: Path, ask: Callable[[], bool], out: TextIO,
                     from_label: str | None, pages: list[dict], labels: dict, lists: str | None = None, cap: float | None = None,
                     core_from: str | None = None, first: dict | None = None) -> int:
-    """The typed review on the 38 frozen pages against his labels (§2.6, build 7.6): each page's typed score, reachable
+    """The typed review on the 38 frozen pages against the user's labels (§2.6, build 7.6): each page's typed score, reachable
     score and verdict, the asked items' statuses, and the lines fitted; or with --from, the report again from a run's
     stored pages, no call. It changes no knob."""
     pol = llm.policy()
@@ -3079,8 +3078,8 @@ def jev_state(page: dict) -> str:
 
 
 def jev_questions(page: dict, labels: dict, key: dict) -> dict[str, dict]:
-    """{question name: its fields} for each item of the page he labelled, `i<n>` for the key's n-th item of its posting:
-    the item's text and its section, from the confirmed key his labels are on."""
+    """{question name: its fields} for each item of the page the user labelled, `i<n>` for the key's n-th item of its posting:
+    the item's text and its section, from the confirmed key the user's labels are on."""
     items = key[str(page["posting_id"])]
     out = {}
     for ref in labels:
@@ -3090,7 +3089,7 @@ def jev_questions(page: dict, labels: dict, key: dict) -> dict[str, dict]:
 
 
 def jev_requests(pages: list[dict], typed: dict, key: dict) -> list[dict]:
-    """Each frozen page he labelled items on, with its state and its questions, in the pairs' order."""
+    """Each frozen page the user labelled items on, with its state and its questions, in the pairs' order."""
     out = []
     for page in pages:
         labels = (typed.get("items") or {}).get(page["id"]) or {}
@@ -3102,7 +3101,7 @@ def jev_requests(pages: list[dict], typed: dict, key: dict) -> list[dict]:
 def estimate_jev(requests: list[dict], pol: dict, model: str) -> dict:
     """What a jev run would send and cost: one call a page; expected at CHARS_PER_TOKEN, at most a token per byte of the
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     rate = llm.price(pol, model)["input"]
     tally = {"expected": {"calls": 0.0, "output": 0.0, "dollars": 0.0}, "worst": {"calls": 0.0, "output": 0.0, "dollars": 0.0}}
@@ -3174,9 +3173,9 @@ def write_jev_calibration(folder: Path, run: dict, pages: list[dict], typed: dic
 @keeps_replies
 def calibrate_jev(*, label: str | None, root: Path, ask: Callable[[], bool], out: TextIO, from_label: str | None, pages: list[dict],
                   model: str | None, fallback: str | None, cap: float | None, first: dict | None = None) -> int:
-    """calibrate-review --engine jev (§2.6, Calibration: the jev engine; issue 233): one llm.decide call a frozen page he
+    """calibrate-review --engine jev (§2.6, Calibration: the jev engine; issue 233): one llm.decide call a frozen page the user
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     typed = typed_labels()
     if not typed or not typed.get("items"):
@@ -3234,7 +3233,7 @@ left out of the public code: the working candidate's own material
     requests = jev_requests(pages, typed, key)
     guess = estimate_jev(requests, pol, model)
     print(f"calibrate-review {label}: {len(requests)} frozen pages with his typed labels, {guess['questions']} items, engine jev on "
-          "left out of the public code: the working candidate's own material", file=out)
+          "your own text goes here", file=out)
     print(f"  {len(requests)} calls, about {guess['input']:,} tokens of page; about ${guess['expected']['dollars']:.4f}, at most "
           f"${guess['worst']['dollars']:.4f} (a token per byte); output is free", file=out)
     print_first(first or {}, out)
@@ -3318,7 +3317,7 @@ def decide_run(prompt: str, scratch: sqlite3.Connection, model: str, requests: l
     return done, stop
 
 
-# ---------------------------------------------------------------- eval-requirements --rejudge (Robin, Nov 8)
+# ---------------------------------------------------------------- eval-requirements --rejudge
 
 
 JUDGED = ("type", "core", "core_reason", *extract.CLOSED_FIELDS)
@@ -3419,7 +3418,7 @@ def core_changes(old: list[dict], new: list[dict]) -> dict:
 @keeps_replies
 def rejudge_requirements(*, source: str, label: str | None, path: str | Path | None, cap: float | None, root: Path, ask, out: TextIO,
                          gold: Path = GOLD, jds: Path = JDS, reworded: Path = REWORDED, first_run_all: bool = False) -> int:
-    """eval-requirements --rejudge SOURCE --label NEW --cap X (Robin, Nov 8): requirement_items asked again, at the source
+    """eval-requirements --rejudge SOURCE --label NEW --cap X: requirement_items asked again, at the source
     run's core votes, on each stored list of run SOURCE; no line votes, no split, no core escalation. Writes run NEW with
     the same items, their new types, core and closed fields, and its usual report, which carries the type gate against
     the key, and how many items changed core, required and preferred apart. Paid: the estimate, the y/N question and
@@ -3526,30 +3525,30 @@ def rejudge_requirements(*, source: str, label: str | None, path: str | Path | N
 # the items written to a file the page embeds. No live draft changes.
 
 # Round 1's items (Nov 25) that round 2 draws again: (item, application, posting, the question's label). Left out, as
-# Robin ruled: t02, t21, t25, t34 and t37, personal or optional, and t40, the same question at the same company as t32.
+# the user ruled: t02, t21, t25, t34 and t37, personal or optional, and t40, the same question at the same company as t32.
 ROUND2 = (
-    ("left out of the public code: the working candidate's own material", 175, 36756, "left out of the public code: the working candidate's own material"), ("left out of the public code: the working candidate's own material", 55, 78, "left out of the public code: the working candidate's own material"), ("left out of the public code: the working candidate's own material", 11, 31, "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", 68, 51, "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", 31, 28, "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", 24, 26, "left out of the public code: the working candidate's own material"), ("left out of the public code: the working candidate's own material", 179, 36757, "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", 19, 29, "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", 79, 85, "left out of the public code: the working candidate's own material"), ("left out of the public code: the working candidate's own material", 34, 7, "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", 46, 100, "left out of the public code: the working candidate's own material"), ("left out of the public code: the working candidate's own material", 42, 96, "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", 19, 29, "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", 43, 53, "left out of the public code: the working candidate's own material"), ("left out of the public code: the working candidate's own material", 150, 3741, "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", 73, 95, "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", 12, 16, "left out of the public code: the working candidate's own material"), ("left out of the public code: the working candidate's own material", 36, 47, "left out of the public code: the working candidate's own material"), ("left out of the public code: the working candidate's own material", 59, 45, "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", 78, 67, "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", 59, 45, "left out of the public code: the working candidate's own material"), ("left out of the public code: the working candidate's own material", 36, 47, "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", 19, 29, "left out of the public code: the working candidate's own material"), ("left out of the public code: the working candidate's own material", 50, 61, "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", 183, 36758, "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", 53, 58, "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", 25, 34, "left out of the public code: the working candidate's own material"), ("left out of the public code: the working candidate's own material", 177, 36762, "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", 10, 18, "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", 4, 2, "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", 20, 24, "left out of the public code: the working candidate's own material"), ("left out of the public code: the working candidate's own material", 150, 3741, "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", 24, 26, "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", 5, 12, "left out of the public code: the working candidate's own material"),
+    ("your own text goes here", 175, 36756, "your own text goes here"), ("your own text goes here", 55, 78, "your own text goes here"), ("your own text goes here", 11, 31, "your own text goes here"),
+    ("your own text goes here", 68, 51, "your own text goes here"),
+    ("your own text goes here", 31, 28, "your own text goes here"),
+    ("your own text goes here", 24, 26, "your own text goes here"), ("your own text goes here", 179, 36757, "your own text goes here"),
+    ("your own text goes here", 19, 29, "your own text goes here"),
+    ("your own text goes here", 79, 85, "your own text goes here"), ("your own text goes here", 34, 7, "your own text goes here"),
+    ("your own text goes here", 46, 100, "your own text goes here"), ("your own text goes here", 42, 96, "your own text goes here"),
+    ("your own text goes here", 19, 29, "your own text goes here"),
+    ("your own text goes here", 43, 53, "your own text goes here"), ("your own text goes here", 150, 3741, "your own text goes here"),
+    ("your own text goes here", 73, 95, "your own text goes here"),
+    ("your own text goes here", 12, 16, "your own text goes here"), ("your own text goes here", 36, 47, "your own text goes here"), ("your own text goes here", 59, 45, "your own text goes here"),
+    ("your own text goes here", 78, 67, "your own text goes here"),
+    ("your own text goes here", 59, 45, "your own text goes here"), ("your own text goes here", 36, 47, "your own text goes here"),
+    ("your own text goes here", 19, 29, "your own text goes here"), ("your own text goes here", 50, 61, "your own text goes here"),
+    ("your own text goes here", 183, 36758, "your own text goes here"),
+    ("your own text goes here", 53, 58, "your own text goes here"),
+    ("your own text goes here", 25, 34, "your own text goes here"), ("your own text goes here", 177, 36762, "your own text goes here"),
+    ("your own text goes here", 10, 18, "your own text goes here"),
+    ("your own text goes here", 4, 2, "your own text goes here"),
+    ("your own text goes here", 20, 24, "your own text goes here"), ("your own text goes here", 150, 3741, "your own text goes here"),
+    ("your own text goes here", 24, 26, "your own text goes here"),
+    ("your own text goes here", 5, 12, "your own text goes here"),
 )
 # The items where the company matters (Fable, Nov 27, 8.2): the 11 letters and the 8 answers on why this company or role.
 # A seeded draw writes about half of their companies from the job description alone.
@@ -3557,22 +3556,22 @@ ROUND2_COMPANY = ("t01", "t03", "t08", "t12", "t13", "t18", "t24", "t27", "t28",
                   "t04", "t11", "t15", "t16", "t20", "t22", "t35", "t39")
 ROUND2_SEED = 20261129
 
-# Round 3 (issue 746; Fable's design of Nov 29, section 6.2): 28 items. Round 2's 11 letters, the 5 why answers he did
-# not send and t16 and t22, which he sent, drafted again under policy.letter_plan on; six letters for postings in the
-# queue that no blind test showed, drawn by seed; and four of the answers he sent in round 2, shown as they were.
+# Round 3 (issue 746; Fable's design of Nov 29, section 6.2): 28 items. Round 2's 11 letters, the 5 why answers the user did
+# not send and t16 and t22, which the user sent, drafted again under policy.letter_plan on; six letters for postings in the
+# queue that no blind test showed, drawn by seed; and four of the answers the user sent in round 2, shown as they were.
 ROUND3_LETTERS = ("t01", "t03", "t08", "t12", "t13", "t18", "t24", "t27", "t28", "t31", "t36")
 ROUND3_WHY = ("t04", "t11", "t15", "t35", "t39", "t16", "t22")
 ROUND3 = tuple(i for i in ROUND2 if i[0] in ROUND3_LETTERS + ROUND3_WHY)
 ROUND3_COMPANY = ROUND3_LETTERS + ROUND3_WHY        # every redrafted item is a letter or a why answer (6.2)
 ROUND3_SEED = 20261130
-# The answers he marked send in round 2 (keys/round2c-choices.json, Nov 29) less t16 and t22, which round 3 drafts
-# again, and t20, which was left to him and has no text: the pool the four shown unchanged are drawn from (6.2, item 5).
+# The answers the user marked send in round 2 (keys/round2c-choices.json, Nov 29) less t16 and t22, which round 3 drafts
+# again, and t20, which was left to the user and has no text: the pool the four shown unchanged are drawn from (6.2, item 5).
 ROUND2_SENT = ("t05", "t07", "t09", "t14", "t19", "t23", "t26", "t29", "t30", "t32", "t33", "t38")
 SENT_SHOWN = 4                                       # round 2's sent answers shown again unchanged (6.2, item 5)
-SENT_FROM = "round2c"                                # the round 2 run he marked: out/bench/round2c/answers.json
+SENT_FROM = "round2c"                                # the round 2 run the user marked: out/bench/round2c/answers.json
 NEW_LETTERS = 6                                      # letters for postings no blind test showed (6.2, item 4)
 NEW_BACKEND = 2                                      # of them, at least this many backend roles with no AI line
-NEW_LETTER_LABEL = "left out of the public code: the working candidate's own material"                    # the question added, as his own, to a drawn form that asks none
+NEW_LETTER_LABEL = "your own text goes here"                    # the question added, as the user's own, to a drawn form that asks none
 ANSWER_SETS = {"round2": (ROUND2, ROUND2_COMPANY, ROUND2_SEED), "round3": (ROUND3, ROUND3_COMPANY, ROUND3_SEED)}
 ANSWERS_CAP = 8.0                                    # dollars: the ceiling Fable set for round 2 (8.5)
 SET_CAPS = {"round2": ANSWERS_CAP, "round3": 6.0}    # round 3's: Fable's 6.5, "A cap of $6 covers it"
@@ -3653,7 +3652,7 @@ def copy_rows(conn: sqlite3.Connection, rows: dict[str, list[dict]]) -> None:
 
 def estimate_answers(forms: list[dict], pol: dict, notes_companies: int, *, plan: bool = False) -> dict:
     """What drafting `forms` again would cost (Fable, 8.5): per form the writer's call, at the prompt's wording t with
-    his topics file as its fixed part, written to the cache once and read from it after, the posting and the questions, a letter's or an answer's reply and its thinking,
+    the user's topics file as its fixed part, written to the cache once and read from it after, the posting and the questions, a letter's or an answer's reply and its thinking,
     the rewrite on REWRITE_SHARE of the forms; the edit pass and its judge on EDIT_SHARE of the drafted fields; the name
     reader once a form; a notes call for each company read from its site; and Jev's reads of each drafted field. The
     worst: both writer passes uncached, both edit passes on every field, every reply at max_tokens, Jev at JEV_WORST times.
@@ -3760,7 +3759,7 @@ def _outcome(job: dict, conn: sqlite3.Connection | None = None) -> tuple[str, st
 
 def page_item(item: str, form: dict, draft: dict | None) -> dict:
     """One item as the page shows it (8.3): the company, the role, the question and what the app would show, a draft
-    or the question left to him with its sentence, and the marks in the app's words. No writer, score, arm or kind, and
+    or the question left to the user with its sentence, and the marks in the app's words. No writer, score, arm or kind, and
     no research mark, which would name the arm."""
     out = {"id": item, "company": form["company"], "title": form["title"], "question": form["label"]}
     if draft is None:
@@ -3779,8 +3778,8 @@ def page_item(item: str, form: dict, draft: dict | None) -> dict:
 
 
 def with_letter(form: dict, mine: list[dict]) -> dict:
-    """A drawn form with the letter question added as his, after the questions he had already added, which
-    apply.with_added would drop (issue 1135): the scratch copy's form is the one he sees, and the estimate covers it."""
+    """A drawn form with the letter question added as the user's, after the questions the user had already added, which
+    apply.with_added would drop (issue 1135): the scratch copy's form is the one the user sees, and the estimate covers it."""
     from jobagent.agents import apply
     his = [f for f in (form or {}).get("fields") or [] if apply.is_added(f)]
     return apply.with_added(form or {"source": "not_read", "fields": []}, [*his, *mine])
@@ -3850,7 +3849,7 @@ def letter_ticks(draft: dict) -> dict:
 
 def blind_order(entries: list[dict], seed: int) -> list[tuple[str, dict]]:
     """Round 3's page order (6.2, "in shuffled order"): every entry shuffled by seed and named r01, r02, ... so neither
-    its place nor its name says whether it was drafted again, drawn new or shown as he sent it."""
+    its place nor its name says whether it was drafted again, drawn new or shown as the user sent it."""
     order = list(entries)
     random.Random(seed).shuffle(order)
     return [(f"r{n:02d}", e) for n, e in enumerate(order, 1)]
@@ -3916,7 +3915,7 @@ def bench_answers(set_name: str, *, label: str, path: str | Path, yes: bool = Fa
     finally:
         src.close()
     new_items = []
-    for n, application_id in enumerate(new_ids, 1):  # a drawn form's letter, the one it asks or one added as his
+    for n, application_id in enumerate(new_ids, 1):  # a drawn form's letter, the one it asks or one added as the user's
         app = apps[application_id]
         form = json.loads(app["form"]) if app["form"] else {}
         have = next((f for f in tailor.drafted_fields(form) if f["group"] == tailor.COVER), None)
@@ -3925,7 +3924,7 @@ def bench_answers(set_name: str, *, label: str, path: str | Path, yes: bool = Fa
             added[application_id] = with_letter(form, mine)
             have = mine[0]
         new_items.append((f"n{n}", application_id, app["posting_id"], have["label"]))
-    for application_id, form in added.items():       # the scratch copy's form carries it, as if he had added it
+    for application_id, form in added.items():       # the scratch copy's form carries it, as if the user had added it
         apps[application_id] = {**apps[application_id], "form": json.dumps(form, ensure_ascii=False)}
     new_names = {i[0] for i in new_items}
     company_items = (*company_items, *new_names)
@@ -4074,7 +4073,7 @@ def bench_answers(set_name: str, *, label: str, path: str | Path, yes: bool = Fa
                 if shown["state"] == "draft":
                     shown["ticks"] = letter_ticks(draft)
         entries.append((shown, told))
-    if round3:                                       # his sent answers as they were, then every item shuffled and renamed
+    if round3:                                       # the user's sent answers as they were, then every item shuffled and renamed
         entries += [(dict(x), {"item": x["id"], "from": "sent", "state": "as_sent"}) for x in sent]
         page = []
         for rid, (shown, told) in blind_order(entries, seed):
@@ -4111,21 +4110,21 @@ MINDSET_COLUMNS = {
 # bench.MINDSET1, the set (design 5.2): each posting as the design names it, then its company and title as the
 # database stores them, which find it in the copy. The name the design gives is the {company} sent.
 MINDSET1 = (
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"),
+    ("your own text goes here", "your own text goes here", "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here"),
 )
 MINDSET_SEED = 20261202                              # the seeded draw of the Model numbers and of the idea shown left
 MINDSET_CAP = 16.0                                   # dollars: --cap absent (design 5.1)
@@ -4142,7 +4141,7 @@ MINDSET_THINKING = {(prompt, effort): round(thinking * (LOW_SHARE[prompt] if eff
                     for prompt, (_, thinking) in MINDSET_REAL.items() for effort in ("low", "medium")}
 # Jev's input for one column's check (issue 1135): estimate_check's sizing of the plan units alone, a quote making no call
 # since issue 957, on mindset-check2's two columns (tests/fixtures/mindset/real/), 96,465 and 107,099 tokens, their mean,
-# since the ledger view leaves out what his review of Dec 14 withdrew (issue 1271).
+# since the ledger view leaves out what the user's review of Dec 14 withdrew (issue 1271).
 PLAN_CHECK_TOKENS = 102_000
 PLAN_CHECK_WORST = CHARS_PER_TOKEN                   # at most a token per byte, as estimate_check and llm.decide count it
 RENDERED_MINDSET = 7093                              # tokens of the real mindset as the judgment read it (mindset-check2)
@@ -4325,7 +4324,7 @@ def bench_mindset(*, label: str, path: str | Path, columns: list[str] | None = N
     no call starts (issue 855): it spends at most that plus the one call in flight, and says what it finished. A reply that does not parse is asked once more; a failed read is shown
     failed with its reason; every reply that parsed is kept, Jev's check of its plan beside it (`mindset.check`, issue
     897), and shown with Jev's marks; nothing parks and nothing is stored on a posting. Writes mindset.json, run.json and key.json under
-    out/bench/<label>/, the calls' rows in its scratch.db. Robin runs it; tests replay recordings."""
+    out/bench/<label>/, the calls' rows in its scratch.db. The user runs it; tests replay recordings."""
     from jobagent import refresh
     from jobagent import topics as topics_file
     root, pol = Path(root), llm.policy()
@@ -4514,7 +4513,7 @@ def bench_mindset(*, label: str, path: str | Path, columns: list[str] | None = N
     return 1 if stop else 0
 
 
-# ---------------------------------------------------------------- test 1 in stages: his marks as the key, and the comparison (issue 855)
+# ---------------------------------------------------------------- test 1 in stages: the user's marks as the key, and the comparison (issue 855)
 
 MARK_IDEAS = ("first", "second", "neither")
 
@@ -4548,10 +4547,10 @@ def _marks(path: str | Path) -> list[dict] | str:
 
 
 def bench_mindset_key(*, label: str, column: str, marks: str | Path, root: str | Path = BENCH_DIR, out: TextIO) -> int:
-    """cli bench-mindset-key (issue 855; §2.6, The mindset writer, test 1 in stages): his marks for one column of a
-    bench-mindset run, the review page's export, made the answer key. Each mark names a posting, the idea he would build
+    """cli bench-mindset-key (issue 855; §2.6, The mindset writer, test 1 in stages): the user's marks for one column of a
+    bench-mindset run, the review page's export, made the answer key. Each mark names a posting, the idea the user would build
     on (first, second or neither, in the page's order unless the mark says `"order": "reply"`; the page's order is turned
-    into the reply's through key.json's `left`), whether the pick was right and his note; a mark with a `column`, a
+    into the reply's through key.json's `left`), whether the pick was right and the user's note; a mark with a `column`, a
     column's name or the page's "Model N", counts only for that column. Writes key-approved.json under
     out/bench/<label>/: per posting, the approved idea's spine projects and its supports' projects; a posting marked
     neither, not marked, or with no ideas in that column has no key and is listed as such. No model call."""
@@ -5039,27 +5038,27 @@ def _recheck_db(folder: Path) -> sqlite3.Connection:
 #
 # docs/writer/DESIGN.md §14, Test 0: pass 2 alone, the cold reader (writer.read, read_text.md), reads the seven texts
 # drafted for round 4 of Dec 7, as they were drafted and stored in application.form_drafts, and the bench prints what it
-# recorded for each and nothing else; Robin compares it with his notes. The estimate prints first, from the llm_call
+# recorded for each and nothing else; the user compares it with the user's notes. The estimate prints first, from the llm_call
 # history of read_text or, while it has none, of the nearest prompts (READ_NEAREST); nothing is sent without --go and
 # --cap, and no call starts that could take the run past the cap (llm.SPEND_CAP reserves each call's most).
 
 # The round 4 items that were drafted (DESIGN.md §14, Test 0's table): the item, the company and the posting's title as
-# the database stores them, and the field's label. q01, q07 and q09 were left to him and have no text.
+# the database stores them, and the field's label. q01, q07 and q09 were left to the user and have no text.
 ROUND4 = (
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material",
-     "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material",
-     "left out of the public code: the working candidate's own material"
-     "left out of the public code: the working candidate's own material"
-     "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"),
+    ("your own text goes here", "your own text goes here", "your own text goes here",
+     "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here",
+     "your own text goes here"
+     "your own text goes here"
+     "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here"),
 )
 # The prompts whose past calls stand in for read_text's output while it has none: read_text itself, then the reads that
-# open with his whole material and reply with a record of findings, nearest first.
+# open with the user's whole material and reply with a record of findings, nearest first.
 READ_NEAREST = ("read_text", "form_read", "letter_judgment", "letter_mindset")
 READ_RETRY_SHARE = 0.1                               # a tenth more for replies asked once more, as bench-mindset counts
 
@@ -5176,7 +5175,7 @@ def bench_read(*, path: str | Path, label: str | None = None, go: bool = False, 
     past the day's room, and no call starts that could take the run's spend past it. Prints what the reader recorded for
     each draft and nothing else; writes read.json and run.json under out/bench/<label>/, the calls' rows in its
     scratch.db. While read_text has never answered, the run reads the first draft alone unless `first_run_all` (issue
-    890; §2.6, The first paid run of a new prompt). Robin runs it; tests replay recordings."""
+    890; §2.6, The first paid run of a new prompt). The user runs it; tests replay recordings."""
     from jobagent import refresh
     from jobagent import topics as topics_file
     root, pol = Path(root), llm.policy()
@@ -5293,7 +5292,7 @@ def bench_read(*, path: str | Path, label: str | None = None, go: bool = False, 
 # docs/writer/DESIGN.md §14 and §13; LETTER-DESIGN-REVISED.md §3.7 and §8; DEC10-CHANGES.md. Three tests, one a run, each
 # able to stop the ones after it, so each runs alone: Test 0b, pass 1 twice on the twenty items of round 5, once as the
 # prompt is printed and once with its lean blocks (the lines code and Jev can check taken out), each first draft held to
-# Python's checks, the two counts of the letter's limits and Jev's voice rules, counted rule by rule, nothing for him to
+# Python's checks, the two counts of the letter's limits and Jev's voice rules, counted rule by rule, nothing for the user to
 # read; round 5a, the ten items of round 4 through every pass, the cold reader's after beside the writer's before where
 # it changed the text; round 5b, ten new items written once by Sonnet and once by Opus, Sonnet reading both. A round's
 # blind page is one JSON file with each item's versions in shuffled columns, its key in a file of its own. The estimate
@@ -5308,49 +5307,49 @@ BATCHED = SET_PROMPTS                                # the Claude calls --batch 
 #                                                     the reviewer, a gateway call (issue 1273), go at once
 LETTER_LABEL = None                                  # a row's label for the form's cover letter, whatever its label says
 # Round 5a (§14): the ten items of round 4, as the database stores them: the item, the company as sent, its name in the
-# copy, the posting's title and the field's label. q01, q07 and q09 were left to him in round 4 (§14, A6's items).
+# copy, the posting's title and the field's label. q01, q07 and q09 were left to the user in round 4 (§14, A6's items).
 ROUND5A = (
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material",
-     "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material",
-     "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material",
-     "left out of the public code: the working candidate's own material"
-     "left out of the public code: the working candidate's own material"
-     "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", LETTER_LABEL),
+    ("your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here",
+     "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here",
+     "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here",
+     "your own text goes here"
+     "your own text goes here"
+     "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here", LETTER_LABEL),
 )
 # Round 5b (§14, its ten items in its order): the company as the design names it, which is the {company} sent, then its
 # name in the copy, the title and the label.
 ROUND5B = (
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", LETTER_LABEL),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", LETTER_LABEL),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", LETTER_LABEL),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material",
-     "left out of the public code: the working candidate's own material", LETTER_LABEL),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", LETTER_LABEL),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", LETTER_LABEL),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material",
-     "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here", LETTER_LABEL),
+    ("your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here", LETTER_LABEL),
+    ("your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here", LETTER_LABEL),
+    ("your own text goes here", "your own text goes here", "your own text goes here",
+     "your own text goes here", LETTER_LABEL),
+    ("your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here", LETTER_LABEL),
+    ("your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here", LETTER_LABEL),
+    ("your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here",
+     "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here"),
 )
-# Round 5c (issue 1294, Robin, Dec 15): the writer's last test, five companies' cover letters he has seen no letter for,
+# Round 5c (issue 1294): the writer's last test, five companies' cover letters the user has seen no letter for,
 # each an unsent application in the live database of Dec 16; the company as sent, its name in the copy, the title, the
 # label. Run as round 5a runs.
 ROUND5C = (
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", LETTER_LABEL),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", LETTER_LABEL),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", LETTER_LABEL),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", LETTER_LABEL),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", LETTER_LABEL),
+    ("your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here", LETTER_LABEL),
+    ("your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here", LETTER_LABEL),
+    ("your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here", LETTER_LABEL),
+    ("your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here", LETTER_LABEL),
+    ("your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here", LETTER_LABEL),
 )
 
 
@@ -5366,10 +5365,10 @@ WHOLE_WRITERS = {"sonnet": SONNET, "opus": OPUS}     # round 5b's two writers of
 WHOLE_ARMS = ("full", "lean")                        # Test 0b: the prompt as printed, and with its lean blocks
 # --prompts (issue 1213, Fable's addition 1 of Dec 13; issues 1233 and 1273): the research brief's wording of Dec 13 and
 # the wording of Dec 12 that stood until Dec 15, kept unchanged in llm.PREVIOUS and read by nothing live, and the current
-# ones, Fable's of Dec 15 on Robin's rules. A round writes a column of Dec 15's and of the current unless --prompts names
+# ones, Fable's of Dec 15 on the user's rules. A round writes a column of Dec 15's and of the current unless --prompts names
 # one set; Test 0b runs one set, the current unless named. With one set a column keeps its name. A kept set lays its
 # writer and its mend pass; the reviewer is always the live read_text.md on the outside model, since Claude never
-# reviews (Robin, Dec 15), and the kept read_text_*.md files are read by nothing.
+# reviews, and the kept read_text_*.md files are read by nothing.
 WHOLE_PROMPT_SETS = ("dec13", "dec15", "current")
 ROUND_SETS = ("dec15", "current")                    # a round's columns with no --prompts (issue 1273)
 CURRENT = "current"
@@ -5409,7 +5408,7 @@ WHOLE_RETRY_SHARE = 0.1                              # a tenth more of pass 1 an
 WHOLE_NEAREST = {writer.WRITE_PROMPT: (writer.WRITE_PROMPT, "letter_write", "tailor_answer"),
                  writer.READ_PROMPT: READ_NEAREST, writer.MEND_PROMPT: (writer.MEND_PROMPT, "voice_edit")}
 LETTER_TOOLS, LETTER_FIGURES = 2, 3                  # the letter's limits Test 0b counts (LETTER-DESIGN-REVISED.md §4)
-YEARS = re.compile(r"\b(\w+) years?\b", re.I)        # "his years of work are not counted as a figure"
+YEARS = re.compile(r"\b(\w+) years?\b", re.I)        # "the user's years of work are not counted as a figure"
 SHARE_KINDS = ("who", "story", "why", "tie", "brings", "other")   # LETTER-DESIGN-REVISED.md §3.7, and what fits none
 BATCH_LOOK = 60                                      # seconds between two looks at a bench's batch in flight
 SAME_POINT = ("same_point (A13): not read; it is a block of jev_text.md, which Fable writes and which has not landed, "
@@ -5418,7 +5417,7 @@ SAME_POINT = ("same_point (A13): not read; it is a block of jev_text.md, which F
 
 def _letter_field() -> dict:
     """The letter of a posting whose application has no form read (Aritzia's): one text, the cover letter."""
-    return {"name": "cover_letter", "label": "left out of the public code: the working candidate's own material", "group": "cover_letter", "required": False, "limit": None,
+    return {"name": "cover_letter", "label": "your own text goes here", "group": "cover_letter", "required": False, "limit": None,
             "description": ""}
 
 
@@ -5457,7 +5456,7 @@ def whole_items(src: sqlite3.Connection, rows, chosen: dict[str, int] | None = N
             continue
         r, fields, f = hits[0]
         group = "cover_letter" if f.get("group") == "cover_letter" else "written"
-        field = {"name": f["name"], "label": f.get("label") or "left out of the public code: the working candidate's own material", "group": group,
+        field = {"name": f["name"], "label": f.get("label") or "your own text goes here", "group": group,
                  "required": bool(f.get("required")), "limit": f.get("limit"), "description": f.get("description") or ""}
         texts = [x for x in fields if x.get("group") in TEXT_GROUPS] or [f]
         if f["name"] not in {x["name"] for x in fields}:   # the letter of a form with none: written alone
@@ -5472,7 +5471,7 @@ def whole_items(src: sqlite3.Connection, rows, chosen: dict[str, int] | None = N
                       "field": field,
                       "text": {"key": field["name"], "kind": kind(field), "label": field["label"],
                                "help": field["description"], "limit": field["limit"], "group": group},
-                      "form": [{"key": x["name"], "kind": kind(x), "label": x.get("label") or "left out of the public code: the working candidate's own material"}
+                      "form": [{"key": x["name"], "kind": kind(x), "label": x.get("label") or "your own text goes here"}
                                for x in texts],
                       "at": [x["name"] for x in texts].index(f["name"])})
     return found, refused
@@ -5761,7 +5760,7 @@ class Steps:
         self.capped: list[str] = []                  # the items whose voice read the run's cap stopped (issue 2100)
 
     def stop_of(self, stop: str | None) -> str | None:
-        """Why the run stopped: `stop`, or the cap reached while Jev read his voice rules, naming the items not read."""
+        """Why the run stopped: `stop`, or the cap reached while Jev read the user's voice rules, naming the items not read."""
         if stop or not self.capped:
             return stop
         return f"{llm.SPEND_CAP}, Jev's voice rules not read on {', '.join(dict.fromkeys(self.capped))}"
@@ -5871,7 +5870,7 @@ def _sig(*parts) -> str:
 def _write_one(scratch, it: dict, material: dict, column: str, division: dict | None, written: list[dict],
                redo: str | None = None, writers: dict | None = None) -> dict:
     """Pass 1 on one item (§4), in the column's writer (`writers`, round 5b's, as `_columns` takes them) or arm: write's record, or {failure} for a call that failed. An
-    item rerun with his answer (--answers, issue 1275) carries it as `note`, sent as the writer's {note}. `redo`, the
+    item rerun with the user's answer (--answers, issue 1275) carries it as `note`, sent as the writer's {note}. `redo`, the
     reviewer's line: the one redraft, told it, with one try (issue 1273)."""
     writers = writers or WHOLE_WRITERS
     lines = {"models": {writer.WRITE_PROMPT: writers[_base(column)]}} if _base(column) in writers else {}
@@ -5977,7 +5976,7 @@ def _finish(scratch, it: dict, body: str, ctx: dict, notes: list[dict] | None = 
     checked = writer.check(body, it["text"], ctx)
     mended = _mends(scratch, it, body, checked["flags"] + writer.note_flags(notes, checked["runs"]), ctx, notes, step)
     last = None
-    if review is not None and writer.needs_last_review(notes, mended):   # the last review (Robin, Dec 16)
+    if review is not None and writer.needs_last_review(notes, mended):   # the last review
         last = step("last_read", lambda: _reviewed("last_read", review(mended["body"])))
         mended = writer.after_last_review(mended, last, notes)
     return {"body": mended["body"], "text": mended["text"], "flags": mended["flags"], "checked": mended["checked"],
@@ -6074,7 +6073,7 @@ def _round_form(scratch, group: list[dict], material: dict, topics: dict, corpus
                 stage = "the checks of after"
                 entry["versions"]["after"] = _first_draft(it, body, _context(it, material, topics, corpus, reader,
                                                                              reply, written))
-            elif reply.get("outcome") != "his":    # his: not reviewed (issue 1273)
+            elif reply.get("outcome") != "his":    # the user's: not reviewed (issue 1273)
                 entry["path"] = writer.REVIEWED
                 body = (reply.get("text") or "").strip()
                 stage = writer.READ_PROMPT
@@ -6269,7 +6268,7 @@ def _run_passes(test: str, items: list[dict], scratch, material: dict, topics: d
 # ---- what is counted and shown
 
 def _plain_runs(body: str) -> list[dict]:
-    """The runs of a text as he reads them: {text, cites, paragraph, words}, empty runs left out."""
+    """The runs of a text as the user reads them: {text, cites, paragraph, words}, empty runs left out."""
     out = []
     for r in writer.sentences(body or ""):
         said = writer.plain(r["text"])
@@ -6280,9 +6279,9 @@ def _plain_runs(body: str) -> list[dict]:
 
 def letter_share(body: str, plan: dict) -> dict:
     """The printed share of a letter (LETTER-DESIGN-REVISED.md §3.7): each sentence whole to one kind by what it cites,
-    its words counted. The lead's telling with `job` is the tie; in the last paragraph an id of `brings` is what he
-    brings; the lead's telling is the story; an opening or an id of `shows` is who he is; an id of `wants`, or `job`
-    alone, is why this job; an id of `brings` anywhere else is what he brings; anything else is other. {words, kinds:
+    its words counted. The lead's telling with `job` is the tie; in the last paragraph an id of `brings` is what the user
+    brings; the lead's telling is the story; an opening or an id of `shows` is who the user is; an id of `wants`, or `job`
+    alone, is why this job; an id of `brings` anywhere else is what the user brings; anything else is other. {words, kinds:
     {kind: {words, share}}, about_you, about_job}, shares in whole percents of the letter's words."""
     ids = lambda k: set((plan.get(k) or {}).get("ids" if k != "lead" else "work") or [])   # noqa: E731
     lead, shows, wants, brings = ids("lead"), ids("shows"), ids("wants"), ids("brings")
@@ -6314,21 +6313,21 @@ def letter_share(body: str, plan: dict) -> dict:
 
 
 def _his_list(body: str, ctx: dict) -> list[str]:
-    """The sentences of the text that are his word for word (§7.1, reported)."""
+    """The sentences of the text that are the user's word for word (§7.1, reported)."""
     from jobagent import stories
     his = writer.his_sentences(ctx)
     return [s for r in writer.sentences(body or "") for s in writer.pieces(r["text"]) if stories.flat(s) in his]
 
 
 def _writer_sentences(body: str, ctx: dict) -> list[str]:
-    """The sentences the writer worded itself, as he reads them: his own word for word are not read (§7.2)."""
+    """The sentences the writer worded itself, as the user reads them: the user's own word for word are not read (§7.2)."""
     from jobagent import stories
     his = writer.his_sentences(ctx)
     return [s for r in writer.sentences(body or "") for s in writer.pieces(r["text"]) if stories.flat(s) not in his]
 
 
 def voice_flags(scratch, it: dict, body: str, ctx: dict, pol: dict, capped: list | None = None) -> dict:
-    """Jev's reading of his voice rules (jev_rules.md, §7.2) on the sentences the writer worded itself, one decide a
+    """Jev's reading of the user's voice rules (jev_rules.md, §7.2) on the sentences the writer worded itself, one decide a
     sentence: {flags, sentences, errors}, each flag {sentence, check "voice:<block>", why, p}. A failed call decides
     nothing for its sentence (§3). Where the run's cap stops the reading, the item is added to `capped`."""
     from jobagent.verify import voice
@@ -6353,7 +6352,7 @@ def voice_flags(scratch, it: dict, body: str, ctx: dict, pol: dict, capped: list
 
 def letter_counts(text: str, corpus) -> dict:
     """The letter's two limits Test 0b counts (LETTER-DESIGN-REVISED.md §4): the tools it names and the figures it gives,
-    his years of work not counted as a figure."""
+    the user's years of work not counted as a figure."""
     from jobagent.agents import tailor
     from jobagent.verify import ledger
     tools = tailor.tech_in(text, tailor.every_tech(corpus))
@@ -6378,8 +6377,8 @@ def _flag_rows(flags: list[dict], runs: list[dict]) -> list[dict]:
 
 def _version(scratch, it: dict, v: dict, plan: dict, ctx: dict, pol: dict, *, voice: bool,
              capped: list | None = None) -> dict:
-    """One final version as the page and the bench report hold it: its text as he reads it, words, the share of a
-    letter, his sentences word for word, every flag left with the rule that raised it, the long sentences left, and the
+    """One final version as the page and the bench report hold it: its text as the user reads it, words, the share of a
+    letter, the user's sentences word for word, every flag left with the rule that raised it, the long sentences left, and the
     sentences that cite outside the plan's sources (A3)."""
     runs = [{**r, "text": writer.plain(r["text"])} for r in v["checked"]["runs"]]
     read_voice = (voice_flags(scratch, it, v["body"], ctx, pol, capped) if voice
@@ -6407,14 +6406,14 @@ def _version(scratch, it: dict, v: dict, plan: dict, ctx: dict, pol: dict, *, vo
 
 
 def for_him(reply: dict | None) -> list[dict]:
-    """A letter's questions for him (LETTER-DESIGN.md §5.4), as its plan holds them: {missing, why, where} each, at most
+    """A letter's questions for the user (LETTER-DESIGN.md §5.4), as its plan holds them: {missing, why, where} each, at most
     writer.FOR_HIM_MOST, shown beside the draft (issue 1275). [] when the plan asks none."""
     return [{k: " ".join(str(q.get(k) or "").split()) for k in ("missing", "why", "where")}
             for q in (reply or {}).get("for_him") or [] if isinstance(q, dict)]
 
 
 def for_him_said(q: dict) -> str:
-    """One question for him as the report prints it."""
+    """One question for the user as the report prints it."""
     return f"{q['missing']} (the posting: {json.dumps(q['why'], ensure_ascii=False)}; it would go {q['where']})"
 
 
@@ -6423,13 +6422,13 @@ FOLD_PLAN = ("job", "lead", "also", "not_leading", "point", "rests_on", "choice"
 
 
 def _beside(entry: dict, it: dict) -> dict:
-    """What a page's column carries beside its text: the fold, and a letter's questions for him (issue 1275)."""
+    """What a page's column carries beside its text: the fold, and a letter's questions for the user (issue 1275)."""
     asks = {"for_him": for_him(entry["write"].get("reply"))} if writer.wording_of(it["text"]) == writer.LETTER else {}
     return {**asks, "fold": _fold(entry)}
 
 
 def _fold(entry: dict) -> dict:
-    """What the page shows under the fold, opened after he chooses (§14): the plan of the text kept, what the reviewer
+    """What the page shows under the fold, opened after the user chooses (§14): the plan of the text kept, what the reviewer
     said of the draft, its notes on the draft with their levels, and a redo's line and the redraft's review (issue
     1273)."""
     redo = entry.get("redo") or {}
@@ -6450,15 +6449,15 @@ def lost_said(failure: dict) -> str:
 
 
 def lost_of(entry: dict) -> dict | None:
-    """The failure of a version pass 1 wrote and a later step lost; None for a text left to him or never written, which
+    """The failure of a version pass 1 wrote and a later step lost; None for a text left to the user or never written, which
     lost none. The page and the report count by it alike."""
     rec = entry["write"]
     return None if rec.get("failure") or (rec.get("reply") or {}).get("outcome") == "his" else entry.get("failure")
 
 
 def _his_column(entry: dict) -> dict:
-    """A column with no version: a text pass 1 left to him, no text and why; or a version pass 1 wrote and a later
-    step lost, shown as lost with its reason, never as his (issue 1272)."""
+    """A column with no version: a text pass 1 left to the user, no text and why; or a version pass 1 wrote and a later
+    step lost, shown as lost with its reason, never as the user's (issue 1272)."""
     rec, reply = entry["write"], entry["write"].get("reply") or {}
     if lost := lost_of(entry):
         return {"text": None, "outcome": None, "his_why": None, "his_quote": None, "lost": lost_said(lost),
@@ -6477,7 +6476,7 @@ def _which(version: str, column: str) -> str:
 
 def blind_round(test: str, items: list[dict], results: dict, finals: dict, rng: random.Random) -> tuple[dict, dict]:
     """The round's blind page and its key (§14): each item with its versions in shuffled columns A, B, ..., each
-    column its text, words, the share of a letter, his sentences word for word, the flags and long sentences left, and
+    column its text, words, the share of a letter, the user's sentences word for word, the flags and long sentences left, and
     the fold; the key, apart, says which column is which version (5a and 5c: before or after) or writer (5b), each
     after its prompt set when the round wrote with both (issue 1213), as "dec13 after" or "sonnet current"."""
     page, key = {"round": test, "items": []}, {"round": test, "items": {}}
@@ -6591,7 +6590,7 @@ def report_0b(rows: list[dict], out: TextIO) -> dict:
 
 def report_round(test: str, items: list[dict], results: dict, finals: dict, out: TextIO) -> dict:
     """§14, What the bench prints for Fable and the architect: each text's calls with their tokens and cost, its words,
-    each flag and the rule that raised it, what the reader changed, how many sentences are his word for word, how many
+    each flag and the rule that raised it, what the reader changed, how many sentences are the user's word for word, how many
     cite outside the plan's sources and how often those are flagged against the others (A3), the routing of A6's items,
     and same_point (A13). Returns the round's totals."""
     totals = {"texts": 0, "changed": 0, "his": 0, "sentences": 0, "outside": 0, "outside_flagged": 0, "others": 0,
@@ -6611,14 +6610,14 @@ def report_round(test: str, items: list[dict], results: dict, finals: dict, out:
             for label, r in (("pass 1", rec), ("the redraft", (entry.get("redo") or {}).get("write") or {})):
                 for d in r.get("dropped_ids") or []:     # a plan list's unknown id, dropped (issue 1314)
                     print(f"  {label} dropped {d['id']!r} from {d['list']}: {d['reason']}", file=out)
-            if writer.wording_of(it["text"]) == writer.LETTER:    # the letter's questions for him (issue 1275)
+            if writer.wording_of(it["text"]) == writer.LETTER:    # the letter's questions for the user (issue 1275)
                 asks = for_him(reply)
                 print(f"  for him: {len(asks) or 'no'} question{'' if len(asks) == 1 else 's'}", file=out)
                 for q in asks:
                     print(f"    {for_him_said(q)}", file=out)
             if entry.get("path") == writer.FIRST_DRAFT:   # policy.letter_review off (issue 1324)
                 print("  path: the first draft, policy.letter_review off: no review, no redraft, no mend", file=out)
-            if entry.get("note"):                     # --answers: what he answered, sent as {note} (issue 1275)
+            if entry.get("note"):                     # --answers: what the user answered, sent as {note} (issue 1275)
                 print(f"  his answer, sent as the note: {json.dumps(entry['note'], ensure_ascii=False)}", file=out)
             if it["item"] in ROUTING:
                 totals["routing"][f"{it['item']}{'/' + column if column != 'writer' else ''}"] = outcome
@@ -6677,14 +6676,14 @@ def report_round(test: str, items: list[dict], results: dict, finals: dict, out:
     return totals
 
 
-# ---- his answers (issue 1275)
+# ---- the user's answers (issue 1275)
 
-ANSWERS_PAGE = "answers.json"                        # the rerun's page: each letter's questions, his answer, before and after
+ANSWERS_PAGE = "answers.json"                        # the rerun's page: each letter's questions, the user's answer, before and after
 
 
 def answers_plan(file: str | Path, saved: str | None, root: Path) -> tuple[dict | None, str | None]:
-    """--answers: his answers file read against the saved run it answers (issue 1275). The file is a YAML map from an
-    item, or `<item>/<column>` for one column of it, to his answer; an item with no answer, empty or null, is not rerun.
+    """--answers: the user's answers file read against the saved run it answers (issue 1275). The file is a YAML map from an
+    item, or `<item>/<column>` for one column of it, to the user's answer; an item with no answer, empty or null, is not rerun.
     The saved run is out/bench/<saved>/, or with no --from the folder the file is in. Only a round is rerun, 5a, 5b or
     5c, each answered item in every column the saved run wrote it in unless its key names one. Returns ({folder, run,
     record, reruns {(column, item): answer}}, None), or (None, why it refuses)."""
@@ -6729,8 +6728,8 @@ def answers_plan(file: str | Path, saved: str | None, root: Path) -> tuple[dict 
 
 
 def answers_page(test: str, items: list[dict], by_column: dict, finals: dict, plan: dict) -> dict:
-    """The rerun's page, read by him, not blind: for each letter rerun, in each column, the questions the saved draft
-    asked, his answer, the saved draft as it ended, and the rewrite's versions with the questions it asks now."""
+    """The rerun's page, read by the user, not blind: for each letter rerun, in each column, the questions the saved draft
+    asked, the user's answer, the saved draft as it ended, and the rewrite's versions with the questions it asks now."""
     saved, out = plan["record"], []
     for (column, item), answer in plan["reruns"].items():
         it = next(i for i in items if i["item"] == item)
@@ -6777,17 +6776,17 @@ def _bench_whole(*, path: str | Path, test: str | None, label: str | None = None
     and the calls' rows in scratch.db under out/bench/<label>/. While a prompt it sends has never answered, the run takes
     the first form alone unless `first_run_all` (issue 890). `prompts` (issues 1213, 1233 and 1273), dec13, dec15 or
     current, is the one set of prompts the run sends; with none, Test 0b sends the current ones and a round writes a
-    column of dec15's and of the current, so he reads the same items by the prompts that stood until Dec 15 and by
+    column of dec15's and of the current, so the user reads the same items by the prompts that stood until Dec 15 and by
     Fable's of Dec 15, blind. The reviewer is the live read_text.md on the outside model in every column. Every letter's
-    questions for him, its plan's `for_him`, are in its records, its page and the report beside the draft (issue 1275).
-    `answers`, his answers file (`answers_plan`), reruns each answered letter of the saved round `saved` once, in its
-    column's writer and prompt set, with his answer as the writer's {note}, then the reviewer, the checks and the mends as
+    questions for the user, its plan's `for_him`, are in its records, its page and the report beside the draft (issue 1275).
+    `answers`, the user's answers file (`answers_plan`), reruns each answered letter of the saved round `saved` once, in its
+    column's writer and prompt set, with the user's answer as the writer's {note}, then the reviewer, the checks and the mends as
     the round ran them;
-    the estimate and the cap hold as for every run, and its page, answers.json, shows each letter's questions, his answer,
+    the estimate and the cap hold as for every run, and its page, answers.json, shows each letter's questions, the user's answer,
     the saved draft and the rewrite. Each item's steps are kept as they answer in items/<column>/<item>.json, the first
     item that breaks stops the run, and `resume`, a run's label, continues that run in its folder from each item's first
     unfinished step, the steps kept never sent again (issue 1297, `resume_plan`). `_writers`, {column: model}, is the
-    saved round 5b's for --resume and --answers; `writers` names some of today's. Robin runs it; tests replay
+    saved round 5b's for --resume and --answers; `writers` names some of today's. The user runs it; tests replay
     recordings."""
     if resume is not None and _resumed is None:      # --resume (issue 1297): the saved run's own test, sets and items
         got, refused = resume_plan(resume, Path(root), test=test, label_given=label, answers=answers)
@@ -6911,7 +6910,7 @@ def _bench_whole(*, path: str | Path, test: str | None, label: str | None = None
     if refused := _refusal(pol, label, root, pairs, path, existing=_resumed is not None):
         print(refused, file=out)
         return 1
-    try:                                             # Jev reads his voice rules on every text checked (§7.2)
+    try:                                             # Jev reads the user's voice rules on every text checked (§7.2)
         llm.price(pol, llm.JEV_MODEL)
     except Exception as e:
         print(f"{e}: Jev reads his voice rules on each text; nothing read or sent", file=out)
@@ -7110,7 +7109,7 @@ def _bench_whole(*, path: str | Path, test: str | None, label: str | None = None
                         for name, v in made.items():
                             finals[(column, it["item"], name)] = v
                         entry["calls"] = _calls_of(scratch, ids)
-                if _plan:                            # his answers: read by him beside the saved draft, not blind
+                if _plan:                            # the user's answers: read by the user beside the saved draft, not blind
                     (folder / ANSWERS_PAGE).write_text(json.dumps(answers_page(test, items, by_column, finals, _plan),
                                                                   ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
                 else:
@@ -7140,7 +7139,7 @@ def _bench_whole(*, path: str | Path, test: str | None, label: str | None = None
 
 # ---------------------------------------------------------------- round 5d: the writer's three-way blind test (issue 1329)
 #
-# docs/writer/dec17/ (SPLIT.md, TEST.md, TEST-ADDITION.md, REVIEW.md; Robin, Dec 16 and 17): the same five cover letters
+# docs/writer/dec17/ (SPLIT.md, TEST.md, TEST-ADDITION.md, REVIEW.md): the same five cover letters
 # written three ways, first drafts only, as policy.letter_review off keeps them: column A, the live write_text.md; A2,
 # write_text_onecall.md, the new wording in one call; B, select_text.md's choice and then write_text_split.md. Every
 # writing, choice and revise call with thinking adaptive at effort high and 16,000 max_tokens, laid over write_text's lines
@@ -7151,11 +7150,11 @@ def _bench_whole(*, path: str | Path, test: str | None, label: str | None = None
 # --choice-only runs select_text.md alone on round 5d's five and round 5c's five (TEST.md, Step 0).
 
 ROUND5D = (                                          # the item, the company as sent, its name in the copy, the title, the label
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", LETTER_LABEL),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", LETTER_LABEL),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", LETTER_LABEL),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", LETTER_LABEL),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", LETTER_LABEL),
+    ("your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here", LETTER_LABEL),
+    ("your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here", LETTER_LABEL),
+    ("your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here", LETTER_LABEL),
+    ("your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here", LETTER_LABEL),
+    ("your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here", LETTER_LABEL),
 )
 ROUND5D_APPS = {"d01": 316, "d02": 312, "d03": 248, "d04": 244, "d05": 245}   # the issue's applications (Dec 17, 2:05 AM)
 COLUMNS_5D = {"A": writer.WRITE_PROMPT, "A2": writer.ONECALL_PROMPT, "B": writer.SPLIT_PROMPT}
@@ -7537,7 +7536,7 @@ def _bench_5d(*, path, label, go, cap, chosen, root, out, first_run_all, seed, c
             print(refused, file=out)
             return 1
         if not choice_only:
-            try:                                     # Jev reads his voice rules on every letter
+            try:                                     # Jev reads the user's voice rules on every letter
                 llm.price(pol, llm.JEV_MODEL)
             except Exception as e:
                 print(f"{e}: Jev reads his voice rules on each letter; nothing read or sent", file=out)
@@ -7721,7 +7720,7 @@ def _bench_5d(*, path, label, go, cap, chosen, root, out, first_run_all, seed, c
 
 # ---------------------------------------------------------------- round 5e: A2 and B with the fact check (issue 1342)
 #
-# docs/writer/dec17/facts/ (DESIGN.md, TEST.md; Robin, Dec 17, 8:29 PM): round 5c's five roles, e01 to e05, written by
+# docs/writer/dec17/facts/ (DESIGN.md, TEST.md): round 5c's five roles, e01 to e05, written by
 # round 5d's columns A2 (write_text_onecall.md) and B (select_text.md, then write_text_split.md), as round 5d writes them
 # (THINKING_5D), and round 5d's five, e06 to e10, whose A2 and B first drafts are read back from the saved 5d run that
 # --from names, never written again. Then for every one of the twenty letters: read_facts.md and read_style.md on the
@@ -8034,7 +8033,7 @@ def _bench_5e(*, path, label, go, cap, chosen, root, out, first_run_all, seed, s
         if refused := _refusal(pol, label, root, pairs, path, existing=_resumed is not None):
             print(refused, file=out)
             return 1
-        try:                                         # Jev reads his voice rules on every letter
+        try:                                         # Jev reads the user's voice rules on every letter
             llm.price(pol, llm.JEV_MODEL)
         except Exception as e:
             print(f"{e}: Jev reads his voice rules on each letter; nothing read or sent", file=out)
@@ -8214,7 +8213,7 @@ def _bench_5e(*, path, label, go, cap, chosen, root, out, first_run_all, seed, s
 
 # ---------------------------------------------------------------- round 5f: the reframed stories test (issue 1350)
 #
-# Fable's test of Dec 17 (jobagent/frame-fable-dec17/TEST.md in the Project; Robin, Dec 17, 9:35 PM): one prompt,
+# Fable's test of Dec 17 (jobagent/frame-fable-dec17/TEST.md in the Project): one prompt,
 # write_text_onecall.md (A2), first drafts only, no reader and no revise, on two materials, today's config/topics.yaml and
 # the framed file --topics names, loaded and checked by topics.load as the live file is. Thirteen roles: round 5c's five,
 # f01 to f05, round 5d's five, f06 to f10, and up to three research postings, f11 to f13, each named by --item
@@ -8230,16 +8229,16 @@ ROUND5F = (*((f"f0{n}", *row[1:]) for n, row in enumerate(ROUND5C, 1)),
            *((f"f{n:02d}", *row[1:]) for n, row in enumerate(ROUND5D, 6)))
 ROUND5F_APPS = {f"f0{n}": ROUND5E_APPS[f"e0{n}"] for n in range(1, 6)} | \
                {f"f{n:02d}": ROUND5D_APPS[f"d0{n - 5}"] for n in range(6, 11)}
-RESEARCH_5F = ("f11", "f12", "f13")                  # the research postings he picks, each by --item f11=<application id>
+RESEARCH_5F = ("f11", "f12", "f13")                  # the research postings the user picks, each by --item f11=<application id>
 FROM_5F = {**{f"f0{n}": ("5e", f"e0{n}") for n in range(1, 6)},   # the saved round and item a baseline reads back
            **{f"f{n:02d}": ("5d", f"d0{n - 5}") for n in range(6, 11)}}
 F_COLUMN, BASE_COLUMN = "F", "A2"                    # the framed material's letters, and the baseline's
 COLUMNS_5F = {BASE_COLUMN: writer.ONECALL_PROMPT, F_COLUMN: writer.ONECALL_PROMPT}
 LABELS_5F = ("X", "Y")
 STEP_ORDER_5F = ("write",)
-PAPER_PROJECTS = ("publications", "Marlpit", "Gannet", "project-13", "project-12",   # his papers and
-                  "project-16")                   # the thesis (Robin, Dec 18)
-FRONT_ITEMS = ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material")                         # left out of the public code: the working candidate's own material
+PAPER_PROJECTS = ("publications", "Marlpit", "Gannet", "project-13", "project-12",   # the user's papers and
+                  "project-16")                   # the thesis
+FRONT_ITEMS = ("your own text goes here", "your own text goes here")                         # your own text goes here
 PANELS = "topic:panels"
 PANELS_PROJECT = "project-8"
 CHECKOUT = db.ROOT                                   # --topics names a file under it
@@ -8443,8 +8442,8 @@ def rests_5f(entry: dict | None) -> list[str]:
 
 
 def before_own_work(text: str | None) -> int:
-    """The sentences on what Northwind was before his own work: in each paragraph that names Northwind, the sentences from
-    the first that names it up to the first that speaks of him (I, my, me), counted in Python."""
+    """The sentences on what Northwind was before the user's own work: in each paragraph that names Northwind, the sentences from
+    the first that names it up to the first that speaks of the user (I, my, me), counted in Python."""
     n = 0
     for para in re.split(r"\n\s*\n", text or ""):
         sentences = [s for s in re.split(r"(?<=[.!?])\s+", " ".join(para.split())) if s]
@@ -8461,7 +8460,7 @@ def before_own_work(text: str | None) -> int:
 def evenness_5f(items: list[dict], results: dict, finals: dict, ids: dict) -> dict:
     """The evenness counts of TEST.md, in Python, for each column: the leads across its letters, the tellings of its
     material weighed at least once and those never weighed, the lead of each research role and whether it rests on a
-    paper, the sentences on what Northwind was before his own work, and for each front-end role what it rests on and
+    paper, the sentences on what Northwind was before the user's own work, and for each front-end role what it rests on and
     whether that is topic:panels. `ids`, each column's {id: the projects it rests on}."""
     out = {}
     for column in COLUMNS_5F:
@@ -8683,7 +8682,7 @@ def _bench_5f(*, path, label, go, cap, chosen, root, out, first_run_all, seed, o
         if refused := _refusal(pol, label, root, pairs, path, existing=_resumed is not None):
             print(refused, file=out)
             return 1
-        try:                                         # Jev reads his voice rules on every letter
+        try:                                         # Jev reads the user's voice rules on every letter
             llm.price(pol, llm.JEV_MODEL)
         except Exception as e:
             print(f"{e}: Jev reads his voice rules on each letter; nothing read or sent", file=out)
@@ -8971,7 +8970,7 @@ class Rehearsal:
         value = llm.sample_of(llm.output_schema(reply))
         if prompt in (writer.WRITE_PROMPT, writer.ONECALL_PROMPT, writer.SPLIT_PROMPT):
             value = self._write(value, fields)
-        if prompt in (writer.SELECT_PROMPT, writer.ONECALL_PROMPT):   # the choice (issue 1329): a piece he has, every text
+        if prompt in (writer.SELECT_PROMPT, writer.ONECALL_PROMPT):   # the choice (issue 1329): a piece the user has, every text
             value = self._choose(value, fields)
         if prompt == writer.REVISE_PROMPT:          # the revise keeps the draft: nothing of the letter is built
             value.update(keep=True, body="", comments=[{"n": 1, "took": False, "why": "a rehearsal keeps the draft"}])
@@ -9125,7 +9124,7 @@ def whole_command(*, test=None, prompts=None, only=(), writers=(), chosen=None, 
                   resume=None, cap=None, first_run_all=False, choice_only=False, topics_path=None, from_5d=None,
                   from_5e=None, baseline=False, **_) -> dict:
     """What makes two bench-whole commands the same for a rehearsal: every choice but the label of a new run, the seed,
-    --go and --rehearse; his answers file by its content."""
+    --go and --rehearse; the user's answers file by its content."""
     try:
         answers = hashlib.sha256(Path(answers).read_bytes()).hexdigest() if answers else None
     except OSError:
@@ -9363,13 +9362,13 @@ def resume_units(records: dict, units: list[tuple[dict, str]], named: bool, out:
 
 # ---------------------------------------------------------------- bench-outside: the outside reader measured (issue 1197)
 #
-# docs/writer/judge/DESIGN.md §5: each text of the answer key (tests/fixtures/outside_read_key.yaml, Robin's own comments)
+# docs/writer/judge/DESIGN.md §5: each text of the answer key (tests/fixtures/outside_read_key.yaml)
 # read by each model of --models, --repeat times, through writer.outside and llm.outside; nothing else is called. A round 4
 # item's text is its stored draft, read from the copy as bench-read reads it; an inline item's text is the key's, its
 # posting found in the copy by company. The estimate prints first; nothing is sent without --go, and no call starts that
-# could take the run past --cap. Each of his comments is printed found, near or missed by model and by reading, as the
+# could take the run past --cap. Each of the user's comments is printed found, near or missed by model and by reading, as the
 # key's header defines them, the cold reader's record beside it when --read-file names bench-read's read.json; the bar's
-# first two lines are counted; every comment not in the key is numbered in marks.yaml, which he fills, and --marks reads
+# first two lines are counted; every comment not in the key is numbered in marks.yaml, which the user fills, and --marks reads
 # it back for the bar's third and fourth lines, with no model call. Soft and second-hand comments are printed, never
 # counted. It needs no policy.outside_reader: the bench is how the knob earns its value.
 
@@ -9385,9 +9384,9 @@ COLD_KINDS = {"untied": "no_tie", "unearned": "unearned", "twice": "twice", "too
               "thin": "undersells", "forced": "forced"}
 COLD = "cold reader"
 # An inline item's posting in the copy, by the item's id before its date: the company, and the title where it decides.
-INLINE_POSTINGS = {"left out of the public code: the working candidate's own material": ("left out of the public code: the working candidate's own material", None), "left out of the public code: the working candidate's own material": ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"),
-                   "left out of the public code: the working candidate's own material": ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material")}
-MARKS = ("right", "wrong", "right and new")          # his marks on a comment not in the key
+INLINE_POSTINGS = {"your own text goes here": ("your own text goes here", None), "your own text goes here": ("your own text goes here", "your own text goes here"),
+                   "your own text goes here": ("your own text goes here", "your own text goes here")}
+MARKS = ("right", "wrong", "right and new")          # the user's marks on a comment not in the key
 NOT_FOUND_PLACE = "its place is not in the text"
 
 
@@ -9396,7 +9395,7 @@ def load_outside_key(path: str | Path = OUTSIDE_KEY) -> dict:
 
 
 def firm(comment: dict) -> bool:
-    """A comment of his that counts: neither soft nor second hand (the key's header)."""
+    """A comment of the user's that counts: neither soft nor second hand (the key's header)."""
     return not comment.get("soft") and not comment.get("secondhand")
 
 
@@ -9489,7 +9488,7 @@ def _paragraph(numbered: list[dict], which: str) -> set[int]:
 
 
 def place_of(where: dict, numbered: list[dict]) -> set[int]:
-    """The sentence numbers a comment of his is about (the key's header): `starts`, the sentence that starts with those
+    """The sentence numbers a comment of the user's is about (the key's header): `starts`, the sentence that starts with those
     words; `word`, every sentence holding it; `paragraph`, the paragraph's sentences. Empty when the text has none."""
     if starts := where.get("starts"):
         k = _key(starts)
@@ -9502,7 +9501,7 @@ def place_of(where: dict, numbered: list[dict]) -> set[int]:
 
 
 def verdict(his: dict, place: set[int], comments: list[dict]) -> str:
-    """found when a comment of one of his `kinds` is on his place; near when one of another kind is; else missed."""
+    """found when a comment of one of the user's `kinds` is on the user's place; near when one of another kind is; else missed."""
     there = [c for c in comments if set(c.get("n") or []) & place]
     if any(c["kind"] in his["kinds"] for c in there):
         return FOUND
@@ -9527,8 +9526,8 @@ def cold_comments(record: dict | None, numbered: list[dict]) -> list[dict] | Non
 
 
 def score_item(it: dict, key_item: dict, readings: dict[str, list[dict]], cold: list[dict] | None) -> dict:
-    """One item's comments of his, each with its place and its verdict by reader and reading; the kinds of `clean_of`
-    found on a clean item; and each reading's comments not in the key (those that find none of his, of any weight)."""
+    """One item's comments of the user's, each with its place and its verdict by reader and reading; the kinds of `clean_of`
+    found on a clean item; and each reading's comments not in the key (those that find none of the user's, of any weight)."""
     numbered = it["numbered"]
     his_rows = []
     for c in key_item.get("comments") or []:
@@ -9605,7 +9604,7 @@ def _fraction(said) -> tuple[int, int]:
 
 
 def outside_marks(path: str | Path, *, out: TextIO, key_path: str | Path = OUTSIDE_KEY) -> int:
-    """cli bench-outside --marks (issue 1197): his marks on the comments not in the key, read from the marks.yaml a run
+    """cli bench-outside --marks (issue 1197): the user's marks on the comments not in the key, read from the marks.yaml a run
     wrote, with the run's outside.json beside it; the bar's third and fourth lines printed by model. No model call."""
     path = Path(path)
     try:
@@ -9655,7 +9654,7 @@ def _bench_outside(*, path: str | Path | None = None, label: str | None = None, 
     """cli bench-outside (issue 1197; docs/writer/judge/DESIGN.md §5): the outside reader on the key's thirteen texts,
     each read by each of `models` `repeat` times, on a sqlite3 .backup copy. The estimate prints first and nothing is
     sent without `go`; with it, nothing past `cap`. Writes outside.json and marks.yaml under out/bench/<label>/ and the
-    calls' rows in its scratch.db. `marks`: read his marks (outside_marks) and nothing else. Robin runs it; tests replay
+    calls' rows in its scratch.db. `marks`: read the user's marks (outside_marks) and nothing else. The user runs it; tests replay
     recordings."""
     if marks is not None:
         return outside_marks(marks, out=out, key_path=key_path)
@@ -9678,7 +9677,7 @@ def _bench_outside(*, path: str | Path | None = None, label: str | None = None, 
     if refused := _place_refusal(path) or (f"label {label!r}: letters, digits, dots, dashes and underscores only"
                                           if not LABEL.fullmatch(label) else None) \
             or (f"{root / label} already exists: choose another label" if (root / label).exists() else None):
-        print(refused, file=out)                     # left out of the public code: the working candidate's own material
+        print(refused, file=out)                     # your own text goes here
         return 1
     key = load_outside_key(key_path)
     cold_records = {}
@@ -9824,7 +9823,7 @@ def check_from(no_check: bool) -> dict:
 
 def triage_cases(src: sqlite3.Connection, ids: list[int], labels: dict[int, str], threshold: int, *,
                  no_check: bool = False) -> list[dict]:
-    """Each posting as bench-triage asks it again, with his label and its stored arm (calibrate.stored_arm). `check`:
+    """Each posting as bench-triage asks it again, with the user's label and its stored arm (calibrate.stored_arm). `check`:
     whether a new reply worth checking is checked, as live does it now (policy.evidence_check), or because the stored
     result was, so the two arms are read alike; with `no_check` none is, and a stored arm that was is read without its
     check (issue 2514)."""
@@ -9992,7 +9991,7 @@ def _triage_entries(run: dict, replies: dict, scratch: sqlite3.Connection, block
 
 def _triage_picked(src: sqlite3.Connection, postings: list[int] | None, sample: int | None, live: dict,
                    labels: str | Path, out: TextIO) -> tuple[list[int], dict[int, str]] | None:
-    """The run's postings in order, and his label for each he labelled: the ids given, or the sample and every labelled
+    """The run's postings in order, and the user's label for each the user labelled: the ids given, or the sample and every labelled
     posting. None, once said why, when a posting given can't be taken."""
     match = calibrate.bench_labels(src, calibrate.load_labels(labels))
     labelled = {x["posting_id"]: x["verdict"] for x in match["matched"]}
@@ -10046,7 +10045,7 @@ def bench_triage(*, path: str | Path, label: str, postings: list[int] | None = N
                  ask: Callable[[], bool] = lambda: False, root: str | Path = BENCH_DIR,
                  labels: str | Path = calibrate.LABELS_PATH, api=None, sleep=time.sleep, out: TextIO) -> int:
     """cli bench-triage (issue 2072; §2.4, Calibration): the postings given, or a sample of the stored ones and every
-    posting he labelled, triaged and evidence checked again under this run's settings, the stored result the other arm
+    posting the user labelled, triaged and evidence checked again under this run's settings, the stored result the other arm
     and never paid for again. `brief` is the run's --brief, which cli.py enters. `no_check` asks no evidence check,
     whatever the policy or the stored result had, and reads both arms without one (issue 2514). The estimate prints
     first; `estimate` stops there; with `cap` the run sends without asking, else it asks. Each reply is saved as it

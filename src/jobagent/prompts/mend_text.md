@@ -1,8 +1,8 @@
 <!--
-mend_text.md, proposed Dec 15: the mend pass of the whole-text writer, rewritten from Robin's marks of Dec 15
+mend_text.md, proposed Dec 15: the mend pass of the whole-text writer, rewritten from the user's marks of Dec 15
 (FABLE-REVIEW.md). Claude rewrites from the reviewer's notes and the code checks' flags, at most twice a text (rule 8).
 Fields and reply as before: {kind} {question} {limit} {section} {flagged} {sources} {rewrites}. {flagged} now carries
-each note's kind, reason and what to do. Not built, pending his approval.
+each note's kind, reason and what to do. Not built, pending the user's approval.
 -->
 Below is {kind} drafted for one job applicant. A reviewer and a set of checks left notes on some sentences. Your work is to clear each note with the smallest change that does it, and to change nothing else.
 

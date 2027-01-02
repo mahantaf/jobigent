@@ -1,7 +1,7 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Postings and Tonight's rows; docs/console/postings.md,
 // docs/console/tonight.md). A row's links as buttons, on Postings and on Tonight alike: Job page (issue 1091,
 // JobPage.tsx), the posting's own site in a new tab, never for a pasted posting; and, on a posting with a page (issue
-// 1092, Robin's review of Dec 6, items 9 and 11), CV, the page tailored for the posting as a PDF in a new tab, and
+// 1092), CV, the page tailored for the posting as a PDF in a new tab, and
 // Questions, the posting's drawer opened at its Form questions block. Each is a link, so a click on it never opens the
 // row.
 

@@ -3,7 +3,7 @@ Issue 474: filling on the server, Submit and the live view in a browser (docs/ar
 interface: The workspace, The fill bar, The live view; docs/console/workspace.md), on the harness's fixtures
 (tests/ui/harness.py) in Chromium at 1440 px and in WebKit at 390 px, one browser a module. The server's fill through
 the Ask with its price and its rows in the bar (Filling on the server with no Cancel, Filled on the server with See the
-form); Submit's question with its exact text on a machine with no screen, the window on his Mac with one, and Open the
+form); Submit's question with its exact text on a machine with no screen, the window on the user's Mac with one, and Open the
 filled form with the extension; and every row of the plan's §17.4: the panel at most 1,280 px of page wide, Submit sent
 with its page area as the viewport, Send, the keys, a tap scaled to the page, a scroll of four fifths of its height, a
 new picture only when the counter moves, queued, filling and live said, the confirmation with Record as sent, Done while
@@ -143,7 +143,7 @@ def test_the_server_s_fill_its_question_and_its_rows(harness):
     passes(page, 3000)
     wait_bar(page, "server_filled", timeout=6000)
     assert h.asked("GET", ROUTE) > before
-    assert page.locator(f"{BAR} [data-tone=yours]").count() == 1               # amber: his turn
+    assert page.locator(f"{BAR} [data-tone=yours]").count() == 1               # amber: the user's turn
     assert words(page) == ("Filled on the server. Now it is yours.",
                            "Left for you: Security code from your email; I agree to the privacy policy.")
     assert buttons(page) == ["See the form"]
@@ -225,7 +225,7 @@ def test_submit_s_question_and_the_live_view_from_queued_to_the_confirmation(har
                           {"type": "scroll", "dy": 720}, {"type": "scroll", "dy": -720}]
     assert page.input_value("[data-live-text]") == ""
 
-    h.answer("GET", LIVE, live("confirmed"))                                 # he tapped Submit: the confirmation
+    h.answer("GET", LIVE, live("confirmed"))                                 # the user tapped Submit: the confirmation
     gone(page)
     page.wait_for_selector("dialog[data-k=confirmed] [data-confirmation]")
     assert h.shots == ["/api/applications/302/screenshot?kind=confirmation"]
@@ -259,7 +259,7 @@ def test_done_the_question_and_the_other_endings(harness):
     assert page.locator("[data-layer=dialog]").count() == 0                  # no question
 
     h.sent.clear()
-    h.answer("GET", LIVE, live())                                            # timed out once he could see it: asked
+    h.answer("GET", LIVE, live())                                            # timed out once the user could see it: asked
     open_live(page, h)
     shown(page, "live")
     h.answer("GET", LIVE, live("asked"))
@@ -296,7 +296,7 @@ def test_done_the_question_and_the_other_endings(harness):
     gone(page)
     assert posts(h, "/api/applications/302/submit") == [] and posts(h, "/api/applications/302/live/end") == []
 
-    h.answer("GET", ROUTE, fixture="submit-live")                            # running: his turn, still Live view
+    h.answer("GET", ROUTE, fixture="submit-live")                            # running: the user's turn, still Live view
     page.evaluate("location.hash = '#/page/311/review'")
     page.wait_for_selector("[data-workspace='311'][data-settled]")
     wait_bar(page, "submitting")

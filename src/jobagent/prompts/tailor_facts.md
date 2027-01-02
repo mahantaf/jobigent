@@ -1,6 +1,5 @@
 <!--
-tailor_facts.md: the Tailor's facts mode (architecture.md 2.6, The facts mode;
-Robin, Nov 9). A second mode beside tailor_resume.md, chosen by
+tailor_facts.md: the Tailor's facts mode (architecture.md 2.6, The facts mode). A second mode beside tailor_resume.md, chosen by
 policy.tailor_mode; tailor_resume.md is unchanged.
 
 Fields above the mark, fixed for every posting: {facts} {frame} {pinned}
@@ -67,7 +66,7 @@ The first role section is the page's anchor: it prints whole on page 1.
   and the result, one capability per bullet. Cite in `facts` the ID of every
   fact the bullet states, all from that project. No number, technology or claim
   that the cited facts and the project's `role` don't give.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 - Under 32 words. At most four named technologies and three numbers.
 - Weigh the company's own product and domain: lead with the work closest to
   what this company builds and what the posting asks for.
@@ -81,7 +80,7 @@ The first role section is the page's anchor: it prints whole on page 1.
 
 ## The summary and the skills
 
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
   core item listed under the requirements asks for it, in its own words or the
   same thing in others (an LLM, an agent, evaluation). Tag each sentence with
   every project whose facts back any part of it.
@@ -89,7 +88,7 @@ The first role section is the page's anchor: it prints whole on page 1.
   his industry work: his whole industry span across every employer, never one
   employer's.
 - A skill's years come only from the `skills` block in the ledger, and only
-  [left out of the public code: the working candidate's own material]
+  [your own text goes here]
   into a skill's years.
 - Skills rows use these labels only: {skills_labels}. Order rows and terms so
   the posting's stack comes first. A row takes only these terms: {skills_terms}
@@ -105,7 +104,7 @@ The first role section is the page's anchor: it prints whole on page 1.
   seamless, cutting-edge, state-of-the-art, comprehensive, holistic, synergy,
   deep dive, game-changing, best-in-class, passionate about, delve, underscore,
   testament to, landscape, multifaceted, meticulous, in any form.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
   carry into `phrases`, each then appearing word for word in the summary, a
   bullet or a skills row.
 

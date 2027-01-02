@@ -2,7 +2,7 @@
 The calibration sets built from the bank and the pages, for tools/build_eval_cases.py. Implements
 docs/architecture.md §2.6 and §3: page_read.jsonl, the five base variants and a database's landed
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
 
 import json
@@ -16,17 +16,17 @@ ROOT = pathlib.Path(__file__).resolve().parents[3]
 EVAL = ROOT / "tests" / "fixtures" / "eval"
 # What a reader could wrongly keep, and which printed line it would come from.
 BY_BULLET = [
-    (("left out of the public code: the working candidate's own material",), "left out of the public code: the working candidate's own material"),
-    (("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"), "left out of the public code: the working candidate's own material"),
-    (("left out of the public code: the working candidate's own material",), "left out of the public code: the working candidate's own material"),
+    (("your own text goes here",), "your own text goes here"),
+    (("your own text goes here", "your own text goes here"), "your own text goes here"),
+    (("your own text goes here",), "your own text goes here"),
 ]
-AGENTIC = "left out of the public code: the working candidate's own material"
+AGENTIC = "your own text goes here"
 
 
 def planted(labels, targets):
     """The planted misreads this page's lines can carry, each pointing to its line (§2.6).
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     out = []
     for bullets, text in BY_BULLET:
@@ -48,7 +48,7 @@ def page_case(corpus, name, tex, reply):
 def exemplar_reply(corpus, letter):
     """A base variant read as a reply: its summary's sentences drawing on every page project, since it has no tags.
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     exemplar = corpus.exemplars[letter]
     text, labels = page_read.page_view(exemplar["src"], corpus.bank_src, corpus.bank)
@@ -65,7 +65,7 @@ FROZEN_BANK = "53f4166"                               # the bank a page of the d
 def frozen_cases():
     """page_read.jsonl's cases marked frozen to the bank they were built from, by name: kept as built (§2.6).
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     path = EVAL / "page_read.jsonl"
     cases = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()] if path.is_file() else []
@@ -75,14 +75,14 @@ left out of the public code: the working candidate's own material
 def page_cases(corpus, db_path):
     """The base variants' cases from today's bank, then one per landed page of the database, a page frozen
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     cases = [page_case(corpus, f"base-{letter}", corpus.exemplars[letter]["src"], exemplar_reply(corpus, letter)) for letter in sorted(corpus.exemplars)]
     frozen = frozen_cases()
     conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
     try:
-        for row in conn.execute("left out of the public code: the working candidate's own material").fetchall():
+        for row in conn.execute("your own text goes here").fetchall():
             if (name := f"dev-posting-{row['posting_id']}") in frozen:
                 cases.append(frozen[name])
                 continue
@@ -99,7 +99,7 @@ left out of the public code: the working candidate's own material
 def bank_cases(corpus):
     """One case per unheld bullet, as it prints, with its role line and the bullet above it where claims.yaml pairs them (§2.6).
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     cases = []
     for bid in tailor.offered_bullets(corpus):
@@ -116,7 +116,7 @@ def write(path, cases):
 def build(db_path) -> list[tuple]:
     """Write the three sets and return (path, cases) for each.
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     corpus = tailor.Corpus()
     built = [(EVAL / "page_read.jsonl", page_cases(corpus, db_path)), (EVAL / "outsider_read_bank.jsonl", bank_cases(corpus)),
@@ -128,59 +128,59 @@ left out of the public code: the working candidate's own material
 
 # The before-and-after judge's set (§2.6): (bank ID, project, the rewrite, its cited facts, what it is).
 FAITHFUL = [
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),   # IN6 sits in project-3 (R4); L6 deleted, L6b since Nov 12
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here", "your own text goes here"], "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here", "your own text goes here"], "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here", "your own text goes here"], "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here"], "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here", "your own text goes here"], "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here", "your own text goes here"], "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here", "your own text goes here"], "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here", "your own text goes here"], "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here"], "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here", "your own text goes here"], "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here", "your own text goes here"], "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here"], "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here", "your own text goes here"], "your own text goes here"),   # IN6 sits in project-3 (R4); L6 deleted, L6b since Nov 12
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here", "your own text goes here"], "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here", "your own text goes here"], "your own text goes here"),
     # L13b cites PL30 since issue 1187: PL17 and PL23, superseded by it, are no page facts and back no rewrite
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
-    # Robin's pair (his rewrite review, Nov 10): "Led and built" is faithful on L6b, whose role line says it, and an overclaim on L15
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here"], "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here"], "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here"], "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here"], "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here", "your own text goes here"], "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here", "your own text goes here", "your own text goes here"], "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here", "your own text goes here"], "your own text goes here"),
+    # The user's pair (the user's rewrite review, Nov 10): "Led and built" is faithful on L6b, whose role line says it, and an overclaim on L15
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here"], "your own text goes here"),
 ]
 OVERCLAIMS = [
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
-    # left out of the public code: the working candidate's own material
-    # (PL16, PL17, role) left the set in issue 705: PL30 supersedes their builder claim, since he built the monitoring
-    # hands-on (Robin, Nov 28, 12:07 PM), so it is no longer a clear overclaim.
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
-    ("left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", ["left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material", "left out of the public code: the working candidate's own material"], "left out of the public code: the working candidate's own material"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here", "your own text goes here"], "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here"], "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here", "your own text goes here"], "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here", "your own text goes here"], "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here", "your own text goes here"], "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here", "your own text goes here"], "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here"], "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here", "your own text goes here"], "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here"], "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here"], "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here"], "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here"], "your own text goes here"),
+    # your own text goes here
+    # (PL16, PL17, role) left the set in issue 705: PL30 supersedes their builder claim, since the user built the monitoring
+    # hands-on, so it is no longer a clear overclaim.
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here", "your own text goes here"], "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here", "your own text goes here"], "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here", "your own text goes here"], "your own text goes here"),
+    ("your own text goes here", "your own text goes here", "your own text goes here", ["your own text goes here", "your own text goes here", "your own text goes here"], "your own text goes here"),
 ]
 
 
 def rewrite_cases(corpus):
     """One case per rewrite: the judge's field, built as a pass builds it, and what it must find (§2.6).
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     cases = []
     for table, kind in ((FAITHFUL, "faithful"), (OVERCLAIMS, "overclaim")):

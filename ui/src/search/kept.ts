@@ -1,5 +1,5 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Search and jump; docs/console/add.md). What Search keeps
-// in this browser (issue 1896): the last five things opened from it, and what he chose for the words he typed, so the
+// in this browser (issue 1896): the last five things opened from it, and what the user chose for the words the user typed, so the
 // same words bring it up again. A browser that refuses storage keeps nothing, and a store that doesn't read is empty.
 
 import { type Item, keyOf, plainWords } from "./results";
@@ -54,14 +54,14 @@ export function readKept(store: Store | null = browserStore()): Kept {
   }
 }
 
-/** The keys he chose before for these words, the newest first. */
+/** The keys the user chose before for these words, the newest first. */
 export function chosenFor(kept: Kept, query: string): readonly string[] {
   const words = plainWords(query);
   return kept.chosen.find(([was]) => was === words)?.[1] ?? [];
 }
 
 /** What is kept once `item` is chosen for `query`. Its note and its second line are left out: a step or a value goes
- * old, and no text of his is kept in the browser. */
+ * old, and no text of the user's is kept in the browser. */
 export function withChoice(kept: Kept, query: string, item: Item): Kept {
   const key = keyOf(item);
   const { note: _, said: _said, byState: _byState, ...rest } = item;

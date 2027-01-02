@@ -1,5 +1,5 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: The kit; docs/console/kit.md, A note not added yet), in
-// jsdom, issue 2369: a note he is typing, and one he is editing, still there when its box is opened again, with "Not
+// jsdom, issue 2369: a note the user is typing, and one the user is editing, still there when its box is opened again, with "Not
 // added yet.", each posting, application, note and item its own, until it is added, saved, cancelled or cleared; and
 // each sent once, however often its button is clicked and even from a box opened again while it is on its way.
 

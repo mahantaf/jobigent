@@ -1,6 +1,6 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Tonight's actions; docs/console/tonight.md; issue 2261),
 // in jsdom on the page harness: what the row menu and the keys do on the whole page, past the rows alone
-// (tonight-467.test.ts): a job he asked to stop says Stopping in its row's menu, See the form opens the Form tab, Enter
+// (tonight-467.test.ts): a job the user asked to stop says Stopping in its row's menu, See the form opens the Form tab, Enter
 // opens a row's posting over Tonight, and E on a card asks Dismiss's question.
 
 import { act } from "react";

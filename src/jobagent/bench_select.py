@@ -4,10 +4,10 @@ cli bench-select: choosing bullets with Jev and Python, an experiment (issue 343
 
 Three runs, none touching the pipeline: no knob, no job kind, and no prompt the pipeline calls.
 
-  labels   For each of the 38 pages Robin labelled (config/review-labels) and each requirement, Jev asks of every bullet
+  labels   For each of the 38 pages the user labelled (config/review-labels) and each requirement, Jev asks of every bullet
            printed on that page whether it shows the requirement, names it or not; the report sets Jev's top bullet,
-           his missing items and the status against his labels, beside the typed review's stored answers on the same
-           items, and lists today's bank bullets Jev scores shows at 0.8 or more on each item he labelled missing.
+           the user's missing items and the status against the user's labels, beside the typed review's stored answers on the same
+           items, and lists today's bank bullets Jev scores shows at 0.8 or more on each item the user labelled missing.
   pages    For the postings with an unsent page the Opus plan built, a second page with no Claude call: the posting's
            version's bullets, swapped by Python to cover the most required items, then preferred ones, as Jev scored
            every requirement against every bullet of today's bank; every rule the layers check kept, the two pages
@@ -38,11 +38,11 @@ from jobagent.verify import review_checks, review_inputs, review_score, review_t
 PROMPT = "jev_select"
 MODEL = llm.JEV_MODEL                                 # Jev's pinned version (§3, Decisions); --model names another
 CHOICES = ("shows", "names", "no")                   # the prompt's options, strongest first
-STATUS_OF = {"shows": "shown", "names": "named", "no": "missing"}   # his codebook's words for each (issue 343)
+STATUS_OF = {"shows": "shown", "names": "named", "no": "missing"}   # the user's codebook's words for each (issue 343)
 CAP = 0.50                                           # dollars: no run spends past it unless --cap says otherwise
 POSTINGS = 10                                        # pages: how many postings, unless --postings says otherwise
-THRESHOLDS = cal.JEV_THRESHOLDS                      # 0.5 to 0.9: where his missing items are read (issue 343)
-EXPLORE = 0.8                                        # today's bank bullets listed for his missing items at or above it
+THRESHOLDS = cal.JEV_THRESHOLDS                      # 0.5 to 0.9: where the user's missing items are read (issue 343)
+EXPLORE = 0.8                                        # today's bank bullets listed for the user's missing items at or above it
 COVER = 0.5                                          # pages: a bullet covers a requirement at this shows probability
 PER_CALL = 25                                        # bullets asked in one call; more go in further calls on the same state
 MAX_TRIES = 20                                       # pages: compiles a page may fail before its swaps stop
@@ -71,7 +71,7 @@ def requests_for(state: str, bullets: dict[str, str], **tag) -> list[dict]:
 def estimate(requests: list[dict], pol: dict, model: str) -> dict:
     """What the requests would send and cost, as bench.estimate_jev reckons it: expected at bench.CHARS_PER_TOKEN, at
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     rate = llm.price(pol, model)["input"]
     tally = {"expected": {"calls": 0.0, "output": 0.0, "dollars": 0.0}, "worst": {"calls": 0.0, "output": 0.0, "dollars": 0.0}}
@@ -159,12 +159,12 @@ def start(root: Path, label: str | None, out: TextIO) -> Path | None:
     return root / label
 
 
-# ---------------------------------------------------------------- labels: Jev on Robin's labels
+# ---------------------------------------------------------------- labels: Jev on the user's labels
 
 
 def label_pages(pairs_path: Path | None = None, labels_path: Path | None = None) -> list[dict]:
-    """Each page he labelled (pairs.json beside labels.json): its posting, its requirement list, its bullets as printed
-    then by ID in print order, and his label on each requirement, {status, bullets}."""
+    """Each page the user labelled (pairs.json beside labels.json): its posting, its requirement list, its bullets as printed
+    then by ID in print order, and the user's label on each requirement, {status, bullets}."""
     pairs = json.loads(Path(pairs_path or bench.LABELS / "pairs.json").read_text(encoding="utf-8"))
     labels = json.loads(Path(labels_path or bench.LABELS / "labels.json").read_text(encoding="utf-8"))["pairs"]
     out = []
@@ -185,7 +185,7 @@ def printable(corpus: tailor.Corpus) -> list[str]:
 
 
 def label_requests(pages: list[dict], bank: dict[str, str]) -> list[dict]:
-    """Every requirement of every labelled page against the bullets printed on it, then each item he labelled missing
+    """Every requirement of every labelled page against the bullets printed on it, then each item the user labelled missing
     against every bullet of today's bank (`bank`, ID to text), for the exploratory list."""
     out = []
     for page in pages:
@@ -204,7 +204,7 @@ def label_requests(pages: list[dict], bank: dict[str, str]) -> list[dict]:
 def typed_runs(root: Path, wanted: list[str] | None = None, pairs_path: Path | None = None) -> list[dict]:
     """The typed review's stored calibration runs (calibrate-review --engine typed, read as --from reads them, no call):
     the runs named, else every one in `root`. Each {label, model, answers: {(page, R-id): {answer, bullet}}}, holding only
-    the pages whose requirement list is, ID for ID and text for text, the one he labelled (pairs.json's), each answer as
+    the pages whose requirement list is, ID for ID and text for text, the one the user labelled (pairs.json's), each answer as
     today's rules read it (a soft or mixed item's shown read as named, bench.rescored_pages) and its bullet the first
     bullet its answer placed. `pairs_path` is the pairs.json the labels were read from, bench.LABELS's unless given
     (issue 357). ValueError naming a run that is not a typed calibration."""
@@ -246,9 +246,9 @@ def typed_runs(root: Path, wanted: list[str] | None = None, pairs_path: Path | N
 
 
 def label_rows(pages: list[dict], entries: list[dict]) -> list[dict]:
-    """One row per requirement he labelled: his status and bullets, Jev's answer on each printed bullet (None when a call
+    """One row per requirement the user labelled: the user's status and bullets, Jev's answer on each printed bullet (None when a call
     failed), the strongest answer as Jev's status, the top bullet by its shows probability (the first printed on a tie),
-    and the bank bullets at EXPLORE or above for an item he labelled missing."""
+    and the bank bullets at EXPLORE or above for an item the user labelled missing."""
     page_answers = merged([e for e in entries if e["kind"] == "page"], lambda e: (e["page"], e["item"]))
     bank_answers = merged([e for e in entries if e["kind"] == "bank"], lambda e: (e["page"], e["item"]))
     rows = []
@@ -281,13 +281,13 @@ def share(n: int, of: int) -> float | None:
 
 def labels_report(rows: list[dict], typed: list[dict], cost: dict, model: str) -> dict:
     """The labels run's measures (issue 343), Jev's beside each stored typed run's on the same items:
-    - top: on his shown items that name bullets, how often the top bullet is one he named (the typed review's, the
+    - top: on the user's shown items that name bullets, how often the top bullet is one the user named (the typed review's, the
       first bullet it placed);
-    - missing: on his missing items, the share where no printed bullet reaches shows at each threshold (the typed
+    - missing: on the user's missing items, the share where no printed bullet reaches shows at each threshold (the typed
       review's, the share it doesn't answer shown);
-    - status: Jev's strongest answer against his status, share and Cohen's kappa with the confusion table, as issue
+    - status: Jev's strongest answer against the user's status, share and Cohen's kappa with the confusion table, as issue
       233's tables give them (review_calibration._agreement and _confusion);
-    - explore: today's bank bullets at EXPLORE or above on his missing items; and the cost. No call."""
+    - explore: today's bank bullets at EXPLORE or above on the user's missing items; and the cost. No call."""
     shown = [r for r in rows if r["label"] == "shown" and r["his_bullets"]]
     missing = [r for r in rows if r["label"] == "missing"]
     jev_top = [r for r in shown if r["top"] is not None]
@@ -326,7 +326,7 @@ def labels_md(report: dict, label: str, bank: dict[str, str]) -> str:
     """report.md of a labels run."""
     said = lambda a: f"{a['share']} of {a['answered']} (kappa {a['kappa']})"
     t, m, s = report["top"], report["missing"], report["status"]["jev"]
-    out = [f"# bench-select {label}: Jev choosing bullets, on Robin's labels", "",
+    out = [f"# bench-select {label}: Jev choosing bullets, on the user's labels", "",
            f"{report['n']} requirements he labelled on {report['pages']} pages; Jev {report['model']}, prompt `{PROMPT}.md`, "
            "asked of every bullet printed on the page whether it shows the requirement, names it or not, one bullet a question.",
            ""]
@@ -388,8 +388,8 @@ def labels_run(*, label: str | None, root: Path = SELECT_DIR, typed_root: Path |
                model: str = MODEL, cap: float = CAP, yes: bool = False, from_label: str | None = None, out: TextIO,
                corpus: tailor.Corpus | None = None, pairs_path: Path | None = None, labels_path: Path | None = None,
                first_run_all: bool = False) -> int:
-    """cli bench-select labels (issue 343): Jev on every requirement of every page he labelled, against the bullets
-    printed on it, and on his missing items against today's bank; the estimate printed first, nothing sent above --cap
+    """cli bench-select labels (issue 343): Jev on every requirement of every page the user labelled, against the bullets
+    printed on it, and on the user's missing items against today's bank; the estimate printed first, nothing sent above --cap
     or without --yes, the run stopped at the lower of the cap and its at-most. With --from, the report again from a
     run's stored answers, no call."""
     pages = label_pages(pairs_path, labels_path)
@@ -487,7 +487,7 @@ def rule_failures(corpus: tailor.Corpus, reply: dict, posting: dict) -> list[dic
 
 
 def page_failures(corpus: tailor.Corpus, reply: dict, compiled: tailor.Compiled) -> list[dict]:
-    """left out of the public code: the working candidate's own material"""
+    """your own text goes here"""
     allowed = tailor.founding_printed(corpus, reply)
     return tailor.check_page(compiled, reply["variant"], [], corpus, **({"allowed": allowed} if allowed else {}))
 
@@ -583,7 +583,7 @@ def build_page(corpus: tailor.Corpus, posting: dict, variant: str, items: list[d
 def compiler(corpus: tailor.Corpus, folder: Path) -> Callable[[str], tailor.Compiled]:
     """A compile of a .tex in its own numbered folder under `folder`, beside today's two files it reads, as a rebuild
     compiles (refresh.build)."""
-    count, name = [0], tailor.file_name()            # a profile with no name stops here (issue 2573)
+    count, stem = [0], tailor.file_name()            # a profile with no name stops here (issue 2573)
 
     def compile_page(tex: str) -> tailor.Compiled:
         count[0] += 1
@@ -592,7 +592,7 @@ def compiler(corpus: tailor.Corpus, folder: Path) -> Callable[[str], tailor.Comp
         here.mkdir(parents=True)
         for name in ("resume-common.sty", "bullets.tex"):
             shutil.copyfile(corpus.latex / name, here / name)
-        path = here / f"{name}.tex"
+        path = here / f"{stem}.tex"
         path.write_text(tex, encoding="utf-8")
         return tailor.compile_latex(path)
     return compile_page

@@ -75,12 +75,12 @@ export function cardOf(q: WrittenQuestion): "yc" | "yours" | "draft" {
   return q.state === "manual" ? "yours" : "draft";
 }
 
-/** Whether the writer left it to him. */
+/** Whether the writer left it to the user. */
 export function isYours(q: WrittenQuestion): boolean {
   return q.state === "manual";
 }
 
-/** The card's sentence, with the words of the question his material can't cover after `not_in_material`'s; null for
+/** The card's sentence, with the words of the question the user's material can't cover after `not_in_material`'s; null for
  * a code this build doesn't know, so no sentence is guessed. */
 export function reasonLine(q: WrittenQuestion): string | null {
   const r = q.reason;
@@ -130,12 +130,12 @@ export function decidedLine(section: DecidedBy): string {
   return section === "posting" ? `Read from ${s}.` : `${s} decided.`;
 }
 
-/** What Copy takes: the text alone, his edit where he made one. */
+/** What Copy takes: the text alone, the user's edit where the user made one. */
 export function copyText(q: WrittenQuestion): string | null {
   return q.edit?.text ?? q.text ?? null;
 }
 
-/** "42 words", his edit's count where he made one. */
+/** "42 words", the user's edit's count where the user made one. */
 export function wordsLine(q: WrittenQuestion): string | null {
   const n = q.edit ? q.edit.words : q.words;
   if (n === undefined || (q.text === null && !q.edit)) return null;

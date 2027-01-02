@@ -7,7 +7,7 @@
 // shows the text. The PDF is asked once (pdf.ts). The highlight (issue 475, HighlightProvider.tsx): once every sheet is drawn at
 // the column's width, each printed bullet is found in the text layer by issue 449's rule (find.ts), and over each
 // found bullet lies a box, marked in `--mark` yellow while what is pointed at or pinned proves through it; pointing at
-// one marks the requirements it proves, and a click pins it. The page as text marks its bullets the same way. Only his
+// one marks the requirements it proves, and a click pins it. The page as text marks its bullets the same way. Only the user's
 // own pointing or picking scrolls the page, and only to a bullet that is off screen.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -208,7 +208,7 @@ function TextPage({ page }: { readonly page: PageView }) {
   );
 }
 
-/** The highlight's scroll: the first marked bullet brought into sight when his pointing or picking asked for it and it
+/** The highlight's scroll: the first marked bullet brought into sight when the user's pointing or picking asked for it and it
  * is off screen, once its box or its line of text is on the page. A refresh asks for nothing, so it moves nothing. */
 function useScrollToMarked(ready: boolean) {
   const hl = useHighlight();

@@ -16,13 +16,13 @@ authorization.legally_authorized_to_work_us, sponsorship is authorization.requir
 on). The last 9 are kinds: resume, cover_letter, written_question, own_fact, consent, legal_question, aimed_at_ai,
 other_attachment, none_of_these.
 
-Python reads the probability of each option. An option counts at 0.90 or above; under it the field is his. An option
+Python reads the probability of each option. An option counts at 0.90 or above; under it the field is the user's. An option
 that fills or attaches, or that sorts a field as a written question or a cover letter box, also needs own_fact,
 consent, legal_question and aimed_at_ai each at 0.10 or under,
 which is the legal rule for the two authorization options. Python reads the value by the key, checks it against the
 field's kind and options, and keeps its own exact check for text aimed at AI tools beside this one. A read of
 written_question, or of cover_letter on a text box, only sorts the field: no draft is written because of it, and one
-is written only when he asks in the console (Robin, Dec 26). Jev writes no
+is written only when the user asks in the console. Jev writes no
 text, so the criteria carry the whole rule. Every option's criteria are sent with every question: keep them short.
 -->
 ## instructions
@@ -46,9 +46,9 @@ The city or place where the applicant lives now, as a text or location box: "Loc
 ## city
 The city where the applicant lives now, asked alone, as a text box or a box that suggests places as he types: "City", "Current city", "City of residence". A box for the city and state together, or for a location in general, is location; a state, a country or a zip code alone is own_fact; a city in an employment or education block is none_of_these.
 ## linkedin
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 ## github
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 ## website
 A text box for a link to the applicant's own personal site or portfolio: "Website", "Portfolio", "Other Website", "Personal site". A company's or employer's website, Twitter or another social network is none_of_these; a portfolio asked as a file is other_attachment.
 ## school
@@ -76,11 +76,11 @@ The voluntary self-identification of disability, offered as options, as a headin
 ## work_authorization
 A yes or no question on whether the applicant is legally authorized, eligible or permitted to work in the United States or in the country where the job is located, and nothing more: "Are you legally authorized to work in the US?". A question that asks which kind of authorization he holds, whose options name citizenship, a visa or a permit, or that asks about sponsorship in the same question, is legal_question.
 ## sponsorship
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 ## resume
 A file field that asks for the applicant's résumé or CV: "Resume/CV", "Resume", "CV". A bare upload label such as "Attach" or "Choose file" is the résumé only when the field or heading beside it says résumé or CV; alone it is none_of_these.
 ## cover_letter
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 ## written_question
 An open question answered in sentences from the applicant's own work, projects, experience, tools or reasons for wanting the role or company: "Why do you want to work at X?", "What interests you about X?", "Write a short note about why you're a fit", "Tell us about a project you are proud of", "What experience do you have that aligns with this role?", "Which AI tools do you use today, and how?". A question whose answer is one short fact (a number, an amount, a date, a place, a name, a yes or no) is own_fact, even in a large text box.
 ## own_fact

@@ -3,7 +3,7 @@
 // loaded (files.ts), or it threw while drawing. The router's error element for every page (main.tsx). Never an error's
 // own words, a file's name or a stack. A page that threw may have thrown on a reply the query client still holds, so the
 // replies no page on screen reads are let go, and the page asks anew the next time it is drawn; one the frame reads too
-// is asked again before a Try again, and once by itself when he comes back to a page that broke.
+// is asked again before a Try again, and once by itself when the user comes back to a page that broke.
 
 import { useQueryClient } from "@tanstack/react-query";
 import { Component, type ReactNode, useCallback, useEffect, useRef } from "react";
@@ -57,7 +57,7 @@ export function Broken() {
   const again = useCallback(async () => {
     broke.delete(here.current.pathname);
     if (files === null) await client.refetchQueries({ type: "active" });
-    if (!shown.current) return;                          // he left meanwhile: never pulled back
+    if (!shown.current) return;                          // the user left meanwhile: never pulled back
     const { pathname, search, hash, state } = here.current;
     await navigate({ pathname, search, hash }, { replace: true, state });
   }, [client, files, navigate]);

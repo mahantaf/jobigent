@@ -1,22 +1,22 @@
-// Implements docs/architecture.md §2.6 (The form questions, The writer's marks), §2.7 (rule 2: an answer comes from his
-// profile, his saved answers or his own words) and §6 (Proof, the new interface: The workspace, Form;
+// Implements docs/architecture.md §2.6 (The form questions, The writer's marks), §2.7 (rule 2: an answer comes from the user's
+// profile, the user's saved answers or the user's own words) and §6 (Proof, the new interface: The workspace, Form;
 // docs/console/workspace.md). The Form tab in the plan's order (§4.3, §17.3; issues 713 and 473): YC's standard
 // question first, above the form's line, its draft with Copy and no box; the form's line, where it was read from and
 // when, the form job's line by its state while one is to finish ("Waiting for tonight's batch.", issue 893) or a text of it waits in Needs you (issue 2187), the
 // form's note and "Written for an earlier page.";
-// **Yours to do**, every question with no answer: what the form asks about, each question the writer left to him
-// ("Yours to answer", issue 713) and each not drafted, with a box saved as his own text, the questions a parked fill
-// stopped on, answered in place (ParkedAnswers.tsx), the questions for him and what only the form takes at submit, with
+// **Yours to do**, every question with no answer: what the form asks about, each question the writer left to the user
+// ("Yours to answer", issue 713) and each not drafted, with a box saved as the user's own text, the questions a parked fill
+// stopped on, answered in place (ParkedAnswers.tsx), the questions for the user and what only the form takes at submit, with
 // why, and under a question with no answer its saved answer or a close one's "Use it here too", never applied without
-// his click; **Written answers to read**, each draft a box he edits with a live count against its limit, Save your
-// edit and "Your edit is saved", Copy, Redraft (his note, through the Ask) and Use the earlier draft, only on an unsent
+// the user's click; **Written answers to read**, each draft a box the user edits with a live count against its limit, Save your
+// edit and "Your edit is saved", Copy, Redraft (the user's note, through the Ask) and Use the earlier draft, only on an unsent
 // application whose posting is open and waiting while a form job runs, "Didn't pass:" and why, the sentences still
 // flagged, and the writer's marks; **Where the form is** (FormLine.tsx, issue 472); the paste box with its cover
 // letter tick, Read the form and Draft (through the Ask); **Add your own questions** (issue 741), offered too while the
-// form's draft hasn't started, which they join at no call of their own (issue 893), and Remove on one he added; then,
-// folded, what was answered from what he already said and everything that gets filled. Under a draft of the
+// form's draft hasn't started, which they join at no call of their own (issue 893), and Remove on one the user added; then,
+// folded, what was answered from what the user already said and everything that gets filled. Under a draft of the
 // whole-text writer, its report, the flags left and its folds of how it was built (Built.tsx, issue 1169). A sent
-// application shows all of it with no controls. An open fold and an open note box survive every refresh, and what he
+// application shows all of it with no controls. An open fold and an open note box survive every refresh, and what the user
 // types and hasn't saved is kept in this browser until it is saved, sent or cancelled (`useKept`, issue 2368).
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -62,7 +62,7 @@ interface Asking {
   readonly title: string;
   readonly go: string;
   readonly lines: string[];
-  /** Why it costs nothing, for a run with no call of its own: his questions joining a waiting draft (issue 893). */
+  /** Why it costs nothing, for a run with no call of its own: the user's questions joining a waiting draft (issue 893). */
   readonly free?: string;
   readonly done: (reply: unknown) => string;
   readonly after?: () => void;
@@ -88,8 +88,8 @@ function useWrite() {
 
 // --------------------------------------------------------------- the pieces issue 713 drew
 
-/** The empty box of a "Yours to answer" card or a question not drafted: what he types is his text, saved as he typed it
- * (POST .../form/answer, issue 452), never edited and never checked. A sent or closed form shows his saved text with no
+/** The empty box of a "Yours to answer" card or a question not drafted: what the user types is the user's text, saved as the user typed it
+ * (POST .../form/answer, issue 452), never edited and never checked. A sent or closed form shows the user's saved text with no
  * box. */
 function YoursBox({ read, q }: { readonly read: Read; readonly q: WrittenQuestion }) {
   const write = useWrite();
@@ -152,7 +152,7 @@ function Grounds({ q, research }: { readonly q: WrittenQuestion; readonly resear
   );
 }
 
-/** A draft's mark: "About the company only" or "Part of this is yours", its sentence, and the words that are his. */
+/** A draft's mark: "About the company only" or "Part of this is yours", its sentence, and the words that are the user's. */
 function Mark({ q }: { readonly q: WrittenQuestion }) {
   const mark = markOf(q);
   if (!mark) return null;
@@ -208,7 +208,7 @@ function Yours({ read, q }: { readonly read: Read; readonly q: WrittenQuestion }
   );
 }
 
-/** YC's standard question: not read from the form, its draft with Copy, or his to answer. */
+/** YC's standard question: not read from the form, its draft with Copy, or the user's to answer. */
 function YcCard({ read, q }: { readonly read: Read; readonly q: WrittenQuestion }) {
   const id = useId();
   const yours = q.state === "manual";
@@ -228,7 +228,7 @@ function YcCard({ read, q }: { readonly read: Read; readonly q: WrittenQuestion 
   );
 }
 
-// --------------------------------------------------------------- Remove, on a question he added
+// --------------------------------------------------------------- Remove, on a question the user added
 
 function Remove({ read, name, label }: { readonly read: Read; readonly name: string; readonly label: string }) {
   const write = useWrite();
@@ -256,7 +256,7 @@ function Required({ on }: { readonly on: boolean | undefined }) {
   return on ? <Pill tone="wait">Required</Pill> : null;
 }
 
-/** A question the writer left to him: "Yours to answer", its sentence and its box. */
+/** A question the writer left to the user: "Yours to answer", its sentence and its box. */
 function YoursCard({ read, q }: { readonly read: Read; readonly q: Draft }) {
   return (
     <section className="ws-q ws-yours" data-card="yours" data-q={q.name} aria-label={`${YOURS_TITLE}: ${q.label}`}>
@@ -267,7 +267,7 @@ function YoursCard({ read, q }: { readonly read: Read; readonly q: Draft }) {
   );
 }
 
-/** A written question not drafted yet: "Not drafted yet.", a close saved answer, and the box to answer it himself. */
+/** A written question not drafted yet: "Not drafted yet.", a close saved answer, and the box to answer it themselves. */
 function NotDraftedCard({ read, q }: { readonly read: Read; readonly q: Draft }) {
   const id = useId();
   return (
@@ -284,7 +284,7 @@ function NotDraftedCard({ read, q }: { readonly read: Read; readonly q: Draft })
 }
 
 /** One question of `flags`, For you or Yours at submit: its label, its options, the line under a question aimed at AI
- * tools, Remove on one he added, and its saved answer or a close one. */
+ * tools, Remove on one the user added, and its saved answer or a close one. */
 function AskedItem({ read, q, offer }: { readonly read: Read; readonly q: Asked; readonly offer: boolean }) {
   const saved = offer ? suggestionOf(read, q.label)?.saved_answer ?? null : null;
   return (
@@ -351,7 +351,7 @@ function YoursToDo({ read, yours: all }: { readonly read: Read; readonly yours: 
 
 // --------------------------------------------------------------- Written answers to read
 
-/** A draft's box, his to edit: its live count against the limit, Save your edit, and "Your edit is saved". */
+/** A draft's box, the user's to edit: its live count against the limit, Save your edit, and "Your edit is saved". */
 function EditBox({ read, q, box }: { readonly read: Read; readonly q: Draft; readonly box: ReturnType<typeof useKept> }) {
   const { text, unsaved } = box;
   const write = useWrite();
@@ -386,7 +386,7 @@ function EditBox({ read, q, box }: { readonly read: Read; readonly q: Draft; rea
   );
 }
 
-/** Redraft's note box: his note, up to 500 characters, and Redraft this answer, which asks first. */
+/** Redraft's note box: the user's note, up to 500 characters, and Redraft this answer, which asks first. */
 function RedraftBox({ read, q, ask }: { readonly read: Read; readonly q: Draft; readonly ask: AskFor }) {
   const box = useKept(read.id, noteBox(q), "");
   const note = box.text;

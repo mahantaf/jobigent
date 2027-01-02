@@ -1,5 +1,5 @@
 """
-Oracle Recruiting Cloud career sites (Oracle's Candidate Experience): Robin's searches on a company's career site read
+Oracle Recruiting Cloud career sites (Oracle's Candidate Experience): the user's searches on a company's career site read
 through the requisitions API its search page calls, `recruitingCEJobRequisitions` with the `findReqs` finder, page by
 page to its total, and a job's description from the job's own details call, `recruitingCEJobRequisitionDetails`.
 Implements docs/architecture.md §2.3 (Search boards, The Oracle Recruiting Cloud reader), with the search links of §2.2
@@ -8,10 +8,10 @@ and the link shapes of §5 (issue 415).
 A site is a host and the site's name in its path: on a company's own host (careers.oracle.com, a vanity host),
 `/{lang}/sites/{site}/jobs`; on Oracle's own, `{pod}.fa.{region}.oraclecloud.com`,
 `/hcmUI/CandidateExperience/{lang}/sites/{site}/jobs`. Its `ats_slug` is `{host}/{site}` (`careers.oracle.com/jobsearch`).
-Recorded in Playwright from his link on Nov 23, the page names its API's host and its site number in its `<base>`
+Recorded in Playwright from the user's link on Nov 23, the page names its API's host and its site number in its `<base>`
 element (`data-apibaseurl` `https://eeho.fa.us2.oraclecloud.com:443`, `data-sitenumber` `CX_45001`) and asks
-`GET {api}/hcmRestApi/resources/latest/recruitingCEJobRequisitions` with `finder=findReqs;siteNumber=..,` his link's
-facets, a limit and an offset. The reader reads the page once a site for those two, then the same call with his
+`GET {api}/hcmRestApi/resources/latest/recruitingCEJobRequisitions` with `finder=findReqs;siteNumber=..,` the user's link's
+facets, a limit and an offset. The reader reads the page once a site for those two, then the same call with the user's
 facets, 25 a page, sorted newest. The JSON never leaves this module; the pace is ats/sites.py's.
 """
 
@@ -29,8 +29,8 @@ from jobagent.ats import sites
 
 NAME = "oraclecloud"
 PAGE = 25                                            # results a page (§2.3)
-SORT = "POSTING_DATES_DESC"                          # newest first, the sort his search page asked on Nov 23 (§2.3)
-# His link's parameters the finder takes, by name (§2.3); a name the finder doesn't know answers 400, so the rest
+SORT = "POSTING_DATES_DESC"                          # newest first, the sort the user's search page asked on Nov 23 (§2.3)
+# The user's link's parameters the finder takes, by name (§2.3); a name the finder doesn't know answers 400, so the rest
 # (mode, locationLevel, utm_*) only shape the page and are left out, and the paging and sort are the reader's own.
 FINDER = ("keyword", "location", "locationId", "radius", "radiusUnit", "latitude", "longitude", "lastSelectedFacet",
           "selectedTitlesFacet", "selectedCategoriesFacet", "selectedPostingDatesFacet", "selectedLocationsFacet",
@@ -123,7 +123,7 @@ def posting_url(site: str, job_id) -> str:
 
 
 def facets(link: str) -> list[tuple[str, str]]:
-    """His link's parameters the finder takes (FINDER), in his link's order, each once, a blank one dropped (§2.3)."""
+    """The user's link's parameters the finder takes (FINDER), in the user's link's order, each once, a blank one dropped (§2.3)."""
     found = {}
     for key, value in parse_qsl(_parts(link).query, keep_blank_values=True):
         if key in FINDER and value.strip() and key not in found:
@@ -170,7 +170,7 @@ def _named(page: str) -> tuple[str, str] | None:
 
 
 def site(client: httpx.Client, link: str) -> Site:
-    """The site his link is on, from its page, read once (§2.3): a page that isn't a 200 raises BoardError, one that
+    """The site the user's link is on, from its page, read once (§2.3): a page that isn't a 200 raises BoardError, one that
     names no Oracle Recruiting Cloud site sites.NotASite."""
     found = job_ref(link)
     slug = found[0] if found is not None else host_of(link)
@@ -190,7 +190,7 @@ def fetch(client: httpx.Client, url: str, params: list | None = None, **sent) ->
 
 
 def finder(where: Site, kept: list[tuple[str, str]], start: int) -> str:
-    """The `findReqs` finder as the site's page sends it (§2.3): the site number, the limit, his facets as his link
+    """The `findReqs` finder as the site's page sends it (§2.3): the site number, the limit, the user's facets as the user's link
     gives them, the sort and the offset. It is sent as one query parameter, encoded once, as the page's is."""
     said = [f"siteNumber={where.number}", f"limit={PAGE}", *(f"{k}={v}" for k, v in kept), f"sortBy={SORT}",
             f"offset={start}"]
@@ -211,7 +211,7 @@ def _page(client: httpx.Client, where: Site, kept: list, start: int) -> dict:
 
 
 def _kept(found: dict, kept: list[tuple[str, str]]) -> None:
-    """Each facet the reply names as it was sent, else BoardError: his filters weren't kept (§2.3)."""
+    """Each facet the reply names as it was sent, else BoardError: the user's filters weren't kept (§2.3)."""
     for key, value in kept:
         if key not in ECHOED:
             continue
@@ -272,9 +272,9 @@ def _one(job: dict, site: str) -> dict:
 
 def search(client: httpx.Client, link: str, where: Site | None = None) -> dict:
     """Every result of one search (§2.3): {postings, errors, complete, pages}. Read from offset 0, PAGE at a time,
-    with his facets; the reading ends at a page with no result, one adding no result not already read, or once as many
+    with the user's facets; the reading ends at a page with no result, one adding no result not already read, or once as many
     distinct jobs as the total the page names (`TotalJobsCount`) are read, the offset still moving by what each page
-    lists; `complete` is False only when MAX_PAGES ended it. A first reply that doesn't name his facets as sent fails
+    lists; `complete` is False only when MAX_PAGES ended it. A first reply that doesn't name the user's facets as sent fails
     the search. A page that fails raises BoardError, Stopped on a second
     429; a result that won't parse is listed in errors, still on the site; a job two pages list is one posting."""
     where = where or site(client, link)

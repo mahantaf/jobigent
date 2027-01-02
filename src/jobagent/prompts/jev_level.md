@@ -1,6 +1,6 @@
 <!--
-jev_level.md: is one job posting for an engineer early in his career (architecture.md 2.6, The form questions,
-[left out of the public code: the working candidate's own material]
+jev_level.md: is one job posting for an engineer early in the user's career (architecture.md 2.6, The form questions,
+[your own text goes here]
 Sent by llm.decide to Jev, never by llm.call. At most one call per posting, and only when triage read the level
 as at target or did not read it.
 
@@ -12,7 +12,7 @@ One block. Python counts a yes at 0.60 or above. A failed call decides nothing.
 -->
 # early_career
 - at: 0.60
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 ## instructions
 Is the job in `title` and `requirements` open to an engineer early in his career, meaning a new graduate or a junior engineer, or anyone with about two years of experience or fewer?
 ## true

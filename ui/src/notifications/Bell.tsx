@@ -219,7 +219,7 @@ export function BellPeek({ bell, onEnter, onLeave, onClose }: {
 }
 
 /** One notification as a row: its glyph, its title with a dot while unread, "Nothing to do" on one that asks nothing of
- * him, its detail, and its time, with the page's Open under it. */
+ * the user, its detail, and its time, with the page's Open under it. */
 export function Row({ n, now, end, titleId }: { readonly n: Notification; readonly now: Date; readonly end?: ReactNode;
                                                readonly titleId?: string }) {
   return (

@@ -1,4 +1,4 @@
-"""Issue 1011: while the form is open in his browser, the workspace header's Record as sent, in Fill the form's place,
+"""Issue 1011: while the form is open in the user's browser, the workspace header's Record as sent, in Fill the form's place,
 asks "Did you submit the form?" first; Not yet sends nothing, and only the question's Record as sent posts
 POST …/sent (docs/architecture.md §6, The workspace, The fill bar; docs/console/workspace.md). In a browser on the
 built interface with /api/ answered from ui/sample/, as tests/ui/test_fill_bar_472.py's."""

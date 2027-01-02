@@ -15,7 +15,7 @@ Quote every qualification this posting asks of a candidate.
 
 {jd}
 
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 
 Return ONLY this JSON:
 

@@ -177,7 +177,7 @@ export const OUTCOMES_SUB = "Applications. You record these: nothing reads your 
 
 const CALLS = ["as_is", "review_fix", "own_change", "dropped"] as const;
 
-/** How pages went out: his call on each page, the API's words, and the pages with none yet. */
+/** How pages went out: the user's call on each page, the API's words, and the pages with none yet. */
 export function wentOutSpec(f: Funnel): BarsSpec {
   return {
     form: "bars", title: "How pages went out", unit: PAGES, heading: "How",
@@ -252,7 +252,7 @@ export function daysWords(days: number | null): string {
 
 // --------------------------------------------------------------- by kind of role
 
-/** Which postings the kinds count: every one, the poller's, or his own; `added_by` is the pile's question's. */
+/** Which postings the kinds count: every one, the poller's, or the user's own; `added_by` is the pile's question's. */
 export const SOURCES = [
   { key: "all", label: "Everything", addedBy: null },
   { key: "poller", label: "Found for you", addedBy: "poller" },

@@ -208,7 +208,7 @@ LINES = {
                                "checks at this probability or above is rewritten, edited or marked (§2.6)."),
 }
 
-# A knob's line in plain words, shown above its name, where Robin asked for one (issue 324, §6); every other row's is None.
+# A knob's line in plain words, shown above its name, where the user asked for one (issue 324, §6); every other row's is None.
 PLAIN = {
     "poller_paused": "Pause the poller: no new postings are fetched.",
     "night_poller": "At night, after yours, triage and tailor the poller's postings, 20 at a time, best first.",

@@ -22,7 +22,7 @@ block never skips or reads at),
 except_title (words of the title the block never skips at, as a whole word in any case, a final s allowed; issue
 1658; no block uses it since Dec 24), helps (the block or blocks, separated by commas, whose unless or with names
 this one), group and
-kind (roles.py's names, read at 0.5), since (where the category comes from: Robin's words or the rule, with the issue).
+kind (roles.py's names, read at 0.5), since (with the issue).
 
 Only the instructions and the two criteria are sent, and a block's hash covers those three alone. Every block decides
 by default; policy.jev_gate may set a block that reads the description to report, where its answer is only kept, or
@@ -41,7 +41,7 @@ except_company since Dec 24.
 - rule: citizenship
 - label: requires US citizenship or permanent residency
 - python: none (Python keeps its two hard-stop phrases, U.S. Person and Permanent Resident, which block before Jev is asked)
-- since: Robin, Nov 23 (#551): a description that requires US citizenship or U.S. person status, in any wording; Nov 24: permanent residency named as plainly, a required clearance a yes, deciding by default
+- since: a rule of the user's
 ## instructions
 Does `description` require the candidate to be a United States citizen, a lawful permanent resident (green card holder) or a U.S. person?
 ## true
@@ -98,7 +98,7 @@ Examples: "Software Engineer, New Grad", "Software Engineer, Early Career", "Sma
 - rule: off_target
 - label: manager or lead
 - python: off_target director, manager, managers, head of, VP, vice president, chief, CTO, CEO, CFO, COO, CIO, CISO; off_field lead, supervisor
-- since: rule 1 (managers and executives) and Robin, Nov 18 (#189): lead and team lead, supervisor, product manager and owner
+- since: a rule of the user's
 ## instructions
 Is the job named in `title` a manager, an executive or a lead?
 ## true
@@ -113,7 +113,7 @@ Examples: "Software Engineer, Device Management", "Backend Engineer, Lead Genera
 - rule: off_target
 - label: staff or above
 - python: off_target staff, principal, distinguished
-- since: Robin, Nov 8 and Nov 23 (#502): staff and above stay out; Dec 24: Senior left this block for the years rule, senior_title with six_years_required; a title that offers Senior beside Staff is read by the years; PMTS is Principal
+- since: a rule of the user's
 ## instructions
 Does `title` give the level Staff or a higher level?
 ## true
@@ -141,7 +141,7 @@ Examples: "Software Engineer", "Software Engineer III", "Staff Software Engineer
 - label: senior, 6 or more years required
 - python: none
 - with: senior_title
-- since: Robin, Dec 24: "skip at 6+ years only when the title says Senior", "5 passes everywhere", Senior with no years stated goes to triage
+- since: a rule of the user's
 ## instructions
 Does `description` require 6 or more years of experience?
 ## true
@@ -156,7 +156,7 @@ Examples: "5+ years of experience", "4-6 years of relevant experience", "5 to 8 
 - rule: off_target
 - label: sales, solutions or customer work
 - python: off_target forward deployed, forward-deployed, solutions architect, solution architect; off_field consulting, sales, customer, deployed, implementation, devrel
-- since: Robin, Nov 18 (#189): consultant, sales (sales engineer included), customer and commercial; forward deployed and solutions architect from rule 1
+- since: a rule of the user's
 ## instructions
 Is the job named in `title` a sales, solutions, consulting or field job done for customers?
 ## true
@@ -172,7 +172,7 @@ Examples: "Software Engineer, Sales Tools", "Backend Engineer, Customer Portal",
 - label: no engineering or research work
 - python: not_engineering; off_field product, recruiting, legal, operations, other_work
 - kind: general
-- since: Robin, Nov 18 (#189): pure product roles, recruiter and work outside engineering
+- since: a rule of the user's
 ## instructions
 Is the job named in `title` one whose holder mainly writes software or does computing research?
 ## true
@@ -187,7 +187,7 @@ Examples: "Account Executive", "Technical Recruiter", "Product Designer", "Senio
 - rule: off_field
 - label: hardware or another engineering field
 - python: off_field hardware
-- since: Robin, Nov 18 (#189): hardware, and any engineering field other than computing, software or AI
+- since: a rule of the user's
 ## instructions
 Does `title` name hardware, manufacturing or a physical engineering field, as the job or as the team or area the job works in?
 ## true
@@ -202,7 +202,7 @@ Examples: "Software Engineer, Compilers", "GPU Software Engineer", "Performance 
 - rule: off_field
 - label: Systems Engineer
 - python: off_field systems
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 ## instructions
 Is the job named in `title` a Systems Engineer?
 ## true
@@ -219,7 +219,7 @@ Examples: "Distributed Systems Engineer", "Systems Engineer, AI Inference", "ML 
 - python: none (it was off_field ml)
 - with: classic_models
 - unless: ai_named
-- since: Robin, Nov 18 (#189): pure machine learning engineer or researcher titles without AI, LLM or Applied; Dec 24: "Machine Learning Engineer: yes, let triage read them", skipped only when the title names classic model work
+- since: a rule of the user's
 ## instructions
 Is the job named in `title` a machine learning engineer, researcher or scientist?
 ## true
@@ -235,10 +235,10 @@ Examples: "Software Engineer, ML Platform", "AI Engineer", "Research Engineer", 
 Does `title` name ranking, recommendations, ads, search relevance, fraud, forecasting or on-device models as the team or area of the job?
 ## true
 The team or area is one where classic models are trained or served: ranking, recommendations, personalization, ads, search relevance, matching, fraud or risk, forecasting, pricing, or models that run on a device or read its sensors.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 ## false
 The title names no team or area, or one of another kind: LLMs, agents, evaluation, foundation models, inference, a platform, infrastructure, research, or trust and safety.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 
 # ai_named
 - helps: ml_role
@@ -269,7 +269,7 @@ Examples: "AI Engineer", "Software Engineer, AI Platform", "Applied AI Engineer,
 - label: signal, vision or voice
 - python: off_field vision_voice
 - unless: agent_work_named
-- since: Robin, Nov 18 (#189): signal processing, vision and voice; Dec 24, 7:24 PM: never when the title says agents, evals or LLM
+- since: a rule of the user's
 ## instructions
 Does `title` name computer vision, imaging, perception, speech, voice, audio or signal processing, as the job or as the team or area the job works in?
 ## true
@@ -285,7 +285,7 @@ Examples: "Software Engineer, Search", "Frontend Engineer", "Software Engineer, 
 - label: RL or robotics
 - python: off_field rl_robotics
 - unless: agent_work_named
-- since: Robin, Nov 18 (#189): reinforcement learning and robotics; Dec 24, 7:24 PM: never when the title says agents, evals or LLM; a robotics hardware title is physical_engineering's and stays out
+- since: a rule of the user's
 ## instructions
 Does `title` name robotics or reinforcement learning, as the job or as the team or area the job works in?
 ## true
@@ -300,7 +300,7 @@ Examples: "Software Engineer, Autonomous Revenue Operations", "Software Engineer
 - rule: off_field
 - label: mobile
 - python: off_field mobile
-- since: Robin, Nov 18 (#189): mobile (iOS, Android)
+- since: a rule of the user's
 ## instructions
 Does `title` name mobile development, as the job or as the team or area the job works in?
 ## true
@@ -315,7 +315,7 @@ Examples: "Frontend Engineer", "Full Stack Engineer", "Software Engineer, Web".
 - rule: off_field
 - label: associate
 - python: none (it was off_field associate)
-- since: Robin, Nov 18 (#189): associate; Dec 24 (#1658 and 5:23 PM): Associate in front of an engineering title is a level, not a field, and the word alone must not skip a job
+- since: a rule of the user's
 ## instructions
 Is Associate the name of the job in `title`?
 ## true
@@ -323,7 +323,7 @@ The job is an associate: Associate is the noun of the job, with its field in fro
 Examples: "Research Associate, Biology", "Technical Operations Associate", "Associate, Engineering", "Senior Associate, SEC Reporting & Technical Accounting", "Technical Customer Service Associate".
 ## false
 Associate stands as a level in front of or after another job's name, such as engineer, developer or scientist, or the title leaves the word out. A new graduate or early career title is another level.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 
 # qa_testing
 - skip: yes
@@ -332,7 +332,7 @@ Associate stands as a level in front of or after another job's name, such as eng
 - python: off_field qa
 - group: qa
 - kind: qa
-- since: Robin, Nov 23: "Block QA" (#498)
+- since: a rule of the user's
 ## instructions
 Does `title` name testing or quality assurance, as the job or as the team or area the job works in?
 ## true
@@ -347,7 +347,7 @@ Examples: "Software Engineer, Search Quality", "Research Engineer, Evals", "Soft
 - rule: off_field
 - label: PhD or postdoc
 - python: off_field phd
-- since: Robin, Nov 18 (#189): roles that ask only for a PhD or postdoc
+- since: a rule of the user's
 ## instructions
 Does `title` say the job is for PhD holders or is a postdoc?
 ## true
@@ -362,7 +362,7 @@ Examples: "Research Engineer", "Software Engineer (BS/MS/PhD)", "Research Scient
 - rule: off_field
 - label: infrastructure or cloud job
 - python: none (it was off_field cloud, infrastructure)
-- since: Robin, Nov 18 (#189): cloud and pure infra; Dec 24: "Infrastructure and cloud: yes, loosen both when the title says software engineer"
+- since: a rule of the user's
 ## instructions
 Is the job named in `title` an infrastructure, cloud or Kubernetes engineer or architect?
 ## true
@@ -370,14 +370,14 @@ The job itself is infrastructure or cloud work: infrastructure engineer, infra e
 Examples: "Infrastructure Engineer", "Cloud Engineer", "Senior Infrastructure Engineer, Observe by Snowflake", "Platform Infrastructure Engineer", "Cloud Platform Engineer", "Kubernetes Engineer", "Cloud Infrastructure Architect".
 ## false
 A software engineer, developer, founding engineer, research engineer or member of technical staff whose team or product is infrastructure or cloud has a software job. A title that names neither is another job. Backend, distributed systems, developer tools and performance are other work.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 
 # network_reliability
 - skip: yes
 - rule: off_field
 - label: network, reliability or DevOps
 - python: off_field reliability, network
-- since: Robin, Nov 18 (#189): network and reliability (SRE), also when the word only names the team; Dec 24: network hardware stays out, and only infrastructure and cloud were loosened
+- since: a rule of the user's
 ## instructions
 Does `title` name networking, site reliability or DevOps, as the job or as the team or area the job works in?
 ## true
@@ -392,7 +392,7 @@ Examples: "Software Engineer, Infrastructure", "Backend Engineer", "Distributed 
 - rule: off_field
 - label: security
 - python: off_field security, security_work
-- since: Robin, Nov 18 (#189): security and cybersecurity, also when the word only names the team
+- since: a rule of the user's
 ## instructions
 Does `title` name security work, as the job or as the team or area the job works in?
 ## true
@@ -408,7 +408,7 @@ Examples: "Software Engineer, AI Safety", "Software Engineer - Identity & Author
 - label: data
 - python: off_field data
 - unless: agent_work_named
-- since: Robin, Nov 18 (#189): data roles (data engineer, analyst, scientist), also when the word only names the team; Dec 24, 7:24 PM: never when the title says agents, evals or LLM, and AI alone is not enough
+- since: a rule of the user's
 ## instructions
 Does `title` name data or analytics work, as the job or as the team or area the job works in?
 ## true
@@ -423,7 +423,7 @@ Examples: "Backend Engineer", "Software Engineer, Search", "Software Engineer, O
 - rule: off_field
 - label: support or IT
 - python: off_field support
-- since: Robin, Nov 18 (#189): support and IT
+- since: a rule of the user's
 ## instructions
 Is the job named in `title` a support, IT or technician job?
 ## true
@@ -438,7 +438,7 @@ Examples: "Software Engineer, Support Tools", "Software Engineer, Linux Kernel",
 - rule: off_field
 - label: natural science
 - python: off_field science
-- since: Robin, Nov 18 (#189): any field other than computing, software or AI
+- since: a rule of the user's
 ## instructions
 Is the job named in `title` a natural science job?
 ## true
@@ -454,8 +454,8 @@ Examples: "Software Engineer, Protein Design", "Applied AI Engineer, Startups (L
 - label: Member of Technical Staff, not software or AI work
 - python: none (it was off_field mts; its companies are this block's except_company)
 - unless: mts_work_named
-[left out of the public code: the working candidate's own material]
-- since: Robin, Nov 18 (#189): Member of Technical Staff kept at the companies listed; Dec 24: "let triage read it at every company when the title also names backend, evals, agents, applied AI or product"; 7:24 PM: a plain Member of Technical Staff with no work named is never skipped on the title: Haiku reads the description, and it is skipped only when the work is clearly not software or AI engineering
+[your own text goes here]
+- since: a rule of the user's
 ## instructions
 Is the job named in `title` a Member of Technical Staff?
 ## true
@@ -481,7 +481,7 @@ Examples: "Member of Technical Staff", "Member of Technical Staff, Alignment", "
 - rule: off_field
 - label: an open call, no single job
 - python: none
-- since: Robin, Nov 22, on Fable's design: "Implement Jev as Fable says with the prompts and design that Fable says."
+- since: a rule of the user's
 ## instructions
 Is `title` a general call for applicants?
 ## true

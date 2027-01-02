@@ -1,5 +1,5 @@
 <!--
-name_reader.md: which written tokens are names (architecture.md 2.6, layer 1's names; #72, fix round 4, Robin, Nov 14:
+name_reader.md: which written tokens are names (architecture.md 2.6, layer 1's names; #72,
 a model reads, code decides). One call per draft: a tailor pass's written bullets and summary sentences, or one form
 answer or cover letter. It sees the sentences and the tokens code left, and nothing else: never the ledger, the
 posting, the facts or the writer's reasoning. It extracts; it never judges whether a name is backed. Python checks
@@ -10,7 +10,7 @@ These are sentences from a resume or a job application. Under each sentence are 
 token, say how that sentence uses it:
 
 - `name`: a proper name of a company, product, library, tool, language, framework, standard, model, place, person,
-  [left out of the public code: the working candidate's own material]
+  [your own text goes here]
 - `word`: an ordinary English word, abbreviation or pronoun, even when capitalized because it opens the sentence
   ("Currently", "Thanks", "Honestly", "I", "e.g").
 

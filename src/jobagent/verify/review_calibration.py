@@ -1,13 +1,13 @@
 """
-Calibration of the review against Robin's labels. Implements docs/architecture.md §2.6 ("Calibration of v2", build 7.4,
+Calibration of the review against the user's labels. Implements docs/architecture.md §2.6 ("Calibration of v2", build 7.4,
 whose measures the typed review's reads; "The review, typed": Calibration).
 
-Pure functions over what a calibration run stored, the answers on the 38 frozen pages, and his labels in
+Pure functions over what a calibration run stored, the answers on the 38 frozen pages, and the user's labels in
 config/review-labels. Nothing here calls a model, reads the database or changes a knob:
 
   kappa, weighted_kappa, auc, best_line                the measures
-  check_bank_texts                                     his bank labels were made on bank.json's texts: refuse any other
-  check_requirements                                   his page labels were made on each page's own list: refuse any other
+  check_bank_texts                                     the user's bank labels were made on bank.json's texts: refuse any other
+  check_requirements                                   the user's page labels were made on each page's own list: refuse any other
   typed_build, typed_report_md                         the typed review's (build 7.6, "The review, typed": Calibration):
                                                        verdicts, asked items, the park line on the reachable score, the
                                                        send line held at 75 until 8 sends
@@ -18,7 +18,7 @@ config/review-labels. Nothing here calls a model, reads the database or changes 
 
 from jobagent.verify import review_score
 
-STATUS_ORDER = ("missing", "named", "shown")          # his three answers, in order for the weighted kappa
+STATUS_ORDER = ("missing", "named", "shown")          # the user's three answers, in order for the weighted kappa
 VERDICTS = ("send", "revise", "park")
 
 
@@ -79,7 +79,7 @@ def best_line(scores: list[float], parked: list[bool]) -> dict | None:
 
 def check_bank_texts(labelled: dict, bank_json: list[dict], bank: dict) -> None:
     """ValueError unless every labelled bullet's bank.json text is the judged bank's text, strictly (review_score.strict:
-    spacing and case aside, every digit and number mark kept): his labels were made on bank.json's texts, and a verdict on
+    spacing and case aside, every digit and number mark kept): the user's labels were made on bank.json's texts, and a verdict on
     any other text is never compared with them (§2.6)."""
     texts = {b["id"]: b["text"] for b in bank_json}
     wrong = sorted(bid for bid in labelled if bid not in texts or bid not in bank
@@ -89,8 +89,8 @@ def check_bank_texts(labelled: dict, bank_json: list[dict], bank: dict) -> None:
 
 
 def check_requirements(pairs: list[dict], labelled_pairs: list[dict], labels: dict) -> None:
-    """ValueError unless each frozen page's requirement list is, ID for ID and text for text (strictly), the list his
-    labelling page showed him (pairs.json), and his labels name exactly those IDs: an R4 he labelled is never compared
+    """ValueError unless each frozen page's requirement list is, ID for ID and text for text (strictly), the list the user's
+    labelling page showed the user (pairs.json), and the user's labels name exactly those IDs: an R4 the user labelled is never compared
     with another item's answer (§2.6, build 7.4)."""
     shown = {p["id"]: p["posting"]["requirements"] for p in labelled_pairs}
     wrong = []
@@ -110,15 +110,15 @@ def check_requirements(pairs: list[dict], labelled_pairs: list[dict], labels: di
 # ---------------------------------------------------------------- the typed review (build 7.6)
 
 
-SENDS_TO_FIT = 8                                     # the send line stays 75 until his labels hold at least this many sends
+SENDS_TO_FIT = 8                                     # the send line stays 75 until the user's labels hold at least this many sends
 
 
 def typed_build(pages: list[dict], labels: dict, verdicts: dict | None = None) -> dict:
-    """The typed calibration's measures (§2.6, The review, typed: Calibration): the verdict against his, with its kappa;
-    the asked items' statuses against his (shown, named, missing; linearly weighted kappa); the park line fitted on the
-    reachable score by balanced accuracy, with the reachable score's AUC for his parks; and the send line, held at
-    review_typed.SEND_TYPED until his labels hold SENDS_TO_FIT sends, then fitted on the plain score. `verdicts` ({pair:
-    verdict}, typed-labels.json's) take the place of labels.json's when given (Robin, Nov 8)."""
+    """The typed calibration's measures (§2.6, The review, typed: Calibration): the verdict against the user's, with its kappa;
+    the asked items' statuses against the user's (shown, named, missing; linearly weighted kappa); the park line fitted on the
+    reachable score by balanced accuracy, with the reachable score's AUC for the user's parks; and the send line, held at
+    review_typed.SEND_TYPED until the user's labels hold SENDS_TO_FIT sends, then fitted on the plain score. `verdicts` ({pair:
+    verdict}, typed-labels.json's) take the place of labels.json's when given."""
     from jobagent.verify import review_typed
     his = verdicts if verdicts is not None else {pid: lab.get("verdict") for pid, lab in labels["pairs"].items()}
     scored = [p for p in pages if p.get("computed") and (p["id"] in his or p["id"] in labels["pairs"])]
@@ -160,14 +160,14 @@ def typed_build(pages: list[dict], labels: dict, verdicts: dict | None = None) -
 
 
 def typed_report_md(report: dict, label: str) -> str:
-    """What Robin reads of a typed calibration run: the verdicts, the statuses, the lines; no knob is changed."""
+    """What the user reads of a typed calibration run: the verdicts, the statuses, the lines; no knob is changed."""
     v, r, lines = report["verdict"], report["requirements"], report["lines"]
     park = lines["park"]
     out = [f"# Typed review calibration {label}", ""]
-    if report.get("core_mode") == "off":             # Robin, Nov 9
+    if report.get("core_mode") == "off":
         out += ["Core is off (review_typed.CORE_MODE): every required item counts the same, and the park decision is the "
                 "score rule, so the core rule's rows read as the score rule's.", ""]
-    elif report.get("core_mode") == "flag":          # Robin, Nov 9, 08:09
+    elif report.get("core_mode") == "flag":
         out += ["Must-haves flag, never park (review_typed.CORE_MODE \"flag\"): every required item counts the same in the "
                 "score; a missing must-have makes the page revise and is flagged, and the park decision is the score rule.", ""]
     if report.get("core_from"):                      # --core-from (0163)
@@ -187,7 +187,7 @@ def typed_report_md(report: dict, label: str) -> str:
             f"The reachable score's AUC for his parks: {lines['reachable_auc_for_parks']}.",
             (lines["send"]["why"] + "." if not lines["send"]["fitted"] else
              f"Send line fitted on the plain score: {lines['send']['line']} over {lines['send']['sends']} sends."),
-            "", "No knob is changed: moving a line is Robin's decision."]
+            "", "No knob is changed: moving a line is the user's decision."]
     out += typed_labels_md(report)
     out += park_rules_md(report)
     out += flag_counts_md(report)
@@ -199,7 +199,7 @@ def typed_report_md(report: dict, label: str) -> str:
     return "\n".join(out) + "\n"
 
 
-# ---------------------------------------------------------------- Robin's typed labels (Nov 8: typed-labels.json)
+# ---------------------------------------------------------------- the user's typed labels (Nov 8: typed-labels.json)
 
 
 TYPED_SECTIONS = ("items", "verdicts", "core")
@@ -241,8 +241,8 @@ def key_matches(items: list[dict], key_items: list[dict], pid: str) -> dict:
 
 
 def typed_label_items(entries: list[dict], typed: dict, key: dict, posting_of: dict, old: dict | None = None) -> dict:
-    """The review's plain answer on each item Robin labelled against his label: share and kappa overall, by scoring group
-    and by his old label's class (`old`: {"pid#n": status} from labels.json through the pair's R list, where it can be
+    """The review's plain answer on each item the user labelled against the user's label: share and kappa overall, by scoring group
+    and by the user's old label's class (`old`: {"pid#n": status} from labels.json through the pair's R list, where it can be
     told), the confusion table, the 10 worst disagreements with their quotes, and the labelled items no reviewed item
     matches. No call."""
     from jobagent.verify import requirement_eval
@@ -284,7 +284,7 @@ def typed_label_items(entries: list[dict], typed: dict, key: dict, posting_of: d
 
 
 def typed_label_core(entries: list[dict], typed: dict, key: dict, posting_of: dict, rescore, verdicts: dict) -> dict:
-    """His core answers: how many core picks he rejected, and each page's score and verdict again with his answers in place
+    """The user's core answers: how many core picks the user rejected, and each page's score and verdict again with the user's answers in place
     of the model's (`rescore(entry, {item id: bool})`, no call), with how many verdicts change."""
     core = typed.get("core") or {}
     rows = []
@@ -332,20 +332,20 @@ def typed_labels_md(report: dict) -> list[str]:
     return out
 
 
-# ---------------------------------------------------------------- the park rules, measured (Robin, Nov 8)
+# ---------------------------------------------------------------- the park rules, measured
 
 
 def core_overrides(entry: dict, typed: dict, key: dict, posting_of: dict) -> dict:
-    """{reviewed item id: his core answer} for one stored page, his `pid#n` core labels matched to its items."""
+    """{reviewed item id: the user's core answer} for one stored page, the user's `pid#n` core labels matched to its items."""
     pid = str(posting_of.get(entry["id"], ""))
     matched = key_matches(entry["items"], key.get(pid, []), pid)
     return {matched[ref]["id"]: value for ref, value in (typed.get("core") or {}).items() if ref in matched and matched[ref].get("id")}
 
 
 def park_rules(entries: list[dict], his: dict, rescore, overrides: dict | None) -> dict:
-    """Each park rule (review_typed.PARK_RULES) against his verdicts on the same run, with no call: parks caught (his
-    parks the rule parks), others parked wrongly, and park-or-not agreement; with the run's core flags, and with his
-    core labels in their place (`overrides`, {page: {item id: bool}}; None when he labelled no core).
+    """Each park rule (review_typed.PARK_RULES) against the user's verdicts on the same run, with no call: parks caught (the user's
+    parks the rule parks), others parked wrongly, and park-or-not agreement; with the run's core flags, and with the user's
+    core labels in their place (`overrides`, {page: {item id: bool}}; None when the user labelled no core).
     `rescore(entry, core, rule)` scores a stored page again."""
     from jobagent.verify import review_typed
     pages = [e for e in entries if e.get("computed") and his.get(e["id"]) in VERDICTS]
@@ -367,10 +367,10 @@ def park_rules(entries: list[dict], his: dict, rescore, overrides: dict | None) 
 
 
 def flag_counts(entries: list[dict], his: dict, rescore, overrides: dict | None) -> dict:
-    """Must-haves flag, never park (Robin, Nov 9, 08:09), against his verdicts with no call, with the run's core flags
-    and with his core labels in their place (`overrides`; None when he labelled no core): verdict agreement and kappa (a
-    flagged revise counts as revise), how many of his parks carry a gap, which of his other verdicts carry one (with
-    the gaps' texts), and how many of his sends come out send. `rescore(entry, core)` scores a stored page again."""
+    """Must-haves flag, never park, against the user's verdicts with no call, with the run's core flags
+    and with the user's core labels in their place (`overrides`; None when the user labelled no core): verdict agreement and kappa (a
+    flagged revise counts as revise), how many of the user's parks carry a gap, which of the user's other verdicts carry one (with
+    the gaps' texts), and how many of the user's sends come out send. `rescore(entry, core)` scores a stored page again."""
     pages = [e for e in entries if e.get("computed") and his.get(e["id"]) in VERDICTS]
     out = {}
     for source, cores in (("run core", {}), ("his core", overrides)):
@@ -403,7 +403,7 @@ def flag_counts_md(report: dict) -> list[str]:
         return []
     out = ["", "## Must-haves flag, never park (no call)", "",
            "A required core item missing with no counted fix proving it is a possible deal-breaker: the page is revise, "
-           "never send and never parked for it; Robin makes the park call. A flagged revise counts as revise.", "",
+           "never send and never parked for it; the user makes the park call. A flagged revise counts as revise.", "",
            "| Core flags | Agreement | Kappa | His parks flagged | His other verdicts flagged | His sends sent | Typed parks |",
            "|---|---|---|---|---|---|---|"]
     for source, f in flags.items():
@@ -425,7 +425,7 @@ def park_rules_md(report: dict) -> list[str]:
         return []
     out = ["", "## Park rules, against his verdicts (no call)", "",
            "score: today's rule. core: park when a required core item is missing and no counted fix proves it, else "
-           "today's rule. The live rule is unchanged; Robin decides.", "",
+           "today's rule. The live rule is unchanged; the user decides.", "",
            "| Core flags | Rule | Pages | His parks | Parks caught | Others parked wrongly | Park-or-not agreement |",
            "|---|---|---|---|---|---|---|"]
     for source, rows in rules.items():
@@ -458,11 +458,11 @@ def _confusion(pairs: list[tuple]) -> dict:
 
 
 def jev_build(items: list[dict], cost: dict, thresholds: tuple = JEV_THRESHOLDS) -> dict:
-    """The jev calibration's measures (§2.6, Calibration: the jev engine). `items`, one per item Robin labelled: {page,
+    """The jev calibration's measures (§2.6, Calibration: the jev engine). `items`, one per item the user labelled: {page,
     item, text, label, jev: {choice, confidence} or None, fallback: shown|named|missing or None}. `cost`: {jev_dollars,
     jev_calls, fallback_dollars (the fallback run's review_requirements, from its stored calls), fallback_calls,
     fallback_pages}. At each threshold: coverage, the share of labelled items Jev answers at or above it; Jev's and
-    the fallback's agreement with his labels on those items; the cascade (Jev at or above it, the fallback below it)
+    the fallback's agreement with the user's labels on those items; the cascade (Jev at or above it, the fallback below it)
     against the fallback alone, over every labelled item (`share_all`, an item with no answer a disagreement) and over
     the items the fallback answered (`share`, like for like); and what the cascade would take off review_requirements,
     its dollars times the coverage. Jev on the items the fallback never answered is apart. No call."""
@@ -511,7 +511,7 @@ def jev_report_md(report: dict, label: str) -> str:
     money = lambda v: "n/a" if v is None else f"${v:.4f}"
     said = lambda a: f"{a['share']} of {a['answered']} (kappa {a['kappa']})"
     ja, fa = report["jev_all"], report["fallback_all"]
-    out = [f"# calibrate-review {label}: Jev on Robin's typed labels", "",
+    out = [f"# calibrate-review {label}: Jev on the user's typed labels", "",
            f"{report['n']} labelled items on {report['pages']} frozen pages; Jev {report.get('model')}, the fallback "
            f"`{fb}` (calibrate-review --engine typed) standing in for Sonnet. A share is over the items a side answered, "
            "and a kappa always is; \"every item\" counts an unanswered item as a disagreement. Jev left "

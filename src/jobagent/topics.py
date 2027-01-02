@@ -1,7 +1,7 @@
-"""His topics file, config/topics.yaml, loaded and checked (issue 706, the answer writer's second build). Implements
-docs/architecture.md §2.6 (The form questions: his topics file) and §7.
+"""The user's topics file, config/topics.yaml, loaded and checked (issue 706, the answer writer's second build). Implements
+docs/architecture.md §2.6 (The form questions: the user's topics file) and §7.
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
 
 import re
@@ -17,7 +17,7 @@ WRITING = ROOT / "config" / "writing"
 CLAIMS = ROOT / "config" / "claims.yaml"
 CHECKS = ROOT / "config" / "resume-checks.yaml"
 CANDIDATE = ROOT / "config" / "candidate.md"
-DOCUMENTS = ("writing-1", "writing-2")               # his own writing, config/writing/<name>.md, unchanged
+DOCUMENTS = ("writing-1", "writing-2")               # the user's own writing, config/writing/<name>.md, unchanged
 TOPIC_PROMPT, INTEREST_PROMPT = "jev_topic", "jev_interest"
 
 BEATS = ("what", "why", "challenge", "how", "result")
@@ -31,11 +31,11 @@ HELD_BACK = ("hold", "interview")                     # a project audience no to
 NUMBER_NAMES = ("B2B",)                               # a name with digits that is no project's, let through the number check
 DASHES = ("—", "–")                                   # rule 4: a long dash, em or en, in no text
 PROSE_COLON = re.compile(r"(?<!\d):|:(?!\d)")         # a colon in prose; 9:30 is no colon in prose
-PHD = re.compile(r"\bPh\.?\s?D\b", re.I)                 # his rule of Dec 5: no PhD anywhere (issue 966)
+PHD = re.compile(r"\bPh\.?\s?D\b", re.I)                 # the user's rule of Dec 5: no PhD anywhere (issue 966)
 
-# left out of the public code: the working candidate's own material
+# your own text goes here
 BLOCKS = ("answer", "jobigent", "form_answers")
-WITHDRAWN = "withdrawn"                               # what his review of Dec 14 deleted, its facts held back (issue 1271)
+WITHDRAWN = "withdrawn"                               # what the user's review of Dec 14 deleted, its facts held back (issue 1271)
 WITHDRAWN_KEYS = {"telling", "facts"}
 WITHDRAWN_OPTIONAL = {"projects", "still_told"}
 RECORD_ONLY = "the record only:"                      # a still_told place saying no telling tells the fact, then why it is kept
@@ -112,7 +112,7 @@ def _shape(kind: str, entry, keys: set, optional: set) -> list[str]:
 
 
 def _quotes(where: str, quotes, docs: dict) -> list[str]:
-    """Each quote {from, quote} is in his document word for word (design 5.1)."""
+    """Each quote {from, quote} is in the user's document word for word (design 5.1)."""
     if not isinstance(quotes, list):
         return [f"{where}: a list of {{from, quote}}"]
     out = []
@@ -180,13 +180,13 @@ def _topic_ledger(t: dict, backers: list, ledger: dict, inventory: list, waivabl
 
 def _standards(backers: list, ledger: dict) -> set:
     """The standards of the ledger's `meta.standards` (WCAG) whose versioned form (WCAG 2.1) its projects' tech holds: a
-    beat naming the standard names no technology outside their tech (issue 1212, his project-13 telling)."""
+    beat naming the standard names no technology outside their tech (issue 1212, the user's project-13 telling)."""
     tech = [x for p in backers for x in p.get("tech") or []]
     return {s for s in (ledger.get("meta") or {}).get("standards") or []
             if any(x.startswith(f"{s} ") for x in tech)}
 
 
-# The options of the prompts that name a line he removed from the file (his review of Dec 14; ai-tools-verified, Dec 21),
+# The options of the prompts that name a line the user removed from the file (the user's review of Dec 14; ai-tools-verified, Dec 21),
 # let through until Fable rewrites the prompt; the build that removes another line adds it here (issue 2116).
 REMOVED = {INTEREST_PROMPT: frozenset({"ai_layer", "whole_system", "planning", "ai_tools_verified", "messy_integrations",
                                        "near_product", "research_tooling", "model_serving", "customer_and_build",
@@ -195,7 +195,7 @@ REMOVED = {INTEREST_PROMPT: frozenset({"ai_layer", "whole_system", "planning", "
 
 def _options(prompt: str, ids: list[str], which: str) -> list[str]:
     """The prompt's options are the ids, as the prompt names them, in the file's order (design 5.1). An option of a line
-    he removed (REMOVED) is no refusal; any other that is not one of `ids` is, a misspelled one and one of a line the
+    the user removed (REMOVED) is no refusal; any other that is not one of `ids` is, a misspelled one and one of a line the
     file holds but has off among them."""
     try:
         got = list(llm.decision_parts(prompt)[2])
@@ -212,7 +212,7 @@ def _options(prompt: str, ids: list[str], which: str) -> list[str]:
 
 
 def problems(data: dict, *, ledger: dict, docs: dict, inventory: list, waivable: tuple = (), prompts: bool = True) -> list[str]:
-    """Every refusal of the topics file `data` against the ledger and his documents, in the file's order (design 5.1)."""
+    """Every refusal of the topics file `data` against the ledger and the user's documents, in the file's order (design 5.1)."""
     out = []
     lists = {"interests": data.get("interests"), "topics": data.get("topics"), "closings": data.get("closings"),
              "voice_samples": data.get("voice_samples"), "rewrites": data.get("rewrites")}
@@ -303,7 +303,7 @@ def problems(data: dict, *, ledger: dict, docs: dict, inventory: list, waivable:
 def withdrawn_problems(data: dict, ledger: dict) -> list[str]:
     """The refusals of the `withdrawn` list (issue 1271): an entry outside {telling, facts, projects?, still_told?}, a
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     entries = data.get(WITHDRAWN)
     if entries is None:
@@ -389,7 +389,7 @@ def file_withdrawn(path=TOPICS) -> dict:
 def _material_text(where: str, text, backers: list, *, ledger: dict, inventory: list, waivable: tuple,
                    figures=(), counts=(), said: bool = True) -> list[str]:
     """The checks of one text of the answer material (issue 966): a long dash, a semicolon or a colon in prose when
-    he would say it (`said`); a PhD; each number among `figures`, or none but its `counts` when it rests on job-agent;
+    the user would say it (`said`); a PhD; each number among `figures`, or none but its `counts` when it rests on job-agent;
     and the ledger's check of what it states against its projects (`backers`): numbers, never_say, tech, held values,
     the inventory and the Jobigent ban."""
     if type(text) is not str or not text.strip():
@@ -425,7 +425,7 @@ def _material_text(where: str, text, backers: list, *, ledger: dict, inventory: 
     if jobigent:                                     # its numbers are refused above, each by name, once
         found = [f for f in found if "no_figures" not in f and "number word" not in f and ": number " not in f]
     # The never_say held to is the projects' own (issue 966). The roles' list keeps the Co-Founder title off the page,
-    # and his rule of Dec 5 lets an answer say co-founder, so his approved text is not held to it.
+    # and the user's rule of Dec 5 lets an answer say co-founder, so the user's approved text is not held to it.
     own = {n for p in backers for n in p.get("never_say") or []}
     roles = {n for r in ledger.get("roles") or [] for n in r.get("never_say") or []} - own
     found = [f for f in found if not any(f.endswith(f"contains forbidden phrase '{n}'") for n in roles)]
@@ -571,14 +571,14 @@ def material_problems(data: dict, *, projects: dict, ledger: dict, inventory: li
 
 
 def documents(writing=WRITING) -> dict:
-    """{name: text} of his two documents in config/writing/. A missing one raises (rule 6: missing data fails loudly)."""
+    """{name: text} of the user's two documents in config/writing/. A missing one raises (rule 6: missing data fails loudly)."""
     return {name: (Path(writing) / f"{name}.md").read_text(encoding="utf-8") for name in DOCUMENTS}
 
 
 def load(path=TOPICS, *, claims=CLAIMS, writing=WRITING, checks=CHECKS, candidate=CANDIDATE, prompts: bool = True) -> dict:
     """The topics file's lists, {interests, topics, closings, voice_samples, rewrites}, each in the file's order, and the
     blocks of issue 966 it holds, {answer, jobigent, form_answers}. Raises
-    Refused naming every refusal (design 5.1), and OSError when the file, the ledger or one of his documents can't be
+    Refused naming every refusal (design 5.1), and OSError when the file, the ledger or one of the user's documents can't be
     read. `claims` is the ledger or its path. `prompts` False leaves the Jev prompts' options unchecked."""
     data = _read_yaml(path)
     ledger = claims if isinstance(claims, dict) else _read_yaml(claims)
@@ -619,7 +619,7 @@ def report(material: dict) -> list[str]:
         said = {"proud": f"proud ({len((j.get('proud') or {}).get('points') or [])} points and the Jev line)",
                 "ordinary": f"{len(j.get('ordinary') or [])} ordinary",
                 "mistakes": f"{len(j.get('mistakes') or [])} mistakes"}
-        held = [said.get(k, k) for k in j if k not in ("hard_problems", "link")]     # a key he removed is not named (Dec 14)
+        held = [said.get(k, k) for k in j if k not in ("hard_problems", "link")]     # a key the user removed is not named (Dec 14)
         parts = [", ".join(held)] if held else []
         parts += [f"hard problems in his order: {hard or 'none'}"] if "hard_problems" in j else []
         parts += [f"link {j['link']}"] if j.get("link") else []
@@ -629,16 +629,16 @@ def report(material: dict) -> list[str]:
     return lines
 
 
-# ---------------------------------------------------------------- the ids of his own text (issue 971; Fable, Dec 6, 1)
+# ---------------------------------------------------------------- the ids of the user's own text (issue 971; Fable, Dec 6, 1)
 
 OWN_KINDS = ("opening", "closing", "wants_next", "text", "form", "hard", "jobigent")   # an id's kind, before its colon
-JOBIGENT_TEXTS = ("why", "part", "start_again")       # jobigent:<key>, each his text as it stands
+JOBIGENT_TEXTS = ("why", "part", "start_again")       # jobigent:<key>, each the user's text as it stands
 
 
 def own_texts(material: dict) -> dict:
     """{id: {kind, text, projects, figures, counts, for?, topic?, slot?}}: every text of the blocks `answer`, `jobigent`
     and `form_answers` under its id (Fable's CHANGES of Dec 6, section 1), in that table's order; `also_usable`, the
-    proud points, the ordinary list and the letters' notes are no text of his to quote, so they have none. A block the
+    proud points, the ordinary list and the letters' notes are no text of the user's to quote, so they have none. A block the
     material doesn't hold gives nothing."""
     out: dict[str, dict] = {}
 
@@ -677,7 +677,7 @@ def own_texts(material: dict) -> dict:
 
 
 def link(material: dict) -> str | None:
-    """The link for Jobigent a form asking for one gets, `jobigent.link` (Robin, Dec 13, issue 1212), or None."""
+    """The link for Jobigent a form asking for one gets, `jobigent.link` (issue 1212), or None."""
     return (material.get("jobigent") or {}).get("link")
 
 
@@ -690,17 +690,17 @@ def filled(entry: dict, domain: str | None = None) -> str:
 
 
 def own_sentences(entry: dict, domain: str | None = None) -> list[str]:
-    """A text's sentences, in his order, as the story bank's are cut (stories.split), whitespace made one."""
+    """A text's sentences, in the user's order, as the story bank's are cut (stories.split), whitespace made one."""
     from jobagent import stories
     return [" ".join(x.split()) for x in stories.split(filled(entry, domain))]
 
 
 def own_problems(where: str, sentence: str, entry: dict, *, ledger: dict, inventory: list,
                  waivable: tuple = ()) -> list[str]:
-    """One sentence taken from his text, held to rule 5 as the loader holds the whole text (_material_text): its
+    """One sentence taken from the user's text, held to rule 5 as the loader holds the whole text (_material_text): its
     projects' facts, numbers, never_say, tech, held values and the inventory, its entry's figures, and on job-agent no
     number but the counting phrases its text keeps, those it says (issue 971, build item 2). Since issue 1037 no check
-    calls it: a sentence of his in a form answer or a mindset letter is approved text (rule 5)."""
+    calls it: a sentence of the user's in a form answer or a mindset letter is approved text (rule 5)."""
     projects = {p["id"]: p for p in ledger.get("projects") or []}
     backers = [projects[n] for n in entry.get("projects") or [] if n in projects]
     counts = [c for c in entry.get("counts") or [] if c in sentence]

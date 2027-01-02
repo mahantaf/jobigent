@@ -4,7 +4,7 @@ build 7.3). Do any two printed items contradict or repeat each other? Asked thre
 check in a different order each time; a pair counts only when most votes list it and its quote,
 both places, is on the page. The checks in code already catch repeated numbers, dates and durations,
 so this asks for what code can't read. A summary sentence repeats a bullet only by restating its numbers or
-wording, never by naming its theme (Robin, Nov 7). The model never scores (CLAUDE.md).
+wording, never by naming its theme. The model never scores (CLAUDE.md).
 -->
 {page_block}
 <!-- cache -->

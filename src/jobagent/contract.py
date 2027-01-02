@@ -373,7 +373,7 @@ class ApplicationMedian(Closed):
 
 
 class Credit(Closed):
-    """What remains of the API credit Robin entered (issue 459): the amount, the day it was entered, every Anthropic
+    """What remains of the API credit the user entered (issue 459): the amount, the day it was entered, every Anthropic
     call's dollars since, and the amount less them."""
     amount: float
     since: str
@@ -457,7 +457,7 @@ class Outcomes(Closed):
 
 
 class Calls(Closed):
-    """How many pages went out each way, his morning call (db.MORNING_CALLS), and `none`, no call yet."""
+    """How many pages went out each way, the user's morning call (db.MORNING_CALLS), and `none`, no call yet."""
     as_is: int
     review_fix: int
     own_change: int
@@ -678,9 +678,9 @@ class TailorAllForecast(Closed):
 
 class Notification(Closed):
     """One notification, derived on read (issue 456): its id, the source row's kind and id; its kind; its two sentences;
-    when it happened; whether he read it; where it opens, a workspace tab or a page of the new console; and, since issue
+    when it happened; whether the user read it; where it opens, a workspace tab or a page of the new console; and, since issue
     2073, `count`, how many things it is about, null for one that is always about one, and `acts`, false for one with
-    nothing for him to do, which the bell doesn't count."""
+    nothing for the user to do, which the bell doesn't count."""
     id: str
     kind: Literal[plain.NOTIFICATION_KINDS]
     title_said: str
@@ -717,7 +717,7 @@ class NoticeItem(Closed):
 
 
 class NotificationOpened(Closed):
-    """GET /api/notifications/:id (issue 2073): one notification opened: what happened; what happens if he does nothing,
+    """GET /api/notifications/:id (issue 2073): one notification opened: what happened; what happens if the user does nothing,
     null once it no longer stands, when `what_said` is what became of it; its items, at most 20, and how many `more`; and
     the buttons for the whole of it."""
     id: str
@@ -729,9 +729,9 @@ class NotificationOpened(Closed):
 
 
 class Notifications(Closed):
-    """GET /api/notifications: the last 30 days' that need him, newest first, before a time or not, at most `limit` of
-    them; `total`, how many there are past the limit too, and `unread`, how many of every one he hasn't read with
-    something for him to do (issues 456, 1084 and 2073)."""
+    """GET /api/notifications: the last 30 days' that need the user, newest first, before a time or not, at most `limit` of
+    them; `total`, how many there are past the limit too, and `unread`, how many of every one the user hasn't read with
+    something for the user to do (issues 456, 1084 and 2073)."""
     notifications: list[Notification]
     total: int
     unread: int
@@ -870,16 +870,16 @@ class ConnectorDone(Closed):
     said: str
 
 
-# ------------------------------------------------------------- the form: his link, his edit, his end (issue 452)
+# ------------------------------------------------------------- the form: the user's link, the user's edit, the user's end (issue 452)
 
 class FormLink(Closed):
-    """The link he chose as the application's form, and when."""
+    """The link the user chose as the application's form, and when."""
     url: str
     at: str
 
 
 class FormPage(Closed):
-    """The page Fill the form opens in his browser (apply.form_page): null with no web link to open."""
+    """The page Fill the form opens in the user's browser (apply.form_page): null with no web link to open."""
     url: str | None
     site: Literal["ashby", "greenhouse", "other"]
 
@@ -892,7 +892,7 @@ class FormLinkSaved(Closed):
 
 
 class FormEdit(Closed):
-    """His edit of a drafted answer: its text as he typed it, when he saved it, its words and characters."""
+    """The user's edit of a drafted answer: its text as the user typed it, when the user saved it, its words and characters."""
     text: str
     at: str
     words: int
@@ -900,7 +900,7 @@ class FormEdit(Closed):
 
 
 class FormAnswerSaved(Closed):
-    """POST /api/applications/:id/form/answer: his edit saved, and "Your edit is saved" (issue 452). A refusal is a
+    """POST /api/applications/:id/form/answer: the user's edit saved, and "Your edit is saved" (issue 452). A refusal is a
     422 or a 409 whose detail is the sentence (§5)."""
     question: str
     edit: FormEdit
@@ -972,8 +972,8 @@ class PlaceSaid(Closed):
 
 
 class LinkRead(Closed):
-    """How a link he added stands while its page isn't read (db.link_reads, issue 1705): reading, or failed with why, in
-    code and in words, what a parked read asks him for, the job that reads it and the link itself."""
+    """How a link the user added stands while its page isn't read (db.link_reads, issue 1705): reading, or failed with why, in
+    code and in words, what a parked read asks the user for, the job that reads it and the link itself."""
     state: Literal["reading", "failed"]
     said: str
     reason: str | None
@@ -1095,7 +1095,7 @@ class Row(ListedPosting):
 
 
 class Need(Closed):
-    """One thing that stopped and waits for him: a parked job, or an application asking "Did it go through?"."""
+    """One thing that stopped and waits for the user: a parked job, or an application asking "Did it go through?"."""
     stop: Literal[plain.NEED_STOPS]
     title_said: str
     said: str
@@ -1252,7 +1252,7 @@ class Settings(Closed):
 
 class WatchAlarm(Alarm):
     """An alarm in Tonight's Watch (issue 2076): with its notification's id, which opens it, its title and its line, and
-    `acts`, false for one with nothing for him to do."""
+    `acts`, false for one with nothing for the user to do."""
     id: str
     title_said: str
     body_said: str
@@ -1260,7 +1260,7 @@ class WatchAlarm(Alarm):
 
 
 class Tonight(Closed):
-    """GET /api/tonight: the evening's page in one read (issue 409): what needs him, the page lanes, the workers, the
+    """GET /api/tonight: the evening's page in one read (issue 409): what needs the user, the page lanes, the workers, the
     backlog, the switch and the alarms."""
     headline: Headline
     needs: list[Need]
@@ -1381,7 +1381,7 @@ class WorkspaceReview(Closed):
 
 
 class FormPending(Closed):
-    """The form's job still to finish (tailor.form_view): its id and state, whether his added questions join it, one
+    """The form's job still to finish (tailor.form_view): its id and state, whether the user's added questions join it, one
     that hasn't started (tailor.FORM_JOINS), and its line in words, as "Waiting for tonight's batch." (issue 893);
     `asked`, a job they join whose batch request was already sent or answered, so they are drafted on their own after
     it, one call (issue 936)."""
@@ -1445,8 +1445,8 @@ class WholeTie(Closed):
 
 
 class WholePlan(Closed):
-    """Pass 1's plan: the point, what he wants, the lead, the tie, what it shows beyond the fit, what he brings, what
-    the job asks that is not his, and what was left out."""
+    """Pass 1's plan: the point, what the user wants, the lead, the tie, what it shows beyond the fit, what the user brings, what
+    the job asks that is not the user's, and what was left out."""
     point: str | None
     wants: str | None
     lead: WholeLead | None
@@ -1590,7 +1590,7 @@ class WholeText(Closed):
 
 
 class FormAdded(Closed):
-    """POST /api/applications/:id/form/add: his own questions added to the form (issue 741), the job drafting the ones a
+    """POST /api/applications/:id/form/add: the user's own questions added to the form (issue 741), the job drafting the ones a
     draft is written for (null when none is), the form's view, and the questions already on the form and so not added,
     with the line that says so (null with none). A refusal is a 422 or a 409 whose detail is the sentence (§5)."""
     job_id: int | None
@@ -1785,7 +1785,7 @@ class Job(Closed):
     run_after: str | None = sometimes()
     connection_deferred_at: str | None = sometimes()
     overnight: int = sometimes()
-    at_once: int = sometimes()                        # 1 once he asked for it now: its calls wait for no batch (issue 2077)
+    at_once: int = sometimes()                        # 1 once the user asked for it now: its calls wait for no batch (issue 2077)
     batch: BatchWait | None = sometimes()             # a waiting job's alone (issue 2077)
     cancel_requested_at: str | None = sometimes()
     claimed_by: str | None = sometimes()
@@ -1800,7 +1800,7 @@ class Job(Closed):
 # ------------------------------------------------------------- GET /api/applications (issue 480)
 
 class ApplicationNote(Closed):
-    """One of his notes on an application, or on its posting, newest first; a deleted one is never sent (§5, build 6c),
+    """One of the user's notes on an application, or on its posting, newest first; a deleted one is never sent (§5, build 6c),
     marked where it was written (issue 699)."""
     id: int
     text: str
@@ -1814,7 +1814,7 @@ class OutcomeChange(Closed):
     outcome: Literal[db.OUTCOMES]
     changed_at: str
     created_at: str
-    note: str | None                                  # his short note on it (issue 2516)
+    note: str | None                                  # the user's short note on it (issue 2516)
     logged_by: Literal[db.LOGGED_BY] | None           # who recorded it, null before issue 2516
 
 
@@ -1911,7 +1911,7 @@ class SearchCompany(Closed):
 
 
 class SearchApplication(Closed):
-    """An application found: by name (company and title) or by text (the posting's description, his notes)."""
+    """An application found: by name (company and title) or by text (the posting's description, the user's notes)."""
     id: int
     posting_id: int
     company: str | None
@@ -1988,7 +1988,7 @@ class Search(Closed):
 # ------------------------------------------------------------- a posting's notes (issue 699)
 
 class PostingNote(Closed):
-    """One of his notes on a posting, in his own words."""
+    """One of the user's notes on a posting, in the user's own words."""
     id: int
     text: str
     created_at: str
@@ -2050,7 +2050,7 @@ class WorkCall(Closed):
 
 
 class LineEvidence(Closed):
-    """Which of his topics answers one line (questions.evidence); `topic` null when none does."""
+    """Which of the user's topics answers one line (questions.evidence); `topic` null when none does."""
     topic: str | None
     best: str | None
     p: float
@@ -2064,7 +2064,7 @@ class LineEvidence(Closed):
 
 
 class WorkDomain(Closed):
-    """The company's field (questions.domain); `topic` null for a field that is none of his."""
+    """The company's field (questions.domain); `topic` null for a field that is none of the user's."""
     option: str
     topic: str | None
     p: float
@@ -2123,7 +2123,7 @@ class PostingDetail(PostingRow):
     function that builds a Postings row (api.with_row_items, api.with_pages), with what only the posting's own
     detail carries (db.POSTING_LARGE): its stored text and HTML; the model reads kept on it, the posting's sections,
     the role's work and the deadline read typed (issue 1496), the extractor's view and the list it replaced open (§6),
-    each `{}` or `[]` before any read; and his notes on it, newest first (issue 699)."""
+    each `{}` or `[]` before any read; and the user's notes on it, newest first (issue 699)."""
     jd_text: str | None
     jd_html: str | None
     requirement_extraction: Open
@@ -2204,14 +2204,14 @@ class Gate1(RootModel[Gate1Panel | Gate1Page]):
 # ------------------------------------------------------------- the You page (issue 454)
 
 class ItemNote(Closed):
-    """A "This is wrong" note he hasn't cleared, beside its item."""
+    """A "This is wrong" note the user hasn't cleared, beside its item."""
     id: int
     note: str
     created_at: str
 
 
 class Wording(Closed):
-    """Another wording he confirmed a saved answer answers, as the form asked it, and when."""
+    """Another wording the user confirmed a saved answer answers, as the form asked it, and when."""
     id: int
     wording: str
     at: str
@@ -2370,7 +2370,7 @@ class CompareScores(Closed):
 
 
 class Asked(Closed):
-    """A fix he ticked, or his own words, done or not done with why, from the revise job's record and the two pages."""
+    """A fix the user ticked, or the user's own words, done or not done with why, from the revise job's record and the two pages."""
     kind: Literal["fix", "words"]
     action: str | None
     said: str
@@ -2415,7 +2415,7 @@ class Ingested(Closed):
     """POST /api/ingest, every shape in one model (§5): a link saved, `posting_id` and `created`, `job_id` its page's
     read, false for one saved or known before (issue 1705); a pasted posting written,
     `posting_id`, `created: true` and `blocked`; a known posting, `created: false` with `pending` and `pending_said`;
-    one brought back from the archive, `unarchived: true` and, for his own or a held auto add's, `untriaged` and
+    one brought back from the archive, `unarchived: true` and, for the user's own or a held auto add's, `untriaged` and
     `blocked`. Each with `when` (api.add_outcome), `tonight` with `when: tonight`, and an auto add's `nightly` and
     `untriaged` (api.auto_said); `link_read` while the posting's page isn't read (api.unread_said, issue 1747), no
     other reply having it; a Tonight add's `queued` and `not_started` (api.tonight_add, issue 1017); and
@@ -2423,11 +2423,11 @@ class Ingested(Closed):
     job_id: int | None
     posting_id: int                                   # every add has its posting (issue 1705)
     created: bool
-    blocked: str | None = sometimes()                 # a paste's hard stop; one brought back that is his own
+    blocked: str | None = sometimes()                 # a paste's hard stop; one brought back that is the user's own
     pending: JobState | None = sometimes()            # a known posting's pending triage, as it stands
     pending_said: str | None = sometimes()            # beside `pending` (issue 407)
     unarchived: Literal[True] = sometimes()           # brought back from the archive
-    untriaged: bool = sometimes()                     # one brought back that is his own; an auto add's posting
+    untriaged: bool = sometimes()                     # one brought back that is the user's own; an auto add's posting
     when: Literal["tonight", "now"] | None
     tonight: str = sometimes()                        # with `when: tonight`, the start
     nightly: Literal["on", "off", "no_budget"] = sometimes()   # an auto add's (#169)
@@ -2452,7 +2452,7 @@ class Lifted(Closed):
 
 class Unarchived(Closed):
     """POST /api/postings/:id/unarchive: its triage as it stands, null for one that comes back untriaged, expired or a
-    copy; the posting as db.posting gives it, open, since no model holds that shape yet; and, for his own, `untriaged`
+    copy; the posting as db.posting gives it, open, since no model holds that shape yet; and, for the user's own, `untriaged`
     and `blocked` (api.back_untriaged)."""
     job_id: int | None
     pending: JobState | None
@@ -2521,8 +2521,8 @@ ROUTES: dict[str, type[BaseModel]] = {
     "/api/connector/undo": ConnectorDone,
     "/api/applications/{application_id}/form-link": FormLinkSaved,
     "/api/applications/{application_id}/form/answer": FormAnswerSaved,
-    "/api/applications/{application_id}/form/add": FormAdded,           # his own questions (issue 741)
-    "/api/applications/{application_id}/form/fields/{key}": FormView,   # DELETE: one he added, removed
+    "/api/applications/{application_id}/form/add": FormAdded,           # the user's own questions (issue 741)
+    "/api/applications/{application_id}/form/fields/{key}": FormView,   # DELETE: one the user added, removed
     "/api/applications/{application_id}/browser": BrowserReported,
     "/api/jobs/{job_id}": Job,
     "/api/jobs/{job_id}/now": JobNow,

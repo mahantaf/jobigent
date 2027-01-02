@@ -10,7 +10,7 @@ Two labels per posting, both from fixed word lists, so the same title always lan
 The first row that matches decides; the last row of each table takes anything else. Words match as gate 1's field
 table does: whole words, any case, also with a final s, a space matching any run of whitespace and the joining hyphens.
 
-The triage order (TRIAGE_ORDER) puts the postings you added yourself first, whatever their kind (Robin, Nov 19), then
+The triage order (TRIAGE_ORDER) puts the postings you added yourself first, whatever their kind, then
 the groups in ROLE_GROUPS' order of triage: other, research, testing and QA, senior. Past yours, a company's postings run
 one after another (issue 230), so its places are picked once its last one is triaged (db.pick_places, §2.5): the
 companies with one posting in the set first, then those with several (issue 239), each part by the best place in the
@@ -110,7 +110,7 @@ def rank(source: str | None, role_group: str | None) -> int:
 def unsure(p: dict) -> bool:
     """Did Jev's title read leave this posting unsure (`title_read.unsure`, §2.4, Unsure titles; issue 1698)? Read from
     `title_read`, parsed or as the row stores it, or from a row's own `unsure` column where the query took that alone.
-    Never one of his own (source manual, or kept_at set), whatever a read from before he brought it back says."""
+    Never one of the user's own (source manual, or kept_at set), whatever a read from before the user brought it back says."""
     if p.get("source") == MANUAL or p.get("kept_at") is not None:
         return False
     if "unsure" in p:

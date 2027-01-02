@@ -1,5 +1,5 @@
 """
-What he waits for, timed in a real browser (issue 1923; docs/architecture.md §6, The frame, What he waits for): the build
+What the user waits for, timed in a real browser (issue 1923; docs/architecture.md §6, The frame, What the user waits for): the build
 answered from ui/sample/, one read held back on the server's side, so a slow page and a slow search are each sent once
 with their shares, and a fast one, a hidden tab's and a second one in the same minute aren't. The rules one by one:
 ui/test/waits.test.ts.
@@ -86,7 +86,7 @@ def test_a_slow_search_is_timed_from_its_last_keystroke_and_holds_no_word(harnes
     settled(h)
     (sent,) = h.waited
     assert (sent["page"], sent["kind"]) == ("postings", "search") and sent["ms"] >= HELD * 1000
-    assert sent["rest_ms"] >= 200, sent              # the box waits 220 ms for his next key
+    assert sent["rest_ms"] >= 200, sent              # the box waits 220 ms for the user's next key
     assert "north" not in str(sent)
 
 

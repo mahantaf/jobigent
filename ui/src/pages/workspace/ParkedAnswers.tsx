@@ -1,13 +1,13 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Tonight, Needs you's cards; The workspace, Form;
 // docs/console/tonight.md and docs/console/workspace.md) and §2.7 (rule 2: a field the profile can't answer waits for
-// his answer, never a guess). A parked fill's questions answered in place (the plan's §4.1, E9; issue 473), in
+// the user's answer, never a guess). A parked fill's questions answered in place (the plan's §4.1, E9; issue 473), in
 // Tonight's answers card and in the Form tab's Yours to do: each field the fill stopped on, read from its job
 // (`GET /api/jobs/{job_id}`'s `result`), with its control (a list for a field with options, a box for a written
 // question, a line for the rest), why it stopped, the part of the posting a written question refers to when the API
 // sends it, a live count against the question's limit, **Draft one for me** for a question the form drafts (Redraft,
-// through the Ask), and a close saved answer's "Use it here too", which keeps the wording and fills the box only on his
-// click. **Save answers** sends every box he filled to `POST /api/jobs/{job_id}/answer` through the Ask, since the
-// fill runs again. Typed text is his: no refresh touches it, and what he hasn't saved is kept in this browser
+// through the Ask), and a close saved answer's "Use it here too", which keeps the wording and fills the box only on the user's
+// click. **Save answers** sends every box the user filled to `POST /api/jobs/{job_id}/answer` through the Ask, since the
+// fill runs again. Typed text is the user's: no refresh touches it, and what the user hasn't saved is kept in this browser
 // (issue 2368): `useKept` and `Unsaved`, which every box of the Form tab uses, are here.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -34,7 +34,7 @@ function said(e: unknown): string {
   return e instanceof Error && e.message ? e.message : UNREACHABLE;
 }
 
-/** One box's text (issue 2368): what he typed and didn't save, kept in this browser, else `server`'s, which a refresh
+/** One box's text (issue 2368): what the user typed and didn't save, kept in this browser, else `server`'s, which a refresh
  * may change. `now` is what the box holds with nothing unsaved: the text just saved until the read that holds it. */
 export function useKept(scope: KeptScope, box: string, server: string) {
   useSyncExternalStore(watchKept, keptVersion);
@@ -57,7 +57,7 @@ export function useKept(scope: KeptScope, box: string, server: string) {
 }
 
 /** Under a box with unsaved text: "Not saved yet.", Cancel, which puts back what the box held, and, when that changed
- * since he began, the text it holds now, folded. `ready`: the read `now` comes from has landed. `onCancel`: what goes
+ * since the user began, the text it holds now, folded. `ready`: the read `now` comes from has landed. `onCancel`: what goes
  * with the text on Cancel, as a tick kept with it (issue 2392). */
 export function Unsaved({ scope, box, now, label, ready = true, onCancel }: {
   readonly scope: KeptScope; readonly box: string; readonly now: string; readonly label: string; readonly ready?: boolean;
@@ -177,14 +177,14 @@ export interface ParkedAnswersProps {
   /** The workspace's read when the caller holds it (the Form tab); else it is read here, for the limits and the close
    * wordings. */
   readonly read?: Read;
-  /** The API took his answers: the fill runs again. */
+  /** The API took the user's answers: the fill runs again. */
   readonly onDone?: () => void;
 }
 
 export function ParkedAnswers({ jobId, applicationId, company, read: given, onDone }: ParkedAnswersProps) {
   const heading = useId();
   const job = useQuery(queryOptions("job", { jobId }));
-  // On Tonight the card reads the workspace itself, again every 3 s while a job on it runs, so a draft he asked for
+  // On Tonight the card reads the workspace itself, again every 3 s while a job on it runs, so a draft the user asked for
   // lands in its box; the Form tab passes its own read, which does the same.
   const fetched = useQuery({ ...queryOptions("application", { applicationId: applicationId ?? 0 }),
                              refetchInterval: (q: { state: { data: Read | undefined } }) => (runningOrFilling(q.state.data) ? 3_000 : false),
@@ -210,8 +210,8 @@ export function ParkedAnswers({ jobId, applicationId, company, read: given, onDo
     return <p className="ws-parked soft" data-parked={jobId} role="status">{PARKED_LOADING}</p>;
   }
   const fields = parkedFields(job.data);
-  // Until he types in a box, its text is the current read's: his edit, else the newest draft (one Draft one for me
-  // paid for lands here), else the draft the fill parked with. Typed text is his, kept until saved, and no read replaces it.
+  // Until the user types in a box, its text is the current read's: the user's edit, else the newest draft (one Draft one for me
+  // paid for lands here), else the draft the fill parked with. Typed text is the user's, kept until saved, and no read replaces it.
   const nowOf = (f: ParkedField) => {
     const d = draftOf(f, read);
     return sent[f.name] ?? d?.edit?.text ?? d?.text ?? f.draft ?? "";

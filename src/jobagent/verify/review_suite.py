@@ -1,5 +1,5 @@
 """
-The review's fixed suite, the frozen pairs Robin labels, and his labels.
+The review's fixed suite, the frozen pairs the user labels, and the user's labels.
 Implements docs/architecture.md §2.6 ("Calibration", build 7.1).
 
 The suite is a few pages, each run many times after any rubric or model change
@@ -9,8 +9,8 @@ planted change: a required item nothing on the page proves, one number tripled,
 and a role's end date moved so it overlaps the next role. What the suite tracks
 is the typed review's swing from run to run (bench.typed_suite_run).
 
-The frozen pairs are the 38 page-posting pairs exactly as Robin labelled them:
-each page's .tex and PDF, the posting's text and the requirement list he
+The frozen pairs are the 38 page-posting pairs exactly as the user labelled them:
+each page's .tex and PDF, the posting's text and the requirement list the user
 labelled against, every file under its SHA-256, so an edit to a variant or the
 bank can never change a labelled page unnoticed.
 
@@ -130,7 +130,7 @@ PAIR_FILES = ("tex", "pdf", "jd", "requirements")    # what each frozen pair nam
 def load_pairs(folder: str | Path) -> list[dict]:
     """The frozen pairs of folder/manifest.json, each with its files as paths under `folder`, after
     checking every file against its SHA-256 and every shared bank snapshot against its own. ValueError
-    on a changed or missing file: a labelled page is never read in a form Robin didn't label (§2.6)."""
+    on a changed or missing file: a labelled page is never read in a form the user didn't label (§2.6)."""
     folder = Path(folder)
     manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
     for name, files in manifest["latex"].items():
@@ -160,11 +160,11 @@ def load_pairs(folder: str | Path) -> list[dict]:
 
 
 def pair_items(pair: dict) -> list[dict]:
-    """The pair's requirement list as the review reads it, {text, section} in the labelled order, so R1 is his R1 (§2.6)."""
+    """The pair's requirement list as the review reads it, {text, section} in the labelled order, so R1 is the user's R1 (§2.6)."""
     return [{"id": r["id"], "text": r["text"], "section": r["section"]} for r in pair["requirements"]]
 
 
-VERSION_COMMIT = "53f4166"                           # the commit Robin's labelling page shows the version pages at
+VERSION_COMMIT = "53f4166"                           # the commit the user's labelling page shows the version pages at
 TAILORED_COMMIT = "8200eed"                          # the last change to bullets.tex before the tailored pages compiled, 2026-11-03 23:56
 BANK_FILES = {"bullets.tex": "config/latex/bullets.tex", "resume-common.sty": "config/latex/resume-common.sty",
               "cv-rules.md": "config/latex/cv-rules.md", "claims.yaml": "config/claims.yaml"}
@@ -249,7 +249,7 @@ def freeze(labels: Path, db_copy: Path, out: Path, labels_out: Path, root: Path)
     return len(frozen)
 
 
-# ---------------------------------------------------------------- Robin's labels
+# ---------------------------------------------------------------- the user's labels
 
 
 BANK_LABELS = {"outcome": ("yes", "no", "na"), "clear": ("yes", "no"), "doubt": ("yes", "no")}
@@ -261,7 +261,7 @@ VERDICTS = ("send", "revise", "park")                # park: not worth sending e
 def label_problems(labels: dict, pairs: list[dict], bank_ids: set[str]) -> list[str]:
     """Every way `labels` departs from the shape labels.json is exported in, as sentences; [] when it holds.
     A bullet or pair not yet labelled is simply absent; one that is labelled carries every field (§2.6), a pair's level
-    and verdict null and its roles empty while Robin is still labelling it:
+    and verdict null and its roles empty while the user is still labelling it:
 
     bank   {bullet id: {outcome: yes|no|na, clear: yes|no, doubt: yes|no, note}}
     pairs  {pair id: {requirements: {R1: {status: shown|named|missing, bullets: [bank id], together?: true}}, every R
@@ -332,7 +332,7 @@ def append_plan(lists: dict, key: dict) -> dict:
     """Each labelled pair's list brought to the confirmed key (§2.6, build 7.5): {pair: {posting, corrected: [{id, from, to}],
     appended: [{id, text, section}]}}. `lists` is {pair: {posting, requirements}}; `key` the key by posting id. An item
     already listed keeps its ID, its section corrected in place where the key says otherwise; a key item no list holds is
-    appended under the next free ID, R(n+1) on, so every label he made keeps its ID. Items match by the text the review
+    appended under the next free ID, R(n+1) on, so every label the user made keeps its ID. Items match by the text the review
     reads (review_score.item_text) or by the item's own text without its lead-in, exactly, spacing and case aside, so an
     old sub-item saved without its lead-in is never appended a second time."""
     out = {}
@@ -381,8 +381,8 @@ def apply_append(pairs_dir: Path, pairs_json: Path, plan: dict) -> None:
 
 
 def new_items_page(plan: dict, printed: dict) -> tuple[str, dict]:
-    """(new-items.md, new-items.json): only the new items, page by page, each beside the page's printed bullets, for Robin to
-    label as he labelled the rest (status shown, named or missing, and the bullets that prove it); the JSON his answers
+    """(new-items.md, new-items.json): only the new items, page by page, each beside the page's printed bullets, for the user to
+    label as the user labelled the rest (status shown, named or missing, and the bullets that prove it); the JSON the user's answers
     go in, every status empty."""
     lines, blank = ["# New requirement items to label", "",
                     "For each item, set its status in new-items.json to shown, named or missing, and list the bullets that prove it.", ""], {}
@@ -396,7 +396,7 @@ def new_items_page(plan: dict, printed: dict) -> tuple[str, dict]:
 
 
 def merge_new_labels(labels: dict, answers: dict) -> dict:
-    """labels.json with his answers for the new items. ValueError naming every item left unanswered or answered with a
+    """labels.json with the user's answers for the new items. ValueError naming every item left unanswered or answered with a
     status other than shown, named or missing."""
     bad = [f"{pair} {rid}" for pair, items in answers.items() for rid, a in items.items() if a.get("status") not in ("shown", "named", "missing")]
     if bad:

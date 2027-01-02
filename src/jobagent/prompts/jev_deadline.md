@@ -1,8 +1,7 @@
 <!--
 jev_deadline.md: what each date in a job posting's description is, so that the last day to apply can be kept on
-the posting (architecture.md 2.3, The deadline. 3, Decisions. Robin, Dec 15: the poller "should check if the job
-has a deadline or not and add it to the posting"; Dec 16: "if it's deadline passed and there's no way to apply for
-that, why do we keep it? We need to archive it."; issue 1278, part 2). Sent by llm.decide to Jev, never by
+the posting (architecture.md 2.3, The deadline. 3, Decisions;
+issue 1278, part 2). Sent by llm.decide to Jev, never by
 llm.call. At most one call per posting, only when its ATS gave no closing date and only when Python found a date
 in its description. Kept on the posting and never asked again.
 

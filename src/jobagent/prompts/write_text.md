@@ -1,7 +1,7 @@
 <!--
-write_text.md, proposed Dec 15: the writer, pass 1 of the whole-text writer, rewritten from Robin's marks of Dec 15 on
+write_text.md, proposed Dec 15: the writer, pass 1 of the whole-text writer, rewritten from the user's marks of Dec 15 on
 the 50 rules (FABLE-REVIEW.md). Two wordings, answer and letter. Placeholders and reply keys as before; what changed is
-listed in FABLE-REVIEW.md, section 4. Not built, pending his approval.
+listed in FABLE-REVIEW.md, section 4. Not built, pending the user's approval.
 -->
 The pages below hold everything one engineer may say about himself and his work. Your task comes after them.
 

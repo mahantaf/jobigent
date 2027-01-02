@@ -6,7 +6,7 @@
 // frame counter moves. A tap on the picture is passed through, scaled to the page's pixels; Send types into the field
 // last tapped; Tab, Backspace and Enter; a scroll moves four fifths of the page's height. Queued, filling and live are
 // said; on the confirmation it closes and the confirmation shows; Done while queued or filling closes it saying so; a
-// question, "Did it go through?", when he could have sent it; a submit that stopped another way says it waits in Needs
+// question, "Did it go through?", when the user could have sent it; a submit that stopped another way says it waits in Needs
 // you. Done ends the session in every state; Esc only closes the panel, and the bar's Live view opens it again.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";

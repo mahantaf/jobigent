@@ -12,7 +12,7 @@ nothing here calls a model or reads the database.
                  the reworded set apart
   reworded_key   a reworded posting's key: its original's, only the heading text changed, the text checked line for line
   core_agreement core's run-to-run agreement over the items every run extracted
-  report_md      what Robin reads
+  report_md      what the user reads
 """
 
 import json
@@ -23,13 +23,13 @@ from jobagent import sections
 from jobagent.agents.extract import TYPES
 from jobagent.verify import review_score
 
-# The two bars (Robin, Nov 7): postings complete, recall, precision, section accuracy.
+# The two bars: postings complete, recall, precision, section accuracy.
 BARS = {"standard": {"complete": 0.95, "recall": 0.98, "precision": 0.95, "section": 0.97},
         "stricter": {"complete": 0.97, "recall": 0.99, "precision": 0.97, "section": 0.98}}
 CORE_AGREEMENT = 0.90                                # under it, the report recommends three core votes
-TYPE_AGREEMENT = 0.90                                # the type gate: holdout agreement by scoring group (Robin, Nov 8)
+TYPE_AGREEMENT = 0.90                                # the type gate: holdout agreement by scoring group
 # The typed review's scoring groups (§2.6, The review, typed): which check a type gets. Agreement by scoring group gates
-# the typed engine (Robin, Nov 8); agreement by type is reported for information only.
+# the typed engine; agreement by type is reported for information only.
 SCORING_GROUPS = {"technical": "bullet check", "domain": "bullet check", "scale": "bullet check", "track_record": "bullet check",
                   "soft": "light read", "mixed": "light read", "years": "years", "education": "education",
                   "logistics": "not scored", "mission": "not scored"}
@@ -300,7 +300,7 @@ def report_md(report: dict) -> str:
         lines += ["", f"{mode}: the type gate, holdout agreement by scoring group, {fmt(gate)}" + (
             "" if gate is None else f" ({'reaches' if gate >= TYPE_AGREEMENT else 'is under'} {TYPE_AGREEMENT})")
             + f"; by type {fmt(info)}, for information only. The gate is agreement by scoring group at {TYPE_AGREEMENT} on the "
-            "holdout (Robin, Nov 8); switching the live engine to typed is his deploy decision."]
+            "holdout; switching the live engine to typed is his deploy decision."]
     esc = report.get("escalations") or {}
     lines += ["", f"Escalations: {esc.get('count', 0)} over {esc.get('lines', 0)} lines (rate {fmt(esc.get('rate'))}); "
                   f"postings escalated whole: {esc.get('whole', 0)}; cores escalated: {esc.get('core', 0)}."]
@@ -346,7 +346,7 @@ def mean(values: list[float]) -> float | None:
 # ---------------------------------------------------------------- the answer key (tools/build_requirement_gold.py)
 
 
-PAGE_DECISIONS = 30                                  # the most decisions on one check page: Robin's limit for any manual coding
+PAGE_DECISIONS = 30                                  # the most decisions on one check page: the user's limit for any manual coding
 KINDS = ("item", "each", "one")
 
 
@@ -389,7 +389,7 @@ def context(jd: str, text: str, around: int = 3) -> list[str]:
 
 
 def gold_decisions(independent: dict, pairs: dict, jds: dict) -> tuple[dict, list[dict]]:
-    """(the items both lists agree on, by posting; the disagreements for Robin, numbered D1, D2, ...). `pairs` is each
+    """(the items both lists agree on, by posting; numbered D1, D2, ...). `pairs` is each
     posting's pairs.json list ({id, text, section}). Items match by exact text; a match whose sections differ is a
     section decision; an item only one list holds is a keep-or-drop decision."""
     agreed, decisions = {}, []
@@ -451,7 +451,7 @@ def check_pages(decisions: list[dict], names: dict | None = None) -> list[str]:
 
 
 def merge_gold(agreed: dict, decisions: list[dict], marks: dict, jds: dict | None = None) -> dict:
-    """The key: the agreed items, and each decision's item as Robin marked it (kept or dropped, or its section chosen).
+    """The key: the agreed items, and each decision's item as the user marked it (kept or dropped, or its section chosen).
     ValueError naming every decision unmarked or marked with no option it offers, and every kept item found only in
     pairs.json that is no line of its posting, nor a verbatim part of one: no extraction could ever match it (build 7.5)."""
     bad = [d["id"] for d in decisions if marks.get(d["id"]) not in d["options"]]
@@ -503,7 +503,7 @@ def gold_check(independent: Path, out: Path, pairs_path: Path, jds_dir: Path) ->
 
 
 def gold_merge(marks: Path, out: Path, gold: Path, jds_dir: Path) -> dict:
-    """The tool's merge: Robin's marks with the agreed items, written as the key at `gold`. Returns the counts."""
+    """The tool's merge: the user's marks with the agreed items, written as the key at `gold`. Returns the counts."""
     saved = json.loads((Path(out) / "decisions.json").read_text(encoding="utf-8"))
     jds = {d["posting"]: (Path(jds_dir) / f"{d['posting']}.txt").read_text(encoding="utf-8") for d in saved["decisions"]
            if (Path(jds_dir) / f"{d['posting']}.txt").is_file()}
@@ -513,7 +513,7 @@ def gold_merge(marks: Path, out: Path, gold: Path, jds_dir: Path) -> dict:
 
 
 def gold_promote(confirmed: Path, gold: Path, jds_dir: Path) -> dict:
-    """The confirmed key (Robin checked it on the independent list's own pages, outside the check pages) written as the key
+    """The confirmed key (outside the check pages) written as the key
     as is, unchanged (build 7.5). Returns the counts, and each way it departs from the independent list's shape or
     lines, reported, never fixed."""
     key = json.loads(Path(confirmed).read_text(encoding="utf-8"))

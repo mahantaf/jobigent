@@ -1,11 +1,11 @@
 """
-Snap's career site, careers.snap.com: Robin's search read from the JSON its search page calls, `GET
-https://careers.snap.com/api/jobs` with his filters, and a new job's description from its details call, `GET
+Snap's career site, careers.snap.com: the user's search read from the JSON its search page calls, `GET
+https://careers.snap.com/api/jobs` with the user's filters, and a new job's description from its details call, `GET
 /api/job_details?id={id}`. Implements docs/architecture.md §2.3 (Search boards, The Snap reader), with the search links
 of §2.2 and the link shapes of §5 (issue 416).
 
-A search link is the jobs page Robin filtered, `https://careers.snap.com/jobs?role=Engineering&role=Research&type=Regular`,
-kept as he gave it (company.searches, §1). Recorded on Nov 23 from his link and the page's script, the page asks
+A search link is the jobs page the user filtered, `https://careers.snap.com/jobs?role=Engineering&role=Research&type=Regular`,
+kept as the user gave it (company.searches, §1). Recorded on Nov 23 from the user's link and the page's script, the page asks
 `/api/jobs` with the link's `location`, `role`, `team` and `type`, each value its own parameter, and `q`, its search
 words (its server renders the first answer into the page, and the browser asks again on each change); the reply is
 every job the filters keep, all at once, in an Elasticsearch reply's shape, `{"body": [{"_source": {..}}], "aggs"}`:
@@ -103,7 +103,7 @@ def posting_url(host: str, job_id) -> str:
 
 
 def filters(link: str) -> tuple[str, dict[str, list[str]]]:
-    """His link as the page asks it (§2.3): (its `q`, and each filter the page sends, its values in order, each once).
+    """The user's link as the page asks it (§2.3): (its `q`, and each filter the page sends, its values in order, each once).
     Every other parameter is none of them."""
     text, asked = "", {}
     for key, value in _query(link):

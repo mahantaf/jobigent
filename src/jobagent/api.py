@@ -68,6 +68,7 @@ IMMUTABLE = {"Cache-Control": "public, max-age=31536000, immutable"}   # assets/
 # llm.call and llm.decide refuse inside a request whose route isn't here (llm.refuse_in_request).
 MODEL_ROUTES: frozenset[str] = frozenset({"POST /api/applications/{application_id}/answers"})
 UI_BUILD_MISSING = "The new interface isn't built here, so /next/ shows the classic console"
+UI_BUILD_MISSING_ALONE = "The new interface isn't built here, so /next/ shows how to build it"   # no classic console
 UI_NOT_BUILT = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The interface isn't built</title></head>
@@ -141,8 +142,8 @@ WAITED_MOST = 600_000                                # milliseconds: Proof sends
 
 
 class WaitedIn(Body):
-    """One wait of his over a second, as Proof timed it (issue 1923): names from two lists and numbers alone, so it can
-    hold no word he typed, no address and no id."""
+    """One wait of the user's over a second, as Proof timed it (issue 1923): names from two lists and numbers alone, so it can
+    hold no word the user typed, no address and no id."""
     page: Literal[WAITED_PAGES]
     kind: Literal["open", "search"]
     ms: int = Field(gt=1000, le=WAITED_MOST, strict=True)
@@ -165,7 +166,7 @@ class QuoteIn(Body):
 
 
 class Quoted(Body):
-    """A paid route's body, or its only part: `quoted`, optional, the range he was shown (issue 410, §5)."""
+    """A paid route's body, or its only part: `quoted`, optional, the range the user was shown (issue 410, §5)."""
     quoted: QuoteIn | None = None
 
 
@@ -188,7 +189,7 @@ class ResearchIn(Body):
 
 
 class PasteIn(Body):
-    """POST /api/companies/:id/research/paste (issue 710, §5): the site's text as he copied it, and its address."""
+    """POST /api/companies/:id/research/paste (issue 710, §5): the site's text as the user copied it, and its address."""
     text: str
     url: str | None = None
 
@@ -227,7 +228,7 @@ class IngestIn(Paid):
 
 
 class DescriptionIn(Body):
-    """{jd_text, title?, company_name?, location?}: a saved link's description, pasted by him (issue 1705, §5)."""
+    """{jd_text, title?, company_name?, location?}: a saved link's description, pasted by the user (issue 1705, §5)."""
     jd_text: str
     title: str | None = None
     company_name: str | None = None
@@ -260,7 +261,7 @@ class ReviseIn(PostingIn, Paid):
 
 
 def pacific_today() -> dt.date:
-    """Today on his clock, Pacific, which the sent and outcome days are read on (issue 2516, §5)."""
+    """Today on the user's clock, Pacific, which the sent and outcome days are read on (issue 2516, §5)."""
     return dt.datetime.now(plain.PACIFIC).date()
 
 
@@ -316,7 +317,7 @@ class OutcomeIn(Body):
 
 class AppliedIn(SentIn):
     """{date, via?}: a send recorded on a posting, the day as Record as sent takes it, and how it went, direct or by a
-    referral, when he says (issue 2516, §5)."""
+    referral, when the user says (issue 2516, §5)."""
     via: Literal[db.SENT_VIA] | None = None
 
 
@@ -423,7 +424,7 @@ class SubmitIn(Body):
 
 
 class WentThroughIn(Body):
-    """POST /api/applications/:id/submitted: whether his submit went through (§5)."""
+    """POST /api/applications/:id/submitted: whether the user's submit went through (§5)."""
     sent: StrictBool
 
 
@@ -433,7 +434,7 @@ CONFIRMATION_CHARS = 20_000                          # the confirmation page's v
 class BrowserField(Body):
     """One field of the extension's `filled` report: its name, whether it landed, and what it shows (§5, fix round 1)."""
     name: StrictStr
-    landed: StrictBool | None = None                 # None for a field that is his (yours)
+    landed: StrictBool | None = None                 # None for a field that is the user's (yours)
     yours: StrictBool = False
     shown: StrictStr | list[StrictStr] | None = None   # kept in browser-<n>-filled.json, never in the row
 
@@ -451,7 +452,7 @@ class BrowserIn(Body):
 
 
 class PageFieldIn(Body):
-    """One field of a form read in his browser, in the form reader's shape; `key` is the page's own handle for it, used
+    """One field of a form read in the user's browser, in the form reader's shape; `key` is the page's own handle for it, used
     only to match its answer back (§2.7, Fill this form; §5)."""
     key: StrictStr = Field(min_length=1)
     label: StrictStr
@@ -478,20 +479,20 @@ class PageAnswersIn(Body):
 
 
 class FormMatchIn(Body):
-    """POST /api/applications/match: the addresses of the tab he is on and of its frames (§5, Fill this form, #163)."""
+    """POST /api/applications/match: the addresses of the tab the user is on and of its frames (§5, Fill this form, #163)."""
     urls: list[StrictStr] = Field(min_length=1, max_length=50)   # apply.MATCH_IDS
 
 
 class FormPasteIn(Body):
     """POST /api/applications/:id/form/paste: the questions of a form that wasn't read, one per line, and whether it has
-    a cover letter field (§5; Robin, Nov 12)."""
+    a cover letter field (§5)."""
     questions: StrictStr
     cover_letter: StrictBool = False
     now: StrictBool | None = None                    # as Paid's (issue 2077)
 
 
 class FormAddIn(Body):
-    """POST /api/applications/:id/form/add: his own questions, one per line, added to the form whatever its source, and
+    """POST /api/applications/:id/form/add: the user's own questions, one per line, added to the form whatever its source, and
     whether they are required (§5; issue 741)."""
     questions: StrictStr
     required: StrictBool = False
@@ -502,8 +503,8 @@ REDRAFT_NOTE = 500                                   # tailor.NOTE_CHARS: its im
 
 
 class FormRedraftIn(Paid):
-    """POST /api/applications/:id/form/redraft: the question's key, and his note for its answer, optional, trimmed, at most
-    REDRAFT_NOTE characters (§5, #142); `replace_edit` true when he was asked and said the redraft replaces his edit of
+    """POST /api/applications/:id/form/redraft: the question's key, and the user's note for its answer, optional, trimmed, at most
+    REDRAFT_NOTE characters (§5, #142); `replace_edit` true when the user was asked and said the redraft replaces the user's edit of
     that answer (issue 452)."""
     key: StrictStr
     note: StrictStr = ""
@@ -523,33 +524,33 @@ class FormKeyIn(Body):
 
 
 class FormLinkIn(Body):
-    """PUT /api/applications/:id/form-link: the link he chose as the application's form (issue 452). Any string: what
+    """PUT /api/applications/:id/form-link: the link the user chose as the application's form (issue 452). Any string: what
     isn't a web link is refused in the route, in a sentence."""
     url: StrictStr
 
 
 class WordingIn(Body):
-    """POST /api/answers/:id/wordings: the wording a form asked, which he confirms that saved answer answers (issue
+    """POST /api/answers/:id/wordings: the wording a form asked, which the user confirms that saved answer answers (issue
     454). Any string: a blank or overlong one is refused in the route, in a sentence."""
     wording: StrictStr
 
 
 class WrongNoteIn(Body):
-    """POST /api/you/notes: the You page's item and his "This is wrong" note on it (issue 454). Any strings: an item
+    """POST /api/you/notes: the You page's item and the user's "This is wrong" note on it (issue 454). Any strings: an item
     the page doesn't show, or a blank or overlong note, is refused in the route, in a sentence."""
     item: StrictStr
     note: StrictStr
 
 
 class FormAnswerIn(Body):
-    """POST /api/applications/:id/form/answer: a drafted question's key and his edit of its answer (issue 452). Any
+    """POST /api/applications/:id/form/answer: a drafted question's key and the user's edit of its answer (issue 452). Any
     string: a blank or overlong one is refused in the route, in a sentence."""
     question: StrictStr
     answer: StrictStr
 
 
 class AnswerIn(Quoted):
-    """One answer, {field, value}; several at once, {answers: {field: value, …}} (§5; Robin's first fills, Nov 9); or none,
+    """One answer, {field, value}; several at once, {answers: {field: value, …}} (§5); or none,
     which only requeues. `untriaged`, the ops runner's: a link parked on its company's name, its page read and no triage
     started, whatever its add asked (issue 1708)."""
     field: StrictStr | None = None
@@ -665,7 +666,7 @@ def with_next(conn, listed: list[dict]) -> list[dict]:
 
 
 def tonight_needs(conn, pol: dict, fills: dict) -> list[dict]:
-    """Every thing that stopped and waits for him (§5, GET /api/tonight's `needs`), oldest first: each parked job, and
+    """Every thing that stopped and waits for the user (§5, GET /api/tonight's `needs`), oldest first: each parked job, and
     each application asking whether it went through. `fills` is db.latest_fill_jobs, the newest fill of each posting."""
     parked = [with_reason(j) for j in db.jobs_list(conn, state="needs_input")]   # Needs you's own read (§5)
     asks = went_asks(conn)
@@ -721,7 +722,7 @@ def tonight_split(conn, pol: dict, asked: set[int], on: dict | None = None, q: s
     for r in queue:
         states = {j["state"] for j in on.get(r["id"], [])}
         parked, busy = "needs_input" in states, bool(states & set(db.MOVING_STATES))
-        if r["state"] == "discovered":               # brought back and not read yet, as his untriaged adds (issue 1678)
+        if r["state"] == "discovered":               # brought back and not read yet, as the user's untriaged adds (issue 1678)
             moving.append(r)
             continue
         if not r["resume_path"]:                     # no page yet
@@ -744,8 +745,7 @@ def tonight_split(conn, pol: dict, asked: set[int], on: dict | None = None, q: s
             "to_look": [extra[i] for i in look if i in extra]}, looks
 
 
-# GET /api/tonight's sort and filter of the lanes' rows (issue 1081, Robin's item 4 of Dec 6: "My first thing is to
-# sort based on fit"): the queue's own order, the fit best first, or the review best first, a projected score standing
+# GET /api/tonight's sort and filter of the lanes' rows (issue 1081): the queue's own order, the fit best first, or the review best first, a projected score standing
 # in for a page with none; a missing value last and ties in the queue's order. A value outside these is a 422.
 TONIGHT_SORTS = ("place", "fit", "review")
 TONIGHT_SORT_KEYS = {"fit": lambda r: r.get("triage_score"),
@@ -770,7 +770,7 @@ def tonight_arranged(lanes: dict, sort: str = "place", q: str | None = None) -> 
 
 def tonight_lanes(conn, pol: dict, asked: set[int], sort: str = "place", q: str | None = None) -> tuple[dict, int]:
     """The page's lanes (§5, GET /api/tonight), each page in exactly one: the queue's rows split by their newest page
-    and the jobs on it, then the postings he added that wait for their first triage, and the close calls. `asked` holds
+    and the jobs on it, then the postings the user added that wait for their first triage, and the close calls. `asked` holds
     the applications asking whether they went through, which Needs you holds instead. `sort` and `q` order and filter
     each lane's rows (tonight_arranged, issue 1081); with words, the close calls are those they match among them all,
     read in SQL before their cap, and `to_look_count` counts every one. Returned with the count of every page ready to
@@ -850,10 +850,10 @@ def tonight_read(conn, pol: dict, workers: list[tuple[str, dict]], sort: str = "
 
 # ---------------------------------------------------------------- notifications (issue 456)
 # GET /api/notifications and POST /api/notifications/read (§5; §6, Proof: notifications; the plan's §4.14, B20 and B21):
-# derived on read from the job log and the alarms, never stored; only what he read is. Since issue 1084 only what needs
-# him: a parked job, a filled form waiting for Submit or asking whether it went through, and a standing alarm. What
+# derived on read from the job log and the alarms, never stored; only what the user read is. Since issue 1084 only what needs
+# the user: a parked job, a filled form waiting for Submit or asking whether it went through, and a standing alarm. What
 # finished, what failed (its alarm stays) and what the night did are on Activity. GET /api/notifications/:id is one of
-# them opened (issue 2073): what happened, what happens if he does nothing, its items and their buttons.
+# them opened (issue 2073): what happened, what happens if the user does nothing, its items and their buttons.
 
 # The alarm data key that tells one alarm of a kind from another, in its id; a kind with none is one alarm at a time.
 ALARM_KEYS = {"empty_board": "company_id", "seed_error": "line", "failed_jobs": "job_id", "wrong_note": "note_id",
@@ -879,7 +879,7 @@ def notice(id_: str, kind: str, title: str, body: str, at: str, link: str, *, co
 def job_notice(j: dict, application) -> dict | None:
     """A job row's one notification, or None (§5, GET /api/notifications): parked, it needs you; a form fill done
     without its submit waits for Submit, and one whose submit ended unconfirmed asks whether it went through. Nothing
-    else a job does needs him (issue 1084). Its id is the job's and how many times it was run again from Needs you, so
+    else a job does needs the user (issue 1084). Its id is the job's and how many times it was run again from Needs you, so
     a stop after Run again is new. `j` is a row of db.notification_jobs, its payload and result only the keys it
     reads."""
     kind, posting, payload, result = j["kind"], j["posting_id"], j["payload"], j["result"]
@@ -904,11 +904,11 @@ def job_notice(j: dict, application) -> dict | None:
 
 
 def alarm_notice(conn, alarm: dict, now: str, polled: str | None, a_night: int = llm.UNSURE_PER_NIGHT) -> dict:
-    """A standing alarm as a notification that needs him (§5, GET /api/notifications): its words, count and whether
+    """A standing alarm as a notification that needs the user (§5, GET /api/notifications): its words, count and whether
     there is anything to do (plain.alarm_words, issue 2073), never the alarm's own title and detail; its id, its
     kind and what tells it from another of its kind (ALARM_KEYS); dated when it rose where the rows say so: a board's or
     a seed line's by the poll that found it, a stale poll's by when the last poll went stale, YC's by its stop, failed
-    jobs' by the newest, a note's by when he wrote it; any other, which no row dates, by now, since it stands now."""
+    jobs' by the newest, a note's by when the user wrote it; any other, which no row dates, by now, since it stands now."""
     kind = alarm["kind"]
     data = alarm["data"] if isinstance(alarm["data"], dict) else {}
     key = data.get(ALARM_KEYS.get(kind, ""))
@@ -954,14 +954,14 @@ def group_of(id_: str) -> tuple[str, frozenset[int]] | None:
 
 
 def covering(ids, listed) -> set[str]:
-    """The ids of `ids` that name a group holding every item of a group in `listed` (issue 2073, §5): what he read of
+    """The ids of `ids` that name a group holding every item of a group in `listed` (issue 2073, §5): what the user read of
     five companies covers the four that are left, so fixing one never makes the notification new."""
     now = [g for i in listed if (g := group_of(i))]
     return {i for i in ids if (g := group_of(i)) and any(kind == g[0] and items <= g[1] for kind, items in now)}
 
 
 def is_read(id_: str, read: set[str]) -> bool:
-    """He read this notification, or a group that held all of it (covering)."""
+    """The user read this notification, or a group that held all of it (covering)."""
     return id_ in read or bool(group_of(id_) and covering(read, [id_]))
 
 
@@ -986,12 +986,12 @@ def notifications(conn, pol: dict, ui_dist: Path, backups: Path | None = None) -
 
 
 def unread_count(listed: list[dict]) -> int:
-    """The bell's count: the unread ones with something for him to do (issue 2073)."""
+    """The bell's count: the unread ones with something for the user to do (issue 2073)."""
     return sum(n["acts"] and not n["read"] for n in listed)
 
 
-# One notification opened (issue 2073, §5, GET /api/notifications/:id): asked only when he opens it. Its items come from
-# the ids a group's id names, so one he has fixed since is still there, done, on the page he left open.
+# One notification opened (issue 2073, §5, GET /api/notifications/:id): asked only when the user opens it. Its items come from
+# the ids a group's id names, so one the user has fixed since is still there, done, on the page the user left open.
 
 def notification_opened(conn, pol: dict, id_: str, ui_dist: Path, backups: Path | None = None) -> dict:
     """The reply of GET /api/notifications/:id. One that no longer stands says what became of it, `if_nothing_said` null."""
@@ -1020,7 +1020,7 @@ def opened_reply(id_: str, said: dict, items=(), more: int = 0) -> dict:
 
 
 # Each reads (the items, how many more there are, how many still wait: None for a kind that counts none) of one kind, and
-# the failed jobs' a fourth, what happens if he does nothing, which differs by job.
+# the failed jobs' a fourth, what happens if the user does nothing, which differs by job.
 
 def no_items(conn, id_, asked, alarm, now):
     return [], 0, None
@@ -1028,7 +1028,7 @@ def no_items(conn, id_, asked, alarm, now):
 
 def failed_items(conn, id_, asked, alarm, now):
     """Each failed job (issue 2074): what failed and why, when, its tries and its cost; the button of the route that runs
-    it again; and the error whole, in `raw` alone. What happens if he does nothing is the notification's own sentence
+    it again; and the error whole, in `raw` alone. What happens if the user does nothing is the notification's own sentence
     while it is the same for every one, else each item ends with its own."""
     held = {int(i) for g in plain.failed_groups(alarm["data"]) for i in g["ids"].split("-")} if alarm else set()
     found = sorted(db.failed_order(conn, asked), key=lambda i: i not in held)   # the ones that wait first, newest first
@@ -1134,7 +1134,7 @@ def company_done(conn, c: dict, *, refused: bool = False) -> str | None:
 
 
 def board_url(c: dict) -> str | None:
-    """A company's board as he can open it: its own search link, else its job pages' address with no job in it."""
+    """A company's board as the user can open it: its own search link, else its job pages' address with no job in it."""
     if c["searches"]:
         return c["searches"][0]
     if not c["ats_slug"] or c["ats"] not in ats.ADAPTERS and c["ats"] != "ycombinator":
@@ -1151,7 +1151,7 @@ def board_items(conn, id_, asked, alarm, now):
         return [], 0, None
     error = alarm["data"].get("error") if alarm else None
     why = "Its jobs page gave an error." if error else "Its jobs page opens and lists no jobs."
-    # a link he gave since the board went quiet, and what came of it; an older one's words belong to another time
+    # a link the user gave since the board went quiet, and what came of it; an older one's words belong to another time
     quiet = (dt.datetime.strptime(now, jobs.TIME_FORMAT) - dt.timedelta(days=c["empty_streak"] + 1)).strftime(jobs.TIME_FORMAT)
     if c["review_reason"] and (c["review_at"] or "") >= quiet:
         why = f"{why} {c['review_reason']}"
@@ -1197,7 +1197,7 @@ def posting_done(p: dict) -> str:
 
 
 def note_items(conn, id_, asked, alarm, now):
-    """His own note, with Clear the note; one he cleared is done."""
+    """The user's own note, with Clear the note; one the user cleared is done."""
     key = id_.rpartition(":")[2]
     row = (conn.execute("SELECT id, item, note FROM wrong_note WHERE id = ?", (int(key),)).fetchone()
            if re.fullmatch(r"[0-9]{1,18}", key) else None)
@@ -1211,7 +1211,7 @@ def note_items(conn, id_, asked, alarm, now):
 
 
 def seed_items(conn, id_, asked, alarm, now):
-    """The skipped line of his company list, as he wrote it, and how to write it."""
+    """The skipped line of the user's company list, as the user wrote it, and how to write it."""
     if alarm is None:
         return [], 0, None
     line = alarm["data"]
@@ -1570,7 +1570,7 @@ CODE_DID = {"drop": "dropped {target}", "swap": "swapped in {with} for {target}"
 
 
 def asked_fixes(fixes: list[dict]) -> list[dict]:
-    """The fixes he ticked as Revise lists them: a swap across roles, its drop and its add paired by `split`
+    """The fixes the user ticked as Revise lists them: a swap across roles, its drop and its add paired by `split`
     (scorecard.split_pairs), one swap (scorecard.whole_swap) that keeps its `split` (issue 635)."""
     from jobagent.verify import scorecard
     pairs, out, seen = scorecard.split_pairs(fixes), [], set()
@@ -1586,10 +1586,10 @@ def asked_fixes(fixes: list[dict]) -> list[dict]:
 
 
 def asked_for(detail: dict, current: dict, revised: dict, names) -> list[dict]:
-    """What was asked for (issue 451): each fix he ticked, then his own words, each `done` or `not_done` with why. A fix
+    """What was asked for (issue 451): each fix the user ticked, then the user's own words, each `done` or `not_done` with why. A fix
     is done when the revised page shows it, read from the two pages by its bullets' IDs: a drop's bullet gone, an add's
     there, a swap's both, a move's bullet higher under its heading, a rewrite's other words, a trim's fewer; its why
-    then says who made it, from the revise job's record (`passes[].applied`: code), else the tailor. His words are done
+    then says who made it, from the revise job's record (`passes[].applied`: code), else the tailor. The user's words are done
     unless a pass recorded the tailor refusing them (`passes[].change_refused`)."""
     before, after = printed_entries(current), printed_entries(revised)
     on = lambda entries, bid: next((e for (k, n), e in entries.items() if k == bid and n == 1), None)
@@ -1754,7 +1754,7 @@ def posting_filters(state: Literal[db.POSTING_STATES] | None = None, verdict: Li
     """The Postings filters, one list for GET /api/postings and GET /api/triage-all (§5); a value outside these is a 422.
     hide_skipped leaves gate 1's skips out (issue 171); hide_skip_blocked leaves out every posting whose verdict is skip
     or blocked, whoever decided it, as the console's tables always do (issue 396, §6); has_note keeps only the postings
-    with a live note (issue 835); dropped keeps only the postings he dropped, whatever their verdict (issue 1686). A
+    with a live note (issue 835); dropped keeps only the postings the user dropped, whatever their verdict (issue 1686). A
     request that sends none of them gets them all, as before."""
     return {"state": state, "verdict": verdict, "company": company, "q": q, "just_under": just_under,
             "decided_by": decided_by, "location_read": location_read, "score_check": score_check,
@@ -1900,7 +1900,7 @@ def paste(conn, posting: dict, night: str | None = None, *, confirmed: bool = Fa
     allow_duplicate; otherwise the company is found by name, keeping its status,
     or inserted dormant, so a paste never adds a company to polling or
     discovery, and the posting is written with source manual, checked for the two hard stops and otherwise left
-    untriaged: triage runs only when you ask (Robin, Nov 8). {job_id, posting_id, created, blocked}, and pending for a
+    untriaged: triage runs only when you ask. {job_id, posting_id, created, blocked}, and pending for a
     known url; a known url you added yourself starts no triage either. A known
     url that is archived is brought back (bring_back), unarchived: true. Every triage it enqueues or
     lifts is a chain job, overnight from `night` when given, else now (§2.1, The chain, Overnight). With `hold`, an auto
@@ -1928,7 +1928,7 @@ def paste(conn, posting: dict, night: str | None = None, *, confirmed: bool = Fa
         (posting_id,) = db.add_postings(conn, company_id, [{
             "url": posting["url"], "title": posting["title"], "location": posting["location"],
             "jd": posting["jd"], "remote": None}], source="manual")["new"]
-        blocked = triage.block_on_add(conn, posting_id)   # the two hard stops, now; nothing else runs (Robin, Nov 8)
+        blocked = triage.block_on_add(conn, posting_id)   # the two hard stops, now; nothing else runs
     return {"job_id": None, "posting_id": posting_id, "created": True, "blocked": blocked}
 
 
@@ -2008,7 +2008,7 @@ TRIAGE_PENDING = "A triage of this posting is still pending. Wait for it to fini
 
 def tailorable(conn, posting: dict) -> tuple:
     """POST /api/tailor's states for this posting (§5): TAILORABLE, and discovered too for an untriaged one, whatever
-    its source (Robin, Nov 8; every source since Nov 12, #32), unless its triage is still pending, a 409 naming the job
+    its source (every source since Nov 12, #32), unless its triage is still pending, a 409 naming the job
     (the check of 22e8b23)."""
     if posting["state"] != "discovered" or posting["triage_verdict"] is not None:
         return TAILORABLE
@@ -2106,7 +2106,7 @@ def budget_left_said(postings: int, wait: int | None, left: float) -> str:
 
 
 def state_said(posting: dict) -> str:
-    """A posting's state as a refusal says it: one set aside is "skipped", since a no he reads as a company's is "turned
+    """A posting's state as a refusal says it: one set aside is "skipped", since a no the user reads as a company's is "turned
     down" and never this (issue 2515)."""
     return "skipped" if posting["state"] == "rejected" else posting["state"]
 
@@ -2128,7 +2128,7 @@ NOT_A_SKIP = "This posting was skipped by hand, not by triage; it can't be tailo
 
 
 def tailor_rejected(conn, posting: dict) -> int:
-    """Tailor anyway on a rejected posting (§5, issue 1398; Robin, Dec 19), inside the caller's transaction: a skip goes
+    """Tailor anyway on a rejected posting (§5, issue 1398), inside the caller's transaction: a skip goes
     back to triaged, kept_at now so no pick archives it again (§2.5), its verdict and rationale kept, and is tailored as
     POST /api/tailor would, past a knockout too, in one click. A blocked one, rule 1's hard stops, is refused with its
     reason; Override re-triages a false block. An archived one is refused as every tailor refuses it."""
@@ -2317,11 +2317,11 @@ def read_again(conn, posting: dict, *, title: str | None = None, name: str | Non
     what that add gave and asked (`flags`), or Read again, with none. An archived one comes back first. Its ingest_url
     still to finish is the one that runs: a parked one is answered with nothing, a queued one moves up, a running one
     keeps going and takes the new ask as it writes (discover._todays). With none, a new one carries what the last held,
-    his answers and what he asked, less its night, as an answered job does. A held add never takes an earlier ask away;
+    the user's answers and what the user asked, less its night, as an answered job does. A held add never takes an earlier ask away;
     an `untriaged` one does (issue 1708). The job's id."""
     posting_id = posting["id"]
     if posting["archived_at"] is not None:
-        bring_back(conn, posting)                    # his own: untriaged, nothing enqueued
+        bring_back(conn, posting)                    # the user's own: untriaged, nothing enqueued
     if title and not posting["title"]:
         db.update(conn, "posting", posting_id, {"title": title})
     made = False
@@ -2380,10 +2380,10 @@ def read_link(conn, posting_id: int) -> int:
 
 
 def describe(conn, posting_id: int, body: DescriptionIn) -> dict:
-    """POST /api/postings/:id/description (issue 1705, §5), in one transaction: his pasted description completes a saved
+    """POST /api/postings/:id/description (issue 1705, §5), in one transaction: the user's pasted description completes a saved
     link, with the title and the company where the posting has none, each required then; what it has stays. Its parked
     read ends as done, a queued or running one finds the text and changes nothing. Checked for the two hard stops, it
-    waits for his click as any add of his does, unless its add asked for a triage, which a read that failed never
+    waits for the user's click as any add of the user's does, unless its add asked for a triage, which a read that failed never
     started: that starts now, or at the night the add named. {job_id, blocked}."""
     try:
         text = description(body.jd_text)
@@ -2414,8 +2414,8 @@ def describe(conn, posting_id: int, body: DescriptionIn) -> dict:
 
 
 def set_link(conn, posting_id: int, url: str) -> list[int]:
-    """PUT /api/postings/:id/link (issue 1705, §5; Robin, Dec 24: "Let me attach the real link to a job I pasted."), in
-    one transaction: the link of a posting he added, pasted or read from its own link (issue 1706), any http or https one, canonical where it is a known board's
+    """PUT /api/postings/:id/link (issue 1705, §5), in
+    one transaction: the link of a posting the user added, pasted or read from its own link (issue 1706), any http or https one, canonical where it is a known board's
     posting and as a paste's link is otherwise. The posting, its page and its applications stay. A form found at the old
     link (`apply_url`), what the open check read there, and an unsent application's form address go, so Fill the form
     opens the new one, and one `expired` by the old link goes back to the state its verdict gives (issue 1747). A link another posting has is a 409 naming it, but a saved link whose read failed holds nothing
@@ -2498,8 +2498,8 @@ def tonight_started(conn, reply: dict, night: str) -> dict:
 
 
 def tonight_add(conn, kind: str, payload: dict, night: str, *, confirmed: bool) -> dict:
-    """POST /api/ingest with when: tonight, in one transaction (issue 1017, Robin, Dec 6: "we never make that mistake
-    again"; §2.1, Overnight; §5). The add is his asking, so it always does what it says: a posting he added himself is
+    """POST /api/ingest with when: tonight, in one transaction (issue 1017;
+    §2.1, Overnight; §5). The add is the user's asking, so it always does what it says: a posting the user added themselves is
     triaged tonight as any other, one already triaged is triaged again (db.tonight_triage), and a new one is triaged
     tonight once written, a link's once its fetch reads it. The reply carries `queued`, the triages the add started (a
     new link's counts the one its fetch starts), and `not_started`, null or {reason, said} naming why it started none:
@@ -2526,7 +2526,7 @@ def tonight_add(conn, kind: str, payload: dict, night: str, *, confirmed: bool) 
                                     else {"queued": 1, "not_started": None})}
             if known["copy_of"] is not None or known["state"] == "expired":
                 return {**reply, **not_started(conn, known["id"], "copy" if known["copy_of"] is not None else "archived")}
-            if reply.get("blocked"):                 # his own, blocked again by a hard stop as it came back
+            if reply.get("blocked"):                 # the user's own, blocked again by a hard stop as it came back
                 return {**reply, **not_started(conn, known["id"], "blocked")}
             return tonight_started(conn, reply, night)
         if known["copy_of"] is not None:             # nothing acts on a copy until it is split (issue 194)
@@ -2575,9 +2575,9 @@ def keep_stop(conn, job_id: int, reason) -> None:
 
 
 def with_reason(job: dict) -> dict:
-    """A job with `reason_said`, its reason code's sentence, which Needs you shows in place of the code (Robin, Nov 12),
-    and for a form fill `screen`, whether this machine can show his window: with none (the server) a readback card says
-    to run it again or send it himself (#72)."""
+    """A job with `reason_said`, its reason code's sentence, which Needs you shows in place of the code,
+    and for a form fill `screen`, whether this machine can show the user's window: with none (the server) a readback card says
+    to run it again or send it themselves (#72)."""
     result = job.get("result") if isinstance(job.get("result"), dict) else {}
     screen = None                                     # a form fill's alone; null for every other kind
     if job.get("kind") == "fill_application":
@@ -2586,13 +2586,13 @@ def with_reason(job: dict) -> dict:
     return {**job, "reason_said": plain.reason_said(result.get("reason")), "screen": screen}
 
 
-GONE_ROW = "This item is gone. Reload the page."   # a missing row's 404, as the console prints it (Robin, Nov 12)
+GONE_ROW = "This item is gone. Reload the page."   # a missing row's 404, as the console prints it
 
 
 def refuse_by_hand(conn, posting: dict) -> None:
     """The 409 for Fill and Submit (#370) on a posting of a company on policy.by_hand_companies: the pipeline tailors,
-    reviews and drafts its form's answers like any posting's, and never fills its form (issue 362; issue 549, Robin,
-    Nov 23, 6:00 PM; §2.1, The chain; §5)."""
+    reviews and drafts its form's answers like any posting's, and never fills its form (issue 362; issue 549;
+    §2.1, The chain; §5)."""
     if db.by_hand_posting(conn, posting["id"]):
         raise HTTPException(409, db.BY_HAND_REFUSAL)
 
@@ -2631,8 +2631,8 @@ def bring_back(conn, posting: dict, *, chain: bool = False, night: str | None = 
     never archives it again), whatever runs or doesn't.
     Brought back by its description or link (chain), the triage is a
     chain job at `night` (§2.1, The chain). A posting you added (source manual) comes back untriaged instead: its old
-    triage cleared, checked again for the two hard stops, and nothing enqueued, so it waits for your click (Robin, Nov 8;
-    the check of 22e8b23). With `hold`, an auto add while nothing runs tonight, a posting the poller found comes back
+    triage cleared, checked again for the two hard stops, and nothing enqueued, so it waits for your click
+    (the check of 22e8b23). With `hold`, an auto add while nothing runs tonight, a posting the poller found comes back
     as one you added does, untriaged, nothing lifted or enqueued (#169). The triage job {id, state} as it stands now,
     or None. A copy (copy_of set, issue 194) comes back with nothing else changed and no triage, as an expired one does:
     the claim would dismiss its triage, so none is enqueued or promised (issue 232)."""
@@ -2640,7 +2640,7 @@ def bring_back(conn, posting: dict, *, chain: bool = False, night: str | None = 
     db.update(conn, "posting", posting["id"], {"archived_at": None, "kept_at": db.now(conn)})
     if posting["state"] == "expired" or posting.get("copy_of") is not None:   # a copy is never triaged (issue 232)
         return None
-    if posting["source"] == "manual" or hold:        # yours comes back untriaged, waiting for your click (Robin, Nov 8)
+    if posting["source"] == "manual" or hold:        # yours comes back untriaged, waiting for your click
         db.update(conn, "posting", posting["id"], {**triage.CLEARED, "state": "discovered", "triage_verdict": None,
                                                    "triage_rationale": None, "triage_at": None})
         # it became discovered now, even from discovered: a triage job from before never counts as your asking (156343a)
@@ -2669,7 +2669,7 @@ def unarchived(conn, posting: dict, *, chain: bool = False, night: str | None = 
 
 
 def add_triaged_now(conn, reply: dict) -> dict:
-    """An auto add under policy.add_triage now (issue 178, Robin, Nov 19: "Yes"): the posting the add wrote or named,
+    """An auto add under policy.add_triage now (issue 178): the posting the add wrote or named,
     untriaged with no triage pending, gets its chain triage now at console priority, with no question asked, a posting
     you added as one the poller found; every budget check a triage has still applies when it runs. A reply that already
     names a job (a lift, a link's ingest_url, which triages once it reads the page) is returned as it is."""
@@ -2768,10 +2768,10 @@ SKIP_PENDING = "A triage of this posting is still pending, so bringing it back w
 
 
 def bring_back_skipped(conn, posting_id: int) -> dict:
-    """POST /api/postings/:id/bring-back (issue 1708, §5), in one transaction: a skipped (`rejected`) posting he added,
+    """POST /api/postings/:id/bring-back (issue 1708, §5), in one transaction: a skipped (`rejected`) posting the user added,
     archived or not, back to untriaged as bring_back does with `hold`, no job enqueued or lifted; the two hard stops
     are checked again. 409, changing nothing, for any other state, the poller's posting, a copy, one with an application
-    or that he skipped after sending it to the tailor, and one whose triage is pending. {untriaged, blocked}."""
+    or that the user skipped after sending it to the tailor, and one whose triage is pending. {untriaged, blocked}."""
     with db.transaction(conn):
         row = db.get(conn, "posting", posting_id)
         if row["copy_of"] is not None:
@@ -2792,7 +2792,7 @@ def bring_back_skipped(conn, posting_id: int) -> dict:
 
 
 def triage_now(conn, posting_id: int) -> dict:
-    """POST /api/postings/:id/triage (§5; Robin, Nov 8): an untriaged posting triaged because you asked, gate 1 and the
+    """POST /api/postings/:id/triage (§5): an untriaged posting triaged because you asked, gate 1 and the
     model triage, now, at console priority, an override kept. Triage alone: a plain triage_posting, as the poller's
     postings get, never a chain, so a verdict never goes on to a tailor and a review by itself; tailoring stays your
     click (the check of 22e8b23). A triage already pending is lifted and returned; a posting no longer discovered, or
@@ -2810,7 +2810,7 @@ def triage_now(conn, posting_id: int) -> dict:
 
 
 # Gate 1's answer for each posting Triage all's forecast has read, by the four texts gate 1 reads, the description by
-# its SHA-256, whether it is his own (triage.own, issues 1682 and 1696), policy.title_read, which says whether six of
+# its SHA-256, whether it is the user's own (triage.own, issues 1682 and 1696), policy.title_read, which says whether six of
 # the field rule's families match (issue 1696), and the rules' own function (issue 659): gate 1 reads nothing else, so
 # an answer kept is the one it would give again, and the forecast runs its rules only on a posting new to this process
 # or changed since. Its two phrases' patterns read each description through, about 0.2 ms a posting, 0.7 s over the
@@ -2958,8 +2958,8 @@ def lifted(conn, posting_id: int, *, chain: bool = False, night: str | None = No
 def set_state(conn, posting_id: int, state: str) -> None:
     """PATCH's guard on both ends (§5): rejected only from the queue's states, recording the state it found in
     skipped_from; and Restore, `triaged` or the state db.restore_to names, only on a posting a Skip rejected, which goes
-    back where it was (issue 453, decision 14): db.restore_to. One of his own that a rule or triage skipped is already
-    rejected: his Skip records `triaged`, the mark that keeps it out of the queue, and Restore clears it (§2.5, issue
+    back where it was (issue 453, decision 14): db.restore_to. One of the user's own that a rule or triage skipped is already
+    rejected: the user's Skip records `triaged`, the mark that keeps it out of the queue, and Restore clears it (§2.5, issue
     1678)."""
     with db.transaction(conn):
         row = db.get(conn, "posting", posting_id)
@@ -3018,9 +3018,9 @@ def local_noon(day: str) -> str:
 
 def with_row_items(conn, rows: list[dict]) -> list[dict]:
     """Queue and Postings rows (and the posting detail) with what their ⋯ menu reads: `fill_job_id`, and `has_text`, whether
-    the posting has stored text for The posting to show (§5, §6; Robin, Nov 10); and its group, `copies` and `links`
+    the posting has stored text for The posting to show (§5, §6); and its group, `copies` and `links`
     (db.with_copies, issue 194); and `note_count`, the posting's live notes, with `note_first`, the first line of its newest
-    live note or None, read in one query for the rows (issues 699 and 835). A link he added whose page isn't read yet
+    live note or None, read in one query for the rows (issues 699 and 835). A link the user added whose page isn't read yet
     carries `link_read` too, how its read stands (db.link_reads, issue 1705), and doesn't await a triage; no other row has
     the key."""
     ids = [r.get("id") for r in rows if r.get("id") is not None]   # only the rows returned, never every posting's text (issue 309)
@@ -3088,7 +3088,7 @@ def with_fill_jobs(conn, rows: list[dict], key: str = "id") -> list[dict]:
 
 def fill_screenshot(job: dict, root: Path) -> Path | None:
     """A fill job's last screenshot, out/forms/<application>/<job>-<state>.png, the newest by time: only a file under
-    its application's folder by that exact name, never another path (§5; Robin, Nov 10)."""
+    its application's folder by that exact name, never another path (§5)."""
     application = (job.get("payload") or {}).get("application_id")
     if type(application) is not int:
         return None
@@ -3143,8 +3143,8 @@ def application_rows(conn, ids: list[int] | None = None) -> list[dict]:
 
 
 def is_filled(row: dict) -> bool:
-    """A filled form not sent yet (§6): parked by the filler, or filled in his browser by the extension, its tab still
-    open or "Did it go through?" asked (issue 1011: he may have sent it)."""
+    """A filled form not sent yet (§6): parked by the filler, or filled in the user's browser by the extension, its tab still
+    open or "Did it go through?" asked (issue 1011: the user may have sent it)."""
     return row["submitted_at"] is None and (row["submit_mode"] == "parked" or row["submit"]["browser"] == "filled"
                                             or row["submit"]["ask"] is not None)
 
@@ -3195,10 +3195,10 @@ REDRAFT_REPLACES = "Redrafting replaces your edit with a new draft, and your edi
 
 def form_said(view: dict | None, application: dict, saved: list[dict] | None = None) -> dict | None:
     """A form view with `source_said`, where it was read from in words, beside its `source` (issue 407, §5); `link`, the
-    link he chose with Use this link, {url, at}, null with none; and on each drafted question `edit`, his edit of its
+    link the user chose with Use this link, {url, at}, null with none; and on each drafted question `edit`, the user's edit of its
     answer, {text, at, words, characters}, null with none, `edit_said`, "Your edit is saved" beside one, and
     `redraft_said`, what a Redraft's question adds about it (issue 452). With `saved`, apply.saved_answers read once for
-    the request, `suggestions`: each question with no answer, one for him and a drafted one with no draft and no edit,
+    the request, `suggestions`: each question with no answer, one for the user and a drafted one with no draft and no edit,
     as `{label, group, saved_answer, suggestion}`, the saved answer its wording is answered from and one close to it,
     offered and never applied (issue 454); the questions themselves are as they were. A question the whole-text writer
     drafted carries `whole`, how it was built, read from what the writer stored (`whole_view`, issue 1169)."""
@@ -3237,8 +3237,8 @@ def _said_or_none(x) -> str | None:
 
 
 def whole_plan(plan: dict | None) -> dict | None:
-    """Pass 1's plan as the fold "How it was built" shows it: the point, what he wants, the lead {work, why}, the tie
-    {need, quote, how}, what it shows beyond the fit, what he brings, what the job asks that is not his, and what was
+    """Pass 1's plan as the fold "How it was built" shows it: the point, what the user wants, the lead {work, why}, the tie
+    {need, quote, how}, what it shows beyond the fit, what the user brings, what the job asks that is not the user's, and what was
     left out (the plan's `choice.drops` and `not_leading`); None with none of them."""
     if not isinstance(plan, dict):
         return None
@@ -3283,8 +3283,8 @@ def whole_runs(entry: dict) -> list[dict]:
 def whole_report(entry: dict, runs: list[dict]) -> dict:
     """What Python reports on a letter's card and fails nothing on (LETTER-DESIGN-REVISED.md §4): whether a sentence
     after the lead cites an id of `shows` (`other_side`), whether the last sentence cites one of `brings` (else it ends
-    on a wish), how many sentences cite both his material and the job (`ties`), the split of §3.7 as the bench counts it
-    (bench.letter_share), and the figures and the tools it names, his years not counted (bench.letter_counts)."""
+    on a wish), how many sentences cite both the user's material and the job (`ties`), the split of §3.7 as the bench counts it
+    (bench.letter_share), and the figures and the tools it names, the user's years not counted (bench.letter_counts)."""
     from jobagent import bench, writer
     plan = entry.get("plan") or {}
     ids = lambda k: set((plan.get(k) or {}).get("ids" if k != "lead" else "work") or [])   # noqa: E731
@@ -3432,7 +3432,7 @@ USED_SAID = "Last used on the form for {where}"
 
 
 def notes_by_item(conn) -> dict[str, list[dict]]:
-    """Every note he hasn't cleared, by its item, oldest first: what the You page shows beside each item."""
+    """Every note the user hasn't cleared, by its item, oldest first: what the You page shows beside each item."""
     out: dict[str, list[dict]] = {}
     for n in conn.execute("SELECT id, item, note, created_at FROM wrong_note WHERE user_id = 1 AND cleared_at IS NULL"
                           " ORDER BY created_at, id"):
@@ -3474,7 +3474,7 @@ def where_said(company: str | None, title: str | None) -> str:
 
 def answer_item(row: dict, wordings: list[dict], used: dict | None, origin: dict | None, notes: list[dict]) -> dict:
     """One saved answer as GET /api/answers lists it (issue 454): its question and answer, where it came from (the
-    Tailor, by the row's model, else his own) and the posting it was first given for, the other wordings he confirmed,
+    Tailor, by the row's model, else the user's own) and the posting it was first given for, the other wordings the user confirmed,
     and where it was last used."""
     source = "tailor" if row["model"] else "you"
     said = TAILOR_SAID.format(model=row["model"]) if row["model"] else YOURS_SAID
@@ -3507,9 +3507,9 @@ def answers_view(conn, only: int | None = None) -> dict:
 
 
 def confirm_wording(conn, answer_id: int, wording: str) -> dict:
-    """POST /api/answers/:id/wordings {wording} (issue 454, B10): his one click, confirming that this saved answer
+    """POST /api/answers/:id/wordings {wording} (issue 454, B10): the user's one click, confirming that this saved answer
     answers the wording a form asked, kept as asked and normalized as the bank matches it, so the next form that asks
-    it is answered from the bank (apply.bank). A wording already confirmed for another answer moves to this one, his
+    it is answered from the bank (apply.bank). A wording already confirmed for another answer moves to this one, the user's
     newest click; the answer's own question stores nothing. A blank or overlong wording is a 422, an answer with no text
     or a wording that is another answer's own question a 409, each in a sentence. The answer as GET /api/answers lists it."""
     text = wording.strip()
@@ -3583,8 +3583,8 @@ def ledger_now() -> tuple[dict, dict]:
     return claims, ledger_check.load_bank(str(tailor_agent.CONFIG / "latex" / "bullets.tex"))
 
 
-# GET /api/search's groups of what no table holds (issue 1911, §5): his files in config/, read as the You page and the
-# writers read them and held on the API's shelf (search_index.Shelf), never in the database; and what needs him now.
+# GET /api/search's groups of what no table holds (issue 1911, §5): the user's files in config/, read as the You page and the
+# writers read them and held on the API's shelf (search_index.Shelf), never in the database; and what needs the user now.
 
 def listed(value) -> str:
     return ", ".join(map(str, value)) if isinstance(value, list) else str(value)
@@ -3616,7 +3616,7 @@ def ledger_entries() -> list[search_index.Entry]:
 
 
 def told_at(entry: dict) -> str:
-    """Where a story or a topic opens: neither console shows his texts, so the You page at the project it tells."""
+    """Where a story or a topic opens: neither console shows the user's texts, so the You page at the project it tells."""
     projects = entry.get("projects") or []
     return search_index.you_at(f"project:{projects[0]}") if projects else "/you"
 
@@ -3629,7 +3629,7 @@ def story_entries() -> list[search_index.Entry]:
 
 
 def topic_entries() -> list[search_index.Entry]:
-    """His topics file: each interest, topic and closing that is on, and his own texts under their ids. What he turned
+    """The user's topics file: each interest, topic and closing that is on, and the user's own texts under their ids. What the user turned
     off or withdrew, and the notes the writer alone reads, are left out."""
     from jobagent import topics
     data = llm.load_yaml(Path(topics.TOPICS).read_text(encoding="utf-8")) or {}
@@ -3663,7 +3663,7 @@ def file_stamp(path) -> tuple:
 
 
 def fill_shelf(conn, shelf: search_index.Shelf) -> bool:
-    """His files where one changed, and the resume pages that landed since. True while a thread still reads pages."""
+    """The user's files where one changed, and the resume pages that landed since. True while a thread still reads pages."""
     for source, (files, read) in config_sources().items():
         shelf.keep(source, tuple(map(file_stamp, files)), read)
     root = RESUME_ROOT or db.ROOT / "out"
@@ -3672,7 +3672,7 @@ def fill_shelf(conn, shelf: search_index.Shelf) -> bool:
 
 def search_everything(conn, q: str, shelf: search_index.Shelf, notices: list[dict]) -> dict:
     """GET /api/search (§5): db.search's reply, and after its groups those of what no table holds (issue 1911): the
-    resume pages, his stories and topics, the You page's facts and the bullets, the notifications in `notices`, the standing
+    resume pages, the user's stories and topics, the You page's facts and the bullets, the notifications in `notices`, the standing
     alarms among them, by the words they show, and the failed and waiting jobs."""
     out, asked, state = db.search(conn, q), search_index.words(q), search_index.state_of(q)
     if fill_shelf(conn, shelf) and out["indexing"] is None:
@@ -3697,7 +3697,7 @@ def text_or_none(value) -> str | None:
 
 
 def facts_view(conn) -> dict:
-    """GET /api/you/facts (issue 454, B11): each ledger project in its order, with the role he may claim, the
+    """GET /api/you/facts (issue 454, B11): each ledger project in its order, with the role the user may claim, the
     technologies a bullet may name, its facts, each with the audience in force (its own, else the project's), what it
     must never say, and the bank's bullets it backs, with the notes beside each project and fact. Nothing is written."""
     claims, bank = ledger_now()
@@ -3740,8 +3740,8 @@ def note_view(conn, row: dict) -> dict:
 
 
 def add_wrong_note(conn, item: str, note: str) -> dict:
-    """POST /api/you/notes {item, note} (issue 454, B11): his "This is wrong" note, kept beside the item and shown in
-    Watch (GET /api/alarms, `wrong_note`) until he clears it. Nothing in config/ is written. An item the page doesn't
+    """POST /api/you/notes {item, note} (issue 454, B11): the user's "This is wrong" note, kept beside the item and shown in
+    Watch (GET /api/alarms, `wrong_note`) until the user clears it. Nothing in config/ is written. An item the page doesn't
     show, or a blank or overlong note, is a 422 in a sentence."""
     text, item = note.strip(), item.strip()
     if not text:
@@ -3766,7 +3766,7 @@ def clear_wrong_note(conn, note_id: int) -> dict:
 
 
 def edit_view(e: dict) -> dict:
-    """His edit as the form view shows it: its text, when he saved it, and its words and characters (issue 452)."""
+    """The user's edit as the form view shows it: its text, when the user saved it, and its words and characters (issue 452)."""
     return {"text": e["text"], "at": e["at"], "words": len(e["text"].split()), "characters": len(e["text"])}
 
 
@@ -3785,7 +3785,7 @@ def dismiss_parked_texts(conn, application_id: int) -> None:
 
 
 def form_job(conn, application_id: int, draft: str, quoted: "QuoteIn | None" = None) -> dict:
-    """POST /api/applications/:id/form/read and /form/draft (§5; Robin, Nov 12): tailor_answer at console priority, which
+    """POST /api/applications/:id/form/read and /form/draft (§5): tailor_answer at console priority, which
     reads the form free and, for draft "again", drafts its written answers and cover letter in one call. 409 for a sent
     application or an archived posting. A form job still to finish is returned when it does what was asked (a read, or a
     draft again); Draft again never quietly returns one that won't draft: 409 while a read is still to run, or while a
@@ -3841,10 +3841,10 @@ EDIT_HELD = ("This answer holds your edit, and a Redraft replaces it: Redraft it
 
 def redraft_form(conn, application_id: int, key: str, note: str, replace_edit: bool = False) -> dict:
     """POST /api/applications/:id/form/redraft {key, note, replace_edit?} (§5, #142): tailor_answer with draft "one", the
-    key and his note, at console priority, which redrafts that one question. 409 as Draft again refuses (a sent
+    key and the user's note, at console priority, which redrafts that one question. 409 as Draft again refuses (a sent
     application, an archived or closed posting) and for any form job still to finish, the parked one with its own line;
-    422 for a key the form's drafted questions don't hold, before anything is enqueued. An answer he edited is redrafted
-    only with `replace_edit` true, his edit removed as the job is enqueued; without it, 409 EDIT_HELD (issue 452).
+    422 for a key the form's drafted questions don't hold, before anything is enqueued. An answer the user edited is redrafted
+    only with `replace_edit` true, the user's edit removed as the job is enqueued; without it, 409 EDIT_HELD (issue 452).
     {job_id, form}."""
     from jobagent.agents import apply as apply_agent, tailor as tailor_agent
     with db.transaction(conn):
@@ -3860,7 +3860,7 @@ def redraft_form(conn, application_id: int, key: str, note: str, replace_edit: b
         if key not in {f["name"] for f in tailor_agent.drafted_fields(row["form"] or {})}:
             raise HTTPException(422, NO_SUCH_QUESTION)
         stored = row["answers"] or {}
-        if key in (stored.get("edits") or {}):       # his edit goes only when he was asked (issue 452)
+        if key in (stored.get("edits") or {}):       # the user's edit goes only when the user was asked (issue 452)
             if not replace_edit:
                 raise HTTPException(409, EDIT_HELD)
             db.update(conn, "application", application_id,
@@ -3897,9 +3897,9 @@ LONG_ANSWER = f"An answer is at most {ANSWER_CHARS} characters."
 
 
 def save_form_answer(conn, application_id: int, question: str, answer: str) -> dict:
-    """POST /api/applications/:id/form/answer {question, answer} (issue 452; §2.7, §5): his edit of one drafted answer,
-    stored as he typed it in `answers.edits[question]` {text, at}, free and with no model call; what the server's fill
-    and Fill this form fill in its place, and kept until he redrafts that answer and says it replaces his edit. 422 for a
+    """POST /api/applications/:id/form/answer {question, answer} (issue 452; §2.7, §5): the user's edit of one drafted answer,
+    stored as the user typed it in `answers.edits[question]` {text, at}, free and with no model call; what the server's fill
+    and Fill this form fill in its place, and kept until the user redrafts that answer and says it replaces the user's edit. 422 for a
     question the form's drafted questions don't hold, a blank answer or one over ANSWER_CHARS; 409 as Use the earlier
     draft refuses, for an archived or closed posting and a sent application. {question, edit, edit_said}."""
     from jobagent.agents import apply as apply_agent, tailor as tailor_agent
@@ -3944,7 +3944,7 @@ def set_form_link(conn, application_id: int, url: str) -> dict:
 
 
 def paste_form(conn, application_id: int, questions: str, cover_letter: bool) -> dict:
-    """POST /api/applications/:id/form/paste (§5): a form that wasn't read gets his questions, one per line, as its
+    """POST /api/applications/:id/form/paste (§5): a form that wasn't read gets the user's questions, one per line, as its
     fields (source pasted), and tailor_answer drafts them. 422 with no question; 409 for a form read from a site's data
     (Greenhouse or Ashby; a page read takes a paste, #51 fix round 1), a form whose posting closed (fix round 4), a form job still to finish, a sent application or an archived posting,
     before anything is written or enqueued. A parked text of the form is dismissed, as Draft again does it.
@@ -3967,7 +3967,7 @@ def paste_form(conn, application_id: int, questions: str, cover_letter: bool) ->
             raise HTTPException(409, FORM_BUSY)
         dismiss_parked_texts(conn, application_id)
         form = apply_agent.pasted_form(lines, cover_letter)
-        pasted = {apply_agent.same_label(f["label"]) for f in form["fields"]}   # his added questions stay (issue 741)
+        pasted = {apply_agent.same_label(f["label"]) for f in form["fields"]}   # the user's added questions stay (issue 741)
         form = apply_agent.with_added(form, [f for f in (row["form"] or {}).get("fields") or [] if apply_agent.is_added(f)
                                              and apply_agent.same_label(f["label"]) not in pasted])
         db.update(conn, "application", application_id, {"form": {**form, "read_at": db.now(conn),
@@ -3989,7 +3989,7 @@ AFTER_BATCH = ("Added. The waiting draft's batch request was already sent withou
 
 
 def refuse_form_change(conn, row: dict, posting: dict) -> dict | None:
-    """The 409s the paste gives, for adding or removing his own questions (issue 741): a sent application, an archived
+    """The 409s the paste gives, for adding or removing the user's own questions (issue 741): a sent application, an archived
     posting, a closed one and a form job running or parked, the parked one with its own line. A form job that hasn't
     started (queued, held, or waiting for its batch: tailor.FORM_JOINS) is returned, for the change to join (issue
     893)."""
@@ -4007,9 +4007,9 @@ def refuse_form_change(conn, row: dict, posting: dict) -> dict | None:
 
 
 def add_form_questions(conn, application_id: int, questions: str, required: bool = False) -> dict:
-    """POST /api/applications/:id/form/add {questions, required?} (§2.6, §5; issue 741): his own questions, one per line,
+    """POST /api/applications/:id/form/add {questions, required?} (§2.6, §5; issue 741): the user's own questions, one per line,
     blank lines dropped, appended to the form's fields whatever its source (apply.added_fields, source `his`, each
-    `required` as he said), kept through every later read; a question already on the form, by its label with spaces and
+    `required` as the user said), kept through every later read; a question already on the form, by its label with spaces and
     case aside, is not added twice and `not_added` lists it. Then tailor_answer with draft "one" and `keys`, the added
     questions a draft is written for, at console priority, as Redraft is: every existing draft stays as it is. While the
     form's job hasn't started (issue 893), no second job: the added keys join its payload (tailor.joined_keys), its run
@@ -4018,7 +4018,7 @@ def add_form_questions(conn, application_id: int, questions: str, required: bool
     it was sent or answered (db.batch_asked), the keys go in its `then` instead: the request is used as asked, and a
     successor drafts them alone after it, one call, `said` AFTER_BATCH. 422 with no question; 409 as the paste refuses,
     before anything is written or enqueued. {job_id, form, not_added, said}, the job null when nothing added is drafted
-    (every question already on the form, or each one his to answer)."""
+    (every question already on the form, or each one the user's to answer)."""
     from jobagent.agents import apply as apply_agent, tailor as tailor_agent
     lines = [line for line in questions.splitlines() if line.strip()]
     if not lines:
@@ -4027,7 +4027,7 @@ def add_form_questions(conn, application_id: int, questions: str, required: bool
         row = db.get(conn, "application", application_id)
         posting = db.get(conn, "posting", row["posting_id"])
         waiting = refuse_form_change(conn, row, posting)
-        form = row["form"] or {"fields": []}           # a form never read: his questions, until a read finds its own
+        form = row["form"] or {"fields": []}           # a form never read: the user's questions, until a read finds its own
         added, skipped = apply_agent.added_fields(lines, form.get("fields") or [])
         added = [{**f, "required": required} for f in added]
         job_id, joined = None, None
@@ -4052,8 +4052,8 @@ def add_form_questions(conn, application_id: int, questions: str, required: bool
 
 
 def remove_form_question(conn, application_id: int, key: str) -> dict:
-    """DELETE /api/applications/:id/form/fields/:key (§5; issue 741): a question he added leaves the form, with its draft
-    and his edit of it; free, with no call. 404 for a key the form doesn't hold, 422 for a question he didn't add, and
+    """DELETE /api/applications/:id/form/fields/:key (§5; issue 741): a question the user added leaves the form, with its draft
+    and the user's edit of it; free, with no call. 404 for a key the form doesn't hold, 422 for a question the user didn't add, and
     the 409s of /form/add. A form job that hasn't started has the key dropped from its payload (issue 893), and a batch
     request of it not yet sent dropped, the job queued again to ask without it (issue 936). The form's view."""
     from jobagent.agents import apply as apply_agent, tailor as tailor_agent
@@ -4083,9 +4083,9 @@ def remove_form_question(conn, application_id: int, key: str) -> dict:
 
 
 def submit(conn, application_id: int, viewport: dict | None = None) -> dict:
-    """POST /api/applications/:id/submit (§2.7, §5; Robin, Nov 9): fill_application with submit: true at console priority,
-    which refills the form in a window on his Mac, or on the server in the live view at the viewport the console sent,
-    and waits for him to click Submit; max_attempts 1. 409 for a form not filled, a page fill's record (every row's `dom`
+    """POST /api/applications/:id/submit (§2.7, §5): fill_application with submit: true at console priority,
+    which refills the form in a window on the user's Mac, or on the server in the live view at the viewport the console sent,
+    and waits for the user to click Submit; max_attempts 1. 409 for a form not filled, a page fill's record (every row's `dom`
     null: its names are the page's handles, #206; a trace from before part three, with no `dom` at all, still submits),
     a sent application, or what a fill refuses; a submit still to finish is returned. {job_id}."""
     from jobagent.agents import apply as apply_agent
@@ -4110,7 +4110,7 @@ def submit(conn, application_id: int, viewport: dict | None = None) -> dict:
 
 
 def went_through(conn, application_id: int, sent: bool) -> None:
-    """POST /api/applications/:id/submitted {sent} (§5): his answer to "Did it go through?" after a window closed or timed
+    """POST /api/applications/:id/submitted {sent} (§5): the user's answer to "Did it go through?" after a window closed or timed
     out, or a browser session closed or went the wait with no report. Yes records it as sent at that time, submit_mode
     parked, the posting applied, as Record as sent does; no keeps it filled and not submitted, and the question goes away;
     a submit parked after a crash is dismissed with the answer. 409 with no question asked, or once it was sent."""
@@ -4180,7 +4180,7 @@ def browser_start(conn, application_id: int) -> dict:
 
 
 def page_answers(conn, application_id: int, body: PageAnswersIn) -> dict:
-    """POST /api/applications/:id/answers (§2.7, Fill this form; §5; #162): each field of a form read in his browser,
+    """POST /api/applications/:id/answers (§2.7, Fill this form; §5; #162): each field of a form read in the user's browser,
     answered within the request by apply.resolve's order, with no job and no model call; a browser session opened as
     /browser/start opens one, with no stored plan; and what each field got recorded on the application as the server
     fill's trace. {token, url, resume, confirm, fields, counts}. 409 for an application sent, a missing PDF, a submit
@@ -4246,7 +4246,7 @@ def browser_report(conn, application_id: int, body: BrowserIn) -> None:
     browser-<n>-confirmation.txt and goes through apply.submitted as the window's confirmation does, so submitted_at is set
     and the posting moves to applied; `closed` sets answers.unconfirmed, and the console asks "Did it go through?";
     `aborted`, a start the extension couldn't finish, ends the session with its reason and asks nothing; `ended`, the
-    console's "I didn't submit", with or without the token, ends a session that reads filled at his word and asks
+    console's "I didn't submit", with or without the token, ends a session that reads filled at the user's word and asks
     nothing, and is refused in any other state, BROWSER_NOT_FILLED (issue 452). A `submitted` report keeps its
     sent_record, so "It wasn't sent after all" undoes it (issue 1011)."""
     import hmac
@@ -4258,7 +4258,7 @@ def browser_report(conn, application_id: int, body: BrowserIn) -> None:
         browser = dict(stored.get("browser") or {})
         console = (body.event == "aborted" and body.reason == "no_answer" and body.token is None   # the console's own,
                    and not browser.get("filled_at")  # only before any report: a late timeout never ends a filling tab
-                   or body.event == "ended" and body.token is None)   # his "I didn't submit" (issue 452)
+                   or body.event == "ended" and body.token is None)   # the user's "I didn't submit" (issue 452)
         if body.event == "aborted" and body.reason is None:
             raise HTTPException(422, "an aborted report needs its reason")
         if body.event == "ended" and not browser.get("token"):   # no session to end (issue 452)
@@ -4273,7 +4273,7 @@ def browser_report(conn, application_id: int, body: BrowserIn) -> None:
         if body.event == "ended" and apply_agent.browser_state(conn, stored) != "filled":
             raise HTTPException(409, BROWSER_NOT_FILLED)
         now = db.now(conn)
-        if body.event == "ended":                     # at his word: nothing asks "Did it go through?" (issue 452)
+        if body.event == "ended":                     # at the user's word: nothing asks "Did it go through?" (issue 452)
             browser.update({"ended": "ended", "ended_at": now})
             db.update(conn, "application", application_id, {"answers": {**stored, "browser": browser}})
         elif body.event == "filled":
@@ -4366,7 +4366,7 @@ def application_link(conn, posting_id: int, url: str | None) -> dict:
 
 
 def submit_window(conn) -> str | None:
-    """Activity's line while a submit runs (§6): his window is open on his Mac, or on the server, with no screen, the form
+    """Activity's line while a submit runs (§6): the user's window is open on the user's Mac, or on the server, with no screen, the form
     is filling, then open in the live view (§2.7); else None."""
     from jobagent.agents import apply as apply_agent
     running = conn.execute("""SELECT json_extract(payload, '$.application_id') AS application_id FROM job
@@ -4501,7 +4501,7 @@ def unsend(conn, application_id: int) -> dict:
 
 
 def long_day(day: dt.date) -> str:
-    """A day as Robin reads it in a refusal: "Nov 3, 2026"."""
+    """A day as the user reads it in a refusal: "Nov 3, 2026"."""
     return f"{day:%b} {day.day}, {day.year}"
 
 
@@ -4543,7 +4543,7 @@ def posting_for_notes(conn, posting_id: int) -> dict:
 
 
 def live_posting_note(conn, posting_id: int, note_id: int) -> dict:
-    """A note on this posting, not deleted, else 404 (issue 699, §5). An archived posting's notes stay his to edit and
+    """A note on this posting, not deleted, else 404 (issue 699, §5). An archived posting's notes stay the user's to edit and
     delete: archiving stops only new notes (issue 815); a copy's are refused, as before."""
     row = conn.execute("SELECT copy_of FROM posting WHERE id = ?", (posting_id,)).fetchone()
     if row is None:
@@ -4892,18 +4892,21 @@ def backup_alarm(backups: Path | None) -> dict | None:
                      {"at": m[1], "reason": reason, "newest": newest if newest and TIMESTAMP.fullmatch(newest) else None})
 
 
-def checkout_alarms(ui_dist: Path, backups: Path | None) -> list[dict]:
+def checkout_alarms(ui_dist: Path, backups: Path | None, console: Path = CONSOLE_PATH) -> list[dict]:
     """The alarms the API adds after db.alarms, from files rather than rows (§5): the backup's copy off the server
-    (issue 942), then `ui_build_missing`, the last (issue 405)."""
-    return [a for a in (backup_alarm(backups), ui_build_alarm(ui_dist)) if a is not None]
+    (issue 942), then `ui_build_missing`, the last (issue 405). `console` picks that one's title, which a
+    notification doesn't use."""
+    return [a for a in (backup_alarm(backups), ui_build_alarm(ui_dist, console)) if a is not None]
 
 
-def ui_build_alarm(ui_dist: Path) -> dict | None:
-    """`ui_build_missing` while the served build has no index.html or no build.json, else None (§5, §6; issue 405)."""
+def ui_build_alarm(ui_dist: Path, console: Path) -> dict | None:
+    """`ui_build_missing` while the served build has no index.html or no build.json, else None (§5, §6; issue 405).
+    Its title says what /next/ shows instead, as proof_page does: `console`, or how to build it (issue 2602)."""
     missing = [name for name in ("index.html", "build.json") if not (ui_dist / name).is_file()]
     if not missing:
         return None
-    return db._alarm("ui_build_missing", "warn", UI_BUILD_MISSING, UI_BUILD_HOW, {"missing": missing})
+    return db._alarm("ui_build_missing", "warn", UI_BUILD_MISSING if console.is_file() else UI_BUILD_MISSING_ALONE,
+                     UI_BUILD_HOW, {"missing": missing})
 
 
 def route_of(app: FastAPI, scope: dict) -> str:
@@ -5015,7 +5018,7 @@ def error_frame(e: BaseException) -> str:
 def error_line(route: str, e: BaseException, error_id: str, when: str | None = None) -> str:
     """One unhandled error's line (§5, The error log; issue 1913): UTC time, `error`, the method and the route's
     template, the error's type, its last frame in this package and the id its reply carries. Never the error's own
-    words, an id, a query or a body: any of them can hold what he typed."""
+    words, an id, a query or a body: any of them can hold what the user typed."""
     when = when or dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     kind = type(e)
     name = kind.__qualname__ if kind.__module__ == "builtins" else f"{kind.__module__}.{kind.__qualname__}"
@@ -5100,7 +5103,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
         return backups if backups is not None else backups_beside(app.state.db_path)
 
     # Every reply from 1 kB is sent compressed to a browser that takes it (§5, Compressed replies): a page's read of about
-    # 1 MB crosses his connection in a twentieth of the bytes. Inside the guard, which
+    # 1 MB crosses the user's connection in a twentieth of the bytes. Inside the guard, which
     # hands a reply on in pieces with its size unknown.
     app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=5, exclude_content_types=AS_IS)
 
@@ -5224,7 +5227,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
                 "unsure_waiting": db.unsure_shown(conn),   # unsure titles no triage has read, the oldest's age (issue 1716)
                 "batch": {**batch, **db.batch_working(conn, batch["waiting"])},   # jobs waiting for a batch, which count as
                                                         # working, and the batches in flight (§2.1, §5; issue 2456)
-                "submit_window": submit_window(conn),   # his window is open (§2.7, §6)
+                "submit_window": submit_window(conn),   # the user's window is open (§2.7, §6)
             }
 
     @app.get("/api/queue")
@@ -5255,7 +5258,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
                 for _, lane in workers:              # Activity's running jobs: a listed company's (issue 375)
                     db.with_priority(lane["running"], pol, db.job_company)
                 out = tonight_read(conn, pol, workers, sort, q)
-            out["watch"] = watched(conn, pol, db.alarms(conn, pol) + checkout_alarms(ui_dist, backup_folder()))
+            out["watch"] = watched(conn, pol, db.alarms(conn, pol) + checkout_alarms(ui_dist, backup_folder(), console))
         return JSONResponse(out)                     # JSON's own types only: no pass of FastAPI's encoder over every row
 
     @app.get("/api/by-hand")
@@ -5267,7 +5270,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
     def alarms():
         with connect() as conn:
             out = db.alarms(conn, llm.policy())
-        return out + checkout_alarms(ui_dist, backup_folder())   # §5: the backup's (issue 942), then the build's (405)
+        return out + checkout_alarms(ui_dist, backup_folder(), console)   # §5: the backup's (issue 942), then the build's (405)
 
     @app.get("/api/postings", responses=contract.responses("/api/postings"))   # Postings reads it (issue 657)
     def postings(filters: dict = Depends(posting_filters), archived: bool = False,
@@ -5351,7 +5354,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
                              "unread": unread_count(listed)})   # JSON's own types: no encoder pass
 
     @app.get("/api/notifications/{notification_id}", responses=contract.responses("/api/notifications/{notification_id}"))
-    def notification_get(notification_id: str):   # one of them, asked only as he opens it (issue 2073, §5)
+    def notification_get(notification_id: str):   # one of them, asked only as the user opens it (issue 2073, §5)
         with connect() as conn:
             return JSONResponse(notification_opened(conn, llm.policy(), notification_id, ui_dist, backup_folder()))
 
@@ -5360,7 +5363,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
         with connect() as conn:                   # issue 456, §5: what was read, kept so every device agrees
             shown = notifications(conn, llm.policy(), ui_dist, backup_folder())
             current = [n["id"] for n in shown]
-            listed = set(current) | covering(body.ids or (), current)   # a group he opened before one of it was fixed
+            listed = set(current) | covering(body.ids or (), current)   # a group the user opened before one of it was fixed
             marked = current if body.all else [i for i in dict.fromkeys(body.ids) if i in listed]
             db.mark_read(conn, marked, {*current, *covering(db.notifications_read(conn), current)})
             read = db.notifications_read(conn)
@@ -5391,7 +5394,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
     def costs(days: int = 7):                     # 7 or 30, else a 422 (issue 94, §5)
         if days not in db.COST_WINDOWS:
             raise HTTPException(422, f"days must be one of {', '.join(map(str, db.COST_WINDOWS))}")
-        with connect() as conn:                   # credit: what remains of the credit Robin entered (issue 459, §5)
+        with connect() as conn:                   # credit: what remains of the credit the user entered (issue 459, §5)
             return {**db.costs(conn, days), "credit": llm.credit(conn, llm.policy())}
 
     @app.get("/api/postings/{posting_id}/cost", responses=contract.responses("/api/postings/{posting_id}/cost"))   # issue 831
@@ -5442,7 +5445,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
                     **back_untriaged(conn, posting_id)}
 
     @app.post("/api/postings/{posting_id}/bring-back")
-    def bring_back_posting(posting_id: int):         # a skipped posting he added, untriaged (issue 1708, §5)
+    def bring_back_posting(posting_id: int):         # a skipped posting the user added, untriaged (issue 1708, §5)
         with connect() as conn:
             return {**bring_back_skipped(conn, posting_id), "posting": db.posting(conn, posting_id)}
 
@@ -5520,7 +5523,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
             with db.transaction(conn):
                 reply = triage_now(conn, posting_id)
                 at_once(conn, reply["job_id"], body and body.now)
-            keep_quote(conn, reply["job_id"], body and body.quoted)   # the range he was shown (issue 410)
+            keep_quote(conn, reply["job_id"], body and body.quoted)   # the range the user was shown (issue 410)
             return reply
 
     @app.post("/api/postings/{posting_id}/split")
@@ -5662,7 +5665,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
             with db.transaction(conn):
                 reply = review_job(conn, body)
                 at_once(conn, reply["job_id"], body.now)
-            keep_quote(conn, reply["job_id"], body.quoted)   # the range he was shown (issue 410)
+            keep_quote(conn, reply["job_id"], body.quoted)   # the range the user was shown (issue 410)
             return reply
 
     def review_job(conn, body: ReviewIn) -> dict:
@@ -5701,7 +5704,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
         reply = revise_job(body)
         with connect() as conn:
             at_once(conn, reply["job_id"], body.now)
-            keep_quote(conn, reply["job_id"], body.quoted)   # the range he was shown (issue 410)
+            keep_quote(conn, reply["job_id"], body.quoted)   # the range the user was shown (issue 410)
         return reply
 
     def revise_job(body: ReviseIn) -> dict:
@@ -5713,12 +5716,12 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
             if body.replace_waiting is None:
                 refuse_while_waiting(conn, db.pending_revise(conn, posting["id"]), posting["id"])
             refuse_while_tailoring(conn, posting["id"])
-            change = " ".join((body.change or "").split()) or None   # his words, whitespace folded; empty is none
+            change = " ".join((body.change or "").split()) or None   # the user's words, whitespace folded; empty is none
             refused, _ = tailor_agent.revise_plan(conn, posting, body.fixes, change,     # reads the page, so outside the transaction
                                                   reader=tailor_agent.ledger.Deferred())   # no model call: the job reads names (#72)
             if refused:
                 line = plain.refusal("This page can't be revised", refused)
-                way_out = tailor_agent.way_out(refused)  # tailoring again: the console's Tailor again (Robin, Nov 14, issue #65)
+                way_out = tailor_agent.way_out(refused)  # tailoring again: the console's Tailor again (issue #65)
                 raise HTTPException(409, {"message": line, "way_out": way_out} if way_out else line)
             with db.transaction(conn):
                 refuse_while_tailoring(conn, posting["id"])
@@ -5766,7 +5769,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
 
     @app.get("/api/jobs/{job_id}/screenshot")
     def job_screenshot(job_id: int):
-        """A fill job's last screenshot (§5; Robin, Nov 10): 404 for a job that isn't a fill or a fill with none."""
+        """A fill job's last screenshot (§5): 404 for a job that isn't a fill or a fill with none."""
         with connect() as conn:
             job = db.get(conn, "job", job_id)
         if job["kind"] != "fill_application":
@@ -5996,7 +5999,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
         with connect() as conn:
             reply = redraft_form(conn, application_id, body.key, body.note, body.replace_edit)
             at_once(conn, reply.get("job_id"), body.now)
-            keep_quote(conn, reply.get("job_id"), body.quoted)   # the range he was shown (issue 410)
+            keep_quote(conn, reply.get("job_id"), body.quoted)   # the range the user was shown (issue 410)
             return reply
 
     @app.post("/api/applications/{application_id}/form/earlier")
@@ -6041,14 +6044,14 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
     def fill_route(application_id: int, body: Quoted | None = None):
         with connect() as conn:
             reply = fill(conn, application_id)
-            keep_quote(conn, reply["job_id"], body and body.quoted)   # the range he was shown (issue 410)
+            keep_quote(conn, reply["job_id"], body and body.quoted)   # the range the user was shown (issue 410)
             return reply
 
     @app.get("/api/applications/{application_id}/screenshot")
     def screenshot(application_id: int, kind: Literal["filled", "confirmation"] = "filled"):
         with connect() as conn:
             row = db.get(conn, "application", application_id)
-        if kind == "confirmation":                    # the page Greenhouse showed once he submitted (§2.7)
+        if kind == "confirmation":                    # the page Greenhouse showed once the user submitted (§2.7)
             row = {**row, "screenshot_path": ((row["answers"] or {}).get("confirmation") or {}).get("screenshot")}
         return FileResponse(screenshot_file(row), media_type="image/png", content_disposition_type="inline",
                             headers=NO_CACHE)
@@ -6089,8 +6092,8 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
 
     @app.post("/api/applications/{application_id}/live/input")
     def live_input_route(application_id: int, body: Any = FastBody(None)):
-        """One event of his for the live view (§5): 409 unless it is live, 422 for one outside its bounds. The body is
-        checked by apply.live_refusal, never by a model whose 422 would echo the event, his text with it."""
+        """One event of the user's for the live view (§5): 409 unless it is live, 422 for one outside its bounds. The body is
+        checked by apply.live_refusal, never by a model whose 422 would echo the event, the user's text with it."""
         from jobagent.agents import apply as apply_agent
         if not isinstance(body, dict) or body.get("type") == "end":
             raise HTTPException(422, "An event is one JSON object: a tap, a scroll, text or a key.")
@@ -6122,7 +6125,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
 
     @app.post("/api/applications/match")
     def form_match(body: FormMatchIn):
-        """Which application a form open in his browser belongs to (§2.7, Fill this form; §5; #163)."""
+        """Which application a form open in the user's browser belongs to (§2.7, Fill this form; §5; #163)."""
         from jobagent.agents import apply as apply_agent
         with connect() as conn:
             return apply_agent.page_match(conn, body.urls)
@@ -6161,7 +6164,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
 
     @app.post("/api/companies/{company_id}/drop", responses=contract.responses("/api/companies/{company_id}/drop"))
     def company_drop(company_id: int):
-        with connect() as conn, db.transaction(conn):   # neither polled nor searched until he adds it again (issue 2073, §5)
+        with connect() as conn, db.transaction(conn):   # neither polled nor searched until the user adds it again (issue 2073, §5)
             if db.companies_noticed(conn, [company_id]).get(company_id) is None:
                 raise HTTPException(404, NO_COMPANY)
             dismissed = db.drop_company(conn, company_id)
@@ -6199,7 +6202,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
 
     @app.post("/api/companies/{company_id}/research/paste")
     def company_research_paste(company_id: int, body: PasteIn):
-        """The paste box (issue 710, §2.6, §5): his copy of a site that can't be read, kept as a page with source
+        """The paste box (issue 710, §2.6, §5): the user's copy of a site that can't be read, kept as a page with source
         pasted in place of the research; its notes are made as any read's are. No model call."""
         from jobagent import research
         with connect() as conn:
@@ -6234,7 +6237,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
         now = auto == "now"                          # the add is your asking: no question, its triage at once (issue 178)
         with connect() as conn, db.transaction(conn):
             confirmed = body.confirm == "triage_posting" or now
-            if body.when == "tonight":               # his asking: always does what it says (issue 1017)
+            if body.when == "tonight":               # the user's asking: always does what it says (issue 1017)
                 reply = tonight_add(conn, kind, payload, night, confirmed=confirmed)
             else:
                 reply = (paste(conn, payload, night, confirmed=confirmed, hold=hold) if kind == "paste"
@@ -6243,7 +6246,7 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
             if now:
                 reply = add_triaged_now(conn, reply)
             at_once(conn, reply.get("job_id"), body.now)
-            keep_quote(conn, reply.get("job_id"), body.quoted)   # a paste's triage: the range he was shown (issue 410)
+            keep_quote(conn, reply.get("job_id"), body.quoted)   # a paste's triage: the range the user was shown (issue 410)
             said = {**reply, **discover.skip_said(conn, reply), **add_outcome(conn, reply.get("job_id")),
                     **({"pending_said": pending_said(conn, reply)} if "pending" in reply else {}),   # issue 407
                     **(auto_said(conn, reply, nightly) if body.when == "auto" else {})}

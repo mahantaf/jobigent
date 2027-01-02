@@ -1,5 +1,5 @@
 """
-The later findings on a legal question's place (issue 2535): an office asked by where he lives, an answer with a second
+The later findings on a legal question's place (issue 2535): an office asked by where the user lives, an answer with a second
 place, and US towns that share a country's name. Tests docs/architecture.md §2.7 (The legal rule, Beyond the US). No
 network, no model.
 """

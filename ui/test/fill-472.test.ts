@@ -196,7 +196,7 @@ describe("where the form is: when it searches for the Greenhouse form", () => {
   it("with the extension only for a page off Ashby and Greenhouse he didn't choose; without it for any page but Greenhouse", () => {
     expect([searches(R(search), true), searches(R(search), false)]).toEqual([true, true]);
     expect([searches(R(greenhouse), true), searches(R(greenhouse), false)]).toEqual([false, false]);
-    expect([searches(R(other), true), searches(R(other), false)]).toEqual([false, true]);   // his chosen link
+    expect([searches(R(other), true), searches(R(other), false)]).toEqual([false, true]);   // the user's chosen link
     const ashby = { ...R(search), form_page: { url: "https://jobs.ashbyhq.com/larkspur/1", site: "ashby" as const } };
     expect([searches(ashby, true), searches(ashby, false)]).toEqual([false, true]);
     expect([searches(R(sent), true), searches(R(sent), false)]).toEqual([false, false]);    // never after sending

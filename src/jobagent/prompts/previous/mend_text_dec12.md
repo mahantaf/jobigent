@@ -1,6 +1,6 @@
 <!--
 mend_text.md: the mend pass of the whole-text writer (architecture.md 2.6, The whole-text writer; Fable's design of
-Dec 7, docs/writer/DESIGN.md section 6, with Robin's rulings of Dec 10 in docs/writer/DEC10-CHANGES.md; issue 1166, the
+Dec 7, docs/writer/DESIGN.md section 6; issue 1166, the
 writer's third of five builds). Sent by llm.call through writer.mend, at most twice a text (rule 8), only for a text
 with a flag from section 7; a reply not the shape ends that pass with no change.
 

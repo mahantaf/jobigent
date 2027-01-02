@@ -1,8 +1,8 @@
 """
-The story bank: Robin's own stories, reasons and closing paragraphs, read from
+The story bank: the user's own stories, reasons and closing paragraphs, read from
 config/stories.yaml. Implements docs/architecture.md §2.7 (The story bank).
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
 
 import re
@@ -73,7 +73,7 @@ def flat(sentence: str) -> str:
 class Pair(NamedTuple):
     """Two sentences of the bank that say nearly the same thing, flat, and which to keep: `first` wherever either fits,
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     first: str
     second: str
@@ -127,7 +127,7 @@ ORDINAL = re.compile(r"(?:st|nd|rd|th)\b", re.I)       # after a number: 2nd is 
 
 
 def numbers(text: str) -> list[str]:
-    """left out of the public code: the working candidate's own material"""
+    """your own text goes here"""
     out = []
     for m in ledger_check.NUM.finditer(text):
         suffix = ORDINAL.match(text, m.end())

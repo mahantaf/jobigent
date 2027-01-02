@@ -16,15 +16,15 @@ text quoted, or none, and names its `topic:`; a company_interest question's gain
 
 Wording t.
 tailor_answer.md: the answer and cover letter writer, version 2 (architecture.md 2.6 and 2.7, the form
-questions. Robin, Nov 25, after round 1 of his blind test). One call writes every drafted answer and the cover
+questions, after round 1 of the user's blind test). One call writes every drafted answer and the cover
 letter of one application form, so they don't repeat each other.
 
 Fields above the mark, fixed for every posting: {topics} {interests} {closings} {rewrites} {voice}
 Fields below it: {company} {title} {about_company} {about_role} {responsibilities} {working_there}
 {company_notes} {questions} {revision} {note}
 
-Its inputs and nothing else: config/topics.yaml, his work at the level an answer may use, his interests, his
-closings, his own rewrites and a few passages of his own writing. The posting's sections as jev_sections.md
+Its inputs and nothing else: config/topics.yaml, the user's work at the level an answer may use, the user's interests, the user's
+closings, the user's own rewrites and a few passages of the user's own writing. The posting's sections as jev_sections.md
 labelled them, without its qualifications. The notes from the company's own site, each with its checked quote.
 The questions the gate passed (jev_answerable.md), each with its brief, which Python builds from
 jev_question.md, jev_topic.md and jev_interest.md. A topic that is switched off is not sent, and no `his_words`
@@ -34,24 +34,24 @@ whole posting, never candidate.md, never a value from profile.yaml.
 Every sentence is the model's own. The reply is plain text first, then one entry per sentence: the topics it
 draws on, the beat it tells, the company notes it draws on, the interest it states. Python splits the text,
 matches the list to it, and checks every sentence (architecture.md 2.6, The checks). A draft that fails is
-rewritten once, told why. Python adds the cover letter's greeting above it and "Best," and his name below it:
-the model never sees his name.
+rewritten once, told why. Python adds the cover letter's greeting above it and "Best," and the user's name below it:
+the model never sees the user's name.
 
 Wording s.
-tailor_answer.md: the Tailor's answer writer (architecture.md 2.6 and 2.7, the form questions; Robin, Nov 12; issue 347,
-the voice study's A2, A4, A5 and A6, Robin, Nov 21). One call writes every written answer and the cover letter of one
+tailor_answer.md: the Tailor's answer writer (architecture.md 2.6 and 2.7, the form questions; issue 347,
+the voice study's A2, A4, A5 and A6). One call writes every written answer and the cover letter of one
 application form, so they don't repeat each other and the inputs are read once.
 
 Fields above the mark, fixed for every posting: {ledger} {stories}
 Fields below it: {page} {company} {title} {posting} {questions} {revision} {note}
 
-Its inputs and nothing else (Robin, Nov 12): the ledger's page projects with their name, page facts, tech, role
-and never_say, never a held or interview fact; config/stories.yaml in full, his stories, reasons and closings, each
+Its inputs and nothing else: the ledger's page projects with their name, page facts, tech, role
+and never_say, never a held or interview fact; config/stories.yaml in full, the user's stories, reasons and closings, each
 by its source name (issue 347); the page as printed for this posting; the posting, its company and title; the
-questions with their limits; on a redraft (#142), his note for its one answer. Never candidate.md, never a value from
+questions with their limits; on a redraft (#142), the user's note for its one answer. Never candidate.md, never a value from
 profile.yaml.
 
-An answer is his own sentences, taken whole from the bank, with at most two of the model's own (four in the cover
+An answer is the user's own sentences, taken whole from the bank, with at most two of the model's own (four in the cover
 letter). The reply is plain text first, then each sentence's source (A4). Python splits the text, matches the list to
 it, and checks every draft: a bank sentence word for word its source's and in its order, at most one reason, closings
 only in the letter, never both sentences of a listed pair (the bank's Pairs, some to keep the first, issue 357); the free sentences within their count, at most one with a
@@ -59,25 +59,24 @@ number per paragraph, none in the prompt's own words for its inputs, and each he
 the banned words, no em dash, the stock phrases, its numbers, technologies, names and
 never_say phrases against its projects, a sentence citing none naming no number and no technology the posting doesn't
 name, a run of eight words copied from the posting); and the length. A draft that fails is rewritten once, told why.
-Python adds the cover letter's greeting above it and "Best," and his name below it: the model never sees his name.
+Python adds the cover letter's greeting above it and "Best," and the user's name below it: the model never sees the user's name.
 
 Wording m.
 tailor_answer.md, wording m: the answer writer for stage 2 of the form answers' mindset (architecture.md 2.6 and 2.7,
-The form questions. Fable's design of Dec 5, MINDSET.md 2.3, 3 and 4, on the material of Dec 5, issue 966; Robin's
-choices of Dec 6, each reversible). It runs under policy.answer_writer `mindset`. It joins the file beside wordings
+The form questions. Fable's design of Dec 5, MINDSET.md 2.3, 3 and 4, on the material of Dec 5, issue 966). It runs under policy.answer_writer `mindset`. It joins the file beside wordings
 s, t and p as `variant: m` until those retire, and logs its own prompt hash. One call writes every planned answer of
 one form, so they do not repeat each other. It writes no cover letter: the letter keeps its own path.
 
 Fields above the mark, fixed for every posting: {rewrites} {voice}
 Fields below it: {company} {title} {questions} {revision} {note}
 
-Its inputs and nothing else. His rewrites and voice passages from config/topics.yaml. For each question the form
-read planned (form_read.md) and did not mark his: the question, its length, and its plan with only the material the
+Its inputs and nothing else. The user's rewrites and voice passages from config/topics.yaml. For each question the form
+read planned (form_read.md) and did not mark the user's: the question, its length, and its plan with only the material the
 plan names. That is: the part of the job in plain words; the planned opening's text; the `say` line; the planned
 interest's text; the planned story, which is either a topic (its five beats, the one figure the plan allows, its
-names, its names_when_asked when the question asks about AI tools, its leave_out) or one of his own texts, word for
-word; for a story of Jobigent, his text on why he built it; a mentioned topic's `what` beat; the planned closing's
-text with its slot filled by Python from the plan's domain. Never a topic the plan left out, never his closings
+names, its names_when_asked when the question asks about AI tools, its leave_out) or one of the user's own texts, word for
+word; for a story of Jobigent, the user's text on why the user built it; a mentioned topic's `what` beat; the planned closing's
+text with its slot filled by Python from the plan's domain. Never a topic the plan left out, never the user's closings
 or interests as lists, never the posting or its sections, never the company's notes, never the printed page, never
 the ledger, never config/stories.yaml, never candidate.md, never a value from profile.yaml.
 
@@ -113,7 +112,7 @@ written. Take whole sentences from them, word for word. Never reword, shorten or
   sentence you don't need. Never reword one.
 - For a "why this company" or "why this role" question, one reason, word for word. Never two reasons in one answer.
 - Never both sentences of a pair listed under Pairs: they say nearly the same thing. Where the pair says "keep the
-  [left out of the public code: the working candidate's own material]
+  [your own text goes here]
 - For the cover letter's last paragraph, whole sentences from one closing, word for word, in their order. A closing
   never goes in a short answer.
 - At most two sentences of your own in an answer, and four in the cover letter: the opening that answers the question,
@@ -156,7 +155,7 @@ written. Take whole sentences from them, word for word. Never reword, shorten or
   "architected" are each a new claim), and nothing from their `never_say`. A free sentence that lists no project
   names no number, and no technology the job description doesn't name. At most one free sentence with a number in a
   paragraph.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
   double hyphens.
 
 <!-- cache -->
@@ -313,7 +312,7 @@ A question whose `route:` line says personal is his to answer. It reached you on
 
 Three paragraphs, 180 to 260 words unless its `length:` line says otherwise. No greeting and no sign-off: both are added for you.
 
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 - **The second paragraph** tells the first topic on the letter's `topics:` line, in three to five sentences: what it was, how he approached it, and at most one figure. If the line names a second topic, add one or two sentences on it. Never more than two topics. Never a list of his skills.
 - **The third paragraph** is two or three sentences: one of his closings in your own words, then a plain last sentence about what he would bring to this team's work. No request for a conversation and no thanks.
 
@@ -323,7 +322,7 @@ Three paragraphs, 180 to 260 words unless its `length:` line says otherwise. No 
 
 Four short paragraphs, 200 to 300 words unless its `length:` line says otherwise. No greeting and no sign-off: both are added for you. The brief names a `lead:` line and a `second:` line. Each is one line of what this job does, quoted from the job description, with the topic that shows he has done that kind of work. The letter answers those two lines and nothing else.
 
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 - **The claim: what he brings to that work.** One to three sentences, in a paragraph of their own. Where the brief has a `closing:` line, say that closing in your own words and say it about this job: name the kind of challenge his lead topic met, and the part of the job where that challenge comes up. Never the closing in its general form. Never "similar challenges in another domain" with no challenge named. Then one plain sentence on what he would bring to that work, named from the lead topic as a habit or an experience. Where the brief reads `closing: none`, write only that last sentence and put it at the end of the opening paragraph. The letter then has three paragraphs.
 - **The proof**: the lead topic, in three to five sentences. Say what the work was and why it existed in one sentence. Then the problem, what he did, and the result. At most one figure.
 - **The second line**: two to four sentences. The first names that part of the job in plain words: "The role also runs these systems in production." Then the second topic: what it was, what he did, the result. At most one figure. Where the brief has a `background:` line, add one sentence from that topic's `what` beat. Where it has a `domain:` line, add one sentence that states the fact plainly and claims nothing more.

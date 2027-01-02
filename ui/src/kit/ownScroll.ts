@@ -1,7 +1,7 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: The kit; docs/console/kit.md, A column that scrolls on
 // its own). A side column beside a longer list or page (Tonight's side column, the workspace's pane) is never taller
 // than the window below its own top, so its last line is in sight wherever the page is scrolled, and a wheel or a
-// swipe over it scrolls it alone, without the page scrolling first (issue 998, Robin, Dec 6, items 16 and 23). Only
+// swipe over it scrolls it alone, without the page scrolling first (issue 998). Only
 // where the column stands beside the rest, the media query given; elsewhere it takes no height of its own.
 
 import { useEffect, useState } from "react";

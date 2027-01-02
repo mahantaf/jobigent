@@ -1,6 +1,6 @@
 <!--
 form_read.md: the form read, stage 1 of the form answers' mindset (architecture.md 2.6, The form questions. Fable's
-design of Dec 5, MINDSET.md 2.2, on the material of Dec 5, issue 966; Robin's five choices of Dec 6, each reversible).
+design of Dec 5, MINDSET.md 2.2, on the material of Dec 5, issue 966).
 Sent by llm.call, one call a form, with one retry told what failed: two calls at most (rule 8), counted toward
 token_ceiling.tailor_answer. It reads the job once and plans every written question of the form. It writes no answer.
 tailor_answer.md, wording m, writes each answer from its plan.
@@ -11,7 +11,7 @@ Fields below it: {company} {title} {level} {posting} {bullets} {letter} {questio
 Its inputs and nothing else. From config/topics.yaml: answer.openings (id, for, text); answer.closing and
 answer.wants_next.text as the two closings; the interests that are on (id, text, suits); one entry a topic that is on
 and does not rest on job-agent alone (id, name, projects, proud, hard, only_for, the challenge, how and result beats,
-figures); his own texts, each under its id: form_answers as form:<id>, jobigent.hard_problems as hard:<id> in rank
+figures); the user's own texts, each under its id: form_answers as form:<id>, jobigent.hard_problems as hard:<id> in rank
 order with the topic each names, jobigent.why, part, proud.jev, mistakes, taught and start_again as jobigent:<id>,
 answer.brings.text as text:brings, answer.wants_next.why_industry as text:why_industry; jobigent.ordinary. The
 posting's whole text (mindset.posting_text). The bullets printed on the page tailored for this posting, each with its
@@ -20,16 +20,16 @@ uses. The written questions routed job that are not company_interest alone, each
 length, kinds, the gate's answer and what jev_question.md unlocked. Never the ledger, never a topic that is off,
 never a his_words line, never candidate.md, never a value from profile.yaml.
 
-The reply states findings about the posting, the questions and his material, each with its grounds. No field asks
+The reply states findings about the posting, the questions and the user's material, each with its grounds. No field asks
 for the model's own train of thought (the mindset prompts' revision 1, Dec 3).
 
 Then Python, and it ranks and picks nothing: the shape; every id exists and is on; every `from` stands in the
 posting (mindset.quote_found); one plan a question, in the form's order; no story twice on the form, a hard problem
 and the topic it names counting as one; no story the cover letter's main story; no opening and no closing twice, the
 letter's counted; an opening only for a kind in `kinds`; a plan that is `his` plans nothing; a question the gate
-did not pass planned only from his own texts; an early-career topic only at that level; a figure one of its topic's
+did not pass planned only from the user's own texts; an early-career topic only at that level; a figure one of its topic's
 figures; an interest never in `closing` (the schema allows no place for one). A reply that fails is asked once more,
-told what failed. After the second failure every written answer of the form is his to answer (rule 2).
+told what failed. After the second failure every written answer of the form is the user's to answer (rule 2).
 -->
 You plan the written answers of one job application form for one engineer. You write no answer. A second writer writes each answer from your plan. That writer sees your plan and the material your plan names, and nothing else: not the job posting, not his other work, not your reading of the job. If a thing is not in a plan, it will not be in the answer.
 

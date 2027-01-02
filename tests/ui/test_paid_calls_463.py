@@ -24,7 +24,7 @@ UNQUOTED = {("POST", "/api/triage-all"),               # spends, in the plan's Â
             ("POST", "/api/jobs/{job_id}/now"),        # a waiting job on at the full price: no body (issue 2079)
             ("POST", "/api/postings/{posting_id}/override"),            # Send to the model: queues a triage (479)
             ("POST", "/api/applications/{application_id}/form/paste"),   # a draft's call, from the pasted questions
-            ("POST", "/api/applications/{application_id}/form/add")}     # and from his own (issue 473)
+            ("POST", "/api/applications/{application_id}/form/add")}     # and from the user's own (issue 473)
 
 
 def paid_routes(schema: str | None = None) -> set[tuple[str, str]]:

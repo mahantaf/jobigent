@@ -1,16 +1,16 @@
 """
-Apple's career site, jobs.apple.com: Robin's searches on it read through the JSON its search page calls, `POST
+Apple's career site, jobs.apple.com: the user's searches on it read through the JSON its search page calls, `POST
 /api/v1/search`, page by page to its end, and a job's description from its details call, `/api/v1/jobDetails/{id}`.
 Implements docs/architecture.md §2.3 (Search boards, The Apple reader), with the search links of §2.2 and the link
 shapes of §5 (issue 392).
 
-A search link is the page Robin filtered, `https://jobs.apple.com/{locale}/search?{query}`, kept as he gave it
-(company.searches, §1). Recorded in Playwright from his links on Nov 22, the page asks `/api/v1/CSRFToken` for a token
-(the `x-apple-csrf-token` header of an empty 200) and sends it with each search, a JSON body: `query` his `search`,
-`filters.locations` each `location` of his link as `postLocation-{code}`, `page` from 1, `locale` the link's, and
-`sort`. The reader sends `sort` `newest` whatever his link says: sorted by relevance, the pages repeat some results and
+A search link is the page the user filtered, `https://jobs.apple.com/{locale}/search?{query}`, kept as the user gave it
+(company.searches, §1). Recorded in Playwright from the user's links on Nov 22, the page asks `/api/v1/CSRFToken` for a token
+(the `x-apple-csrf-token` header of an empty 200) and sends it with each search, a JSON body: `query` the user's `search`,
+`filters.locations` each `location` of the user's link as `postLocation-{code}`, `page` from 1, `locale` the link's, and
+`sort`. The reader sends `sort` `newest` whatever the user's link says: sorted by relevance, the pages repeat some results and
 skip others (8 of 780 skipped on Nov 22), sorted newest every result came once. A link with any other filter fails its
-search rather than being read wider than he asked. A result is one location of a role: a role in three cities is three
+search rather than being read wider than the user asked. A result is one location of a role: a role in three cities is three
 results sharing a `positionId`, and the reader stores the role once, every location joined. The JSON never leaves
 this module; the pace is ats/sites.py's.
 """
@@ -34,8 +34,8 @@ PAGE = 20                                            # results a page: the site 
 SORT = "newest"                                      # the one order its pages hold steady in (§2.3)
 LOCALE = "en-us"                                     # a job's page and details, the canonical URL's (§5)
 FORMAT = {"longDate": "MMMM D, YYYY", "mediumDate": "MMM D, YYYY"}   # as the page sends it
-KEPT = {"search", "location"}                        # the filters the reader reads from his link (§2.3)
-SET = {"page", "sort"}                               # his link's parameters the reader sets itself (§2.3)
+KEPT = {"search", "location"}                        # the filters the reader reads from the user's link (§2.3)
+SET = {"page", "sort"}                               # the user's link's parameters the reader sets itself (§2.3)
 GAP = sites.GAP
 RETRY_AFTER = sites.RETRY_AFTER
 MAX_WAIT = sites.MAX_WAIT
@@ -113,8 +113,8 @@ def _codes(value: str) -> list[str]:
 
 
 def filters(link: str) -> dict:
-    """His link as the search request's body asks it (§2.3), `page` aside: {query, locations}. A parameter the reader
-    doesn't read raises BoardError, so the search fails rather than being read wider than his link."""
+    """The user's link as the search request's body asks it (§2.3), `page` aside: {query, locations}. A parameter the reader
+    doesn't read raises BoardError, so the search fails rather than being read wider than the user's link."""
     query, locations = "", []
     for key, value in _query(link):
         if key == "search":

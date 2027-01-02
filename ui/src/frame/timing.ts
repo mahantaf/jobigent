@@ -1,12 +1,12 @@
-// Implements docs/architecture.md §6 (Proof, the new interface: The frame, What he waits for; issue 1923). Times what he
+// Implements docs/architecture.md §6 (Proof, the new interface: The frame, What the user waits for; issue 1923). Times what the user
 // waits for: from a page's opening, or a search's last keystroke, to its rows on screen. A page opens as the router
 // starts for its address, or for the first one as the browser began loading the app, and its rows are on screen once the
 // view holds the new page with none of the loading states (LOADING), and for a posting or a workspace once its own read
 // is in. A search's rows are on screen once the reads its words started have landed. The time is split by the browser's
 // Resource Timing (`sharesOf`): downloading, waiting for the server, and the rest. One over SLOW_MS is posted to
-// /api/waited, at most one a minute a page, with the page's name, the times and the bytes alone: never a word he typed,
+// /api/waited, at most one a minute a page, with the page's name, the times and the bytes alone: never a word the user typed,
 // an address or an id. None is sent from a tab that was hidden meanwhile, across a sleep, for a read that failed, for a
-// page he left before its rows came, or in sample mode. Waits.tsx hands it the router's moves.
+// page the user left before its rows came, or in sample mode. Waits.tsx hands it the router's moves.
 
 import type { Query, QueryCacheNotifyEvent, QueryClient } from "@tanstack/react-query";
 import { inSample, send } from "../api/client";
@@ -20,7 +20,7 @@ type Page = Waited["page"];
 export const SLOW_MS = 1_000;
 /** At most one a page in this long, over every tab of this browser. */
 export const EVERY_MS = 60_000;
-/** Longer than this is no wait of his: the API takes none. */
+/** Longer than this is no wait of the user's: the API takes none. */
 const MOST_MS = 600_000;
 /** Two looks this far apart, or two clocks that differ by CLOCKS_MS: the laptop slept. */
 const SLEPT_MS = 10_000;
@@ -151,7 +151,7 @@ function startedHidden(): boolean {
     || entriesOf("visibility-state").some((entry) => entry.name === "hidden");
 }
 
-/** Watches what he waits for, and sends each slow one with `tell`. */
+/** Watches what the user waits for, and sends each slow one with `tell`. */
 export function watchWaits(client: QueryClient, tell: (waited: Waited) => void = tellApi): Waits {
   let wait: Wait | null = null;
   let frame = 0;

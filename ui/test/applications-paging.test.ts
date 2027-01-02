@@ -1,5 +1,5 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Applications; docs/console/applications.md; issue
-// 1817), in jsdom: Applications read a page at a time. The places a page's rows keep; typing asked once he pauses; the
+// 1817), in jsdom: Applications read a page at a time. The places a page's rows keep; typing asked once the user pauses; the
 // last page on screen until the next arrives, and when it fails; a corrected row keeping its place though the API moved
 // it to another page; a detail open after its row left the page; and `?open=` of a row on another page.
 

@@ -1,10 +1,10 @@
 """
-Amazon's career site, amazon.jobs: Robin's search on it read through the JSON its search page calls, `search.json`,
+Amazon's career site, amazon.jobs: the user's search on it read through the JSON its search page calls, `search.json`,
 page by page to its total. Implements docs/architecture.md §2.3 (Search boards, The Amazon reader), with the search
 links of §2.2 and the link shapes of §5 (issue 390).
 
-A search link is the page Robin filtered, `https://amazon.jobs/{lang}/search?{query}` (or on `www.amazon.jobs`), kept
-as he gave it (company.searches, §1). Its query becomes the API's as the page makes it, recorded in Playwright on
+A search link is the page the user filtered, `https://amazon.jobs/{lang}/search?{query}` (or on `www.amazon.jobs`), kept
+as the user gave it (company.searches, §1). Its query becomes the API's as the page makes it, recorded in Playwright on
 Nov 22: `job_type[]` is sent as `schedule_type_id[]`, `country[]` as `normalized_country_code[]`, `state[]` as
 `normalized_state_name[]`, `city[]` as `normalized_city_name[]` and `industry_experience` as `industry_experience[]`;
 every other parameter as given but `offset` and `result_limit`, which the reader sets. Each result carries its
@@ -91,7 +91,7 @@ def posting_url(host: str, job_id) -> str:
 
 
 def filters(link: str) -> list[tuple[str, str]]:
-    """The search request's parameters from his link, as the search page sends them (§2.3)."""
+    """The search request's parameters from the user's link, as the search page sends them (§2.3)."""
     parts, _ = _parts(link)
     return [(RENAMED.get(k, k), v) for k, v in parse_qsl(parts.query if parts else "", keep_blank_values=True)
             if k not in DROPPED]

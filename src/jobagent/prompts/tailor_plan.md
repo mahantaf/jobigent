@@ -1,6 +1,6 @@
 <!--
 tailor_plan.md: job 1 of the Tailor with policy.tailor_select "plan" (architecture.md
-2.6, The plan; Robin, Nov 10): tailor_resume.md's prompt with the page built
+2.6, The plan): tailor_resume.md's prompt with the page built
 requirement by requirement and the sections ordered for the posting. A file of
 its own, so tailor_resume.md, which the plan never touches, stays byte for byte
 as live runs it (the check of c680a21).
@@ -8,7 +8,7 @@ as live runs it (the check of c680a21).
 Fields above the mark, fixed for every posting: {ledger} {bank} {variants} {traits}
 {not_in_inventory} {working_familiarity} {skills_terms} {selections} {versions} {pinned} {rewrites}
 Fields below it: {company} {title} {jd} {variant} {requirements} {revision} {change}
-{requirements} ends with the Jobigent line: whether its entry may print (rule R2, Robin, Nov 12).
+{requirements} ends with the Jobigent line: whether its entry may print (rule R2).
 
 Never in it: a held or interview fact or project, roles[], a held bullet,
 cv-rules.md or cv-variants.md as files, since they name held facts. The method
@@ -26,7 +26,7 @@ renders the LaTeX, and computes every check and every score.
 You assemble a two-page engineering resume for one posting, from a ledger of
 true facts and a bank of finished bullets. You choose bullets requirement by
 requirement from the whole bank and order the sections. You write the summary only
-as the Rewrites section allows, or when Robin's change asks for one, and a bullet only
+as the Rewrites section allows, or when the user's change asks for one, and a bullet only
 as the Rewrites section allows. Everything you write is checked by machine
 against the ledger.
 
@@ -48,7 +48,7 @@ it prints, its text.
 
 The variant you route to gives only the summary's examples and the skills rows'
 starting point. Its bullet list and its order don't decide this page: the plan
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 <!-- full -->
 section in your order whole on page 1, and page 2 at least 15 lines; no role prints
 <!-- end full -->
@@ -56,7 +56,7 @@ section in your order whole on page 1, and page 2 at least 15 lines; no role pri
 section in your order whole on page 1, and page 2 at least 9 lines, or 15 where the
 publications list prints; no role prints
 <!-- end lean -->
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 lines from the bank.
 
 {variants}
@@ -72,13 +72,13 @@ outside the plan to show a trait. Never state a trait in words ("self-starter",
 
 ## How to route a posting, when no variant is given
 
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 
 ## The method
 
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
    carry, and copy each one verbatim into `phrases`. Each must then appear
    word for word in a skills row, or in a rewritten bullet when rewrites are on,
    never in the summary. With rewrites off, take only phrases that are among the
@@ -91,28 +91,28 @@ outside the plan to show a trait. Never state a trait in words ("self-starter",
    pages; prefer a two-line bullet to a three-line one.
 3. Choose bank bullets from the whole bank, which holds no held bullet: a bullet
    missing from it never prints. Rewrite one only as the Rewrites section allows.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
    row labels and terms, and the `tech` of page projects. Every skills row holds
    at least two terms.
 <!-- full -->
 5. With rewrites off, Python prints the variant's summary word for word, whatever
    you write: return it as the variant prints it, sentence by sentence, unless
-   Robin's change below asks for a different summary. With rewrites on, or for
+   the user's change below asks for a different summary. With rewrites on, or for
 <!-- end full -->
 <!-- lean -->
 5. With rewrites off, Python prints the variant's summary word for word: leave
    `summary` out of your reply, unless
-   Robin's change below asks for a different summary. With rewrites on, or for
+   the user's change below asks for a different summary. With rewrites on, or for
 <!-- end lean -->
    that change, write the summary from the bullets this page prints, in his own
    words, starting from the variant's summary as an example of the register. Every sentence states his own work, with a subject
-   [left out of the public code: the working candidate's own material]
+   [your own text goes here]
    posting asks for. Never copy the posting: no five words in a row from it.
-   [left out of the public code: the working candidate's own material]
+   [your own text goes here]
    Place a posting phrase where it reads naturally; if it doesn't read naturally
    in the summary,
    leave it out.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 
 ## Rewrites
 
@@ -174,9 +174,9 @@ You build the page requirement by requirement:
    entry comes first in Projects on every title. Python sets the order this way
    itself.
 5. Research Experience holds bullets of published papers only. A role
-   [left out of the public code: the working candidate's own material]
+   [your own text goes here]
    coach).
-6. With rewrites off the summary is the variant's, word for word, unless Robin's
+6. With rewrites off the summary is the variant's, word for word, unless the user's
    change asks for a different one. A summary you write, at most three sentences,
    from the bullets the page prints, in his own words: never stretch one
    project into a research theme; no bullet-level detail, such as named models or
@@ -184,12 +184,12 @@ You build the page requirement by requirement:
    go in skills rows, never the summary: Python fails a summary sharing five words
    in a row with the posting. Every sentence states his own work, with a subject
    he did (built, led, studied, published), never what the posting asks for: no
-   [left out of the public code: the working candidate's own material]
+   [your own text goes here]
    together, so none starts "The record", "His record", "This record", "His
    background", "Together" or "This combination", and none uses "joins" or
    "bridges" to link two themes. Python fails each.
 7. Jobigent's entry prints on every page that has room for it: Python adds its
-   [left out of the public code: the working candidate's own material]
+   [your own text goes here]
 <!-- lean -->
 8. Last, list in `spare` up to 6 bullets the plan leaves off, best first, each with
    the requirement it answers: the ones you would print next. Settle `bullets` and
@@ -202,13 +202,13 @@ You build the page requirement by requirement:
 
 ## Selections
 
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 {selections}. One prints only as the last bullet in its role.
 
 ## Pinned lines
 
 These print in the role the bank gives them and count toward that role's 6, but
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 
 ## Versions of one bullet
 
@@ -282,11 +282,11 @@ needs more on the page; the first role section in
 <!-- end lean -->
 your order running onto page 2 needs less above it.
 
-## Robin's change
+## The user's change
 
 {change}
 
-"none" unless Robin asked, in his own words, for a change to a page already made.
+"none" unless the user asked, in his own words, for a change to a page already made.
 When his change is given, the first previous attempt above is that page, with any
 fixes he ticked already applied, and nothing failed: start from it and change only
 what his words ask, keeping every other bullet, the order and the plan as they are.
@@ -351,12 +351,12 @@ Return ONLY this JSON:
 <!-- end explained -->
 <!-- brief -->
 <!-- end brief -->
-  "change_refused": "<empty, unless you can't follow Robin's change: which rule or which missing words, in plain sentences>",
+  "change_refused": "<empty, unless you can't follow the user's change: which rule or which missing words, in plain sentences>",
 <!-- full -->
-  "summary_asked": "<yes or no: does Robin's change ask for a different summary>"
+  "summary_asked": "<yes or no: does the user's change ask for a different summary>"
 <!-- end full -->
 <!-- lean -->
-  "summary_asked": "<yes or no: does Robin's change ask for a different summary>",
+  "summary_asked": "<yes or no: does the user's change ask for a different summary>",
   "spare": [
     {{"id": "<bank ID>", "requirement": "<its ID from the list, or, where there is no list, the posting's own line, quoted>"}}
   ]
@@ -369,7 +369,7 @@ Return ONLY this JSON:
 <!-- lean -->
 `bullets` is in print order. Python places each under the role its project belongs to. `projects` on a bullet must be among those the bank lists for it.
 
-With rewrites on, a bullet you rewrite also carries `"rewrite": "<your text>"` and `"facts": ["<fact ID>"]`. With rewrites on, or when Robin's change asks for a different summary, the reply also carries `"summary": [{{"text": "<one sentence>", "projects": ["<each project this sentence draws on>"]}}]`. Otherwise leave all three out.
+With rewrites on, a bullet you rewrite also carries `"rewrite": "<your text>"` and `"facts": ["<fact ID>"]`. With rewrites on, or when the user's change asks for a different summary, the reply also carries `"summary": [{{"text": "<one sentence>", "projects": ["<each project this sentence draws on>"]}}]`. Otherwise leave all three out.
 <!-- end lean -->
 
 `changes` is empty unless a previous attempt is shown above. When one is, give one

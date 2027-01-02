@@ -1,6 +1,6 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Postings and Tonight's rows; docs/console/postings.md,
 // docs/console/tonight.md). What a Postings row and a Tonight row open with no model call, as plain rules with no React
-// (issue 1092, Robin's review of Dec 6, items 6, 9 and 11; the job page is JobPage.tsx, issue 1091): the CV, the page tailored for the posting, opened or downloaded from GET /api/applications/{id}/resume; the
+// (issue 1092; the job page is JobPage.tsx, issue 1091): the CV, the page tailored for the posting, opened or downloaded from GET /api/applications/{id}/resume; the
 // form questions, the posting's drawer opened at its Form questions block; and the page's review in plain words.
 
 import { verdictWord } from "../../kit/verdict";

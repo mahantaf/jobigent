@@ -2,7 +2,7 @@
 requirement_split.md: requirement extraction's quoted split (architecture.md 2.6, "Requirement extraction";
 build 7.5), for a line labelled item_multi, one line holding several qualifications, and for a sentence of one a
 split left uncovered. Every piece is quoted word for word from the line, and code checks it; nothing is reworded.
-The cut rule (Robin, Nov 8): a piece is a whole sentence, never part of one. The Nov 8 counting rules too: only
+The cut rule: a piece is a whole sentence, never part of one. The Nov 8 counting rules too: only
 qualifications a candidate could hold are pieces. Each piece answers its own section; code verifies its quote in the
 piece. Every example company is invented.
 -->
@@ -22,10 +22,10 @@ The line:
 
 {line}
 
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 join our on-call rotation from our Denver office. Experience mentoring is a plus." gives two pieces, the duty and the
 office left out:
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 
 Reply with JSON only:
 {{"items": [{{"text": "<a piece, word for word from the line>", "section": "required | preferred", "section_quote": "<the piece's own words, or empty>"}}]}}

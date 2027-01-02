@@ -1,9 +1,9 @@
-"""What each option of a form question means, read by Jev, and which one gives his answer, picked by Python (issue 1791).
+"""What each option of a form question means, read by Jev, and which one gives the user's answer, picked by Python (issue 1791).
 Implements docs/architecture.md §2.7 (An option's other words).
 
 The prompt, `jev_options.md`, its regression set, `tests/fixtures/option_regression.yaml`, the two thresholds and the
-pick are Fable's, as given (Dec 26). Jev is asked what every option means and never which is his: `state` and `read`
-take the form's field alone, and this module imports nothing that reads the profile's answers. `pick` is given his
+pick are Fable's, as given (Dec 26). Jev is asked what every option means and never which is the user's: `state` and `read`
+take the form's field alone, and this module imports nothing that reads the profile's answers. `pick` is given the user's
 value by its caller and makes no call. `fields.read` calls `ask` after its own call, for each field `asks` names
 (issue 1801); `form_decide.answer` calls `pick`."""
 
@@ -23,7 +23,7 @@ LINES_OF = ("demographics.gender", "demographics.hispanic_latino", "demographics
             "authorization.requires_sponsorship_now_or_future")
 
 # The profile's word for each plain answer, as gh.normal reads it (§2.7's plain demographic answers). something_else is
-# no answer of his, so it has none.
+# no answer of the user's, so it has none.
 WORDS = {"yes": "yes", "no": "no", "decline": "decline", "male": "male", "female": "female", "non binary": "non_binary",
          "white": "white", "black or african american": "black_or_african_american", "asian": "asian",
          "hispanic or latino": "hispanic_or_latino",
@@ -68,7 +68,7 @@ def _asked(field: dict, sent: dict) -> dict:
 
 def asks(field: dict, got: dict) -> bool:
     """Whether a field's options are read (issue 1801): its read (fields.rule's) fills one of LINES_OF, on a choice or a
-    multi. His value plays no part, or the request would depend on his profile."""
+    multi. The user's value plays no part, or the request would depend on the user's profile."""
     return (got["acts"] == "fill" and fields.KEYS.get(got["option"]) in LINES_OF
             and field.get("kind") in ("choice", "multi"))
 
@@ -100,7 +100,7 @@ def ask(conn: sqlite3.Connection, job_id: int | None, field: dict, *, console: b
                          questions=questions, console=console)
     except (llm.InRequest, jobs.FetchLaneCall):
         raise
-    except Exception as e:                           # a failed or refused call: nothing kept, the field is his
+    except Exception as e:                           # a failed or refused call: nothing kept, the field is the user's
         llm.connection_failures = failures
         return None, not (isinstance(e, (jobs.Defer, jobs.NeedsInput)) or isinstance(e, llm.DecideError) and e.status is None)
     return {"meanings": {text: got.answers[k]["probabilities"] for k, text in _asked(field, sent["options"]).items()},
@@ -123,7 +123,7 @@ def _one(value, options: list[str], meanings: dict) -> str | None:
 
 
 def pick(value, field: dict, meanings: dict | None) -> list[str] | None:
-    """The option each of his values takes, or None, and the field is his. An option whose text is the value, case,
+    """The option each of the user's values takes, or None, and the field is the user's. An option whose text is the value, case,
     spaces and punctuation aside, comes first and needs no read; else the one option that gives its plain answer at
     COUNT or above with every other at CLEAR_NO or under. `meanings` is read's, None when it failed. A list takes an
     option of its own for each value, and more than one only on a multi."""

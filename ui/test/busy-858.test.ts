@@ -1,7 +1,7 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: The frame, Progress and loading; issue 858), in jsdom:
-// the top bar counts only what he started. A timed refresh, a refresh on focus and the refresh after a write, each of
+// the top bar counts only what the user started. A timed refresh, a refresh on focus and the refresh after a write, each of
 // 400 ms on a query that holds its reply, show no bar; a page's first read, a read begun as its query is opened (a
-// navigation), one begun in his click (a Retry), and a write, each of 400 ms, show it.
+// navigation), one begun in the user's click (a Retry), and a write, each of 400 ms, show it.
 
 import { focusManager, QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -120,7 +120,7 @@ describe("what he started shows it", () => {
     const read = reader(SLOW);
     const first = open("activity", read, { refetchOnMount: "always" });
     await vi.advanceTimersByTimeAsync(10);
-    stops.pop()!();                                     // he leaves the page
+    stops.pop()!();                                     // the user leaves the page
     expect(first.hasListeners()).toBe(false);
     await vi.advanceTimersByTimeAsync(1_000);
     open("activity", read, { refetchOnMount: "always" });   // and comes back

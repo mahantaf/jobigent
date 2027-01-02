@@ -94,7 +94,7 @@ def fetch(client: httpx.Client, url: str, params: list | None = None, *, platfor
 
 def address(url: str, params: list | None = None) -> str:
     """The URL a request sends: `url` with its own query kept, whole and in its order, and `params` added after it,
-    encoded as httpx encodes them; never a query replaced (§2.3, issue 445). A link sent as given keeps his filters; a
+    encoded as httpx encodes them; never a query replaced (§2.3, issue 445). A link sent as given keeps the user's filters; a
     reader that passes its whole query as `params`, on a URL with none, sends what it always did."""
     own = httpx.URL(url)
     if not params:

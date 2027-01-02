@@ -2,12 +2,12 @@
 requirement_lines.md: requirement extraction's line question (architecture.md 2.6, "Requirement extraction";
 build 7.5). Code splits the posting into numbered lines and does bookkeeping only; the model labels every line.
 Only the qualification lists count, plus a formal minimum of education or years outside them; location, work mode,
-travel and time zone never count (Robin, Nov 8). Three votes, each in its own wording (variants a, b and c, the same roles, schema and closed answers, the examples in
+travel and time zone never count. Three votes, each in its own wording (variants a, b and c, the same roles, schema and closed answers, the examples in
 a different order) and its own line order: disagreement across differently worded prompts is the better flag for an
 error. A line whose votes aren't unanimous, or that has an "unsure" vote, goes once to the escalation model
-(requirement_lines_check). The definitions match the answer key's rules, its cut rule among them (Robin, Nov 8): one
+(requirement_lines_check). The definitions match the answer key's rules, its cut rule among them: one
 sentence naming several things is one item. An example company is invented; a quoted line comes from a dev posting,
-never from the holdout's 13 or their reworded copies. With policy.requirement_lines_mode lean (issue 152, Robin, Nov 17),
+never from the holdout's 13 or their reworded copies. With policy.requirement_lines_mode lean (issue 152),
 two votes read every line and a third, in wording c, only the lines where they differ or either is unsure; each vote
 lists only the lines that are not plain text, and a line it leaves out counts as text. Each wording says so in its own
 lean block, and the closing line has a lean form; a full call sends neither, so full mode's prompt is unchanged.
@@ -61,7 +61,7 @@ Keep each reason to about twelve words.
 <!-- end brief -->
 Examples, from invented postings.
 
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 might excel if you:". The same opening words, two meanings: a good fit is what they need, excelling is extra.
 <!-- explained -->
 {{"key": "EX1", "role": "heading_required", "section": "required", "section_quote": "", "question": "", "reason": "Lists what they need."}}
@@ -141,7 +141,7 @@ Under a required heading, "Five years of Go. Comfortable owning a service on cal
 
 From real postings, under required headings:
 
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 <!-- explained -->
 {{"key": "EX13", "role": "item", "section": "required", "section_quote": "", "question": "", "reason": "One sentence naming several tools is one item."}}
 <!-- end explained -->
@@ -149,7 +149,7 @@ From real postings, under required headings:
 {{"key": "EX13", "role": "item", "section": "required", "section_quote": "", "question": ""}}
 <!-- end brief -->
 
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 <!-- explained -->
 {{"key": "EX14", "role": "item", "section": "required", "section_quote": "", "question": "", "reason": "One sentence; the years minimum stays inside it."}}
 <!-- end explained -->
@@ -157,7 +157,7 @@ From real postings, under required headings:
 {{"key": "EX14", "role": "item", "section": "required", "section_quote": "", "question": ""}}
 <!-- end brief -->
 
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 <!-- explained -->
 {{"key": "EX15", "role": "item_multi", "section": "required", "section_quote": "", "question": "", "reason": "A labelled item, then a wholly optional sentence."}}
 <!-- end explained -->
@@ -278,7 +278,7 @@ At Tidepool Labs, "Experience with tide tables is a plus" sits under a required 
 {{"key": "EX7", "role": "item", "section": "required", "section_quote": "", "question": ""}}
 <!-- end brief -->
 
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 extra; a good fit is what they need.
 <!-- explained -->
 {{"key": "EX8", "role": "heading_preferred", "section": "preferred", "section_quote": "", "question": "", "reason": "Lists extras."}}
@@ -308,7 +308,7 @@ In a required list: "Three years of Kotlin. Experience mentoring junior engineer
 
 Lines quoted from real postings, each in a required list:
 
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 <!-- explained -->
 {{"key": "EX13", "role": "item_multi", "section": "required", "section_quote": "", "question": "", "reason": "A label with its explanation, then an optional sentence."}}
 <!-- end explained -->
@@ -316,7 +316,7 @@ Lines quoted from real postings, each in a required list:
 {{"key": "EX13", "role": "item_multi", "section": "required", "section_quote": "", "question": ""}}
 <!-- end brief -->
 
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 <!-- explained -->
 {{"key": "EX14", "role": "item", "section": "required", "section_quote": "", "question": "", "reason": "Several tools in one sentence: one item."}}
 <!-- end explained -->
@@ -324,7 +324,7 @@ Lines quoted from real postings, each in a required list:
 {{"key": "EX14", "role": "item", "section": "required", "section_quote": "", "question": ""}}
 <!-- end brief -->
 
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 <!-- explained -->
 {{"key": "EX15", "role": "item", "section": "required", "section_quote": "", "question": "", "reason": "One sentence with its years minimum inside."}}
 <!-- end explained -->
@@ -403,7 +403,7 @@ In a required list at Lanternfish Freight: "Four years of Scala. Comfortable rev
 
 From real postings, each line in a required list:
 
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 <!-- explained -->
 {{"key": "EX13", "role": "item", "section": "required", "section_quote": "", "question": "", "reason": "The years minimum stays inside its sentence."}}
 <!-- end explained -->
@@ -411,7 +411,7 @@ From real postings, each line in a required list:
 {{"key": "EX13", "role": "item", "section": "required", "section_quote": "", "question": ""}}
 <!-- end brief -->
 
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 <!-- explained -->
 {{"key": "EX14", "role": "item_multi", "section": "required", "section_quote": "", "question": "", "reason": "Labelled item plus a wholly optional sentence."}}
 <!-- end explained -->
@@ -419,7 +419,7 @@ From real postings, each line in a required list:
 {{"key": "EX14", "role": "item_multi", "section": "required", "section_quote": "", "question": ""}}
 <!-- end brief -->
 
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 <!-- explained -->
 {{"key": "EX15", "role": "item", "section": "required", "section_quote": "", "question": "", "reason": "One sentence of several tools, one item."}}
 <!-- end explained -->
@@ -459,7 +459,7 @@ In a required list at Lanternfish Freight: "Able to travel to Denver once a quar
 {{"key": "EX4", "role": "item", "section": "preferred", "section_quote": "is a plus", "question": ""}}
 <!-- end brief -->
 
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 <!-- explained -->
 {{"key": "EX5", "role": "heading_required", "section": "required", "section_quote": "", "question": "", "reason": "Their needs."}}
 {{"key": "EX6", "role": "heading_preferred", "section": "preferred", "section_quote": "", "question": "", "reason": "Extras that help."}}

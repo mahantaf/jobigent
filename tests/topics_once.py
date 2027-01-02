@@ -1,8 +1,8 @@
-"""His topics file's checks run once for each distinct input in a test process (issue 1560). topics.load checks every
+"""The user's topics file's checks run once for each distinct input in a test process (issue 1560). topics.load checks every
 topic and text of config/topics.yaml against the ledger, half a second, and most tests that load it test something else.
 
 `topics_once`, a module's fixture, keeps the answers of topics.problems and of its two costly parts, _topic_ledger (one
-topic) and _material_text (one text), each under everything it was asked with: the entry, the ledger, his documents, the
+topic) and _material_text (one text), each under everything it was asked with: the entry, the ledger, the user's documents, the
 inventory, the Jev prompts' options, by content. So a changed entry, ledger, prompt or document is checked for real, and
 only what a check already answered is answered from what it said. A check that raises is not kept, and each caller gets
 its own list. A test module takes it with

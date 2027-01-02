@@ -31,15 +31,15 @@ the Jev gate's registry, jev_gate.md, the estimate first and nothing sent withou
 never a posting you added, brought back or kept in the blind test (issue 537).
 
 `jev-test` (issue 530, §2.4) is the blind test of Jev: `run` asks Jev about the queue and a sample of untriaged
-postings, archiving nothing and showing nothing of its answers; `label` asks Robin keep, never or unsure for each, in the
-terminal; `score` sets his labels against Jev's decisions; `archive` archives his nevers and Jev's rejects he didn't keep,
-and marks his keeps kept (issue 537), so no later Jev read archives them.
+postings, archiving nothing and showing nothing of its answers; `label` asks the user keep, never or unsure for each, in the
+terminal; `score` sets the user's labels against Jev's decisions; `archive` archives the user's nevers and Jev's rejects the user didn't keep,
+and marks the user's keeps kept (issue 537), so no later Jev read archives them.
 
 `jev-regression` (issue 602, §2.4, On by default) measures a block that reads the description: `run` sends Fable's
-regression set, each case alone and the long cases embedded in his filler, checks the assembly first, prints the
+regression set, each case alone and the long cases embedded in the user's filler, checks the assembly first, prints the
 estimate and sends nothing without --yes, and prints bar 1 and bar 2; `run --titles` measures the first call's blocks on
 Fable's title rows the same way, each row's outcome beside the one expected (issue 1699); `report` lists from a jev-test file the postings
-bar 3 asks Robin to read, with no call.
+bar 3 asks the user to read, with no call.
 
 `posting-read` (issue 1700, §2.4, The description read measured) measures posting_read.md, Claude Haiku's read of a
 description, on Fable's cases: `run` prints the estimate first and sends nothing without --yes or above --cap, one at a
@@ -60,22 +60,22 @@ row, writing every row's probabilities for Fable; `report` prints each block aga
 `jev-fields` (issue 554, §2.7) measures Jev's read of a form: `--regression` sends Fable's regression set, the estimate
 first and nothing without --yes, and prints Fable's section 4.2 numbers; `--stored` sets each stored form's read beside
 today's group, with no call; `--lists` (issue 1792) writes, with no call, the kept fields Jev's read would newly fill, newly
-draft or newly leave to him, and every legal one, by name; `--replay` (issue 1804) reads every kept form again with today's
+draft or newly leave to the user, and every legal one, by name; `--replay` (issue 1804) reads every kept form again with today's
 prompt, the estimate first and nothing without --yes, and goes on where a stopped run left off; `--dry-decide` says, with no
-call, what `decide` would put in each of those fields, its two lists of his values written beside the replay's and never
+call, what `decide` would put in each of those fields, its two lists of the user's values written beside the replay's and never
 printed.
 
 `jev-options` (issue 1804, §2.7, An option's other words) measures Jev's read of what a question's options mean:
 `--regression` on the marked rows of option_regression.yaml, `--stored` on the kept forms' own questions, for `jev-fields
 --dry-decide`, both with the estimate first and nothing sent without --yes; `--pull` adds those questions to the set, with
-no call, for him to mark.
+no call, for the user to mark.
 
 `posting-sections` (issue 708, §2.6, The form questions) asks Jev, one call a posting, which section each block of a
 stored posting's text is, and keeps the sections on the posting; `--regression` sends Fable's regression set and keeps
 nothing; both print the estimate first and send nothing without --yes.
 
 `questions` (issue 709, §2.6, The form questions) asks Jev who answers each written question of the stored forms
-and what it asks, and with --gate whether his material can answer it, on report, keeping nothing; `--regression
+and what it asks, and with --gate whether the user's material can answer it, on report, keeping nothing; `--regression
 question` or `level` sends a regression set; each prints the estimate first and sends nothing without --yes.
 `company-notes` (issue 710, §2.6, The form questions: company research) makes the notes of each company whose research
 read its site, one company_notes call a company and a Jev read of each note that passes Python's checks, and keeps them
@@ -88,26 +88,26 @@ no model call; `--dry-run` writes nothing.
 locations, into one row, with no model call; `--dry-run` writes nothing.
 
 `browser-sends` (issue 1011, §2.7, §5) lists every application recorded as sent by the extension's confirmation report,
-and every unsent application filled in his browser whose posting is archived, so he can check each one; `--undo ID`
+and every unsent application filled in the user's browser whose posting is archived, so the user can check each one; `--undo ID`
 names the sends to put back to filled and unsent, and nothing is written without `--apply`. No model call.
 
 `rename-companies` (issue 1002, §2.3) lists every company whose name is a URL or a host, with the name it would take
-(his `--name ID=NAME`, the site's own company, or the name the site's page gives), and renames them only with --yes;
+(the user's `--name ID=NAME`, the site's own company, or the name the site's page gives), and renames them only with --yes;
 no model call.
 
 `calibrate-voice` (issue 338, §4) scores every text in config/voice-labels.yaml by the voice check and prints, per
-whole threshold 0 to 20, what it would flag and pass against Robin's answers, the threshold that agrees with him
+whole threshold 0 to 20, what it would flag and pass against the user's answers, the threshold that agrees with the user
 most, and each rule's hits; and, from issue 351, the second reader's answers recorded with each labelled draft against
-his marks, read from --db read-only and never migrated; and, from issue 707, every sentence where one of voice.py's
-patterns and Jev's recorded reading of his voice rules (the jev_rules prompt) disagree. It writes nothing and calls no
+the user's marks, read from --db read-only and never migrated; and, from issue 707, every sentence where one of voice.py's
+patterns and Jev's recorded reading of the user's voice rules (the jev_rules prompt) disagree. It writes nothing and calls no
 model.
 
 `stories` (issue 342, §2.7, The story bank) prints the story bank's report against the claims ledger: each never-say
 phrase a story's text says and each number in a text that no fact of its projects holds. It opens no database,
 writes nothing and calls no model.
 
-`topics` (issue 706, §2.6, The form questions: his topics file) loads config/topics.yaml through topics.load, against
-the claims ledger and his two documents in config/writing/, and prints every refusal, or, when the file loads, each
+`topics` (issue 706, §2.6, The form questions: the user's topics file) loads config/topics.yaml through topics.load, against
+the claims ledger and the user's two documents in config/writing/, and prints every refusal, or, when the file loads, each
 interest and topic, on or what it waits on, and the counts. It opens no database, writes nothing and calls no model.
 
 `browser-sends`, `calibrate`, `retriage`, `regate`, `jev-queue`, `jev-test`, `jev-regression`, `posting-read`, `jev-replay`, `jev-text`, `jev-fields`, `jev-options`, `posting-sections`, `questions`, `company-notes`, `recategorize`, `fold-copies`, `compare`, `recheck` and the backlog commands never migrate: they refuse a database
@@ -152,8 +152,8 @@ REPLIES: dict[str, str] = {                          # prompt -> its reply model
     "triage": "jobagent.agents.triage:TriageReply",
     "evidence_check": "jobagent.agents.triage:CheckReply",
     "tailor_resume": "jobagent.agents.tailor:TailorReply",
-    "tailor_facts": "jobagent.agents.tailor_facts:FactsReply",      # the facts mode (Robin, Nov 9)
-    "tailor_plan": "jobagent.agents.tailor:PlanReply",              # the bank mode's plan (Robin, Nov 10)
+    "tailor_facts": "jobagent.agents.tailor_facts:FactsReply",      # the facts mode
+    "tailor_plan": "jobagent.agents.tailor:PlanReply",              # the bank mode's plan
     "outsider_read": "jobagent.agents.tailor:OutsiderReply",
     "entailment_judge": "jobagent.agents.tailor:JudgeReply",
     "recruiter_review": "jobagent.agents.review:ReviewReply",
@@ -633,7 +633,7 @@ DEADLINES_CAP = 0.50                                 # dollars: deadlines --read
 def deadlines_cmd(action: str, *, yes: bool = False, cap: float = DEADLINES_CAP, limit: int | None = None,
                   path: str | Path | None = None, out: TextIO | None = None) -> int:
     """cli deadlines (§2.3, The deadline; issue 1377; docs/deadline/dec17/TEST.md). `report`, free: every stored read
-    with its lines, in TEST.md's lists, for his marks; it archives nothing. `dry`, free: Python's cut over every posting
+    with its lines, in TEST.md's lists, for the user's marks; it archives nothing. `dry`, free: Python's cut over every posting
     not yet read, no call, the lines and the request bytes counted and the misses listed. `read`: one Jev call for each
     posting not yet read that has a line, under policy.jev_deadline report or decide; the count and the estimate first,
     nothing sent without --yes or above --cap; under decide a passed deadline archives as the read stores it. A failed
@@ -709,7 +709,7 @@ DEADLINE_WORDS = re.compile(r"deadline|apply by|applications close|closing date|
 
 
 def _deadline_report(found: dict, out: TextIO) -> None:
-    """TEST.md's lists, one line each, for his marks."""
+    """TEST.md's lists, one line each, for the user's marks."""
     print(f"deadline reads: {found['read']}, {found['no_lines']} with no date in the description", file=out)
     print(f"1. would get a deadline: {len(found['deadlines'])}", file=out)
     for d in found["deadlines"]:
@@ -1373,7 +1373,7 @@ def _bench_cmd(args: argparse.Namespace, *, confirm: Callable[[str], str], out: 
 
 def bench_select_cmd(args: argparse.Namespace, *, out: TextIO) -> int:
     """cli bench-select labels|pages|version (issue 343, §2.6, Experiment: choosing bullets with Jev): Jev and Python
-    choosing bullets, measured on Robin's labels or built beside the Opus plan's pages, no Claude call; version (issue
+    choosing bullets, measured on the user's labels or built beside the Opus plan's pages, no Claude call; version (issue
     383), your version reviewed and revised in code beside the Opus page, on a pages run's postings. The estimate prints
     first; nothing is sent above --cap or without --yes."""
     from jobagent import bench_select
@@ -1480,7 +1480,7 @@ def browser_sends_cmd(*, undo: list[int] | None = None, apply: bool = False, pat
                       out: TextIO | None = None) -> int:
     """cli browser-sends (issue 1011, §2.7, §5): every application whose submitted_at came from the extension's
     `submitted` report (answers.browser.ended submitted), with its sent time, its confirmation address and whether
-    "It wasn't sent after all" can undo it; then every unsent application filled in his browser whose posting is
+    "It wasn't sent after all" can undo it; then every unsent application filled in the user's browser whose posting is
     archived. `undo` names sends to put back: submitted_at cleared, submit_mode as the record kept it (else none), the
     session back to filled (its end and the confirmation kept aside as answers.confirmation_undone), and the posting back
     to tailored when it is applied and no other application of it is sent. A send with an outcome recorded is refused.
@@ -1571,8 +1571,8 @@ RENAME_FROM = {"yours": "yours", "own": "the site is its own", "page": "the site
 def rename_companies_cmd(*, yes: bool = False, given: list[str] | None = None, path: str | Path | None = None,
                          out: TextIO | None = None, client=None) -> int:
     """cli rename-companies (issue 1002, §2.3): every company whose name is a URL or a host (ats/names.is_url_name),
-    each with the name it would take: his `--name ID=NAME`, else a search platform's site's own company or the name
-    its page gives (ats/names.site_name, one page read a site, no model call); one that none names is listed for his
+    each with the name it would take: the user's `--name ID=NAME`, else a search platform's site's own company or the name
+    its page gives (ats/names.site_name, one page read a site, no model call); one that none names is listed for the user's
     answer, and a site that gave no answer (a timeout, a network failure) as not read this time, to run again (issue
     1496). A name another company already holds (case-insensitive, as db.company_by_name finds one) is left as it is
     and the pair printed: two rows are never merged. A dry run unless --yes, which renames in one transaction. It never
@@ -1967,8 +1967,8 @@ def jev_test_cmd(action: str, *, queue: bool = False, untriaged: int = 0, cap: f
                  out: TextIO | None = None) -> int:
     """cli jev-test run|label|score|archive (issue 530, §2.4, The blind test of Jev). `run` asks Jev about the queue's
     postings and a seeded sample of untriaged ones Python's gate passes, archives nothing and prints nothing of Jev's
-    answers; `label` asks Robin keep, never or unsure for each row, shuffled, blind; `score` sets his labels against
-    Jev's decisions; `archive` archives his nevers and Jev's rejects he didn't keep, and marks his keeps kept (issue
+    answers; `label` asks the user keep, never or unsure for each row, shuffled, blind; `score` sets the user's labels against
+    Jev's decisions; `archive` archives the user's nevers and Jev's rejects the user didn't keep, and marks the user's keeps kept (issue
     537). Only `run` calls a model; none migrates."""
     path = db.DEFAULT_PATH if path is None else path   # read when called, so a test's fence covers it (issue 358)
     out = out or sys.stdout
@@ -2229,7 +2229,7 @@ def _jev_test_archive(data: dict, labels: dict, *, yes: bool, path: str | Path, 
 
 
 def _mark_keeps(conn: sqlite3.Connection, data: dict, labels: dict, *, yes: bool, out: TextIO) -> int:
-    """Each row Robin labelled keep marked kept (issue 537): `kept_at` set, the mark Bring back sets, so no Jev read
+    """Each row the user labelled keep marked kept (issue 537): `kept_at` set, the mark Bring back sets, so no Jev read
     and no company's pick archives it. Under the write lock, only where the database's posting of that id has the
     row's link, and never twice: a keep marked before is left. Without --yes, how many it would mark. Returns that
     count."""
@@ -2300,7 +2300,7 @@ def jev_regression_cmd(action: str, *, yes: bool = False, cap: float = JEV_REGRE
     calls are logged in --db's llm_call, with no job, as jev-test's are. `run --titles` sends the title rows instead,
     each as the first call sends a posting's, every block of that call asked, and prints each row's outcome beside the
     one Fable expects (issue 1699, §2.4, The title rows). `report` lists, from the newest jev-test file
-    or --file, what bar 3 asks Robin to read; it makes no call and opens no database."""
+    or --file, what bar 3 asks the user to read; it makes no call and opens no database."""
     path = db.DEFAULT_PATH if path is None else path   # read when called, so a test's fence covers it (issue 358)
     out = out or sys.stdout
     if action not in ("run", "report"):
@@ -2524,7 +2524,7 @@ def _print_titles(report: dict, out: TextIO) -> None:
 
 def _jev_regression_report(file: str | Path | None, out: TextIO) -> int:
     """Bar 3's list from a jev-test file (issue 602): the postings whose description read is valued 0.90 or above, the
-    first 40, for Robin to read; the count of those between 0.10 and 0.90 and their first 20; and the rows with no
+    first 40, for the user to read; the count of those between 0.10 and 0.90 and their first 20; and the rows with no
     description read. No call, no database."""
     from jobagent import gate
     found = Path(file) if file else _latest_test()
@@ -2595,7 +2595,7 @@ def posting_read_cmd(action: str, *, yes: bool = False, cap: float = POSTING_REA
     out/gate/posting-read-<stamp>.json as it comes, and a run stopped while a batch was out is gone on with by the next
     `run`: that batch is collected, never sent again, then the repeats left are sent (issue 1745). Its calls are logged
     in --db's llm_call, with no job; it reads and changes no posting and follows no switch. `report` reads the newest such file or --file, with no call and no
-    database, and prints each skip's reason, quotes and Haiku's reasoning for Robin to read. `api` and `sleep` are the tests'."""
+    database, and prints each skip's reason, quotes and Haiku's reasoning for the user to read. `api` and `sleep` are the tests'."""
     path = db.DEFAULT_PATH if path is None else path   # read when called, so a test's fence covers it (issue 358)
     out = out or sys.stdout
     if action not in ("run", "report"):
@@ -3088,7 +3088,7 @@ REPLAY_UNSURE = 150                                  # unsure: the newest unsure
 REPLAY_PAUSES = (5, 20, 60)                          # seconds before each further try of a Jev call that got no answer
 REPLAY_FAILED = 3                                    # calls in a row with no answer, each after its tries, that stop a run
 REPLAY_COUNT = 300                                   # a run of Jev calls prints how far it is after this many
-REPLAY_READ = {"years": 60, "unsure": 40}            # how many skips he reads before `decide` (TEST.md, bars 4 and 6)
+REPLAY_READ = {"years": 60, "unsure": 40}            # how many skips the user reads before `decide` (TEST.md, bars 4 and 6)
 
 
 def jev_replay_cmd(action: str, *, yes: bool = False, cap: float | None = None, days: int | None = None,
@@ -3362,7 +3362,7 @@ def _replay_titles(run: dict, kept: dict | None, days: int | None, limit: int | 
 
 
 def _replay_descriptions(run: dict, kept: dict | None) -> int:
-    """Runs 5 and 6 of Fable's TEST.md: descriptions of postings the title read passed, his own left out since nothing
+    """Runs 5 and 6 of Fable's TEST.md: descriptions of postings the title read passed, the user's own left out since nothing
     skips those. `years` the newest whose senior_title is at 0.90 or above, `unsure` the newest unsure on a question a
     description can settle. A posting either run has a reply for is not read by Haiku again: one reply answers all."""
     from jobagent import gate, posting_read as pr
@@ -3737,10 +3737,10 @@ def jev_fields_cmd(*, regression: bool = False, stored: bool = False, lists: boo
     out/gate/fields-<stamp>.json. `--stored` reads every stored form and fill, newest first, Jev's read beside today's
     group, lists where they part, and, with --labels (a YAML of "<application id>/<field name>": option), the same
     numbers where a label exists; it makes no call. `--lists` (issue 1792) writes the same kept fields' four lists by
-    name (field_measure.lists), one Markdown file a list, to out/gate/fields-<stamp>/, with no call and no value of his.
+    name (field_measure.lists), one Markdown file a list, to out/gate/fields-<stamp>/, with no call and no value of the user's.
     `--replay` (issue 1804) reads every kept form again with today's prompt, --repeat times, into out/gate/
     fields-replay-<stamp>/ (_fields_replay); `--dry-decide` answers those reads with form_decide.answer and no call
-    (_fields_dry). Both take --labels, where an option may also be `wrong`, his mark on a list's line. None migrates."""
+    (_fields_dry). Both take --labels, where an option may also be `wrong`, the user's mark on a list's line. None migrates."""
     path = db.DEFAULT_PATH if path is None else path   # read when called, so a test's fence covers it (issue 358)
     out = out or sys.stdout
     if [regression, stored, lists, replay, dry_decide].count(True) != 1:
@@ -4030,7 +4030,7 @@ def _jev_fields_lists(*, path: str | Path, out: TextIO) -> int:
         print(f"  {title}: {len(lines)}, {file}", file=out)
     moved = sum(1 for r in rows if "his" not in (field_measure.patterns_do(r), r["jev"].get("acts"))
                 and field_measure.patterns_do(r) != r["jev"].get("acts"))
-    if moved:                                        # neither leaves it to him, so none of the first three lists has it
+    if moved:                                        # neither leaves it to the user, so none of the first three lists has it
         print(f"  both answer, in different ways: {moved} (--stored marks them ≠)", file=out)
     return 0
 
@@ -4162,7 +4162,7 @@ def _marks_said(replay: dict, marks: dict) -> str:
 
 def _fields_report(replay: dict, marks: dict, out: TextIO) -> int:
     """What the new reads change, written to the replay's folder and counted: the fields whose action moved, the four
-    lists as `decide` would act, and the bars over every repeat. No value of his."""
+    lists as `decide` would act, and the bars over every repeat. No value of the user's."""
     from jobagent import field_measure as fm
     folder, rows = replay["folder"], fm.replayed(replay)
     read = [len(f["reads"]) for form in replay["forms"] for f in form["fields"]]
@@ -4179,12 +4179,12 @@ def _fields_report(replay: dict, marks: dict, out: TextIO) -> int:
 
 
 def _fields_dry(*, folder: str | Path | None, labels: str | Path | None, path: str | Path, out: TextIO) -> int:
-    """--dry-decide (issue 1804; TEST.md, run 5): form_decide.answer on every field of a replay with his profile, on a
-    `.backup` copy, with no call. The two lists that hold his values go to the replay's folder; only counts and field
+    """--dry-decide (issue 1804; TEST.md, run 5): form_decide.answer on every field of a replay with the user's profile, on a
+    `.backup` copy, with no call. The two lists that hold the user's values go to the replay's folder; only counts and field
     ids are printed."""
     from jobagent import field_measure as fm
     from jobagent.agents import apply
-    if (marks := _field_marks(labels, out, (fm.WRONG,))) is None or _option_set(out) is None:   # his `means` are read too
+    if (marks := _field_marks(labels, out, (fm.WRONG,))) is None or _option_set(out) is None:   # the user's `means` are read too
         return 1
     go, replay = _fields_folder(folder, out)
     if not go:
@@ -4237,7 +4237,7 @@ def jev_options_cmd(*, regression: bool = False, stored: bool = False, pull: boo
     against the marks, for every plain answer, so it opens no profile. `--stored` asks it of the kept forms' own questions,
     into the replay's folder, where `jev-fields --dry-decide` reads them. Each is sent --repeat times, the estimate
     first, nothing without --yes or above --cap, each answer on disk as it comes and never asked again. `--pull`, no
-    call, adds the kept forms' questions to the set for his marks."""
+    call, adds the kept forms' questions to the set for the user's marks."""
     path = db.DEFAULT_PATH if path is None else path   # read when called, so a test's fence covers it (issue 358)
     out = out or sys.stdout
     if [regression, stored, pull].count(True) != 1:
@@ -4350,7 +4350,7 @@ def _options_regression(run: dict, repeat: int, new: bool) -> int:
 
 def _print_options(cases: list[dict], answers: list[dict], out: TextIO) -> None:
     """Each question's picks against its marks on every repeat, and the bar on a wrong pick; for every plain answer a
-    profile can hold, so nothing here says which is his."""
+    profile can hold, so nothing here says which is the user's."""
     from jobagent import field_measure
     rows, wanted, found = [], 0, 0
     for c in cases:
@@ -5681,14 +5681,14 @@ def schedule_cmd(remove: bool) -> int:
     return 1
 
 
-VOICE_LABELS = calibrate.ROOT / "config" / "voice-labels.yaml"      # Robin's answers to the blind test (§4)
+VOICE_LABELS = calibrate.ROOT / "config" / "voice-labels.yaml"      # The user's answers to the blind test (§4)
 VOICE_LABEL_KEYS = {"id", "kind", "text", "send", "marked"}
 
 
 def load_voice_labels(path: str | Path = VOICE_LABELS) -> list[dict]:
     """The voice labels: each {id, kind, text, send, marked}, kind one of voice.KINDS, send true or false, marked a
-    list of the phrases he marked, quoted exactly, or null while they are not copied in (issue 707). Anything else in an entry, or an id used twice, raises ValueError:
-    the file holds his reading and nothing else (§4)."""
+    list of the phrases the user marked, quoted exactly, or null while they are not copied in (issue 707). Anything else in an entry, or an id used twice, raises ValueError:
+    the file holds the user's reading and nothing else (§4)."""
     data = llm.load_yaml(Path(path).read_text(encoding="utf-8")) or {}
     labels = data.get("labels")
     if not isinstance(labels, list):
@@ -5740,7 +5740,7 @@ def stories_cmd(*, path: str | Path = stories.STORIES, claims: str | Path = stor
 
 
 def topics_cmd(*, path: str | Path = topics.TOPICS, out: TextIO | None = None, **paths) -> int:
-    """Print the topics file's report (§2.6, The form questions: his topics file): every refusal and exit 1, or each
+    """Print the topics file's report (§2.6, The form questions: the user's topics file): every refusal and exit 1, or each
     interest and topic and the counts and exit 0. `paths` are topics.load's own (claims, writing, checks, candidate).
     No call, no database, nothing written."""
     out = out or sys.stdout
@@ -5787,7 +5787,7 @@ def recorded_readings(path: str | Path) -> list[tuple[str, dict]]:
 
 
 def recorded_rule_readings(path: str | Path) -> list[dict]:
-    """Each reading of his voice rules (voice.read_rules) recorded with a draft under `rules` (§4, His voice rules;
+    """Each reading of the user's voice rules (voice.read_rules) recorded with a draft under `rules` (§4, The user's voice rules;
     issue 707), a draft's earlier versions' too; read from the database at `path` through a read-only connection,
     never migrated."""
     db.require_current_file(path)
@@ -5812,8 +5812,8 @@ def recorded_rule_readings(path: str | Path) -> list[dict]:
 
 
 def print_rule_disagreements(readings: list[dict], out: TextIO) -> None:
-    """calibrate-voice's disagreement list (§4, His voice rules): every sentence where a pattern of voice.report and
-    Jev's reading of the block it stands beside disagree, the cheapest cases for him to label."""
+    """calibrate-voice's disagreement list (§4, The user's voice rules): every sentence where a pattern of voice.report and
+    Jev's reading of the block it stands beside disagree, the cheapest cases for the user to label."""
     rows = [(r, d) for r in readings for d in voice.disagreements(r)]
     print(f"His voice rules, Jev against Python's patterns: {len(readings)} recorded readings,"
           f" {len(rows)} disagreements.", file=out)
@@ -5825,10 +5825,10 @@ def print_rule_disagreements(readings: list[dict], out: TextIO) -> None:
 
 def calibrate_voice_cmd(*, labels: str | Path = VOICE_LABELS, out: TextIO | None = None,
                         db_path: str | Path | None = None) -> int:
-    """Score every labelled text by the voice check and print, per whole threshold, how many of his send: true texts
-    it flags and how many of his send: false texts it passes, the threshold that agrees with him most, and each rule's
+    """Score every labelled text by the voice check and print, per whole threshold, how many of the user's send: true texts
+    it flags and how many of the user's send: false texts it passes, the threshold that agrees with the user most, and each rule's
     hits, with no call and nothing written (§4). With no labels it says so and exits 0. With `db_path`, the second
-    reader's answers recorded with the labelled drafts against his marks, per Jev threshold (issue 351)."""
+    reader's answers recorded with the labelled drafts against the user's marks, per Jev threshold (issue 351)."""
     out = out or sys.stdout
     try:
         labelled = load_voice_labels(labels)
@@ -5923,7 +5923,7 @@ def main(argv: list[str] | None = None) -> int:
     cal.add_argument("--from", dest="from_file", metavar="FILE", help="a compare file instead of a database")
     commands.add_parser("stories", help="the story bank's never-say phrases and numbers no ledger fact holds, no model call (§2.7)")
     commands.add_parser("topics", help="config/topics.yaml loaded against the ledger and his writing: its refusals or its report, no model call (§2.6)")
-    cv = commands.add_parser("calibrate-voice", help="score config/voice-labels.yaml by the voice check against Robin's answers, no model call (§4)")
+    cv = commands.add_parser("calibrate-voice", help="score config/voice-labels.yaml by the voice check against the user's answers, no model call (§4)")
     cv.add_argument("--db", default=str(db.DEFAULT_PATH), help="the database whose drafts recorded the second reader's answers, read only, never migrated")
     cmp_ = commands.add_parser("compare", help="triage and check the labelled postings on model pairings (§2.4)")
     cmp_.add_argument("--triage-model", help="comma-separated; policy.models.triage by default")
@@ -6074,8 +6074,8 @@ def main(argv: list[str] | None = None) -> int:
     bt.add_argument("--judge-effort", help="for entailment_judge; policy.effort by default")
     bt.add_argument("--route", action="store_true", help="drop each posting's stored variant, so the model chooses")
     bt.add_argument("--rewrites", choices=["true", "false"], help="policy.rewrites for this run alone, so off and on compare on one builder; the policy's by default")
-    bt.add_argument("--mode", choices=["facts", "bank"], help="policy.tailor_mode for this run alone; the policy's by default (Robin, Nov 9)")
-    bt.add_argument("--select", choices=["plan", "variant"], help="with --mode bank: policy.tailor_select for this run alone (Robin, Nov 10)")
+    bt.add_argument("--mode", choices=["facts", "bank"], help="policy.tailor_mode for this run alone; the policy's by default")
+    bt.add_argument("--select", choices=["plan", "variant"], help="with --mode bank: policy.tailor_select for this run alone")
     bt.add_argument("--cap", type=float, help="refuse the run when its at-most, in dollars, is above this")
     bt.add_argument("--review", action="store_true", help="with --mode facts: the typed review on each page, a scorecard; off by default")
     bt.add_argument("--label", help="the run's folder, out/bench/<label>/")
@@ -6122,7 +6122,7 @@ def main(argv: list[str] | None = None) -> int:
                                                      "holds two, as q05=84; may be given again")
     bo = commands.add_parser("bench-outside", help="the outside reader, read_outside.md, a model of another maker, on "
                                                    "the texts of its answer key in a database copy, measured against "
-                                                   "Robin's comments, estimated first; nothing sent without --go "
+                                                   "the user's comments, estimated first; nothing sent without --go "
                                                    "(§2.6, The whole-text writer: the outside reader; "
                                                    "docs/writer/judge/DESIGN.md §5)")
     bo.add_argument("--db", help="the database to read, a sqlite3 .backup copy, never either checkout's own; opened "
@@ -6136,7 +6136,7 @@ def main(argv: list[str] | None = None) -> int:
                                                            "that could take the run's spend past it (default 2)")
     bo.add_argument("--read-file", help="the read.json cli bench-read saved: the cold reader's record beside the outside "
                                         "reader's")
-    bo.add_argument("--marks", help="the marks.yaml a run wrote, with Robin's marks filled in: prints the bar's lines 3 "
+    bo.add_argument("--marks", help="the marks.yaml a run wrote, with the user's marks filled in: prints the bar's lines 3 "
                                     "and 4, no model call")
     bo.add_argument("--item", action="append", help="<item>=<id>: an application id for a round 4 item, a posting id for "
                                                     "an inline one, where the copy holds two; may be given again")
@@ -6262,7 +6262,7 @@ def main(argv: list[str] | None = None) -> int:
     rs.add_argument("--cap", type=float, help="typed only, dollars: refused when the estimate is above it, and the run stops there")
     rs.add_argument("--label", required=True, help="the run's folder, out/bench/<label>/")
     rs.add_argument("--db", required=True, help="where past calls are read, a copy, never either checkout's own; opened read-only")
-    cr = commands.add_parser("calibrate-review", help="v2 or v1 on the 38 frozen pages (v2 also on the labelled bank bullets), against Robin's labels (§2.6)")
+    cr = commands.add_parser("calibrate-review", help="v2 or v1 on the 38 frozen pages (v2 also on the labelled bank bullets), against the user's labels (§2.6)")
     cr.add_argument("--engine", required=True, choices=["v2", "v1", "typed", "jev"],
                     help="the engine calibrated: v2; v1, one recruiter_review call a page; typed (build 7.6); or jev, Jev's "
                          "decisions on the typed labels beside a stored typed run (issue 233)")
@@ -6296,7 +6296,7 @@ def main(argv: list[str] | None = None) -> int:
     rr.add_argument("--write", action="store_true", help="write each unsent application's changed review back to --db (issue 953)")
     rx = commands.add_parser("reextract-requirements", help="extract the requirement list of active postings again, asking first (§2.6)")
     rx.add_argument("--states", default="triaged,applied", help="posting states to re-extract, comma-separated")
-    bs_ = commands.add_parser("bench-select", help="Jev and Python choosing bullets: on Robin's labels, or a page beside the Opus plan's; no Claude call; "
+    bs_ = commands.add_parser("bench-select", help="Jev and Python choosing bullets: on the user's labels, or a page beside the Opus plan's; no Claude call; "
                               "or your version reviewed and revised in code beside the Opus page (§2.6)")
     bs_.add_argument("mode", choices=["labels", "pages", "version"], help="labels: Jev on the 38 labelled pages; pages: a second page for the Opus plan's "
                      "unsent pages; version: your version, reviewed with its fixes and revised in code, on --from's postings (issue 383)")

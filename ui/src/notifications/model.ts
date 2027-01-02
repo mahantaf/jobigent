@@ -1,7 +1,7 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Notifications; docs/console/notifications.md). The
-// notifications' words and arithmetic, with no React (the plan's §4.14, issue 477): the one kind, what needs him (issue
+// notifications' words and arithmetic, with no React (the plan's §4.14, issue 477): the one kind, what needs the user (issue
 // 1084), and its glyph, the bell's name, the six the menu holds, the page's size and what
-// Show more asks for, a time in his own clock, the address that opens a notification, and a read marked in a reply before
+// Show more asks for, a time in the user's own clock, the address that opens a notification, and a read marked in a reply before
 // the server says so. Every title and detail is the API's own (GET /api/notifications, issue 456); nothing here writes
 // a sentence about a notification.
 
@@ -73,7 +73,7 @@ export function newWords(unread: number | undefined): string | null {
   return unread ? `${unread} new` : null;
 }
 
-/** When it happened, in his clock: the time today, "Yesterday, 9:40 PM", the weekday within a week, else the date. */
+/** When it happened, in the user's clock: the time today, "Yesterday, 9:40 PM", the weekday within a week, else the date. */
 export function timeWords(at: string, now: Date = new Date()): string {
   const when = parseTime(at);
   if (when === null) return at;

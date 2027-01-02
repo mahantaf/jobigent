@@ -4,7 +4,7 @@ write_text.md, split version, proposed Dec 16: the writer when the choice is mad
 job, choosing and dividing the form are gone, {division} becomes {choice} and {chosen}, the reply loses job, lead, also,
 not_leading, division, not_his, wants, shows and brings (the first six come from the choice now, and the code that reads
 lead and not_his takes them from there; shows was the same thing as also) and gains changed and missing, and the full
-and lean marks and the path sheet ({sheet}, his answer of Dec 16) are gone. Built by issue 1329 for cli bench-whole round 5d alone; nothing live sends it.
+and lean marks and the path sheet ({sheet}, the user's answer of Dec 16) are gone. Built by issue 1329 for cli bench-whole round 5d alone; nothing live sends it.
 -->
 The pages below hold everything one engineer may say about himself and his work. Your task comes after them.
 

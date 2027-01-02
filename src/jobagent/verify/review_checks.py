@@ -2,7 +2,7 @@
 The review's checks in code: lookups and arithmetic over the page as printed, the
 Implements docs/architecture.md §2.6.
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
 
 import collections
@@ -187,7 +187,7 @@ LEVEL_WORDS = {"junior": "junior", "jr": "junior", "entry": "junior", "entry-lev
 LEVEL_WORD = re.compile(r"(?<!\w)(" + "|".join(sorted((re.escape(w).replace(r"\ ", r"\s+") for w in LEVEL_WORDS), key=len, reverse=True))
                         + r")(?!\w)\+?", re.I)
 # Codes and trailing numerals mean different levels at different companies (a Twilio L2 asks for 2 years; III is
-# left out of the public code: the working candidate's own material
+# your own text goes here
 LEVEL_CODE = re.compile(r"(?<!\w)(?:L|IC|E|SWE|SDE)\s?\d(?!\w)", re.I)
 NUMERAL_END = re.compile(r"\s+(?:I{1,3}|IV|V|VI|\d{1,2})\s*$")
 MTS = re.compile(r"member\s+of\s+technical\s+staff|\bMTS\b", re.I)   # an engineer, at no level: its "staff" is no level
@@ -418,7 +418,7 @@ def unit_word(word: str) -> str:
 
 
 def number_value(token: str) -> tuple[str, str] | None:
-    """left out of the public code: the working candidate's own material"""
+    """your own text goes here"""
     m = NUMERIC.match(token)
     if not m or YEAR.match(token):
         return None
@@ -444,7 +444,7 @@ def tech_pattern(terms: frozenset) -> re.Pattern:
 
 
 def masked(text: str, ledger: dict) -> str:
-    """left out of the public code: the working candidate's own material"""
+    """your own text goes here"""
     return tech_pattern(frozenset(ledger_mod.all_tech(ledger.get("projects") or []))).sub(" ", text)
 
 
@@ -462,7 +462,7 @@ def _metrics(text: str, terms: frozenset) -> tuple:
 def read_metrics(text: str, terms: frozenset) -> list[dict]:
     """Each number in `text` with what it measures: {value, kind, unit, after} (§2.6). Its unit is the last word of
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     raw = TOKEN.findall(tech_pattern(terms).sub(" ", flat(text.replace("×", "x"))))
     tokens = [t.strip(",.;:") or t for t in raw]
@@ -476,7 +476,7 @@ left out of the public code: the working candidate's own material
         while i < len(tokens) and len(words) < 3:
             t = tokens[i]
             if not re.match(r"[A-Za-z]", t) or t.casefold() in STOP or number_value(t) or (words and verb(t)):
-                break                                # left out of the public code: the working candidate's own material
+                break                                # your own text goes here
             words.append(t)
             if t.endswith(("'", "’", "'s", "’s")) or i in marks:
                 break
@@ -496,7 +496,7 @@ left out of the public code: the working candidate's own material
         if kind == "percent" and i + 1 < len(tokens) and tokens[i + 1].casefold() in COMPARATIVES:
             kind = "percent-faster"                  # "60% faster" is not "60% less time": a claim of its own
         found.append({"value": value, "kind": kind, "unit": after, "after": after is not None, "at": i})
-    for j, f in enumerate(found):                    # left out of the public code: the working candidate's own material
+    for j, f in enumerate(found):                    # your own text goes here
         nxt = found[j + 1] if j + 1 < len(found) else None
         if f["unit"] is None and nxt and nxt["kind"] == f["kind"] and nxt["at"] - f["at"] <= 3 and \
                 tokens[f["at"] + 1].casefold() in ("to", "of"):
@@ -515,7 +515,7 @@ left out of the public code: the working candidate's own material
     held = frozenset(stem(t) for t in tokens if re.match(r"[A-Za-z]", t) and t.casefold() not in STOP and not number_value(t))
     for f in found:
         f["near"], f["range"] = frozenset(near_words(tokens, clause, f["at"])), None
-    for j, f in enumerate(found[:-1]):               # left out of the public code: the working candidate's own material
+    for j, f in enumerate(found[:-1]):               # your own text goes here
         nxt = found[j + 1]
         if nxt["kind"] == f["kind"] and nxt["at"] - f["at"] <= 3 and tokens[f["at"] + 1].casefold() in ("to", "of"):
             f["near"] = nxt["near"] = f["near"] | nxt["near"]
@@ -533,7 +533,7 @@ COMPARATIVES = {"faster", "quicker", "slower"}
 def than_words(tokens: list[str], marks: set[int]) -> frozenset:
     """The distinctive words of each "than" comparison in a text, from "than" to its clause's end or PHRASE tokens:
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     out = set()
     for at, t in enumerate(tokens):
@@ -577,7 +577,7 @@ GENERIC_STEMS = {stem(w) for w in GENERIC}
 def near_words(tokens: list[str], marks: set[int], at: int) -> list[str]:
     """The distinctive words of the noun phrase the number at `at` quantifies (§2.6): the words around it back to the
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     out = []
     for i in range(at - 1, max(-1, at - 1 - PHRASE), -1):
@@ -644,7 +644,7 @@ def sat_with(page: frozenset, source: dict, same: set[frozenset], about: frozens
              qualifiers: frozenset = frozenset()) -> bool:
     """Does a page number keep its source's subject (§2.6)? At least one distinctive word of the source's phrase, or a
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     near, held = source["near"], source.get("held", frozenset()) | about
     if not near:
@@ -654,7 +654,7 @@ left out of the public code: the working candidate's own material
     added = [p for p in page if not any(alike(p, h) for h in held)]
     new = [p for p in page if p in qualifiers and not any(alike(p, s) for s in near)]
     lost = [q for q in near if q in qualifiers and not any(alike(p, q) for p in page)]
-    return kept and not added and not (new and lost)   # left out of the public code: the working candidate's own material
+    return kept and not added and not (new and lost)   # your own text goes here
 
 
 def held_bullets(ledger: dict) -> set[str]:
@@ -681,7 +681,7 @@ def key_of(m: dict) -> str:
 def displaced(read: list[dict], bank_read: list[dict]) -> list[tuple[dict, dict]]:
     """(the page metric, the bank metric it displaces) for each number a rewrite puts where its bank bullet printed
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     out = []
     for unit in {(m["unit"], m["kind"]) for m in read}:
@@ -709,7 +709,7 @@ def listed_synonyms(checks: dict | None) -> set[frozenset]:
 
 
 def number_qualifiers(checks: dict | None) -> dict:
-    """left out of the public code: the working candidate's own material"""
+    """your own text goes here"""
     out = {}
     for entry in (checks or {}).get("number_qualifiers") or []:
         words = frozenset(stem(str(w)) for w in entry.get("words") or [])
@@ -891,12 +891,12 @@ def bare_numbers(text: str, ledger: dict) -> list[tuple[str, str]]:
     return [read for t in TOKEN.findall(masked(flat(text), ledger)) if (read := number_value(t.strip(",.;:")))]
 
 
-VENUE_LINE = re.compile(r"^[A-Z][A-Za-z]*\s+(?:19|20)\d\d\s+—\s")      # left out of the public code: the working candidate's own material
+VENUE_LINE = re.compile(r"^[A-Z][A-Za-z]*\s+(?:19|20)\d\d\s+—\s")      # your own text goes here
 PAPERS = re.compile(rf"(?<![\w.])(\d+|{_N})\s+(?:peer-reviewed\s+)?(?:papers|publications|articles)\b", re.I)
 
 
 def entries_listed(items: list[dict]) -> int:
-    """left out of the public code: the working candidate's own material"""
+    """your own text goes here"""
     return sum(bool(VENUE_LINE.match(flat(line))) for item in items if item["kind"] == "publication" for line in item["body"].split("\n"))
 
 
@@ -962,7 +962,7 @@ def requirement_findings(reply: dict, items: list[dict]) -> tuple[list[dict], li
 def context_names(checks: dict, ledger: dict, bank: dict, strict: bool = True) -> list[dict]:
     """resume-checks.yaml's context_names, each {name, facts, unknown}: the names a recruiter wouldn't know, with the
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     entries = checks.get("context_names")
     if not entries:
@@ -1006,7 +1006,7 @@ def names_in(name: str, text: str) -> bool:
 def context_findings(entries: list[dict], items: list[dict]) -> list[dict]:
     """Each context name the page prints outside its header and publications (a name only inside a paper's title
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     out = []
     for entry in entries:
@@ -1275,7 +1275,7 @@ GAP_MONTHS = 3                                       # a break between work role
 
 def timeline_gaps(roles: list[dict], today: datetime.date) -> list[dict]:
     """Breaks of GAP_MONTHS or more between the page's work roles, and the time since its last work role ended:
-    reported, never scored (§2.6, Robin's E). Each {after, before, months, said}."""
+    reported, never scored (§2.6). Each {after, before, months, said}."""
     spans = sorted(((r["span"]["start"], r["span"]["end"], r["title"]) for r in roles if r["work"] and r["span"]))
     out, reach, last = [], None, None
     for start, end, title in spans:
@@ -1295,7 +1295,7 @@ def timeline_gaps(roles: list[dict], today: datetime.date) -> list[dict]:
 def generic_phrasing(items: list[dict]) -> list[dict]:
     """Generic, templated phrasing in the printed bullets and summary: §4's banned vocabulary and constructions, and
     the page-wide patterns (every bullet opening in the past tense, tricolons in over half): reported, never scored
-    (§2.6, Robin's D). Each {quote, rule, said}."""
+    (§2.6). Each {quote, rule, said}."""
     from jobagent.verify import ai_tells
     out = []
     prose = [i for i in items if i["kind"] in ("bullet", "summary")]

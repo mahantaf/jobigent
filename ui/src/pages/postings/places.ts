@@ -70,7 +70,7 @@ function count(n: number): string {
   return n.toLocaleString("en-US");
 }
 
-/** The places that hold a match, in this order: his own tab, the poller's, the archived of each, Applications. */
+/** The places that hold a match, in this order: the user's own tab, the poller's, the archived of each, Applications. */
 export function placesOf(q: string, live: PostingsPage | undefined, archived: PostingsPage | undefined,
                          applications: AppPage | undefined): Place[] {
   const words = encodeURIComponent(q.trim());

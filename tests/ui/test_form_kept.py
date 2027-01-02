@@ -1,7 +1,7 @@
 """
-Issue 2368: what he types on the Form tab and doesn't save, in a browser on a phone (docs/architecture.md §6, Proof, the
+Issue 2368: what the user types on the Form tab and doesn't save, in a browser on a phone (docs/architecture.md §6, Proof, the
 new interface: The workspace, Form; docs/console/workspace.md), on the harness's fixtures (tests/ui/harness.py) in
-Chromium at 390 px: an edit, his own answer, Redraft's note, his own questions, the pasted form and a parked question's
+Chromium at 390 px: an edit, the user's own answer, Redraft's note, the user's own questions, the pasted form and a parked question's
 answer are there after another tab, another page and a reload, each saying "Not saved yet."; nothing was sent; Cancel
 and Save drop them for good; and nothing goes sideways. Each box's own rules are in ui/test/form-kept.test.ts. Marked
 slow: it needs the build and a browser.

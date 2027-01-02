@@ -1,6 +1,6 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: The workspace, Revise; issue 2364), in jsdom: a refused
 // send around a running revise. Its box is under that revise's bar after a change of tab too; a refusal because the
-// revise runs goes when it ends, any other stays, and his words stay in the box. Recorded fixtures, no network.
+// revise runs goes when it ends, any other stays, and the user's words stay in the box. Recorded fixtures, no network.
 
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, createElement as h } from "react";
@@ -40,7 +40,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** His words sent and refused with `said`, a revise running at the refresh after it. */
+/** The user's words sent and refused with `said`, a revise running at the refresh after it. */
 async function refusedWhileOneRuns(said: string): Promise<void> {
   client = makeQueryClient();
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {

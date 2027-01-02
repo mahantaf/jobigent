@@ -1,6 +1,6 @@
 <!--
 read_text.md: the cold reader, pass 2 of the whole-text writer (architecture.md 2.6, The whole-text writer; Fable's
-design of Dec 7, docs/writer/DESIGN.md section 5, with Robin's rulings of Dec 10 in docs/writer/DEC10-CHANGES.md;
+design of Dec 7, docs/writer/DESIGN.md section 5;
 issue 1164, the writer's first of five builds). Sent by llm.call through writer.read, one call a text, asked once more
 only when its reply is not the shape (rule 8).
 
@@ -85,7 +85,7 @@ When the text was left to him and there is no draft, fill `holds` and nothing el
 
 Where the record shows a fault, rewrite the text. Cut first. A paragraph that does nothing for the point goes, however good it is. An ending that is not earned goes, and the text may end on its last fact. Of two sentences that say one thing, one goes.
 
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 
 Where a letter reads like a resume, tell the one arc: what the work was, the turn that was hard, what came of it, and why that is what this job needs. Name at most two tools and one figure in a letter. His years of work are not counted as a figure.
 

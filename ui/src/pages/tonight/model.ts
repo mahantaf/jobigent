@@ -55,7 +55,7 @@ export function money(dollars: number): string {
   return `$${dollars.toFixed(2)}`;
 }
 
-/** The headline's two sentences from the read's counts: what needs him, then what is ready; one that has nothing is
+/** The headline's two sentences from the read's counts: what needs the user, then what is ready; one that has nothing is
  * dimmed. */
 export function headline(read: Pick<TonightRead, "headline">): { needs: string; needsNone: boolean; ready: string; readyNone: boolean } {
   const { needs, ready } = read.headline;
@@ -90,7 +90,7 @@ export interface RowView {
 /** A job queued for the night run (issue 945): the API's `night_said`, and the button that runs it now. */
 export const NIGHT_WAITS = "Waiting for the night run";
 export const TAILOR_NOW = "Tailor now";
-/** A posting whose knockout the tailor found (§2.6, Knockouts), or one of his own that triage or a rule skipped (issue
+/** A posting whose knockout the tailor found (§2.6, Knockouts), or one of the user's own that triage or a rule skipped (issue
  * 1678): its button tailors past it, asked first (issue 932). */
 export const TAILOR_ANYWAY = "Tailor anyway";
 /** A review that only asks for the page's fixes, while it runs (§17.2, the classic console's busy label; issue 932). */
@@ -109,7 +109,7 @@ function running(kind: string, job: RunningJob | undefined, asking = false): Pro
   return unknownProgress("Working on it.", "Working");
 }
 
-/** One of his own that a hard stop, a rule or triage rejected, which the queue holds with its reason (§2.5, issue 1678). */
+/** One of the user's own that a hard stop, a rule or triage rejected, which the queue holds with its reason (§2.5, issue 1678). */
 export function ruledOut(row: Pick<Row, "state" | "triage_verdict">): boolean {
   return row.state === "rejected" && (row.triage_verdict === "skip" || row.triage_verdict === "blocked");
 }
@@ -158,7 +158,7 @@ export function rowView(row: Row, jobs: ReadonlyMap<number, RunningJob> = new Ma
   if (row.awaits_triage || row.triage_verdict === null) {
     return { at, busy: null, queued: row.triage_pending_said ?? "Not read yet.", next: null, button: null, spends: false };
   }
-  // His own that a hard stop blocked: its reason and no tailor, as Postings does (rule 1; issue 1678).
+  // The user's own that a hard stop blocked: its reason and no tailor, as Postings does (rule 1; issue 1678).
   if (!page && ruledOut(row) && row.triage_verdict === "blocked") {
     return { at, busy: null, queued: null, next: null, button: null, spends: false };
   }
@@ -210,7 +210,7 @@ export function needKey(need: Need, index: number): string {
 }
 
 /** The first thing to act on, in the page's order (§4.1; issue 1085): the first Ready to send row, else the first
- * Almost ready row with a step of his, else the first Needs you item's first action while that section is open, else
+ * Almost ready row with a step of the user's, else the first Needs you item's first action while that section is open, else
  * the first row of Next to tailor and then Worth a look, else the first link whose read failed, its Retry (issue 1706), else, while Needs you is closed over a need with an action, its
  * Show button (issue 1458); with none, the empty page's Add a posting. Exactly one a page. */
 export function filledAt(read: TonightRead, jobs: ReadonlyMap<number, RunningJob> = new Map(), needsOpen = true): Filled {
@@ -229,7 +229,7 @@ export function filledAt(read: TonightRead, jobs: ReadonlyMap<number, RunningJob
     ?? (need !== null ? { at: "needs" } : { at: "add" });
 }
 
-/** Nothing for him to act on: no need, no row with a button in any lane and no link whose read failed. In
+/** Nothing for the user to act on: no need, no row with a button in any lane and no link whose read failed. In
  * motion may still hold rows. */
 export function isEmpty(read: TonightRead): boolean {
   return filledAt(read).at === "add";
@@ -301,7 +301,7 @@ export function deferredLines(t: Pick<Nightly["tonight"], "deferred">, timeZone?
 }
 
 /** The night that takes nothing (§6, the Nightly switch; the classic console's Needs you card, issue 323, here issue
- * 932): while the switch is on and none of his postings waits, its line, and Turn it on when the poller's new postings
+ * 932): while the switch is on and none of the user's postings waits, its line, and Turn it on when the poller's new postings
  * wait for night_poller, which is off; null while the night takes something, or the poller's batches are its work. */
 export function nightNothing(n: Nightly): { line: string; turnOn: boolean } | null {
   const t = n.tonight;

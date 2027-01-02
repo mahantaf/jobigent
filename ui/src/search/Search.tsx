@@ -1,13 +1,13 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Search and jump; docs/console/add.md). Search and jump
 // (the plan's §4.12; issue 1896): opened over the page with Ctrl K or Cmd K, from the rail's
 // Search, or from the top bar's on a phone, where it is full screen with the input at the top. Its results
-// change as he types (results.ts): the best match first, then the rest by kind. The input is a combobox over
+// change as the user types (results.ts): the best match first, then the rest by kind. The input is a combobox over
 // them: Up and Down move, with Cmd or Ctrl a group at a time, Enter or a click opens, with Cmd or Ctrl in a new tab,
-// and Escape clears the words, then closes, focus going back where it was. Before he types, the last five things he
+// and Escape clears the words, then closes, focus going back where it was. Before the user types, the last five things the user
 // opened from here (kept.ts), or the pages. It reads Tonight and the settings when it opens and waits for neither, and,
 // 220 ms after the last keystroke, GET /api/search for the words typed (issue 999). While that is out a line under the
 // input says so and what the page found stays; its rows then join under the groups, and the best match changes only
-// if he hasn't moved the choice. A read that fails says the client's sentence there.
+// if the user hasn't moved the choice. A read that fails says the client's sentence there.
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { type KeyboardEvent, type MouseEvent, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -35,7 +35,7 @@ export const NO_SETTINGS = "The settings can't be searched now.";
 
 type MakeSettings = (typeof import("./settings"))["fromSettings"];
 
-/** Settings opened at one setting or You at one item, from here or in a new tab; not by Back, which returns to where he
+/** Settings opened at one setting or You at one item, from here or in a new tab; not by Back, which returns to where the user
  * left the page. */
 function useArrival(): void {
   const { pathname, search, key } = useLocation();
@@ -54,7 +54,7 @@ export function SearchHost({ open, onClose, onKeys, onBell }: { readonly open: b
   const id = useId();
   const [query, setQuery] = useState("");
   const [asked, setAsked] = useState("");
-  /** The row he moved the choice to and the best match then, kept while these words stand; null until he moves it. */
+  /** The row the user moved the choice to and the best match then, kept while these words stand; null until the user moves it. */
   const [moved, setMoved] = useState<Held | null>(null);
   const [kept, setKept] = useState<Kept>(NOTHING_KEPT);
   const pointer = useRef<string | null>(null);

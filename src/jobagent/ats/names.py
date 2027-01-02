@@ -6,7 +6,7 @@ A search platform's slug is a host, or a host and a path (`thomsonreuters.wd5.my
 so a company made from one of its links was once named by that slug. Its name now comes, in order, from the site's own
 company where the site is one company's (`OWN`: amazon.jobs is Amazon's), else from the site's own page (`page_name`:
 its `og:site_name`, else a title such as "Careers at Thomson Reuters"), else from the one stored company a Workday
-site's first label spells (`label_key`, issue 1707), else from Robin's answer. A name read here is never a host or a URL
+site's first label spells (`label_key`, issue 1707), else from the user's answer. A name read here is never a host or a URL
 (`is_url_name`). Workday's job details carry `hiringOrganization`, a legal entity with its code
 ("8413 LSI Corporation" on Broadcom's site), so no ATS company field is read.
 """

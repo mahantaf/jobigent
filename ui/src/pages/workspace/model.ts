@@ -75,7 +75,7 @@ export function tabOfKey(key: string): Tab | null {
 
 // --------------------------------------------------------------- Back
 
-/** Back's name when he came from another workspace, which has no name of its own here. */
+/** Back's name when the user came from another workspace, which has no name of its own here. */
 export const BACK_TO_PAGE = "Back to the page you came from";
 
 /** Where Back goes and its name: the page it came from ("Back to Tonight"), another workspace among them, else Tonight. */
@@ -144,7 +144,7 @@ export function sentWords(submittedAt: string | null, timeZone?: string): string
 
 // --------------------------------------------------------------- the track
 
-/** The track's station and whether it waits for him: a question, a filled form to record or submit, a parked tailor. */
+/** The track's station and whether it waits for the user: a question, a filled form to record or submit, a parked tailor. */
 export function trackOf(read: Pick<Read, "step" | "next_step">): { at: number; hold: boolean } {
   const at = STAGES.findIndex((s) => s.toLowerCase() === read.step);
   const hold = ["went_through", "record", "submit", "tailor_again"].includes(read.next_step);
@@ -216,7 +216,7 @@ function line(l: ShownLine): Line {
 }
 
 /** A pass's lines in plain sentences, in the classic console's Layers order: what failed, what warned, what fell back,
- * what code applied, his change and what was refused of it, what was put back, and the first-time reader's notes. */
+ * what code applied, the user's change and what was refused of it, what was put back, and the first-time reader's notes. */
 export function passLines(pass: ShownPass): { lines: Line[]; read: (string | { said: string; items: string[] })[] } {
   const lines = [...pass.failures, ...pass.warnings, ...pass.fallbacks, ...(pass.applied ?? [])].map(line);
   for (const words of [pass.change, pass.change_refused, pass.restored]) {
@@ -282,7 +282,7 @@ export function costHeading(cost: Cost): string {
 
 // --------------------------------------------------------------- Drop
 
-/** The drop reasons in his words, keyed by db.DROP_REASONS, as verify/plain.py's DROP_LABELS words them. */
+/** The drop reasons in the user's words, keyed by db.DROP_REASONS, as verify/plain.py's DROP_LABELS words them. */
 export const DROP_REASONS = [
   ["role", "The role, on a closer read"], ["page", "The page isn't good enough"], ["closed", "The posting closed"],
   ["other", "Something else"],

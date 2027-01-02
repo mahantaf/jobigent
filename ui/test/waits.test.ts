@@ -1,6 +1,6 @@
-// Implements docs/architecture.md §6 (Proof, the new interface: The frame, What he waits for; issue 1923), in jsdom: a
+// Implements docs/architecture.md §6 (Proof, the new interface: The frame, What the user waits for; issue 1923), in jsdom: a
 // page's opening and a search's last keystroke timed to their rows on screen, one over a second sent once with its
-// shares, and none for a fast one, a second in the same minute, a hidden tab, a sleep, a failed read, a page he left or
+// shares, and none for a fast one, a second in the same minute, a hidden tab, a sleep, a failed read, a page the user left or
 // sample mode. In a browser: tests/ui/test_waits.py.
 
 import { QueryClient, QueryObserver } from "@tanstack/react-query";

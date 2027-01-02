@@ -3,15 +3,15 @@ issue 897). Implements docs/architecture.md §2.6, The mindset writer.
 
 What Python does for them, and nothing more: it prepares the posting's whole text (`posting_text`, cut only past
 MAX_CHARS at a line end) and the ledger view (`ledger_view`, the roles and every page or answer project of
-config/claims.yaml with the facts an application may use, less what his review of Dec 14 withdrew, issue 1271), renders what the judgment reads (`render_read`, `render`,
+config/claims.yaml with the facts an application may use, less what the user's review of Dec 14 withdrew, issue 1271), renders what the judgment reads (`render_read`, `render`,
 `topics_lines`, `interests_lines`), parses each reply against its schema, and keeps a run's replies (`read`, the record
-a bench writes). It judges nothing a reply says (Robin, Dec 3): no check of a mindset's numbers, names or quotes is
+a bench writes). It judges nothing a reply says: no check of a mindset's numbers, names or quotes is
 here; Jev checks the plan against the ledger and marks it (`check`, with jev_plan_check.md), and Python checks the
 mindset's quotes against the posting's whole text (`quote_found`, the prompt's rule 3; issue 957). It labels no
 section, selects none and ranks nothing. It imports nothing from posting_sections.
 
-Revision 2 (issue 972; Fable's CHANGES of Dec 6, section 3): the judgment reads his openings, his closing and his texts
-on Jobigent (`own_fields`), and its plan names an opening, a domain and, on a point, one of his texts. The live letter
+Revision 2 (issue 972; Fable's CHANGES of Dec 6, section 3): the judgment reads the user's openings, the user's closing and the user's texts
+on Jobigent (`own_fields`), and its plan names an opening, a domain and, on a point, one of the user's texts. The live letter
 (tailor.mindset_letter, under policy.letter_writer mindset) holds the plan to section 3.2's checks (`plan_problems`),
 asked once more told what failed, and renders it for letter_write.md (`plan_view`, `letter_sources`); `cli
 bench-mindset` (bench.py) reads with no check, as before.
@@ -46,7 +46,7 @@ VIEW_AUDIENCES = ("page", "answer")                  # the projects and facts th
 PICKS = ("first", "second")                          # the judgment's pick, as the bench reads it
 NOT_PARSED = "not_parsed"                            # a reply that came back and was not the schema, twice
 PLAN_FAILED = "plan_failed"                          # a judgment whose plan failed Python's checks, twice (revision 2)
-ATTRIBUTION = re.compile(r"\s*\(Robin[^)]*\)")    # "(Robin, <date>)" after a roles line: who said it, not what
+ATTRIBUTION = re.compile(r"\s*\(the user[^)]*\)")    # "(<date>)" after a roles line: who said it, not what
 
 
 # ---------------------------------------------------------------- the replies (design 3.1, 3.2, 3.6)
@@ -127,7 +127,7 @@ class Point(_Reply):
     job_part: str = ""
     say: str = ""
     facts: list[str] = []
-    text: str = ""                                   # one of his texts on Jobigent, said as it stands (revision 2)
+    text: str = ""                                   # one of the user's texts on Jobigent, said as it stands (revision 2)
 
 
 class Rest(_Reply):
@@ -152,8 +152,8 @@ class Domain(_Reply):
 
 
 class Plan(_Reply):
-    opening: str = ""                                # the id of the opening of his the letter starts with (revision 2)
-    domain: Domain = Domain()                        # what fills his closing's slot, and where the posting says it
+    opening: str = ""                                # the id of the opening of the user's the letter starts with (revision 2)
+    domain: Domain = Domain()                        # what fills the user's closing's slot, and where the posting says it
     paragraphs: list[Paragraph]
     close_on: str = ""                               # gone in revision 2; a default so the bench's old records load
 
@@ -221,9 +221,9 @@ def _gone(ledger: dict) -> set:
 def view_projects(ledger: dict, withdrawn: dict | None = None) -> dict:
     """{project id: the project with only the facts the view holds}, in the ledger's order: every project whose audience
     is page or answer, each with its facts of those audiences, as their audience in force, that are not superseded.
-    Held, interview and founding facts are never there, nor what his review of Dec 14 withdrew (issue 1271):
+    Held, interview and founding facts are never there, nor what the user's review of Dec 14 withdrew (issue 1271):
     `withdrawn` {facts, projects} as topics.withdrawn gives it, config/topics.yaml's when None. A withdrawn fact is left
-    out, and a withdrawn project, whose only telling he deleted, is not in the view."""
+    out, and a withdrawn project, whose only telling the user deleted, is not in the view."""
     held = topics_file.file_withdrawn() if withdrawn is None else withdrawn
     gone, out = _gone(ledger) | set(held["facts"]), {}
     for p in ledger.get("projects") or []:
@@ -254,7 +254,7 @@ def ledger_view(ledger: dict, withdrawn: dict | None = None) -> str:
         if r.get("audience") in ("hold", "interview"):
             continue
         line = f"- {r.get('employer')}, {r.get('period')}."
-        if r.get("product"):                         # its attribution, "(Robin, <date>)", is no part of the product
+        if r.get("product"):                         # its attribution, "(<date>)", is no part of the product
             product = ATTRIBUTION.sub("", str(r["product"]))
             line += f" Product: {product}."
         lines.append(line)
@@ -281,7 +281,7 @@ def ledger_hash(view: str) -> str:
 
 
 def jobigent_alone(topic: dict) -> bool:
-    """Whether a topic rests on job-agent alone: Jobigent is told from his own texts, so the judgment is not sent it
+    """Whether a topic rests on job-agent alone: Jobigent is told from the user's own texts, so the judgment is not sent it
     (revision 2, CHANGES 3.2)."""
     return list(topic.get("projects") or []) == [topics_file.JOBIGENT_PROJECT]
 
@@ -298,19 +298,19 @@ def _said(text) -> str:
 
 
 def openings_lines(texts: dict) -> str:
-    """His openings, one line each, `- <id> (for: <for>): "<text>"` (revision 2, as the form read gets them)."""
+    """The user's openings, one line each, `- <id> (for: <for>): "<text>"` (revision 2, as the form read gets them)."""
     return "\n".join(f"- {k} (for: {e['for']}): {_said(e['text'])}" for k, e in texts.items()
                      if e["kind"] == "opening") or "none"
 
 
 def closing_line(texts: dict) -> str:
-    """His closing's text, its slot and all (revision 2)."""
+    """The user's closing's text, its slot and all (revision 2)."""
     return _said(texts["closing"]["text"]) if "closing" in texts else "none"
 
 
 def jobigent_lines(material: dict, texts: dict) -> str:
-    """What a letter may tell of Jobigent, in revision 2's order: his texts on why he built it and his part, his proud
-    points as notes, his line on Jev, what a letter may tell, his hard problems in his rank order, and the ordinary list."""
+    """What a letter may tell of Jobigent, in revision 2's order: the user's texts on why the user built it and the user's part, the user's proud
+    points as notes, the user's line on Jev, what a letter may tell, the user's hard problems in the user's rank order, and the ordinary list."""
     j = material.get("jobigent") or {}
     if not j:
         return "none"
@@ -328,7 +328,7 @@ def jobigent_lines(material: dict, texts: dict) -> str:
 
 
 def interests_lines(material: dict) -> str:
-    """One entry an interest of config/topics.yaml that is on: its id, his text, its suits line (design 3.2)."""
+    """One entry an interest of config/topics.yaml that is on: its id, the user's text, its suits line (design 3.2)."""
     return "\n".join(f"- {i['id']}: {' '.join(str(i['text']).split())}\n  suits: {i.get('suits', '')}"
                      for i in material.get("interests") or [] if topics_file.on(i)) or "none"
 
@@ -374,7 +374,7 @@ def mindset_fields(view: str, company: str, title: str, text: str) -> dict:
 
 
 def own_fields(material: dict) -> dict:
-    """The three fields revision 2 adds below the judgment's mark: his openings, his closing, and Jobigent."""
+    """The three fields revision 2 adds below the judgment's mark: the user's openings, the user's closing, and Jobigent."""
     texts = topics_file.own_texts(material)
     return {"openings": openings_lines(texts), "closing": closing_line(texts), "jobigent": jobigent_lines(material, texts)}
 
@@ -540,12 +540,12 @@ def read(conn, *, company: str, title: str, jd: str | None, ledger: dict, materi
 
 # ---------------------------------------------------------------- the plan's checks and its view for the writer (revision 2)
 #
-# Fable's revision 2 of Dec 6 (keys/writer-shape-dec6/CHANGES.md, section 3; issue 972). The letter opens with one of his
-# openings and ends on his closing, its slot filled from the plan's domain, and tells Jobigent in his own texts. Python
-# checks what section 3.2 lists, and nothing it would have to judge: the opening is one of his, each point's text is one
-# of his texts on Jobigent, a point with a text has no note and no facts, the domain's quote stands in the posting, the
+# Fable's revision 2 of Dec 6 (keys/writer-shape-dec6/CHANGES.md, section 3; issue 972). The letter opens with one of the user's
+# openings and ends on the user's closing, its slot filled from the plan's domain, and tells Jobigent in the user's own texts. Python
+# checks what section 3.2 lists, and nothing it would have to judge: the opening is one of the user's, each point's text is one
+# of the user's texts on Jobigent, a point with a text has no note and no facts, the domain's quote stands in the posting, the
 # opening paragraph has one point and the close at most one. It also holds the plan to the shape the writer reads (an
-# opening paragraph first, a close last) and refuses a note that says, word for word, a line of his ordinary list. It
+# opening paragraph first, a close last) and refuses a note that says, word for word, a line of the user's ordinary list. It
 # then renders the plan for letter_write.md (`plan_view`), looking up the facts, projects and tellings it names.
 
 PARTS = ("opening", "spine", "support", "close")
@@ -559,8 +559,8 @@ def opening_of(plan: dict) -> str:
 
 
 def letter_text(tid: str, texts: dict) -> bool:
-    """Whether a point's text is one a letter may say: one of his hard problems, or why he built Jobigent, his part in
-    it, his line on Jev."""
+    """Whether a point's text is one a letter may say: one of the user's hard problems, or why the user built Jobigent, the user's part in
+    it, the user's line on Jev."""
     return tid in texts and (texts[tid]["kind"] == "hard" or tid in LETTER_TEXTS)
 
 
@@ -619,7 +619,7 @@ def picked(reply: dict) -> dict:
 
 
 def closing_said(plan: dict, texts: dict) -> str | None:
-    """His closing as the letter says it, its slot filled with the plan's domain; None when the posting names no field,
+    """The user's closing as the letter says it, its slot filled with the plan's domain; None when the posting names no field,
     the closing then left out, as a form answer's is (issue 971, Fable's open question 8)."""
     words = " ".join(str((plan.get("domain") or {}).get("words") or "").split())
     if "closing" not in texts or not words:
@@ -628,8 +628,8 @@ def closing_said(plan: dict, texts: dict) -> str | None:
 
 
 def letter_sources(reply: dict, material: dict) -> dict:
-    """{id: his text as the letter says it}: the plan's opening, each point's text, and his closing with its slot filled
-    when the plan has one. A sentence of the letter whose source is one of these is his, word for word."""
+    """{id: the user's text as the letter says it}: the plan's opening, each point's text, and the user's closing with its slot filled
+    when the plan has one. A sentence of the letter whose source is one of these is the user's, word for word."""
     texts = topics_file.own_texts(material)
     plan = reply.get("plan") or {}
     out = {}
@@ -653,10 +653,10 @@ def _topic_id(value: str) -> str:
 
 def plan_view(reply: dict, *, material: dict, ledger: dict) -> dict:
     """letter_write.md's {plan}, {record} and {tellings} (Dec 2 design 3.3; revision 2): each paragraph in order with
-    its points, each point's job part, its note with the facts it cites written out beneath it, or his text in
+    its points, each point's job part, its note with the facts it cites written out beneath it, or the user's text in
     quotation marks; the opening's text at the top of the opening paragraph; beside a paragraph that tells Jobigent
-    without his text on why he built it, that text; each body paragraph's size, the support's thread, the spine's rest,
-    the telling, the figure and the names; his closing, its slot filled, at the end of the close. A lookup, not a
+    without the user's text on why the user built it, that text; each body paragraph's size, the support's thread, the spine's rest,
+    the telling, the figure and the names; the user's closing, its slot filled, at the end of the close. A lookup, not a
     choice: a close with no point and no closing is left out."""
     texts = topics_file.own_texts(material)
     plan = reply.get("plan") or {}
@@ -781,7 +781,7 @@ def check_blocks() -> dict:
 
 
 def _employers(view: str) -> str:
-    """The view's lines under "### Where he worked", blank lines dropped, as they stand."""
+    """The view's lines under "### Where the user worked", blank lines dropped, as they stand."""
     lines = view.split("### Where he worked", 1)[1].split("### His projects", 1)[0].splitlines()
     return "\n".join(line for line in lines if line.strip()) or NONE
 

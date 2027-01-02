@@ -2,7 +2,7 @@
 """
 select_tests.py: the tests a change needs, from the test map (issue 680; docs/build-guide.md, Test selection;
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
 
 from __future__ import annotations
@@ -778,7 +778,7 @@ def used_code(path: Path, names: set[str]) -> str | None:
 
 
 def needs(files: list[str], ids: list[str], tmap: dict, root: Path = ROOT) -> list[str]:
-    """left out of the public code: the working candidate's own material"""
+    """your own text goes here"""
     whole = set(files)
     by_file: dict[str, set[str]] = {}
     for i in ids:

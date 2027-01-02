@@ -1,5 +1,5 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Tonight; docs/console/tonight.md). Tonight's sort and
-// filter of its lanes' rows (issue 1081, Robin's item 4 of Dec 6: "My first thing is to sort based on fit"): the
+// filter of its lanes' rows (issue 1081): the
 // queue's order, the fit or the review best first, kept in this browser, and words in the company or title, both asked
 // of GET /api/tonight, which arranges each lane on the server. No React here.
 

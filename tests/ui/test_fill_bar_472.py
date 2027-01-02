@@ -162,7 +162,7 @@ def test_opening_filled_recorded_elsewhere_and_i_didn_t_submit(harness):
     page.clock.run_for(1)
     wait_bar(page, "filled")                                                 # the reply, the fill's final result
     settled(page)                                                            # its color, 200 ms
-    assert page.locator(f"{BAR} [data-tone=yours]").count() == 1               # amber: his turn
+    assert page.locator(f"{BAR} [data-tone=yours]").count() == 1               # amber: the user's turn
     assert words(page) == ("Filled. Now it is yours.", PANEL)
     assert buttons(page) == ["Fill again", "I didn't submit"]
     assert page.locator(HEAD).inner_text() == "Record as sent"
@@ -203,7 +203,7 @@ def test_another_site_a_refusal_and_an_old_or_newer_extension(harness):
     extension(h, line=CLICK_HERE, delay=100)
     page = opened(h, "fill-other", "form")
     h.sent = writes(page)
-    page.click("[data-where] [data-fill-form]")                              # Where the form is: his chosen link
+    page.click("[data-where] [data-fill-form]")                              # Where the form is: the user's chosen link
     wait_bar(page, "another")
     assert words(page) == ("Opened in a new tab. This site needs your click.",
                            "Open the Jobigent extension there and click Fill this form, or press Alt+Shift+F.")
@@ -299,7 +299,7 @@ def test_drop_with_why_a_note_and_undo(harness):
     page = opened(h, "fill-greenhouse", "history")
     sent = writes(page)
     page.click("[data-drop]")
-    page.click("dialog[data-k=drop] [data-go]")                              # no reason chosen for him
+    page.click("dialog[data-k=drop] [data-go]")                              # no reason chosen for the user
     page.wait_for_function("() => document.querySelector('dialog[data-k=drop]').textContent.includes('Choose a reason first.')")
     page.select_option("dialog[data-k=drop] select", "page")
     page.fill("dialog[data-k=drop] textarea", "The summary reads thin.")
@@ -362,7 +362,7 @@ def test_a_link_he_keeps_replaces_the_form_the_search_found(harness):
     h.answer("PUT", "/api/applications/{application_id}/form-link",
              {"link": {"url": "https://careers.larkspur.example.com/apply/1202", "at": "2026-11-29T18:00:00Z"},
               "form_page": {"url": "https://careers.larkspur.example.com/apply/1202", "site": "other"}})
-    h.answer("GET", ROUTE, fixture="fill-other")                             # the read: his link is the form
+    h.answer("GET", ROUTE, fixture="fill-other")                             # the read: the user's link is the form
     page.click("[data-use-link]")
     toast(page, "Kept. Fill the form opens this link.")
     page.wait_for_selector("[data-where] [data-form-link] a[href='https://careers.larkspur.example.com/apply/1202']")

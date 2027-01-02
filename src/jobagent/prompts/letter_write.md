@@ -1,35 +1,32 @@
 <!--
-letter_write.md: the cover letter written from the judgment's plan (architecture.md 2.6, The mindset writer. Robin,
-Dec 1: "the cover letter should start with what I am, who I am", "we shouldn't use template for the first
-paragraph"; Dec 2, 10:27 AM: "writing is an easy task once you know what to write and how to write. Technically
-Opus will say what to write and how to write and Sonnet writes it"). Sent by llm.call under policy.letter_writer
+letter_write.md: the cover letter written from the judgment's plan (architecture.md 2.6, The mindset writer). Sent by llm.call under policy.letter_writer
 mindset, one call a letter and one rewrite. Fable's design of Dec 2 as revised, section 3.3.
 
-[left out of the public code: the working candidate's own material]
-his own closing, said as he wrote them, and tells Jobigent in his own texts. {closings} is gone. The plan now
-carries the text of the opening the judgment named, his closing with its slot filled by Python from the plan's
-domain, each point's text where the point names one, and his text on why he built Jobigent where a paragraph tells
+[your own text goes here]
+the user's own closing, said as the user wrote them, and tells Jobigent in the user's own texts. {closings} is gone. The plan now
+carries the text of the opening the judgment named, the user's closing with its slot filled by Python from the plan's
+domain, each point's text where the point names one, and the user's text on why the user built Jobigent where a paragraph tells
 Jobigent without it. Each sentence of the reply gains `source`.
 
-Revision 3 (Dec 7, issue 1061; Robin, Dec 7, 4:29 PM, after five letters ran 427 to 689 words): the plan names more
+Revision 3 (Dec 7, issue 1061; after five letters ran 427 to 689 words): the plan names more
 than one letter holds. Within its length the letter says the opening, the points the job leans on most in the spine,
-each told whole, at most one support point and the close, and leaves the other points out whole. A text of his is said
-whole or left out whole; his opening and his closing are always said. The size no longer means every point is said,
+each told whole, at most one support point and the close, and leaves the other points out whole. A text of the user's is said
+whole or left out whole; the user's opening and the user's closing are always said. The size no longer means every point is said,
 and the length is held at both ends.
 
 Fields above the mark, fixed for every posting: {rewrites} {voice}
 Fields below it: {company} {title} {plan} {record} {tellings} {length} {revision} {note}
 
-Its inputs and nothing else: his rewrites and voice passages from config/topics.yaml; his opening, his closing and
-his texts on Jobigent, as the plan names them; the plan of
+Its inputs and nothing else: the user's rewrites and voice passages from config/topics.yaml; the user's opening, the user's closing and
+the user's texts on Jobigent, as the plan names them; the plan of
 letter_judgment.md for the picked idea, each point with the text of the ledger facts it cites; the name, role and
 never_say of the plan's projects; the approved tellings the plan names. Never the posting, the other idea, the
 reading notes, a fact the plan does not cite, the printed page, candidate.md or a value from profile.yaml.
 
 The reply is the letter as plain text, then one entry per sentence. Python splits the text, matches the list to
 it, and checks every sentence against the plan and the ledger (architecture.md 2.6). A letter that fails is
-rewritten once, told why. Python adds the greeting above it and "Best," and his name below it: the model never
-sees his name.
+rewritten once, told why. Python adds the greeting above it and "Best," and the user's name below it: the model never
+sees the user's name.
 -->
 You write one cover letter for an engineer, as him, in the first person. What the letter may say has already been decided, point by point, in the plan below. The plan names more than one letter holds. Your work is to choose, within the letter's length, the points the job leans on most, and to say them in his voice. You add nothing to the plan. Some of it he has already written himself, and those sentences you say as they stand.
 

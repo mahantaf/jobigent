@@ -4,25 +4,25 @@ the queue), §3 (Decisions: a prompt of blocks) and §7 (policy.title_read, read
 `jev_gate.md`, among the prompts, is the registry: one block per category, each one noul question about one field of
 a posting's state, `{company, title, location}` or, for the second call, `{description}`, with the key lines Python
 reads (what a yes or a clear no skips, the gate 1 rule its reason is filed under, its label, where it comes from).
-Nothing else lists the categories, and nothing is generated from the file. A new category to filter is one block added to it, never a word list in Python (Robin, Nov 23, 1:14 PM).
+Nothing else lists the categories, and nothing is generated from the file. A new category to filter is one block added to it, never a word list in Python.
 The words a block's `except_title` lists are the registry's own, read here (issue 1658).
 
 There is no model call here: `llm.decide` asks Jev, and this module reads what came back. `problems` is the guard a
 block's wording must pass before anything is asked; `read` decides from the answers, and `lean` says which block a
 title it rejected nothing for is unsure of (issue 1689); `reads` says whether a block that never skips sends the
-description to be read (issue 1690); `score` sets Jev's decisions against Robin's blind labels (§2.4, The blind test
+description to be read (issue 1690); `score` sets Jev's decisions against the user's blind labels (§2.4, The blind test
 of Jev; issue 530).
 
 Two calls a posting (issue 551, §2.4, Jev reads the description): the first asks every block about `{company, title,
 location}`, and the second, only when the first rejects nothing, asks the blocks that name `description` about the
 posting's description alone (`described`: cleaned as the other fields, cut by position past WHOLE characters). A block
-that reads the description decides by default, as a block of the title or the location does (Robin, Nov 24: "Enable by
-default"); `policy.jev_gate` may set one to `report`, where its answer is only kept, or raise its threshold (`adding`,
+that reads the description decides by default, as a block of the title or the location does;
+`policy.jev_gate` may set one to `report`, where its answer is only kept, or raise its threshold (`adding`,
 issue 612).
 
 The regression set measured (issue 602, §2.4, On by default): `filler_problems` checks the long cases' assembly from
 Fable's filler, `regression_requests` builds what `cli jev-regression run` sends, `bars` reads Fable's first two bars
-from its values, and `report_rows` lists what bar 3 asks Robin to read from a jev-test file. The title rows measured
+from its values, and `report_rows` lists what bar 3 asks the user to read from a jev-test file. The title rows measured
 (issue 1699, §2.4, The title rows): `title_problems` checks them, `title_requests` builds what `run --titles` sends, and
 `title_bars` reads each row's outcome from `read`, `leaning` and `reads`. No call here either."""
 
@@ -107,7 +107,7 @@ def calls(blocks: list[dict] | None = None) -> tuple[list[str], list[str]]:
 
 def adding(pol: dict | None = None, blocks: list[dict] | None = None) -> dict:
     """{block id: its threshold} for each description block that decides (issues 551 and 612, §7 policy.jev_gate): every
-    one, by default at FLOOR (Robin, Nov 24: "Enable by default"), unless its entry sets `mode: report`, where its
+    one, by default at FLOOR, unless its entry sets `mode: report`, where its
     answer is only kept; an entry's `threshold` raises it, never under FLOOR. A block that reads the title or the
     location takes no entry and decides as before."""
     pol = llm.policy() if pol is None else pol
@@ -129,7 +129,7 @@ def adding(pol: dict | None = None, blocks: list[dict] | None = None) -> dict:
 def policy_errors(pol: dict) -> list[str]:
     """policy.jev_gate's errors, in the start check's words (§7, issues 551 and 612): each entry names a block of
     jev_gate.md that reads the description and is a mapping of `mode` (report or add, absent add) and `threshold` (a
-    number from 0.90 to 1, absent 0.90). There is no `hash`: a block decides until his profile sets it to report, a
+    number from 0.90 to 1, absent 0.90). There is no `hash`: a block decides until the user's profile sets it to report, a
     reworded one too (issue 612)."""
     entries = pol.get("jev_gate")
     if not isinstance(entries, dict):
@@ -288,7 +288,7 @@ def read(answers: dict, posting_state: dict, threshold: float = FLOOR, blocks: l
     no block of the registry holds one since issue 1690); never on an empty field, so no location is never outside the
     US. A block with a `read` line never fires here (`reads`). A block that reads the description fires only when
     `added` (`adding()`'s, read from the policy when None) holds it, at its threshold there (issue 551). With `own`, a
-    posting he added or brought back himself, no block that reads the title or the description rejects it, nor one whose
+    posting the user added or brought back themselves, no block that reads the title or the description rejects it, nor one whose
     `with` names such a block (`spares_own`; issues 1682 and 1696); the location's still does. A missing
     answer decides nothing, and is never a 0 or a 1. {block, rule, label, value, unless_value, with_value, rationale}:
     the rationale is gate 1's words for the rule with the label and Jev's values, `outside the US (Jev 0.97, 0.03)`."""
@@ -358,8 +358,8 @@ def title_rule(block: dict, blocks: list[dict]) -> bool:
 
 
 def spares_own(block: dict, blocks: list[dict]) -> bool:
-    """Whether a block never rejects a posting he added or brought back himself: its skip rests on the title or on the
-    description (issue 1696; Robin, Dec 24: "never skipped by a title rule or a description read")."""
+    """Whether a block never rejects a posting the user added or brought back themselves: its skip rests on the title or on the
+    description (issue 1696)."""
     return _rests_on(block, blocks, ("title", DESCRIPTION))
 
 
@@ -422,14 +422,14 @@ def reason(found: dict, posting_state: dict) -> str:
     return f"{said} ({values})"
 
 
-LABELS = ("keep", "never", "unsure")                 # Robin's blind answers (§2.4, The blind test of Jev; issue 530)
+LABELS = ("keep", "never", "unsure")                 # The user's blind answers (§2.4, The blind test of Jev; issue 530)
 
 
 def score(rows: list[dict], labels: dict) -> dict:
-    """Jev's decisions against Robin's blind labels (§2.4, The blind test of Jev; issue 530), no call: each row
+    """Jev's decisions against the user's blind labels (§2.4, The blind test of Jev; issue 530), no call: each row
     `{posting_id, rejected, ...}`, `rejected` gate.read's or None, each label `keep`, `never` or `unsure` under the
-    posting's id as a string. {labelled, counts, wrong_rejects (Jev rejects, he'd keep: a role lost), misses (Jev
-    keeps, he'd never), agree_rejects, agree_keeps, unsure, unlabelled, blocks: {block: {right, wrong}}}."""
+    posting's id as a string. {labelled, counts, wrong_rejects (Jev rejects, the user would keep: a role lost), misses (Jev
+    keeps, the user would never), agree_rejects, agree_keeps, unsure, unlabelled, blocks: {block: {right, wrong}}}."""
     out = {"rows": len(rows), "labelled": 0, "counts": {k: 0 for k in LABELS}, "wrong_rejects": [], "misses": [],
            "agree_rejects": 0, "agree_keeps": 0, "unsure": 0, "unlabelled": 0, "blocks": {}}
     for row in rows:
@@ -464,7 +464,7 @@ FILLER = db.ROOT / "tests" / "fixtures" / "gate_regression_filler.yaml"       # 
 EXCERPT = "excerpt"                                  # the item of a filler case's `order` the case's excerpt takes
 LENGTH_SLACK = 0.02                                  # check 2: the cleaned length within 2% of `length`
 AFTER_SLACK = 300                                    # check 3: the characters after the excerpt within 300 of `after`
-TO_READ = 40                                         # bar 3: the postings at FLOOR or above Robin reads, the first 40
+TO_READ = 40                                         # bar 3: the postings at FLOOR or above the user reads, the first 40
 UNCLEAR_SHOWN = 20                                   # the first 20 of those between CLEAR_NO and FLOOR
 
 

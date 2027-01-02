@@ -1,6 +1,5 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: The workspace, Review; docs/console/workspace.md, The
-// review's comments). The review's comments in short, for a panel or a dialog away from the workspace (issue 998,
-// Robin, Dec 6, items 14 and 24): the score and the verdict with what it means, the flags the review raised, the top
+// review's comments). The review's comments in short, for a panel or a dialog away from the workspace (issue 998): the score and the verdict with what it means, the flags the review raised, the top
 // fixes with where each goes and why, and the gaps; with no review, "Not reviewed" and its line. Every word is
 // the API's or review.ts's, the same the Review tab draws; the Review tab keeps all of it, the requirements and the
 // highlight included.

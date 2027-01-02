@@ -1,5 +1,5 @@
 """
-Issue 1084: notifications only for what needs him, a page at a time. Tests docs/architecture.md §6 (Proof, the new
+Issue 1084: notifications only for what needs the user, a page at a time. Tests docs/architecture.md §6 (Proof, the new
 interface: Notifications; docs/console/notifications.md) in a browser on the harness's fixtures (tests/ui/harness.py),
 Chromium: the page opens on its first page, asked with `limit`, says how many show of how many, and Show more asks for
 the next with the rows drawn kept in place. Marked slow: they need the build and a browser.

@@ -5,8 +5,8 @@ the fetched text and a `says` line Jev reads as supported by it (`jev_supported.
 §2.6 (The form questions: company research), §2.1 (the `research_company` kind, in the fetch lane) and §3
 (`company_notes.md`; Decisions: `jev_supported.md`, a prompt of choices).
 
-The design is Fable's (Nov 27, section 4; Nov 28, section 10, YC's own company block), approved by Robin, Nov 27, 11:10
-PM, and his answers of Nov 28: the order a site is found in, robots.txt first, the home page and at most five pages its
+The design is Fable's (Nov 27, section 4; Nov 28, section 10, YC's own company block), approved by the user,
+and the user's answers of Nov 28: the order a site is found in, robots.txt first, the home page and at most five pages its
 links name by a fixed list of path words, 500 KB a page, the text the parser keeps, the five states, the quote check,
 the 12 notes, `policy.research_days` and `policy.supported_threshold`.
 
@@ -387,7 +387,7 @@ def store(conn, company_id: int, read: dict, *, came_from: str | None, job_id: i
 
 
 def _then(conn, payload: dict, job_id: int | None) -> list[dict]:
-    """The successor as the job's own row holds it now, not as the claim copied it: Draft again writes the price he was
+    """The successor as the job's own row holds it now, not as the claim copied it: Draft again writes the price the user was
     shown on it while the site is being read (api.form_job, issue 1613). With no job, the payload's."""
     if job_id is not None:
         payload = db.get(conn, "job", job_id)["payload"]
@@ -436,7 +436,7 @@ def ahead(conn, company_id: int | None, item: dict, posting_id: int | None = Non
 
 
 def paste(conn, company_id: int, text: str, url: str | None = None) -> dict:
-    """The paste box (§2.6, §5): his copy of the site's text, kept as a page with source `pasted` in place of the
+    """The paste box (§2.6, §5): the user's copy of the site's text, kept as a page with source `pasted` in place of the
     research it replaces, its state by the same rule as a read (THIN_WORDS), its notes made by the same call and the
     same quote check. No call here."""
     clean = ats.clean(text or "")
@@ -530,7 +530,7 @@ def unheld(says: str, quote: str, company: str) -> list[str]:
     nums = ledger._numbers(ledger.digits(says)) - ledger._numbers(ledger.digits(quote))
     out = sorted(nums)
     for token in ledger.name_tokens(says):
-        token = re.sub(r"['’]s$", "", token)          # left out of the public code: the working candidate's own material
+        token = re.sub(r"['’]s$", "", token)          # your own text goes here
         if token in PRONOUNS or (says.lstrip().startswith(token) and token.lower() in COMMON):
             continue
         if not ledger._resolves(token, known) and token.upper() not in nums and token not in out:

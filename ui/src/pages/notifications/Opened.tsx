@@ -1,8 +1,8 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Notifications; docs/console/notifications.md). One
 // notification opened under its row (issue 2075), from GET /api/notifications/:id, asked only now: what happened, what
-// happens if he does nothing, its buttons, and its items, each a block with its name, why, its site, a box where the API
+// happens if the user does nothing, its buttons, and its items, each a block with its name, why, its site, a box where the API
 // gives one, its own buttons and the raw error in a closed fold; then "and 7 more". It draws whatever items and buttons
-// come and names no kind. A free button is sent where he is and the notification read again, so an item says "Looking
+// come and names no kind. A free button is sent where the user is and the notification read again, so an item says "Looking
 // now", then its result, in its place; while one is worked on it is asked for every 3 s, and the list follows each change.
 // A refusal's words sit under its button. A paid button goes through the Ask, Dismiss asks first, and a parked form's
 // Answer opens its questions here (workspace/ParkedAnswers.tsx). Tonight's Watch opens its alarms with it too (issue 2076).
@@ -36,7 +36,7 @@ function said(e: unknown): string {
   return e instanceof Error && e.message ? e.message : UNREACHABLE;
 }
 
-/** Keeps his place while a button's request runs. */
+/** Keeps the user's place while a button's request runs. */
 interface Hold {
   readonly start: () => void;
   readonly end: () => void;
@@ -44,7 +44,7 @@ interface Hold {
 /** How long after the reads a request asked for have landed what they changed may still be drawn, in ms. */
 const DRAWN_MS = 500;
 
-/** Focus on the block a button was in, when what it did took the button away; anywhere else, it stays where he put it. */
+/** Focus on the block a button was in, when what it did took the button away; anywhere else, it stays where the user put it. */
 function useHold(block: RefObject<HTMLElement | null>): Hold {
   const holding = useRef(false);
   const timer = useRef<number | undefined>(undefined);
@@ -217,7 +217,7 @@ function Acts({ actions, about, whole = false, filled = false, after = 0, from, 
   );
 }
 
-/** An item's box: a careers link pasted, and its button, which Enter presses too. What he typed stays until it is done, so
+/** An item's box: a careers link pasted, and its button, which Enter presses too. What the user typed stays until it is done, so
  * a link that led nowhere can be mended. */
 function LinkBox({ input, name, hold }: { readonly input: NonNullable<NoticeItem["input"]>; readonly name: string;
                                            readonly hold: Hold }) {
@@ -254,7 +254,7 @@ function Item({ item, from }: { readonly item: NoticeItem; readonly from: string
   const hold = useHold(block);
   const site = siteOf(item.url);
   const looking = item.state === "working";
-  // The box stays drawn, hidden, while a link is looked at, so what he typed is there if it led nowhere.
+  // The box stays drawn, hidden, while a link is looked at, so what the user typed is there if it led nowhere.
   return (
     <li ref={block} className="nt-item" tabIndex={-1} data-item={item.key} data-state={item.state}>
       {item.state === "done" ? (

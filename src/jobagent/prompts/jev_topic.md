@@ -1,6 +1,6 @@
 <!--
 jev_topic.md: which piece of the applicant's work is closest to one section of a job posting (architecture.md 2.6,
-The form questions: the topic. 3, Decisions. Robin, Nov 25, 6:55 PM, and Nov 27 on the order of precedence). Sent
+The form questions: the topic. 3, Decisions, and Nov 27 on the order of precedence). Sent
 by llm.decide to Jev, never by llm.call. One call per section read, at most three per choice.
 
 The state is {title, section, text, question}: the job's title, which section of the posting `text` is

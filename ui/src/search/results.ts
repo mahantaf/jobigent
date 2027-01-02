@@ -1,7 +1,7 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Search and jump; docs/console/add.md). Search's
 // results, with no React (the plan's §4.12). What the page knows: the pages and their tabs, the things to do, the
 // places for money, every setting (settings.ts names them), and Tonight's rows; and what the server found, GET
-// /api/search's companies, applications and postings (issue 999) and its groups, everything else he keeps, each row with
+// /api/search's companies, applications and postings (issue 999) and its groups, everything else the user keeps, each row with
 // the piece of text it was found in (issue 1911). One function, `match`, says how well a name answers
 // the words typed, for the page's items and the server's rows alike (issue 1896): exactly, by its start, by a word's
 // start, by its initials, inside it, by another word it is known by, or with a letter or two wrong. `find` puts the best
@@ -49,7 +49,7 @@ const PAGE_WORDS: Readonly<Record<string, string>> = {
   activity: "spend spent budget cost money credit price running worker night nightly lanes last",
   you: "profile answers facts saved demographics",
   settings: "policy limit knobs models engines poller advanced",
-  notifications: "bell alerts unread new needs waiting parked submit messages",   // only what needs him (issue 1084)
+  notifications: "bell alerts unread new needs waiting parked submit messages",   // only what needs the user (issue 1084)
 };
 
 /** Insights' tabs, as ui/src/pages/insights/model.ts names them; its module isn't loaded for them. */
@@ -80,7 +80,7 @@ export const ACTIONS: readonly Item[] = [
     note: "N", run: { frame: "bell" } },
 ];
 
-/** The places for money, the app and his answers that are no setting of their own. */
+/** The places for money, the app and the user's answers that are no setting of their own. */
 export const PLACES: readonly Item[] = [
   { group: "Settings and money", label: "Spent today, the day's limit and cost by step",
     words: "spend spent budget cost money credit price limit ceiling overdraft", run: { go: "/activity" } },
@@ -131,7 +131,7 @@ function counted(n: number, one: string, many: string): string {
 }
 
 /** Where a company's row leads and what it says. Applications lists what was sent or filled, so a company whose pages were
- * never sent opens its one page, or its postings when it has more: never an empty list (Robin, Dec 27). The reply puts
+ * never sent opens its one page, or its postings when it has more: never an empty list. The reply puts
  * sent applications first. */
 function companyRow(c: Found["companies"][number], found: Found): Pick<Item, "note" | "run"> {
   const name = encodeURIComponent(c.name);
@@ -238,7 +238,7 @@ export const INSIDE = 4;
 /** By the words it is also found by, a setting's line or a note, not its name. */
 export const KNOWN_AS = 5;
 export const TYPO = 6;
-/** The server found it where the page can't see: in a posting's description or his notes. */
+/** The server found it where the page can't see: in a posting's description or the user's notes. */
 export const IN_TEXT = 7;
 
 interface Name {
@@ -355,12 +355,12 @@ export interface Sources {
   readonly everything?: Found | undefined;
   /** The last things opened from here, the newest first. */
   readonly recent?: readonly Item[];
-  /** The keys he chose before for these same words, the newest first. */
+  /** The keys the user chose before for these same words, the newest first. */
   readonly chosen?: readonly string[];
   readonly held?: Held | null;
 }
 
-/** Once he has moved the choice, whatever lands after: the row he moved to stays shown, and the best match stays it. */
+/** Once the user has moved the choice, whatever lands after: the row the user moved to stays shown, and the best match stays it. */
 export interface Held {
   readonly to: string;
   readonly top: string | null;
@@ -375,9 +375,9 @@ function searchFor(what: "postings" | "applications", q: string): Item {
            run: { go: `/${what}?q=${encodeURIComponent(q)}` } };
 }
 
-/** What the bar shows for the words typed. With none: what he last opened from here, or, with nothing kept, the pages.
+/** What the bar shows for the words typed. With none: what the user last opened from here, or, with nothing kept, the pages.
  * Else the best match over every kind, then the rest by kind, and last a search on the pages that list them. In a group
- * the page's own rows come first and the server's join under them, each in `match`'s order, then what he chose before
+ * the page's own rows come first and the server's join under them, each in `match`'s order, then what the user chose before
  * for the same words, then the order they came in. */
 export function find(query: string, sources: Sources): Section[] {
   const q = query.trim();

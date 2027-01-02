@@ -1,7 +1,7 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: The routes). The entry: the hash routes of the plan's
 // links, each page's chunk loaded when it opens, `#/` opening Tonight, an unknown address saying so, and the
 // extension's `/#posting=<id>` becoming `#/postings/<id>`; the one query client around them; and the frame around
-// every page (frame/, issue 461), with his theme set from what this browser kept before anything draws; and the launch
+// every page (frame/, issue 461), with the user's theme set from what this browser kept before anything draws; and the launch
 // screen faded once the first page has drawn (frame/launch.ts, The installable app, issue 486). While the first
 // page's chunk loads the router draws the same frame, starting, so the frame and the top bar show at once (issue 670).
 // Issue 2365: a page that breaks, or whose files can't be loaded, says so inside the frame (frame/Broken.tsx).

@@ -1,5 +1,5 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Tonight and Add; docs/console/tonight.md; issue 1678): a
-// posting he added that a rule or triage skipped has Tailor anyway and Skip, a blocked one Skip alone, and an add's toast
+// posting the user added that a rule or triage skipped has Tailor anyway and Skip, a blocked one Skip alone, and an add's toast
 // ends with the rule and the queue. Recorded fixtures, no network.
 
 import { describe, expect, it } from "vitest";

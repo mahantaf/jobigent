@@ -1,9 +1,9 @@
 """
-The skills rows carry the posting's own words (issue 364): every skill of claims.yaml's `skills:` block that Robin has at
+The skills rows carry the posting's own words (issue 364): every skill of claims.yaml's `skills:` block that the user has at
 intermediate or above and that the posting names, added by Python with no model call to the row its `row` names, in the
 posting's words, unless the page already prints that exact term. Implements docs/architecture.md §2.6 (The skills rows: the posting's own words; Refreshing
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
 
 import re
@@ -12,7 +12,7 @@ from jobagent.verify import ledger, record, review_score
 
 MAX_ADDED = 8                                        # at most this many added to one page (issue 364)
 ADDED = "Added from the posting"
-WHY = "a skill Robin has at intermediate or above that the posting names and the page didn't print (issue 364)"
+WHY = "a skill the user has at intermediate or above that the posting names and the page didn't print (issue 364)"
 LONG = 4                                             # posting words this long or longer print as the posting writes them
 SMALL = frozenset({"and", "or", "of", "with", "for", "in", "on", "the", "to", "a", "an", "as", "at", "by"})
 
@@ -74,14 +74,14 @@ def first_use(text: str, skill: dict) -> tuple[int, str, str] | None:
 
 
 def short_caps(words: str) -> bool:
-    """left out of the public code: the working candidate's own material"""
+    """your own text goes here"""
     return len(words) < LONG and words.isupper() and any(c.isalpha() for c in words)
 
 
 def holds(corpus, term: str, skill: dict) -> bool:
     """Does a row term hold the skill: the whole term, or a part of a slash pair or of a head with its examples
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     parts = [term, *re.split(r"\s*[/(),]\s*", term)]
     return any((found := record.skill_years(p.strip(), corpus.ledger)) is not None and found["name"] == skill["name"]
@@ -103,7 +103,7 @@ def prints(text: str, term: str, *, corpus=None, skill: dict | None = None, rows
 def styled(words: str, name: str) -> str:
     """The posting's words as the rows write terms: title case, an acronym or a mixed-case word kept, a small word lower
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     ours, out = name.split(), []
     for i, word in enumerate(words.split()):
@@ -223,5 +223,5 @@ def said(added: list[dict]) -> str:
 
 
 def applied(added: list[dict]) -> list[dict]:
-    """left out of the public code: the working candidate's own material"""
+    """your own text goes here"""
     return [{"what": said(added), "why": WHY, "said": said(added)}] if added else []

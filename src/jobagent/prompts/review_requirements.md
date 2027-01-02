@@ -8,7 +8,7 @@ The typed engine asks only technical, domain, scale and track-record items; year
 code's, soft and mixed items are review_soft's. Python corrects every answer before the votes are
 counted: "shown" stands only when its quote is in a bullet, a quote found only in the summary, skills
 or header makes it "named", a quote found nowhere makes it "missing", and code never raises an answer.
-The model never scores (CLAUDE.md). The codebook slot holds Robin's added rules, config/review-codebook.md.
+The model never scores (CLAUDE.md). The codebook slot holds the user's added rules, config/review-codebook.md.
 -->
 {page_block}
 <!-- cache -->
@@ -47,7 +47,7 @@ the page lists Nomad only in its skills line, and the answer says "shown" with a
 line. That is "named": a skills line names a tool and proves no work.
 
 Another failing example, which you must not give. Requirement "Experience with payment systems"; a
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 is nearby work, not payment systems: that is "missing" unless the page names payments.
 
 The codebook below was written for the candidate labelling his own page, so "you" in it is the candidate.

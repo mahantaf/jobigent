@@ -16,8 +16,8 @@ import { send } from "../api/client";
 export const EXPECTED = "1.8";
 /** How long a `fill` or a `start` waits for its reply. Not shortened: a fill's reply is its final result. */
 export const LIMIT_MS = 30_000;
-/** The pages the extension reads and fills with no click of his (its host access): Ashby and Greenhouse, over https.
- * Any other page it only opens, for his click there. */
+/** The pages the extension reads and fills with no click of the user's (its host access): Ashby and Greenhouse, over https.
+ * Any other page it only opens, for the user's click there. */
 export const REACHED = /^https:\/\/(jobs\.ashbyhq\.com|job-boards\.greenhouse\.io|boards\.greenhouse\.io)\//i;
 
 /** The extension's mark on this page, its version, or null with no extension. Read when it is needed, so a page opened
@@ -65,7 +65,7 @@ async function aborted(applicationId: number): Promise<void> {
     await send("post", "/api/applications/{application_id}/browser",
                { path: { application_id: applicationId }, body: { event: "aborted", reason: "no_answer" } });
   } catch {
-    // nothing to tell him: the bar already says the extension didn't answer
+    // nothing to tell the user: the bar already says the extension didn't answer
   }
 }
 
@@ -103,7 +103,7 @@ export function start(applicationId: number, limitMs: number = LIMIT_MS): Promis
   return ask({ jobagent: "start", application: applicationId }, "started", applicationId, (m) => text(m.error), limitMs);
 }
 
-/** Whether the extension fills `url` by itself, or only opens it for his click there. */
+/** Whether the extension fills `url` by itself, or only opens it for the user's click there. */
 export function reached(url: string): boolean {
   return REACHED.test(url);
 }

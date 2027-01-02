@@ -1,8 +1,8 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: The kit; docs/console/kit.md, Notes on a posting;
-// issue 700). His notes on a posting, wherever a posting expands: NoteMark, the small note icon beside a posting's title
+// issue 700). The user's notes on a posting, wherever a posting expands: NoteMark, the small note icon beside a posting's title
 // in every postings table, muted and the text's own size, never a tag or a pill, its hover and accessible name "Has a
 // note" with the first line of the newest note when the row carries it; and PostingNotes, the note box under the
-// title: his notes newest first, each with when he wrote it, Add note, Edit and Delete. An empty note is never sent.
+// title: the user's notes newest first, each with when the user wrote it, Add note, Edit and Delete. An empty note is never sent.
 // Delete hides the note at once with an Undo toast for its 7 s; the DELETE is sent when the toast's life ends, or at
 // once when the box goes (the drawer closes, the page changes) or the tab is closed or reloaded (issue 1462), so Undo
 // brings back the same note with its own time.

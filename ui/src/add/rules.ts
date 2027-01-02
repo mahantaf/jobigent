@@ -327,7 +327,7 @@ function notStartedWords(reply: AddReply): string {
 }
 
 /** The toast once an add is in, with no posting number (§6): what will actually happen, from the reply. A new posting
- * of his own waits untriaged (§5), so with Tonight chosen it is the night's run that reads it, from `nightHour`. When a
+ * of the user's own waits untriaged (§5), so with Tonight chosen it is the night's run that reads it, from `nightHour`. When a
  * rule skips it, the API's `skip_said` follows: why, and that it is in the queue (issue 1678). */
 export function addedWords(reply: AddReply, chosen: When, nightHour: string | null, timeZone?: string): string {
   const line = happensWords(reply, chosen, nightHour, timeZone);

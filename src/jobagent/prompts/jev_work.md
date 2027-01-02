@@ -1,7 +1,6 @@
 <!--
 jev_work.md: which lines of a job posting say the work the job exists for (architecture.md 2.6, The form
-questions: the role's work. 3, Decisions. Robin, Nov 29: the hook tells a fact about him that is unrelated to
-the responsibilities and the role). Sent by llm.decide to Jev, never by llm.call. One call per posting, kept
+questions: the role's work. 3, Decisions). Sent by llm.decide to Jev, never by llm.call. One call per posting, kept
 on the posting and reused by every draft.
 
 The state is {title, about_role, lines}. `title` is the job's title. `about_role` is the About the role

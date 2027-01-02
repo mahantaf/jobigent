@@ -1,5 +1,5 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Tonight and The workspace; docs/console/tonight.md; issue
-// 2019, Robin, Dec 28: "review only when I ask"). A page lands with no review and is ready, since it passed every check.
+// 2019). A page lands with no review and is ready, since it passed every check.
 // Where its score would stand it says "Not reviewed", with Review and its price beside it: a Tonight row, the
 // workspace's Review tab, the posting's drawer and its row on Postings (issue 2066). Review asks first through the Ask, as every paid action does.
 

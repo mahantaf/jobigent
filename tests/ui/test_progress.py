@@ -1,5 +1,5 @@
 """
-Loading he can see, in a browser (docs/architecture.md §6, Proof, the new interface: The frame, Progress and loading;
+Loading the user can see, in a browser (docs/architecture.md §6, Proof, the new interface: The frame, Progress and loading;
 docs/console/progress.md; issue 670, gathered here by issue 1109), on the harness (tests/ui/harness.py) with every /api/
 reply and every page's code held until the test lets it go. The top bar is seen within 300 ms of the app opening and of
 a move to Postings and to Tonight, on a page's code load and on its first read, with no gap between them:

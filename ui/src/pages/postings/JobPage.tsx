@@ -1,6 +1,5 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Postings and Tonight's rows; docs/console/postings.md,
-// docs/console/tonight.md). The row's Job page (issue 1091, Robin's review of Dec 6, item 3: "I want the job page to
-// appear as a button in a posting row instead of in the … button"): the posting on its own site in a new tab, the kit's
+// docs/console/tonight.md). The row's Job page (issue 1091): the posting on its own site in a new tab, the kit's
 // small outlined button on a link, on Postings and Tonight alike; none for a pasted posting, which has no site. It is
 // a link, so a click on it never opens the row.
 

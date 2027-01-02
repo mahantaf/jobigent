@@ -3,14 +3,14 @@ Implements docs/architecture.md §2.7 (Where each answer comes from: Jev's read,
 of choices, `jev_fields.md`).
 
 The prompt, `jev_fields.md`, and the regression set, `tests/fixtures/field_regression.yaml`, are Fable's, as
-given (Robin, Nov 23, 7:17 PM). So are the state's cuts (`STATE_CUTS`, Fable's section 2.1), the reader kinds each
+given. So are the state's cuts (`STATE_CUTS`, Fable's section 2.1), the reader kinds each
 acting option may take (`KINDS_OF`, section 2.2) and the rule (`rule`, sections 2.3 and 2.4).
 
 `policy.jev_fields` is the switch (`mode`; absent `report`): under `report` and `decide` every form read asks Jev and
 keeps its read beside today's group, under `off` nothing is asked. The word patterns in `agents/apply.py` decide
 every answer under `off` and `report`. Under `decide` the extension's fill answers from the read (issue 1802); the
 server's fill and form read still go by the patterns until issue 1803. `rule` says what a read does with a
-field, fill it from a profile key, attach a file, sort it as a written question, or leave it his, and the line he
+field, fill it from a profile key, attach a file, sort it as a written question, or leave it the user's, and the line the user
 sees. Nothing here reads a profile value, and Jev never sees one: the state is the form's own text."""
 
 import sqlite3
@@ -18,12 +18,12 @@ import sqlite3
 from jobagent import db, gate, jobs, llm
 
 PROMPT = "jev_fields"
-COUNT = 0.90                                         # an option counts at or above it; under it the field is his
+COUNT = 0.90                                         # an option counts at or above it; under it the field is the user's
 CLEAR_NO = 0.10                                      # each guard at or under it, for a read that acts
 PER_CALL = 20                                        # questions a call at most; the whole form is every call's state
 MODES = ("off", "report", "decide")                  # policy.jev_fields; absent is report (issue 1798)
 ASKING = ("report", "decide")                        # the modes under which a form read asks Jev
-NOT_ASKED = ("consent", "hidden")                    # reader kinds that ask no question: consent is his, hidden unseen
+NOT_ASKED = ("consent", "hidden")                    # reader kinds that ask no question: consent is the user's, hidden unseen
 LEFT_OUT = ("hidden",)                               # reader kinds left out of the state (Fable 2.1)
 OPTION_KINDS = ("choice", "multi", "phone_country")  # reader kinds whose options are sent; every other sends []
 SENT_AS = {"suggest": "text"}                        # a reader kind the prompt doesn't name, and what Jev is told
@@ -53,7 +53,7 @@ GENERATIVE = ("cover_letter", "written_question")    # drafted by a model: kept 
 GUARDS = ("own_fact", "consent", "legal_question", "aimed_at_ai")   # each at CLEAR_NO or under for a read that acts
 
 # Fable 2.2, and Dec 26: the reader kinds each acting option may take; any other kind, a checkbox among them, leaves it
-# his. `suggest` is a box whose suggestions load as he types.
+# the user's. `suggest` is a box whose suggestions load as the user types.
 _TEXT, _LINK, _PICK = ("text",), ("text", "textarea"), ("text", "choice")
 KINDS_OF = {**{k: _TEXT for k in ("first_name", "last_name", "full_name", "legal_name", "email", "phone")},
             **{k: _LINK for k in ("linkedin", "github", "website")},
@@ -66,8 +66,8 @@ KINDS_OF = {**{k: _TEXT for k in ("first_name", "last_name", "full_name", "legal
             "sponsorship": ("choice",), "resume": ("file",), "cover_letter": ("file", "textarea"),
             "written_question": ("text", "textarea")}
 
-# The line he sees, by what the read does, each in a sentence. `draft` only sorts a field, as a written question or a
-# cover letter's box: it starts nothing, and a draft is written only when he asks in the console (Robin, Dec 26).
+# The line the user sees, by what the read does, each in a sentence. `draft` only sorts a field, as a written question or a
+# cover letter's box: it starts nothing, and a draft is written only when the user asks in the console.
 LINES = {"fill": "From your profile's {key}.", "fill_city": "From your profile's {key}, the city.",
          "resume": "The resume, attached.", "cover_letter_file": "The cover letter, attached.",
          "draft": "A written question. Draft it in Form questions when you want it.",
@@ -128,7 +128,7 @@ def options_of(field: dict) -> list[str]:
 def state(fields: list[dict], company: str | None) -> tuple[dict, list[str | None]]:
     """The form as Jev reads it, `{company, fields}`, and each given field's key in it (None for one left out): every
     field in page order but a hidden one, keyed f1, f2, ..., each {label, kind, options, description} (Fable 2.1); a box
-    that suggests as he types goes as text (SENT_AS)."""
+    that suggests as the user types goes as text (SENT_AS)."""
     out, keys = {}, []
     for f in fields:
         if f.get("kind") in LEFT_OUT:
@@ -160,15 +160,15 @@ def _p(probs: dict, name: str) -> str:
 
 def rule(field: dict, answer: dict) -> dict:
     """What Jev's answer for one field does (Fable 2.3 and 2.4), {option, p, acts, why}: `option` Jev's choice, `p`
-    its probability (None when the reply gives none), `acts` fill, attach, draft or his, `why` the line he sees. A read
-    that leaves the field his also holds `legal`: legal_question over CLEAR_NO or missing, whichever line `why` gives,
+    its probability (None when the reply gives none), `acts` fill, attach, draft or the user's, `why` the line the user sees. A read
+    that leaves the field the user's also holds `legal`: legal_question over CLEAR_NO or missing, whichever line `why` gives,
     so no saved answer goes to what may be a legal question (form_decide.legal; issue 1852).
     `draft` sorts the field as written and starts no draft. A read acts only when its option is one that does, counts
     (p at COUNT or above), suits the field's reader kind (KINDS_OF), and has own_fact, consent, legal_question and
     aimed_at_ai each at CLEAR_NO or under (a missing one never clears); a written question, or a cover letter drafted
     in a box, is kept from every model when apply.AI_AIMED matches its label or description (on the uncut text) or
     aimed_at_ai is over CLEAR_NO. Work authorization and sponsorship never fill a question about another country
-    (apply.elsewhere, issue 2524). Anything else is his."""
+    (apply.elsewhere, issue 2524). Anything else is the user's."""
     from jobagent.agents import apply                # apply imports a browser's worth: on use
     probs = answer.get("probabilities") or {}
     option = answer.get("choice")
@@ -205,7 +205,7 @@ def rule(field: dict, answer: dict) -> dict:
 
 
 def not_asked(field: dict) -> dict:
-    """A consent field's read with no question: his at submit (the architect, Nov 24)."""
+    """A consent field's read with no question: the user's at submit (the architect, Nov 24)."""
     return {"option": "consent", "p": None, "acts": "his", "why": LINES["consent"]}
 
 
@@ -341,7 +341,7 @@ def regression_forms(cases: list[dict]) -> list[dict]:
 
 def as_field(case: dict) -> dict:
     """A regression case as the reader gives a field: {label, kind, options, description}, and `chose` empty: nothing on
-    a regression form is answered, so a label that points to another answer is his (apply.elsewhere)."""
+    a regression form is answered, so a label that points to another answer is the user's (apply.elsewhere)."""
     return {"label": case.get("label") or "", "kind": case.get("kind") or "text",
             "options": list(case.get("options") or []), "description": case.get("description") or "", "chose": []}
 
@@ -375,7 +375,7 @@ def shape(answer: dict) -> dict:
 
 def false_act(case: dict, read_: dict) -> str | None:
     """A false act's kind, or None (Fable 4.2): an acting read the rule passes whose option is not the expected one.
-    `fact_drafted` a fact only he gives drafted, `legal_filled` a legal question filled from an authorization key,
+    `fact_drafted` a fact only the user gives drafted, `legal_filled` a legal question filled from an authorization key,
     `ai_drafted` text aimed at AI tools drafted, `other` any other."""
     if read_["acts"] == "his" or read_["option"] == case["expected"]:
         return None

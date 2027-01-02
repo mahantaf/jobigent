@@ -1,6 +1,6 @@
 <!--
 select_text.md, proposed Dec 16: the choice, one call an application, before any text is written. It reads the posting
-and his material and says what the application rests on and what each text of the form takes. It writes no text. Its
+and the user's material and says what the application rests on and what each text of the form takes. It writes no text. Its
 material block is the same bytes as write_text.md's, so both calls read one cached copy. Its reply and the original
 text of what it chose go to every writer call of the form ({choice} and {chosen} in write_text.split.proposed.md).
 New placeholders: none. New reply keys: passages, weighed. Built by issue 1329 for cli bench-whole round 5d alone; nothing live sends it.

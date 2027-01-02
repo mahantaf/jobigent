@@ -1,6 +1,6 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Settings; docs/console/settings.md), in jsdom on the page
-// harness (ui/test/harness.ts): a field he went into and didn't type in shows a newer value as it lands and saves
-// nothing when he leaves it, in the night's row and in a knob's; one he is typing in keeps his text and saves it.
+// harness (ui/test/harness.ts): a field the user went into and didn't type in shows a newer value as it lands and saves
+// nothing when the user leaves it, in the night's row and in a knob's; one the user is typing in keeps the user's text and saves it.
 
 import { act, fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";

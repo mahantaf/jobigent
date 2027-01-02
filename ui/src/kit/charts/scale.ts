@@ -154,7 +154,7 @@ export function cut(text: string, room: number): string {
 }
 
 /** A key a category or row, in order: its label, and from a label's second time on, the label with its count, so no two
- * marks share one (issue 1463). A label keeps its key when its place changes, so its node, and his focus, stay. */
+ * marks share one (issue 1463). A label keeps its key when its place changes, so its node, and the user's focus, stay. */
 export function keysOf(labels: readonly string[]): string[] {
   const used = new Set<string>();
   return labels.map((label) => {

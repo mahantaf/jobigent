@@ -1,6 +1,6 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Postings; docs/console/postings.md). What a Postings row
 // and the toolbar can do (the plan's R2, §4.2 and §17.5): a row's Triage and Tailor, each asking first through the Ask
-// with its range; Tailor anyway on a posting with a knockout, through the Ask (issue 931); Restore on a posting he dropped; Unarchive on an archived one, through the Ask, which quotes the
+// with its range; Tailor anyway on a posting with a knockout, through the Ask (issue 931); Restore on a posting the user dropped; Unarchive on an archived one, through the Ask, which quotes the
 // triage it queues for a posting the poller found and says Free for the rest; the row's menu, Download the CV on a
 // posting with a page (issue 1092), no The posting and no The job page since issue 1091 (the row opens the posting and
 // carries Job page as a button), Set its state (the manual state override, the API's refusal in its own words), Archive with its hover, and

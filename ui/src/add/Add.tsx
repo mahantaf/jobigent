@@ -136,7 +136,7 @@ export function AddHost() {
     return () => window.clearTimeout(timer);
   }, [open, postingUrl, check]);
 
-  // The first field takes focus as it opens, on a wide screen; on a phone the keyboard waits for his tap.
+  // The first field takes focus as it opens, on a wide screen; on a phone the keyboard waits for the user's tap.
   useEffect(() => {
     if (!open || phone()) return;
     const timer = window.setTimeout(() => {

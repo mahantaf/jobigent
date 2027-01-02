@@ -2,8 +2,8 @@
 // setting (issue 1896): `#/settings?at=<knob>` opens Settings at it; so does `#/you?at=<item>` You at a saved answer, a
 // profile field, a project or a fact (issue 1911); Notifications opens the one its address names by itself (issue 2075).
 // Once the page has drawn it, the fold that holds it opens, it scrolls to the middle, its control takes focus and it
-// flashes once. He may do something else first, a key, a press or a scroll while the page still loads, and then nothing
-// moves under him.
+// flashes once. The user may do something else first, a key, a press or a scroll while the page still loads, and then nothing
+// moves under the user.
 
 import { flash } from "../frame/PageView";
 

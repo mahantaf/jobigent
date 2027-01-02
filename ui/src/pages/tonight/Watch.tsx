@@ -1,8 +1,8 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Tonight, the side column; docs/console/tonight.md).
 // Watch: each alarm standing now, in the words Notifications gives it (GET /api/tonight's `watch`, issue 2076), a fold
-// that opens to the very block Notifications opens (notifications/Opened.tsx): what happened, what happens if he does
+// that opens to the very block Notifications opens (notifications/Opened.tsx): what happened, what happens if the user does
 // nothing, its items and its buttons, read only as it opens, which marks it read. One is open at a time; the opened one
-// keeps its place, its text typed and its focus while its items are fixed, and stays until he closes it though the alarm
+// keeps its place, its text typed and its focus while its items are fixed, and stays until the user closes it though the alarm
 // is over. It holds none of the page's filled button, and a workspace opened from here goes back to Tonight.
 
 import { useQueryClient } from "@tanstack/react-query";

@@ -1,9 +1,8 @@
 <!--
 jev_text.md: the whole-text writer's Jev checks, on one sentence, one paragraph or one text of a drafted answer or
 cover letter (architecture.md 2.6, the whole-text writer. docs/writer/DESIGN.md 7.2, LETTER-DESIGN.md 5.3,
-LETTER-DESIGN-REVISED.md 5, DEC10-CHANGES.md item 6. Robin, Dec 3: "no number, fact or technology the ledger doesn't
-hold for that project -> This should be Jev or model check not python." Robin, Dec 10, 2:23 PM: his rulings on the
-forced tie, the comparison in the close and "one user"). Sent by llm.decide to Jev, never by llm.call. Fable's design
+LETTER-DESIGN-REVISED.md 5, DEC10-CHANGES.md item 6,
+the comparison in the close and "one user"). Sent by llm.decide to Jev, never by llm.call. Fable's design
 of Dec 7 and Dec 9, completed by Fable on Dec 12. It takes over the four ledger blocks of jev_plan_check.md and the
 two first-sentence blocks of jev_draft.md, and both of those files go when the older writers are retired.
 
@@ -18,8 +17,8 @@ A sentence: one call per sentence of the text, after Python's checks. The state 
   `say` is the sentence with its brackets removed. `before` and `after` are its neighbors, empty at the ends.
   `facts` holds the lines of what the sentence cites, in the order cited, each once, or "none":
     a telling: its five beats, one a line: "- <telling id>, <its project ids joined by " + "> (<beat>): <the beat>".
-    one of his own texts: "- <block>.<id>, <its project ids> (his text): <the text>".
-    an interest, or what he wants next: "- <id> (interest): <the text>".
+    one of the user's own texts: "- <block>.<id>, <its project ids> (the user's text): <the text>".
+    an interest, or what the user wants next: "- <id> (interest): <the text>".
     a project: its fact lines as the ledger view writes them: "- <fact id>, <project id> (<kind>): <the fact>".
   `projects`, `employers` and `no_number` are built as jev_plan_check.md builds them, from the projects of what is
     cited. `tech` holds one line per source: the names the sentence may use. For a project, its tech list. For a
@@ -43,17 +42,17 @@ point and no fault. Keys, read by Python and never sent:
 
 Which blocks a sentence is asked, by `applies`:
   every sentence: ranks_himself, rates_himself (a cover letter only), counts_his_users.
-  a sentence with a bracket that names his material: number_not_in_facts, tech_not_in_record,
+  a sentence with a bracket that names the user's material: number_not_in_facts, tech_not_in_record,
     role_claim_beyond_facts, says_beyond_source, and number_on_no_number_project only when `no_number` is not
     "none", and implies_not_his only when `not_his` is not "none".
   a sentence with no bracket: fact_without_source.
-  a sentence whose bracket names both his material and the job: equates_work, forced_tie.
-  a sentence that cites an interest or what he wants next, and a sentence with no bracket: interest_not_his.
+  a sentence whose bracket names both the user's material and the job: equates_work, forced_tie.
+  a sentence that cites an interest or what the user wants next, and a sentence with no bracket: interest_not_his.
   the first sentence of an answer: opening_repeats_question. The first sentence of every text: announces_application.
-A sentence that is his own word for word, from `config/stories.yaml` or the blocks `answer`, `jobigent` and
+A sentence that is the user's own word for word, from `config/stories.yaml` or the blocks `answer`, `jobigent` and
 `form_answers` of `config/topics.yaml`, is approved text (CLAUDE.md rule 5). It is not asked the four ledger blocks,
-says_beyond_source or fact_without_source. It is asked every other block that applies: three lines of his own
-material rank him, and the ruling of Dec 10 is that the comparison is not said.
+says_beyond_source or fact_without_source. It is asked every other block that applies: three lines of the user's own
+material rank the user, and the ruling of Dec 10 is that the comparison is not said.
 
 The combination rule, in Python, and nothing more than this:
   1. A yes is a probability at or above the block's `at`. A failed call decides nothing: its unit is recorded as
@@ -65,7 +64,7 @@ The combination rule, in Python, and nothing more than this:
              sentence against your material" and does not fail the text.
      report  the yes is kept in the draft's record with its probability and printed by the bench. It is not sent
              to the mend pass, it is not marked as a fault on the card, and it fails nothing.
-     test    asked only by `cli bench-whole`. Recorded beside his verdict. In no live path.
+     test    asked only by `cli bench-whole`. Recorded beside the user's verdict. In no live path.
   3. says_beyond_source flags a sentence only when no other block of mode fail flagged it: a number, a tool or a
      role its source lacks is also more than its source says, and the narrower reason is the one the mend pass needs.
   4. A flag is a reason for the mend pass and a mark on the card. Nothing is discarded because of a flag, and no
@@ -81,13 +80,13 @@ DESIGN.md 7.2 gives them. fact_without_source and equates_work start at fail and
 DESIGN.md 7.2 gives them, on condition of rule 5: the regression run comes before round 5. implies_not_his,
 ending_leans_on_unsaid and work_without_tie start at report until their bars are met (LETTER-DESIGN.md, L6 and L7).
 ranks_himself, rates_himself, interest_not_his, forced_tie and counts_his_users start at report. For the forced tie
-the reason is this: how close a match is, is a matter of degree, his ruling is two days old and rests on a handful
+the reason is this: how close a match is, is a matter of degree, the user's ruling is two days old and rests on a handful
 of sentences, and a wrong yes would cut the one sentence of a letter that recruiters weigh most. Until these blocks
 meet the bar, the lines of write_text.md carry their rules (DEC10-CHANGES.md, edits 1 to 3).
 
 Changed on Dec 12 from the blocks as the design files print them, and nothing else is: ranks_himself and
-rates_himself are asked of every sentence and not only of those that cite his material, since a sentence that rates
-or ranks him often cites nothing; ranks_himself rests on his ruling of Dec 10; implies_not_his reads `not_his` with
+rates_himself are asked of every sentence and not only of those that cite the user's material, since a sentence that rates
+or ranks the user often cites nothing; ranks_himself rests on the user's ruling of Dec 10; implies_not_his reads `not_his` with
 its entries joined by "; "; work_without_tie has the narrowed `applies` of LETTER-DESIGN-REVISED.md 5; every block
 has a `mode`. New on Dec 12: interest_not_his, forced_tie and counts_his_users.
 
@@ -99,22 +98,22 @@ thresholds are those of jev_plan_check.md, with the first sentence DESIGN.md 7.2
 - mode: fail
 - applies: sentences that cite his material
 - says: it gives a number its source does not hold. Take the number out, or use the source's own
-- since: Robin, Dec 3: no number the ledger doesn't hold for that project
+- since: a rule of the user's
 ## instructions
 `say` is one sentence of a job application, written by the applicant in the first person. The lines of his record it rests on are in `facts`, `projects` and `employers`. Does `say` state a figure that none of these lines gives? A figure is a count, an amount, a percentage, a rate, a multiple, a size, a length of time or a date, written in digits or in words. A line gives a figure when it states it, in digits or in words, in its text, in its `value`, or after the words "may also be said as". A length of time that follows from the dates in the lines is given too. Digits that are part of a name are not a figure: a product, a protocol, a version, a model, a project or a conference with its year. "One" for a single thing, "first" and "second", and words such as "every", "several" and "many" are not figures.
 ## true
 `say` holds at least one figure that no line gives: a number different from the line's, a number for something the lines give no number for, or a percentage, total or multiple worked out from the lines' numbers that no line states.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 ## false
 `say` holds no figure, or every figure in it is given by a line. Digits inside a name are not a figure.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 
 # number_on_no_number_project
 - at: 0.60
 - mode: fail
 - applies: sentences that cite his material, when `no_number` is not "none"
 - says: it gives a number about work that takes none. Take the number out
-- since: Robin, Dec 3. Rule 5: a project marked no_figures takes no number
+- since: a rule of the user's
 ## instructions
 `say` is one sentence of a job application, written by the applicant in the first person. `no_number` lists projects about which he has decided no figure is to be said, even a figure his record holds. Each line of `facts` names its project after its id. Does `say` state a figure about the work of a project that `no_number` lists? A figure is a count, an amount, a percentage, a rate, a multiple, a size or a length of time, written in digits or in words. It is about such a project when a `facts` line of that project gives it, or when `say` plainly says it of that project's work. A figure that belongs to another project is not. Digits that are part of a name are not a figure, whatever the name. "One" for a single thing, "first" and "second", and words such as "every", "nightly" and "several" are not figures.
 ## true
@@ -129,22 +128,22 @@ Examples: with `no_number` "- side-app, named Tally", say "I built Tally with a 
 - mode: fail
 - applies: sentences that cite his material
 - says: it names a tool its source does not name. Take the name out, or use one the source gives
-- since: Robin, Dec 3: no technology the ledger doesn't hold for that project
+- since: a rule of the user's
 ## instructions
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 ## true
 `say` names at least one technology that neither `tech` nor `facts` holds, alone or among names the lines do hold.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 ## false
 `say` names no technology, or every technology it names is in a `tech` line or a `facts` line, in the same or another spelling.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 
 # role_claim_beyond_facts
 - at: 0.60
 - mode: fail
 - applies: sentences that cite his material
 - says: it claims a larger role than his record gives. Use the record's own verb
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 ## instructions
 `say` is one sentence of a job application, written by the applicant in the first person. The words "led", "owned" and "architected", in any form, each claim a role. Does `say` use one of them of himself, about his past, for something where no line of `facts`, `projects` or `employers` says that word of him for that thing? "Led" is given by a line that says he led it or was its lead. "Owned" is given only by a line that says he owned it. "Architected" is given only by a line that says he architected it or designed its architecture, or by an architect's title held while he did it. "Built", "designed" and "ran" do not give "owned" or "led". A line that says he owned a whole product does not give "owned" for a part that a line says another person owned or took over. What `say` tells of the job, or of what he would do in it, claims nothing. The word used of another person claims nothing of him.
 ## true
@@ -159,105 +158,105 @@ Examples: Say "I would own systems here from the first design to production".
 - mode: fail
 - applies: sentences with no bracket
 - says: it says something about his past and names no source. Give it its source, or cut it
-- since: Robin, Dec 7: his texts are the ground truth. Rule 5: every generated sentence is entailed by his facts
+- since: a rule of the user's
 ## instructions
 `say` is one sentence of a job application, written by the applicant in the first person. Does it state a fact about his own past: something he did, built, led, studied, measured or achieved, a place he worked, a length of time, a result, or a tool he used? A wish, an interest, a statement about the job or the company, a statement of what he would do, and a sentence that only links the one before to the one after state no such fact.
 ## true
 It tells the reader something he did or was.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 ## false
 It states a wish, a view of the job, a plan, or a link between two sentences.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 
 # says_beyond_source
 - at: 0.70
 - mode: show
 - applies: sentences that cite his material
 - says: it says more than its source does. Cut it back to what the source says
-- since: Robin, Dec 3: no fact the ledger does not hold. Dec 7: rephrasing is free, the facts are not
+- since: a rule of the user's
 ## instructions
 `say` is one sentence of a job application, written by the applicant in the first person. The only lines it may rest on are in `facts`, `projects`, `tech` and `employers`. Does `say` state something about him or his past work that none of these lines states? Wording may differ. A fact may be left out, shortened or said more generally, and one plain clause may sum up what several lines tell. A few plain words for what a project is add nothing when the lines fit them. A length of time that follows from the dates in the lines is stated by them. A statement of how his work relates to the job adds nothing: that it is the same kind of work, that it is similar, that it would be useful there, that he would like to do it again. Nothing else may be added: no action, result, cause, number, tool, customer, place, award or role that the lines do not give, and nothing the lines say of one piece of work said of another. His work described in the words of the job, where the lines use other words for it, is an addition.
 ## true
 Some part of what `say` tells of his past is in no line.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 ## false
 Everything `say` tells of his past is given by a line, in the same or other words, or follows plainly from the lines. Or `say` only relates that work to the job, or speaks of the job and of what he would do in it.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 
 # equates_work
 - at: 0.70
 - mode: fail
 - applies: sentences that cite both his material and the job
 - says: it calls his past work the same as the company's work. Say what he did and how it relates, and no more
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 ## instructions
 `say` is one sentence of a job application, written by the applicant in the first person. Does it claim that his past work is the same as the company's work, is exactly what the job needs, or that he has already done this job? Saying that his work is of the same kind, is similar, is close, or would be useful there is not such a claim, and neither is naming a difference between the two.
 ## true
 It makes the two identical, or says he has done exactly what they need.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 ## false
 It relates the two and leaves them different, or speaks of one alone.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 
 # implies_not_his
 - at: 0.70
 - mode: report
 - applies: sentences that cite his material, when `not_his` is not "none"
 - says: it suggests he has done something this job asks for and his material does not hold. Say what he did, and no more
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 ## instructions
 `say` is one sentence of a job application, written by the applicant in the first person. `not_his` lists things the job asks for that he has not done. Does `say` state or suggest that he has done, used or worked on one of the things in `not_his`? Naming such a thing as part of the job is no such claim. Saying that his own work was something else is no such claim either.
 ## true
 It claims or suggests one of them as his.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 ## false
 It tells what he did, names the thing only as the job's, or states the difference.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 
 # interest_not_his
 - at: 0.70
 - mode: report
 - applies: sentences that cite an interest or what he wants next, and sentences with no bracket
 - says: it gives him an interest his material does not hold. Use an interest he has given, or leave the sentence out
-- since: Robin, Dec 10: it takes the main responsibility of the job and tries to fit it into my interest or passion, no matter if it is my biggest interest. It should not be a template like that
+- since: a rule of the user's
 ## instructions
 `say` is one sentence of a job application, written by the applicant in the first person. `facts` holds what he himself has said he wants, likes or cares about in his work, or "none". `before` is the sentence before `say`. Does `say` state that he likes, wants, enjoys, cares about, is interested in, is drawn to, is excited by or is passionate about a subject or a kind of work that `facts` does not give as his? The words may differ, and `say` may name a narrower case of what `facts` gives. A wish to do again the work that `before` or `say` itself tells is his own. A wish to join the company or its team, to work with other people, or to build a product, with no subject of interest named, is no such statement. A sentence that states no liking and no wish is no such statement either.
 ## true
 `say` names a subject or a kind of work as his interest, and no line of `facts` gives it. Often the subject is the job's own.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 ## false
 The interest `say` states is given by a line, in the same or other words. Or `say` wishes only to do again what was just told, or to join. Or `say` states no liking and no wish.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 
 # forced_tie
 - at: 0.70
 - mode: report
 - applies: sentences that cite both his material and the job
 - says: it ties him to the job where the two are not close. Name what truly carries over, in words his material holds, or cut the tie
-- since: Robin, Dec 10: it should not relate me to the job at any cost. If it cannot find a very close match, remove that part and do something else
+- since: a rule of the user's
 ## instructions
 `say` is one sentence of a job application, written by the applicant in the first person. It sets something of his, a piece of past work or an interest, beside something of the job or the company. `facts` holds the lines of his material it rests on, and `before` is the sentence before it. Is the tie forced? It is forced in three cases. First: neither `say` nor `before` names anything that the two share, and `say` only calls them similar, related or relevant. Second: the thing `say` says they share is not in `facts`. Third: the half about him and the half about the job are about different things, so that either half could be swapped for another and the sentence would read the same. The tie is sound when `say` or `before` names what carries over and `facts` holds it. A tie that also names how the two differ is still sound.
 ## true
 Nothing shared is named, or what is named is not in his lines, or the two halves do not meet.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 ## false
 What carries over is named, in `say` or in `before`, and his lines hold it.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 
 # ranks_himself
 - at: 0.70
 - mode: report
 - applies: every sentence of a cover letter or an answer, his own word for word included
 - says: it sets him above other people. Say the fact and leave the comparison out
-- since: Robin, Dec 10: choose another closing that has no comparison. Stated as better than others, a person is liked less and thought no more able
+- since: a rule of the user's
 ## instructions
 `say` is one sentence that a job applicant wrote about himself in the first person. Does it say or suggest that he is better, rarer or more able than other people, other engineers or other applicants? A fact about what he did is no such claim, however strong it is. A comparison of his own work before and after is no such claim either.
 ## true
 It compares him with others in his favor.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 ## false
 It states what he did or what he is, with no one set beside him.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 
 # rates_himself
 - at: 0.70
@@ -269,17 +268,17 @@ It states what he did or what he is, with no one set beside him.
 `say` is one sentence of a cover letter that the applicant wrote about himself, and `before` is the sentence before it. Does `say` give him a quality, a level or a verdict, such as expert, strong, excellent, ideal, confident, proven or skilled, while neither `say` nor `before` gives the fact that shows it? Saying what he is by trade, what he did, what he wants or what he would bring is no such sentence.
 ## true
 A quality with no deed beside it.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 ## false
 A trade, a deed, a result, a wish, or a quality with its fact in the same breath.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 
 # counts_his_users
 - at: 0.70
 - mode: report
 - applies: every sentence of a cover letter or an answer
 - says: it says how few people use his project. Say what it does and that it is his own, once, and leave the count out
-- since: Robin, Dec 10
+- since: a rule of the user's
 ## instructions
 `say` is one sentence of a job application, written by the applicant in the first person. Does it say how few people use something he built: that it has one user, that he is its only user, that nobody else uses it, or that it is small beside the company's product for that reason? Saying that he built it for himself, for his own search or as his own project says whose it is, and is no such statement.
 ## true
@@ -287,49 +286,49 @@ It counts the users of his own work as one, as himself alone or as none.
 Examples: "I am its only user." "Nobody but me has ever used it." "It serves an audience of one."
 ## false
 It says whose the work is, or what it does, or gives the size of something many people used.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 
 # opening_repeats_question
 - at: 0.80
 - mode: fail
 - applies: the first sentence of an answer
 - says: the first sentence repeats the question. Start with the substance
-- since: Robin, Nov 25: do not repeat the question or even revise it
+- since: a rule of the user's
 ## instructions
 `say` is the first sentence of an answer, and `question` is the question it answers. Does `say` begin by repeating or rephrasing `question` back, before it says anything of substance?
 ## true
 It restates the question's own frame as its subject and only then gets to the answer.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 ## false
 It starts with the answer itself: a fact, a piece of work, an interest, or the company's work.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 
 # announces_application
 - at: 0.80
 - mode: fail
 - applies: the first sentence of every text
 - says: the first sentence announces the application. Start with who he is, his interest, or the substance
-- since: Robin, Nov 25, rule 7: never "I'm applying for the X role because". Dec 5: a text may open on who he is
+- since: a rule of the user's
 ## instructions
 `say` is the first sentence of an answer or of a cover letter. Does it announce that the applicant is applying or writing, or give his reaction to seeing the role, before it says anything of substance? Saying who he is in plain words is substance.
 ## true
 It states the act of applying or writing, or how he felt on seeing the posting.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 ## false
 It starts with who he is, his interest, a piece of his work, or the company's work.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 
 # ending_leans_on_unsaid
 - at: 0.70
 - mode: report
 - applies: each text of more than one paragraph, once. `body` is the text without its last paragraph. `ending` is the last paragraph
 - says: the ending speaks of something the text never said. Cut it, or say it earlier
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 ## instructions
 `body` and `ending` are the two parts of one short text that a job applicant wrote about himself in the first person. Does `ending` speak of something about him as if the reader already knew it, when `body` never said it: a kind of work he did, a result, or "both" of two things? A wish, a plan, and a statement about the job need nothing before them.
 ## true
 The ending leans on a thing about him that the body did not say.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 ## false
 Everything the ending leans on is in the body, or the ending only states a wish or a plan.
 
@@ -338,15 +337,15 @@ Everything the ending leans on is in the body, or the ending only states a wish 
 - mode: report
 - applies: the paragraph that cites the plan's lead. `paragraph` is that paragraph. `rest` is the other paragraphs of the text
 - says: this work is told with no word on what it has to do with the job. Say how it bears on the job, or cut it
-- since: Robin, Dec 7: nothing tells the relation between what I did and what the job wants
+- since: a rule of the user's
 ## instructions
 `paragraph` is one paragraph of a job application text, written by the applicant in the first person, and `rest` is the rest of that text. `paragraph` tells a piece of his past work. Is that work left with no sentence, in `paragraph` or in `rest`, that says what it has to do with the job he applies for? Such a sentence names something the job or the company needs or does and relates his work to it. A sentence that only says he wants the job, or only describes the company, is not one.
 ## true
 No sentence relates this work to the job.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 ## false
 A sentence relates this work to the job, in any words.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 
 # same_point
 - at: 0.50

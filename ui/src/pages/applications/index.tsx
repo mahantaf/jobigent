@@ -3,14 +3,14 @@
 // /api/applications/page, which finds, sorts, counts and pages (issue 1817), on open, on a new page, order, chip or
 // words, on focus when older than 30 s and after an action, never on a timer. Two lists: Filled but not submitted, the
 // forms the filler filled and parked, each with Record as sent; and Sent, newest first, with the outcome chips, each
-// row's Outcome button; a role with a note of his on its posting has the kit's muted note icon after it (issue 700). A
+// row's Outcome button; a role with a note of the user's on its posting has the kit's muted note icon after it (issue 700). A
 // row opens its detail (Detail.tsx). Every route that answers with the application redraws its row and the open detail
 // in place from the reply, and a row keeps its place while the page is open, so nothing jumps; the read is keyed, so a
 // refresh keeps scroll, focus, an open fold, an open menu and typed text. Issue 999: a find box over both lists
 // (company or role), the Sent list sorted by its headers (Sort by on a phone) and shown a page at a time;
 // `#/applications?q=<words>` fills the box and `?open=<id>` opens that application's detail, as Search and jump opens
 // it. Issue 1922: words that match neither list say where else they are found (postings/Elsewhere.tsx). Issue 1817: what was last read stays on screen until the next page arrives or fails. Issue 1913: words or a chip
-// whose read fails leave the page, the box and what he typed, and say so where the rows would be. Issue 2373: Back, Forward
+// whose read fails leave the page, the box and what the user typed, and say so where the rows would be. Issue 2373: Back, Forward
 // and a reload bring back the words, the chip, the order, the page and the size (frame/left.ts). Issue 2518: over the
 // lists, applied, turned down and no answer yet, each a filter; a sent row's Turned down button; and ticks on sent rows
 // with Mark turned down (N), one day for all, the refused ones left ticked with why (TurnedDown.tsx).
@@ -241,7 +241,7 @@ function Lists({ shown, view, setView, open, ask, words, setWords, failed, ticks
   );
 }
 
-/** The Role cell: the title, and the note icon after it when he wrote a note on the posting (issue 700). */
+/** The Role cell: the title, and the note icon after it when the user wrote a note on the posting (issue 700). */
 function RoleCell({ row }: { readonly row: AppRow }) {
   return (
     <span className="ap-role">
@@ -257,7 +257,7 @@ export function Component() {
   const [drawn, setDrawn] = useState<number | null>(null);      // the row the drawer draws, kept while it leaves
   const [asking, setAsking] = useState<{ id: number; what: What; open: boolean } | null>(null);
   const [ticks, setTicks] = useState<Ticks>(NO_TICKS);
-  const [marking, setMarking] = useState<{ rows: readonly AppRow[]; view: string; open: boolean } | null>(null);   // as they were when he pressed
+  const [marking, setMarking] = useState<{ rows: readonly AppRow[]; view: string; open: boolean } | null>(null);   // as they were when the user pressed
   // Search and jump's address (issue 999): `?q=` the words in the find box, `?open=` an application's detail, opened
   // once its row is read and taken off the address when the detail closes.
   const [address, setAddress] = useSearchParams();
@@ -282,7 +282,7 @@ export function Component() {
     setWords(was.words);
     show(was.view);
   });
-  useEffect(() => {                                              // typing asks once he pauses
+  useEffect(() => {                                              // typing asks once the user pauses
     const q = words.trim();
     if (q === view.q) return undefined;
     const timer = setTimeout(() => setView({ q }), FIND_WAIT_MS);
@@ -321,7 +321,7 @@ export function Component() {
   const shown: Shown | undefined = screen.current === null ? undefined : { ...screen.current,
     sent: screen.current.ids.map((id) => known.current.get(id)).filter((r): r is AppRow => r !== undefined) };
   // Words or a chip whose read failed: said where the rows would be. A page, an order or a size that failed, or a refresh,
-  // leaves the rows, as they still answer what he asked to see. A first read that failed with words has no page to keep,
+  // leaves the rows, as they still answer what the user asked to see. A first read that failed with words has no page to keep,
   // but keeps the box.
   const bare = useRef(false);                                     // no page yet, but the box is on screen: it stays
   const askedFor = shown === undefined ? view.q !== "" || bare.current : shown.view.q !== view.q || shown.view.outcome !== view.outcome;

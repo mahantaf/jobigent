@@ -1,5 +1,5 @@
 """
-Issue 858: the top bar shows only what he started (docs/architecture.md §6, Proof, the new interface: Progress and
+Issue 858: the top bar shows only what the user started (docs/architecture.md §6, Proof, the new interface: Progress and
 loading; docs/console/progress.md), on the harness's fixtures (tests/ui/harness.py) in Chromium, on the page's own
 paused clock. Tonight's timed refresh of GET /api/tonight, held 400 ms of the page's clock, never turns the bar on; a
 move to Activity, its code already loaded and its reply already kept, still shows the bar for as long as the read the

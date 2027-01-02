@@ -2,8 +2,8 @@
 // docs/console/workspace.md) and §2.7 (the server's fill; Submit). The server's path (issue 474; the plan's §4.3,
 // §4.11 and §17.4): the server's fill, asked through the Ask with its price ("Fill and watch here" with no extension);
 // Submit's question on a form the server filled, with the fill's price, since Submit fills it again, and what is left
-// for him: on a machine with no screen the live view's exact text and Open the live view, which opens the panel; with
-// a screen the window on his Mac, POST .../submit, "Opening the form on your Mac."; and with the extension here "Open
+// for the user: on a machine with no screen the live view's exact text and Open the live view, which opens the panel; with
+// a screen the window on the user's Mac, POST .../submit, "Opening the form on your Mac."; and with the extension here "Open
 // the filled form", which posts `start` through the bridge and asks no price, since no model is called there (an
 // extension of another version is only asked to update). Once a submit ends on its confirmation, the confirmation's
 // picture, and Record as sent while the read doesn't say sent yet.

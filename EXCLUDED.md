@@ -1,546 +1,546 @@
 # Left out of the export
 
-Files of the working repository not published here, each with its reason. A test left out needs the
-working candidate's own configuration or material; everything else here runs on examples/.
+Files of the working repository not published here, each with its reason. A test left out needs files or
+recordings that only a candidate's own setup holds; everything else here runs on examples/.
 
-- `tests/... (a name holding his details, 1)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 10)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 100)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 101)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 102)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 103)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 104)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 105)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 106)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 107)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 108)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 109)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 11)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 110)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 111)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 112)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 113)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 114)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 115)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 116)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 117)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 118)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 119)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 12)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 120)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 121)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 122)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 123)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 124)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 125)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 126)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 127)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 128)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 129)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 13)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 130)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 131)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 132)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 133)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 134)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 135)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 136)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 137)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 138)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 139)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 14)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 140)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 141)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 142)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 143)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 144)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 145)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 146)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 147)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 148)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 149)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 15)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 150)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 151)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 152)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 153)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 154)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 155)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 156)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 157)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 158)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 159)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 16)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 160)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 161)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 162)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 163)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 164)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 165)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 166)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 167)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 168)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 169)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 17)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 170)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 171)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 172)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 173)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 174)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 175)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 176)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 18)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 19)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 2)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 20)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 21)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 22)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 23)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 24)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 25)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 26)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 27)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 28)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 29)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 3)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 30)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 31)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 32)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 33)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 34)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 35)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 36)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 37)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 38)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 39)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 4)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 40)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 41)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 42)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 43)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 44)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 45)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 46)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 47)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 48)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 49)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 5)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 50)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 51)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 52)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 53)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 54)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 55)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 56)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 57)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 58)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 59)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 6)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 60)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 61)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 62)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 63)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 64)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 65)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 66)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 67)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 68)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 69)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 7)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 70)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 71)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 72)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 73)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 74)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 75)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 76)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 77)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 78)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 79)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 8)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 80)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 81)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 82)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 83)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 84)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 85)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 86)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 87)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 88)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 89)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 9)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 90)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 91)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 92)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 93)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 94)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 95)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 96)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 97)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 98)`: named after his work or a company he applied to
-- `tests/... (a name holding his details, 99)`: named after his work or a company he applied to
-- `tests/fixtures/add_posting/remote.html`: holds his own text
-- `tests/fixtures/answerable_regression.yaml`: holds his own text
-- `tests/fixtures/ats/ashby/modal.json`: holds his own text
-- `tests/fixtures/ats/lever/palantir.json`: holds his own text
-- `tests/fixtures/ats/phenom/ebay_from_0.json`: holds his own text
-- `tests/fixtures/ats/phenom/ebay_from_120.json`: holds his own text
-- `tests/fixtures/ats/phenom/ebay_job_R0077155.html`: holds his own text
-- `tests/fixtures/ats/phenom/ebay_search_page.html`: holds his own text
-- `tests/fixtures/ats/phenom/mastercard_from_0.json`: holds his own text
-- `tests/fixtures/ats/phenom/mastercard_search_page.html`: holds his own text
-- `tests/fixtures/ats/phenom/snowflake_from_0.json`: holds his own text
-- `tests/fixtures/ats/phenom/snowflake_from_10.json`: holds his own text
-- `tests/fixtures/ats/phenom/snowflake_from_370.json`: holds his own text
-- `tests/fixtures/ats/phenom/snowflake_job_dd524b93.html`: holds his own text
-- `tests/fixtures/ats/phenom/snowflake_search_page.html`: holds his own text
-- `tests/fixtures/ats/phenom/wbd_from_0.json`: holds his own text
-- `tests/fixtures/ats/phenom/wbd_job_R000109935.html`: holds his own text
-- `tests/fixtures/ats/phenom/wbd_search_page.html`: holds his own text
-- `tests/fixtures/ats/shopify/careers.data`: holds his own text
-- `tests/fixtures/ats/shopify/job_ea6c6b0b.data`: holds his own text
-- `tests/fixtures/ats/shopify/job_missing.data`: holds his own text
-- `tests/fixtures/ats/snap/job_Q426SWEB2.json`: holds his own text
-- `tests/fixtures/ats/snap/jobs.json`: holds his own text
-- `tests/fixtures/ats/successfactors/job_1261173601.html`: holds his own text
-- `tests/fixtures/ats/successfactors/job_1273649301.html`: holds his own text
-- `tests/fixtures/ats/successfactors/job_1373763533.html`: holds his own text
-- `tests/fixtures/ats/successfactors/job_1384729533.html`: holds his own text
-- `tests/fixtures/ats/successfactors/job_1384733433.html`: holds his own text
-- `tests/fixtures/ats/successfactors/job_1409558533.html`: holds his own text
-- `tests/fixtures/ats/successfactors/job_1420424433.html`: holds his own text
-- `tests/fixtures/ats/successfactors/job_1427048933.html`: holds his own text
-- `tests/fixtures/ats/successfactors/job_1431247933.html`: holds his own text
-- `tests/fixtures/ats/successfactors/job_1431970333.html`: holds his own text
-- `tests/fixtures/ats/successfactors/job_1433431333.html`: holds his own text
-- `tests/fixtures/ats/successfactors/job_1433438933.html`: holds his own text
-- `tests/fixtures/ats/successfactors/job_1435915433.html`: holds his own text
-- `tests/fixtures/ats/successfactors/job_1437760833.html`: holds his own text
-- `tests/fixtures/ats/successfactors/job_1442479233.html`: holds his own text
-- `tests/fixtures/ats/successfactors/job_1442496233.html`: holds his own text
-- `tests/fixtures/ats/talentbrew/job_103243191728.html`: holds his own text
-- `tests/fixtures/ats/talentbrew/job_103566318352.html`: holds his own text
-- `tests/fixtures/ats/talentbrew/job_103689386608.html`: holds his own text
-- `tests/fixtures/ats/talentbrew/job_92060003760.html`: holds his own text
-- `tests/fixtures/ats/workday/approot_broadcom.json`: holds his own text
-- `tests/fixtures/ats/workday/details_broadcom_R025622_fullpath.json`: holds his own text
-- `tests/fixtures/ats/workday/details_broadcom_R027730.json`: holds his own text
-- `tests/fixtures/ats/ycombinator/retool.html`: holds his own text
-- `tests/fixtures/ats/ycombinator/retool_job.html`: holds his own text
-- `tests/fixtures/candidate.md`: named as one of his config/ files: a copy of his material
-- `tests/fixtures/console_reads/before_309.txt`: holds his own text
-- `tests/fixtures/domain_regression.yaml`: holds his own text
-- `tests/fixtures/embedded_posting/ashby_board.html`: holds his own text
-- `tests/fixtures/embedded_posting/ashby_jid.html`: holds his own text
-- `tests/fixtures/embedded_posting/greenhouse_gh_jid.html`: holds his own text
-- `tests/fixtures/embedded_posting/greenhouse_token.html`: holds his own text
-- `tests/fixtures/embedded_posting/pages.json`: holds his own text
-- `tests/fixtures/embedded_posting/ycombinator_form.html`: holds his own text
-- `tests/fixtures/embedded_posting/ycombinator_phone_countries.json`: holds his own text
-- `tests/fixtures/eval/entailment_judge.jsonl`: holds his own text
-- `tests/fixtures/eval/evidence_check.jsonl`: holds his own text
-- `tests/fixtures/eval/outsider_read_bank.jsonl`: holds his own text
-- `tests/fixtures/eval/page_read.jsonl`: holds his own text
-- `tests/fixtures/eval/posting_requirements.jsonl`: holds his own text
-- `tests/fixtures/eval/recruiter_review.jsonl`: holds his own text
-- `tests/fixtures/eval/rewrite_judge.jsonl`: holds his own text
-- `tests/fixtures/eval/tailor_resume.jsonl`: holds his own text
-- `tests/fixtures/eval/triage.jsonl`: holds his own text
-- `tests/fixtures/evidence_regression.yaml`: holds his own text
-- `tests/fixtures/field_regression.yaml`: holds his own text
-- `tests/fixtures/fill_994/line-page.json`: holds his own text
-- `tests/fixtures/fill_994/nothing-fits.json`: holds his own text
-- `tests/fixtures/fill_994/research-page.json`: holds his own text
-- `tests/fixtures/fill_994/skills-up.json`: holds his own text
-- `tests/fixtures/fill_this_form/reads_before_312.json`: holds his own text
-- `tests/fixtures/gate_regression.yaml`: holds his own text
-- `tests/fixtures/gate_regression_filler.yaml`: holds his own text
-- `tests/fixtures/greenhouse_forms/datadog-3851935/api.json`: holds his own text
-- `tests/fixtures/greenhouse_forms/datadog-3851935/aria.yml`: holds his own text
-- `tests/fixtures/greenhouse_forms/datadog-3851935/form.html`: holds his own text
-- `tests/fixtures/greenhouse_forms/gitlab-8773546002/api.json`: holds his own text
-- `tests/fixtures/greenhouse_forms/gitlab-8773546002/aria.yml`: holds his own text
-- `tests/fixtures/greenhouse_forms/gitlab-8773546002/form.html`: holds his own text
-- `tests/fixtures/greenhouse_forms/sourcegraph91-6103628004/api.json`: holds his own text
-- `tests/fixtures/greenhouse_forms/sourcegraph91-6103628004/aria.yml`: holds his own text
-- `tests/fixtures/greenhouse_forms/sourcegraph91-6103628004/form.html`: holds his own text
-- `tests/fixtures/greenhouse_forms/sourcegraph91-6103628004/page.json`: holds his own text
-- `tests/fixtures/greenhouse_forms/togetherai-4774159007/api.json`: holds his own text
-- `tests/fixtures/greenhouse_forms/togetherai-4774159007/aria.yml`: holds his own text
-- `tests/fixtures/greenhouse_forms/togetherai-4774159007/form.html`: holds his own text
-- `tests/fixtures/greenhouse_forms/togetherai-4774159007/page.json`: holds his own text
-- `tests/fixtures/greenhouse_forms/vercel-5649459004/api.json`: holds his own text
-- `tests/fixtures/greenhouse_forms/vercel-5649459004/aria.yml`: holds his own text
-- `tests/fixtures/greenhouse_forms/vercel-5649459004/form.html`: holds his own text
-- `tests/fixtures/greenhouse_forms/vercel-5649459004/page.json`: holds his own text
-- `tests/fixtures/interest_regression.yaml`: holds his own text
-- `tests/fixtures/jev_degree_cases.yaml`: holds his own text
-- `tests/fixtures/jev_research_cases.yaml`: holds his own text
-- `tests/fixtures/level_regression.yaml`: holds his own text
-- `tests/fixtures/live_8015_8018.json`: holds his own text
-- `tests/fixtures/live_revise_57.json`: holds his own text
-- `tests/fixtures/llm/evidence_check/1171242d8b60d42c.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/evidence_check/204d15cb2230b054.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/evidence_check/5f7934bd216a675d.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/evidence_check/77dea9b034339171.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/evidence_check/93ed680c4805de7e.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/evidence_check/a182772c640163dc.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/evidence_check/bf14b962ba248fb9.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/evidence_check/c50346d8da8c5d5e.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/evidence_check/ef927a5a68eed17e.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/evidence_check/fe9d61253a4855a9.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/trailing_text/b02_mend_reply.txt`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/trailing_text/b05_mend_reply.txt`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/1d029d4350497ddb.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/1f152a31162f7e24.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/31194aa3be16ec66.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/34ea05eb0d7f45f7.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/6863e7d6d508d6fa.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/6b81a4b971171242.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/79c445db53f371a9.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/a8e1eccdf87b9e39.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/aa1c5b97c054a270.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/b657ee3e9dc66de3.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/b7dd8304ff529b3a.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/c932dced4f4c4b9f.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/ca64e4aa66965ebc.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/cac043ee40fcc34f.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/e1060295427578f3.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/ec2b55ec3de1e408.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/ef695a44b75350dd.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/fb63bc0158482e43.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/llm/triage/fd3c994d2ff97cf0.json`: recorded model replies about his ledger and his work
-- `tests/fixtures/mindset/judgment_good.json`: holds his own text
-- `tests/fixtures/mindset/mindset_good.json`: holds his own text
-- `tests/fixtures/mindset/posting.txt`: holds his own text
-- `tests/fixtures/mindset/real/mindset-check1/mindset.json`: holds his own text
-- `tests/fixtures/mindset/real/mindset-check2/mindset.json`: holds his own text
-- `tests/fixtures/option_regression.yaml`: holds his own text
-- `tests/fixtures/outside_read_key.yaml`: holds his own text
-- `tests/fixtures/page_break/role-at-break.tex`: holds his own text
-- `tests/fixtures/page_break/section-at-break.tex`: holds his own text
-- `tests/fixtures/page_forms/README.md`: holds his own text
-- `tests/fixtures/page_forms/assets/ashby.css`: holds his own text
-- `tests/fixtures/page_forms/written/combobox.html`: holds his own text
-- `tests/fixtures/page_forms/zoox-8befaec7-bb9f-4cf3-a48c-46b5e3886bf3/page.html`: holds his own text
-- `tests/fixtures/pdf/cv-c-backend.log`: holds his own text
-- `tests/fixtures/pdf/tiny.log`: holds his own text
-- `tests/fixtures/plan_check_regression.yaml`: holds his own text
-- `tests/fixtures/plan_replay/exemplars-75f9ac9/cv-a-devtools.tex`: named as one of his config/ files: a copy of his material
-- `tests/fixtures/plan_replay/exemplars-75f9ac9/cv-b-aiapp.tex`: named as one of his config/ files: a copy of his material
-- `tests/fixtures/plan_replay/exemplars-75f9ac9/cv-c-backend.tex`: named as one of his config/ files: a copy of his material
-- `tests/fixtures/plan_replay/exemplars-75f9ac9/cv-d-quant.tex`: named as one of his config/ files: a copy of his material
-- `tests/fixtures/plan_replay/exemplars-75f9ac9/cv-e-research.tex`: named as one of his config/ files: a copy of his material
-- `tests/fixtures/plan_replay/rf-final2.json`: holds his own text
-- `tests/fixtures/posting_read_cases.yaml`: holds his own text
-- `tests/fixtures/postings_reads/before_659.txt`: holds his own text
-- `tests/fixtures/profile_apply.yaml`: holds his own text
-- `tests/fixtures/profile_policy.yaml`: holds his own text
-- `tests/fixtures/profile_policy_extract.yaml`: holds his own text
-- `tests/fixtures/profile_policy_typed.yaml`: holds his own text
-- `tests/fixtures/profile_policy_v2.yaml`: holds his own text
-- `tests/fixtures/question_regression.yaml`: holds his own text
-- `tests/fixtures/requirements/reworded/2568.txt`: holds his own text
-- `tests/fixtures/requirements/reworded/4202.txt`: holds his own text
-- `tests/fixtures/requirements/reworded/4319.txt`: holds his own text
-- `tests/fixtures/requirements/reworded/4684.txt`: holds his own text
-- `tests/fixtures/requirements/reworded/5149.txt`: holds his own text
-- `tests/fixtures/requirements/reworded/5563.txt`: holds his own text
-- `tests/fixtures/requirements/reworded/5918.txt`: holds his own text
-- `tests/fixtures/requirements/reworded/6042.txt`: holds his own text
-- `tests/fixtures/requirements/reworded/6164.txt`: holds his own text
-- `tests/fixtures/requirements/reworded/6356.txt`: holds his own text
-- `tests/fixtures/requirements/reworded/6521.json`: holds his own text
-- `tests/fixtures/requirements/reworded/6521.txt`: holds his own text
-- `tests/fixtures/requirements/reworded/6761.txt`: holds his own text
-- `tests/fixtures/requirements/reworded/7437.txt`: holds his own text
-- `tests/fixtures/requirements/reworded/790.txt`: holds his own text
-- `tests/fixtures/requirements/reworded/919.txt`: holds his own text
-- `tests/fixtures/research/getcensus/fivetran-home.html`: holds his own text
-- `tests/fixtures/research/sites.yaml`: holds his own text
-- `tests/fixtures/research/yelp/robots.txt`: holds his own text
-- `tests/fixtures/review/bullet_counts.json`: holds his own text
-- `tests/fixtures/review/c_today_reply.json`: holds his own text
-- `tests/fixtures/review/factors.json`: holds his own text
-- `tests/fixtures/review/labels-shapes.json`: holds his own text
-- `tests/fixtures/review/pairs/jds/1342.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/1977.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/2144.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/2568.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/2920.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/3238.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/3954.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/4202.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/4319.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/4488.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/4684.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/4829.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/4968.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/5.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/5149.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/5563.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/5666.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/5777.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/5833.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/5918.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/5979.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/5999.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/6042.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/6164.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/6356.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/6521.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/6556.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/6761.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/7061.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/7306.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/7437.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/7496.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/7504.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/7647.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/775.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/790.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/866.txt`: holds his own text
-- `tests/fixtures/review/pairs/jds/919.txt`: holds his own text
-- `tests/fixtures/review/pairs/latex/53f4166/bullets.tex`: named as one of his config/ files: a copy of his material
-- `tests/fixtures/review/pairs/latex/53f4166/claims.yaml`: named as one of his config/ files: a copy of his material
-- `tests/fixtures/review/pairs/latex/53f4166/cv-a-devtools.pdf`: named as one of his config/ files: a copy of his material
-- `tests/fixtures/review/pairs/latex/53f4166/cv-a-devtools.tex`: named as one of his config/ files: a copy of his material
-- `tests/fixtures/review/pairs/latex/53f4166/cv-b-aiapp.pdf`: named as one of his config/ files: a copy of his material
-- `tests/fixtures/review/pairs/latex/53f4166/cv-b-aiapp.tex`: named as one of his config/ files: a copy of his material
-- `tests/fixtures/review/pairs/latex/53f4166/cv-c-backend.pdf`: named as one of his config/ files: a copy of his material
-- `tests/fixtures/review/pairs/latex/53f4166/cv-c-backend.tex`: named as one of his config/ files: a copy of his material
-- `tests/fixtures/review/pairs/latex/53f4166/cv-d-quant.pdf`: named as one of his config/ files: a copy of his material
-- `tests/fixtures/review/pairs/latex/53f4166/cv-d-quant.tex`: named as one of his config/ files: a copy of his material
-- `tests/fixtures/review/pairs/latex/53f4166/cv-e-research.pdf`: named as one of his config/ files: a copy of his material
-- `tests/fixtures/review/pairs/latex/53f4166/cv-e-research.tex`: named as one of his config/ files: a copy of his material
-- `tests/fixtures/review/pairs/latex/53f4166/cv-rules.md`: named as one of his config/ files: a copy of his material
-- `tests/fixtures/review/pairs/latex/53f4166/resume-common.sty`: named as one of his config/ files: a copy of his material
-- `tests/fixtures/review/pairs/latex/8200eed/bullets.tex`: named as one of his config/ files: a copy of his material
-- `tests/fixtures/review/pairs/latex/8200eed/claims.yaml`: named as one of his config/ files: a copy of his material
-- `tests/fixtures/review/pairs/latex/8200eed/cv-rules.md`: named as one of his config/ files: a copy of his material
-- `tests/fixtures/review/pairs/latex/8200eed/resume-common.sty`: named as one of his config/ files: a copy of his material
-- `tests/fixtures/review/pairs/manifest.json`: holds his own text
-- `tests/fixtures/review/pairs/pages/1342-8026.tex`: holds his own text
-- `tests/fixtures/review/pairs/pages/775-8025.tex`: holds his own text
-- `tests/fixtures/review/pairs/requirements/1342-8026.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/1977-C.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/2144-C.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/2568-C.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/2920-C.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/3238-B.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/3954-C.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/4202-D.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/4319-D.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/4488-E.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/4684-D.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/4829-A.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/4968-C.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/5-A.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/5149-C.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/5563-C.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/5666-B.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/5777-C.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/5833-B.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/5918-C.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/5979-A.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/5999-B.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/6042-C.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/6164-B.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/6356-C.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/6521-C.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/6556-C.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/6761-C.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/7061-C.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/7306-C.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/7437-A.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/7496-D.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/7504-A.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/7647-C.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/775-8025.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/790-A.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/866-C.json`: holds his own text
-- `tests/fixtures/review/pairs/requirements/919-B.json`: holds his own text
-- `tests/fixtures/review/review_8028.json`: holds his own text
-- `tests/fixtures/review/stored_v1.json`: holds his own text
-- `tests/fixtures/review/stored_v2.json`: holds his own text
-- `tests/fixtures/review/suite/suite.json`: holds his own text
-- `tests/fixtures/review/vercel_775.json`: holds his own text
-- `tests/fixtures/rules_regression.yaml`: holds his own text
-- `tests/fixtures/runner/issues-build.json`: holds his own text
-- `tests/fixtures/schedule/launchd/com.jobagent.api.plist`: holds his own text
-- `tests/fixtures/schedule/launchd/com.jobagent.discover.plist`: holds his own text
-- `tests/fixtures/schedule/launchd/com.jobagent.open.plist`: holds his own text
-- `tests/fixtures/schedule/launchd/com.jobagent.poll.plist`: holds his own text
-- `tests/fixtures/schedule/launchd/com.jobagent.worker-fetch.plist`: holds his own text
-- `tests/fixtures/schedule/launchd/com.jobagent.worker-triage-1.plist`: holds his own text
-- `tests/fixtures/schedule/launchd/com.jobagent.worker-triage-2.plist`: holds his own text
-- `tests/fixtures/schedule/launchd/com.jobagent.worker.plist`: holds his own text
-- `tests/fixtures/sections_regression.yaml`: holds his own text
-- `tests/fixtures/tailor/candidate.md`: named as one of his config/ files: a copy of his material
-- `tests/fixtures/tailor/claims.yaml`: named as one of his config/ files: a copy of his material
-- `tests/fixtures/tailor/latex/bullets.tex`: named as one of his config/ files: a copy of his material
-- `tests/fixtures/tailor/latex/cv-a-devtools.tex`: named as one of his config/ files: a copy of his material
-- `tests/fixtures/tailor/latex/cv-c-backend.tex`: named as one of his config/ files: a copy of his material
-- `tests/fixtures/tailor/latex/cv-rules.md`: named as one of his config/ files: a copy of his material
-- `tests/fixtures/tailor/latex/resume-common.sty`: named as one of his config/ files: a copy of his material
-- `tests/fixtures/tailor/resume-checks.yaml`: named as one of his config/ files: a copy of his material
-- `tests/fixtures/tailor/stories.yaml`: named as one of his config/ files: a copy of his material
-- `tests/fixtures/text_regression.yaml`: holds his own text
-- `tests/fixtures/three-page/Robin_Vale_Resume.tex`: holds his own text
-- `tests/fixtures/topic_regression.yaml`: holds his own text
-- `tests/fixtures/work_regression.yaml`: holds his own text
-- `tests/fixtures/work_regression_run_nov30.json`: holds his own text
-- `tests/plan_check_jev.py`: holds his own text
-- `tests/read_budget.py`: holds his own text
-- `tests/slowest.txt`: holds his own text
-- `tests/test_activity.py`: holds his own text
+- `tests/... (a name left out, 1)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 10)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 100)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 101)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 102)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 103)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 104)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 105)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 106)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 107)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 108)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 109)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 11)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 110)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 111)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 112)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 113)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 114)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 115)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 116)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 117)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 118)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 119)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 12)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 120)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 121)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 122)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 123)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 124)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 125)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 126)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 127)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 128)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 129)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 13)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 130)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 131)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 132)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 133)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 134)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 135)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 136)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 137)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 138)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 139)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 14)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 140)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 141)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 142)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 143)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 144)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 145)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 146)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 147)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 148)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 149)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 15)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 150)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 151)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 152)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 153)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 154)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 155)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 156)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 157)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 158)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 159)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 16)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 160)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 161)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 162)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 163)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 164)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 165)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 166)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 167)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 168)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 169)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 17)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 170)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 171)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 172)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 173)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 174)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 175)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 176)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 18)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 19)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 2)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 20)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 21)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 22)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 23)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 24)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 25)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 26)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 27)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 28)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 29)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 3)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 30)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 31)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 32)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 33)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 34)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 35)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 36)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 37)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 38)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 39)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 4)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 40)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 41)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 42)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 43)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 44)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 45)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 46)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 47)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 48)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 49)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 5)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 50)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 51)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 52)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 53)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 54)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 55)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 56)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 57)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 58)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 59)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 6)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 60)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 61)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 62)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 63)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 64)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 65)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 66)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 67)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 68)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 69)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 7)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 70)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 71)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 72)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 73)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 74)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 75)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 76)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 77)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 78)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 79)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 8)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 80)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 81)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 82)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 83)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 84)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 85)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 86)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 87)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 88)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 89)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 9)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 90)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 91)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 92)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 93)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 94)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 95)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 96)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 97)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 98)`: named after a candidate's own work or applications
+- `tests/... (a name left out, 99)`: named after a candidate's own work or applications
+- `tests/fixtures/add_posting/remote.html`: needs a candidate's own text
+- `tests/fixtures/answerable_regression.yaml`: needs a candidate's own text
+- `tests/fixtures/ats/ashby/modal.json`: needs a candidate's own text
+- `tests/fixtures/ats/lever/palantir.json`: needs a candidate's own text
+- `tests/fixtures/ats/phenom/ebay_from_0.json`: needs a candidate's own text
+- `tests/fixtures/ats/phenom/ebay_from_120.json`: needs a candidate's own text
+- `tests/fixtures/ats/phenom/ebay_job_R0077155.html`: needs a candidate's own text
+- `tests/fixtures/ats/phenom/ebay_search_page.html`: needs a candidate's own text
+- `tests/fixtures/ats/phenom/mastercard_from_0.json`: needs a candidate's own text
+- `tests/fixtures/ats/phenom/mastercard_search_page.html`: needs a candidate's own text
+- `tests/fixtures/ats/phenom/snowflake_from_0.json`: needs a candidate's own text
+- `tests/fixtures/ats/phenom/snowflake_from_10.json`: needs a candidate's own text
+- `tests/fixtures/ats/phenom/snowflake_from_370.json`: needs a candidate's own text
+- `tests/fixtures/ats/phenom/snowflake_job_dd524b93.html`: needs a candidate's own text
+- `tests/fixtures/ats/phenom/snowflake_search_page.html`: needs a candidate's own text
+- `tests/fixtures/ats/phenom/wbd_from_0.json`: needs a candidate's own text
+- `tests/fixtures/ats/phenom/wbd_job_R000109935.html`: needs a candidate's own text
+- `tests/fixtures/ats/phenom/wbd_search_page.html`: needs a candidate's own text
+- `tests/fixtures/ats/shopify/careers.data`: needs a candidate's own text
+- `tests/fixtures/ats/shopify/job_ea6c6b0b.data`: needs a candidate's own text
+- `tests/fixtures/ats/shopify/job_missing.data`: needs a candidate's own text
+- `tests/fixtures/ats/snap/job_Q426SWEB2.json`: needs a candidate's own text
+- `tests/fixtures/ats/snap/jobs.json`: needs a candidate's own text
+- `tests/fixtures/ats/successfactors/job_1261173601.html`: needs a candidate's own text
+- `tests/fixtures/ats/successfactors/job_1273649301.html`: needs a candidate's own text
+- `tests/fixtures/ats/successfactors/job_1373763533.html`: needs a candidate's own text
+- `tests/fixtures/ats/successfactors/job_1384729533.html`: needs a candidate's own text
+- `tests/fixtures/ats/successfactors/job_1384733433.html`: needs a candidate's own text
+- `tests/fixtures/ats/successfactors/job_1409558533.html`: needs a candidate's own text
+- `tests/fixtures/ats/successfactors/job_1420424433.html`: needs a candidate's own text
+- `tests/fixtures/ats/successfactors/job_1427048933.html`: needs a candidate's own text
+- `tests/fixtures/ats/successfactors/job_1431247933.html`: needs a candidate's own text
+- `tests/fixtures/ats/successfactors/job_1431970333.html`: needs a candidate's own text
+- `tests/fixtures/ats/successfactors/job_1433431333.html`: needs a candidate's own text
+- `tests/fixtures/ats/successfactors/job_1433438933.html`: needs a candidate's own text
+- `tests/fixtures/ats/successfactors/job_1435915433.html`: needs a candidate's own text
+- `tests/fixtures/ats/successfactors/job_1437760833.html`: needs a candidate's own text
+- `tests/fixtures/ats/successfactors/job_1442479233.html`: needs a candidate's own text
+- `tests/fixtures/ats/successfactors/job_1442496233.html`: needs a candidate's own text
+- `tests/fixtures/ats/talentbrew/job_103243191728.html`: needs a candidate's own text
+- `tests/fixtures/ats/talentbrew/job_103566318352.html`: needs a candidate's own text
+- `tests/fixtures/ats/talentbrew/job_103689386608.html`: needs a candidate's own text
+- `tests/fixtures/ats/talentbrew/job_92060003760.html`: needs a candidate's own text
+- `tests/fixtures/ats/workday/approot_broadcom.json`: needs a candidate's own text
+- `tests/fixtures/ats/workday/details_broadcom_R025622_fullpath.json`: needs a candidate's own text
+- `tests/fixtures/ats/workday/details_broadcom_R027730.json`: needs a candidate's own text
+- `tests/fixtures/ats/ycombinator/retool.html`: needs a candidate's own text
+- `tests/fixtures/ats/ycombinator/retool_job.html`: needs a candidate's own text
+- `tests/fixtures/candidate.md`: needs a candidate's own files
+- `tests/fixtures/console_reads/before_309.txt`: needs a candidate's own text
+- `tests/fixtures/domain_regression.yaml`: needs a candidate's own text
+- `tests/fixtures/embedded_posting/ashby_board.html`: needs a candidate's own text
+- `tests/fixtures/embedded_posting/ashby_jid.html`: needs a candidate's own text
+- `tests/fixtures/embedded_posting/greenhouse_gh_jid.html`: needs a candidate's own text
+- `tests/fixtures/embedded_posting/greenhouse_token.html`: needs a candidate's own text
+- `tests/fixtures/embedded_posting/pages.json`: needs a candidate's own text
+- `tests/fixtures/embedded_posting/ycombinator_form.html`: needs a candidate's own text
+- `tests/fixtures/embedded_posting/ycombinator_phone_countries.json`: needs a candidate's own text
+- `tests/fixtures/eval/entailment_judge.jsonl`: needs a candidate's own text
+- `tests/fixtures/eval/evidence_check.jsonl`: needs a candidate's own text
+- `tests/fixtures/eval/outsider_read_bank.jsonl`: needs a candidate's own text
+- `tests/fixtures/eval/page_read.jsonl`: needs a candidate's own text
+- `tests/fixtures/eval/posting_requirements.jsonl`: needs a candidate's own text
+- `tests/fixtures/eval/recruiter_review.jsonl`: needs a candidate's own text
+- `tests/fixtures/eval/rewrite_judge.jsonl`: needs a candidate's own text
+- `tests/fixtures/eval/tailor_resume.jsonl`: needs a candidate's own text
+- `tests/fixtures/eval/triage.jsonl`: needs a candidate's own text
+- `tests/fixtures/evidence_regression.yaml`: needs a candidate's own text
+- `tests/fixtures/field_regression.yaml`: needs a candidate's own text
+- `tests/fixtures/fill_994/line-page.json`: needs a candidate's own text
+- `tests/fixtures/fill_994/nothing-fits.json`: needs a candidate's own text
+- `tests/fixtures/fill_994/research-page.json`: needs a candidate's own text
+- `tests/fixtures/fill_994/skills-up.json`: needs a candidate's own text
+- `tests/fixtures/fill_this_form/reads_before_312.json`: needs a candidate's own text
+- `tests/fixtures/gate_regression.yaml`: needs a candidate's own text
+- `tests/fixtures/gate_regression_filler.yaml`: needs a candidate's own text
+- `tests/fixtures/greenhouse_forms/datadog-3851935/api.json`: needs a candidate's own text
+- `tests/fixtures/greenhouse_forms/datadog-3851935/aria.yml`: needs a candidate's own text
+- `tests/fixtures/greenhouse_forms/datadog-3851935/form.html`: needs a candidate's own text
+- `tests/fixtures/greenhouse_forms/gitlab-8773546002/api.json`: needs a candidate's own text
+- `tests/fixtures/greenhouse_forms/gitlab-8773546002/aria.yml`: needs a candidate's own text
+- `tests/fixtures/greenhouse_forms/gitlab-8773546002/form.html`: needs a candidate's own text
+- `tests/fixtures/greenhouse_forms/sourcegraph91-6103628004/api.json`: needs a candidate's own text
+- `tests/fixtures/greenhouse_forms/sourcegraph91-6103628004/aria.yml`: needs a candidate's own text
+- `tests/fixtures/greenhouse_forms/sourcegraph91-6103628004/form.html`: needs a candidate's own text
+- `tests/fixtures/greenhouse_forms/sourcegraph91-6103628004/page.json`: needs a candidate's own text
+- `tests/fixtures/greenhouse_forms/togetherai-4774159007/api.json`: needs a candidate's own text
+- `tests/fixtures/greenhouse_forms/togetherai-4774159007/aria.yml`: needs a candidate's own text
+- `tests/fixtures/greenhouse_forms/togetherai-4774159007/form.html`: needs a candidate's own text
+- `tests/fixtures/greenhouse_forms/togetherai-4774159007/page.json`: needs a candidate's own text
+- `tests/fixtures/greenhouse_forms/vercel-5649459004/api.json`: needs a candidate's own text
+- `tests/fixtures/greenhouse_forms/vercel-5649459004/aria.yml`: needs a candidate's own text
+- `tests/fixtures/greenhouse_forms/vercel-5649459004/form.html`: needs a candidate's own text
+- `tests/fixtures/greenhouse_forms/vercel-5649459004/page.json`: needs a candidate's own text
+- `tests/fixtures/interest_regression.yaml`: needs a candidate's own text
+- `tests/fixtures/jev_degree_cases.yaml`: needs a candidate's own text
+- `tests/fixtures/jev_research_cases.yaml`: needs a candidate's own text
+- `tests/fixtures/level_regression.yaml`: needs a candidate's own text
+- `tests/fixtures/live_8015_8018.json`: needs a candidate's own text
+- `tests/fixtures/live_revise_57.json`: needs a candidate's own text
+- `tests/fixtures/llm/evidence_check/1171242d8b60d42c.json`: recorded model replies
+- `tests/fixtures/llm/evidence_check/204d15cb2230b054.json`: recorded model replies
+- `tests/fixtures/llm/evidence_check/5f7934bd216a675d.json`: recorded model replies
+- `tests/fixtures/llm/evidence_check/77dea9b034339171.json`: recorded model replies
+- `tests/fixtures/llm/evidence_check/93ed680c4805de7e.json`: recorded model replies
+- `tests/fixtures/llm/evidence_check/a182772c640163dc.json`: recorded model replies
+- `tests/fixtures/llm/evidence_check/bf14b962ba248fb9.json`: recorded model replies
+- `tests/fixtures/llm/evidence_check/c50346d8da8c5d5e.json`: recorded model replies
+- `tests/fixtures/llm/evidence_check/ef927a5a68eed17e.json`: recorded model replies
+- `tests/fixtures/llm/evidence_check/fe9d61253a4855a9.json`: recorded model replies
+- `tests/fixtures/llm/trailing_text/b02_mend_reply.txt`: recorded model replies
+- `tests/fixtures/llm/trailing_text/b05_mend_reply.txt`: recorded model replies
+- `tests/fixtures/llm/triage/1d029d4350497ddb.json`: recorded model replies
+- `tests/fixtures/llm/triage/1f152a31162f7e24.json`: recorded model replies
+- `tests/fixtures/llm/triage/31194aa3be16ec66.json`: recorded model replies
+- `tests/fixtures/llm/triage/34ea05eb0d7f45f7.json`: recorded model replies
+- `tests/fixtures/llm/triage/6863e7d6d508d6fa.json`: recorded model replies
+- `tests/fixtures/llm/triage/6b81a4b971171242.json`: recorded model replies
+- `tests/fixtures/llm/triage/79c445db53f371a9.json`: recorded model replies
+- `tests/fixtures/llm/triage/a8e1eccdf87b9e39.json`: recorded model replies
+- `tests/fixtures/llm/triage/aa1c5b97c054a270.json`: recorded model replies
+- `tests/fixtures/llm/triage/b657ee3e9dc66de3.json`: recorded model replies
+- `tests/fixtures/llm/triage/b7dd8304ff529b3a.json`: recorded model replies
+- `tests/fixtures/llm/triage/c932dced4f4c4b9f.json`: recorded model replies
+- `tests/fixtures/llm/triage/ca64e4aa66965ebc.json`: recorded model replies
+- `tests/fixtures/llm/triage/cac043ee40fcc34f.json`: recorded model replies
+- `tests/fixtures/llm/triage/e1060295427578f3.json`: recorded model replies
+- `tests/fixtures/llm/triage/ec2b55ec3de1e408.json`: recorded model replies
+- `tests/fixtures/llm/triage/ef695a44b75350dd.json`: recorded model replies
+- `tests/fixtures/llm/triage/fb63bc0158482e43.json`: recorded model replies
+- `tests/fixtures/llm/triage/fd3c994d2ff97cf0.json`: recorded model replies
+- `tests/fixtures/mindset/judgment_good.json`: needs a candidate's own text
+- `tests/fixtures/mindset/mindset_good.json`: needs a candidate's own text
+- `tests/fixtures/mindset/posting.txt`: needs a candidate's own text
+- `tests/fixtures/mindset/real/mindset-check1/mindset.json`: needs a candidate's own text
+- `tests/fixtures/mindset/real/mindset-check2/mindset.json`: needs a candidate's own text
+- `tests/fixtures/option_regression.yaml`: needs a candidate's own text
+- `tests/fixtures/outside_read_key.yaml`: needs a candidate's own text
+- `tests/fixtures/page_break/role-at-break.tex`: needs a candidate's own text
+- `tests/fixtures/page_break/section-at-break.tex`: needs a candidate's own text
+- `tests/fixtures/page_forms/README.md`: needs a candidate's own text
+- `tests/fixtures/page_forms/assets/ashby.css`: needs a candidate's own text
+- `tests/fixtures/page_forms/written/combobox.html`: needs a candidate's own text
+- `tests/fixtures/page_forms/zoox-8befaec7-bb9f-4cf3-a48c-46b5e3886bf3/page.html`: needs a candidate's own text
+- `tests/fixtures/pdf/cv-c-backend.log`: needs a candidate's own text
+- `tests/fixtures/pdf/tiny.log`: needs a candidate's own text
+- `tests/fixtures/plan_check_regression.yaml`: needs a candidate's own text
+- `tests/fixtures/plan_replay/exemplars-75f9ac9/cv-a-devtools.tex`: needs a candidate's own files
+- `tests/fixtures/plan_replay/exemplars-75f9ac9/cv-b-aiapp.tex`: needs a candidate's own files
+- `tests/fixtures/plan_replay/exemplars-75f9ac9/cv-c-backend.tex`: needs a candidate's own files
+- `tests/fixtures/plan_replay/exemplars-75f9ac9/cv-d-quant.tex`: needs a candidate's own files
+- `tests/fixtures/plan_replay/exemplars-75f9ac9/cv-e-research.tex`: needs a candidate's own files
+- `tests/fixtures/plan_replay/rf-final2.json`: needs a candidate's own text
+- `tests/fixtures/posting_read_cases.yaml`: needs a candidate's own text
+- `tests/fixtures/postings_reads/before_659.txt`: needs a candidate's own text
+- `tests/fixtures/profile_apply.yaml`: needs a candidate's own text
+- `tests/fixtures/profile_policy.yaml`: needs a candidate's own text
+- `tests/fixtures/profile_policy_extract.yaml`: needs a candidate's own text
+- `tests/fixtures/profile_policy_typed.yaml`: needs a candidate's own text
+- `tests/fixtures/profile_policy_v2.yaml`: needs a candidate's own text
+- `tests/fixtures/question_regression.yaml`: needs a candidate's own text
+- `tests/fixtures/requirements/reworded/2568.txt`: needs a candidate's own text
+- `tests/fixtures/requirements/reworded/4202.txt`: needs a candidate's own text
+- `tests/fixtures/requirements/reworded/4319.txt`: needs a candidate's own text
+- `tests/fixtures/requirements/reworded/4684.txt`: needs a candidate's own text
+- `tests/fixtures/requirements/reworded/5149.txt`: needs a candidate's own text
+- `tests/fixtures/requirements/reworded/5563.txt`: needs a candidate's own text
+- `tests/fixtures/requirements/reworded/5918.txt`: needs a candidate's own text
+- `tests/fixtures/requirements/reworded/6042.txt`: needs a candidate's own text
+- `tests/fixtures/requirements/reworded/6164.txt`: needs a candidate's own text
+- `tests/fixtures/requirements/reworded/6356.txt`: needs a candidate's own text
+- `tests/fixtures/requirements/reworded/6521.json`: needs a candidate's own text
+- `tests/fixtures/requirements/reworded/6521.txt`: needs a candidate's own text
+- `tests/fixtures/requirements/reworded/6761.txt`: needs a candidate's own text
+- `tests/fixtures/requirements/reworded/7437.txt`: needs a candidate's own text
+- `tests/fixtures/requirements/reworded/790.txt`: needs a candidate's own text
+- `tests/fixtures/requirements/reworded/919.txt`: needs a candidate's own text
+- `tests/fixtures/research/getcensus/fivetran-home.html`: needs a candidate's own text
+- `tests/fixtures/research/sites.yaml`: needs a candidate's own text
+- `tests/fixtures/research/yelp/robots.txt`: needs a candidate's own text
+- `tests/fixtures/review/bullet_counts.json`: needs a candidate's own text
+- `tests/fixtures/review/c_today_reply.json`: needs a candidate's own text
+- `tests/fixtures/review/factors.json`: needs a candidate's own text
+- `tests/fixtures/review/labels-shapes.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/1342.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/1977.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/2144.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/2568.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/2920.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/3238.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/3954.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/4202.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/4319.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/4488.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/4684.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/4829.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/4968.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/5.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/5149.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/5563.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/5666.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/5777.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/5833.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/5918.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/5979.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/5999.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/6042.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/6164.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/6356.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/6521.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/6556.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/6761.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/7061.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/7306.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/7437.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/7496.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/7504.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/7647.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/775.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/790.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/866.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/jds/919.txt`: needs a candidate's own text
+- `tests/fixtures/review/pairs/latex/53f4166/bullets.tex`: needs a candidate's own files
+- `tests/fixtures/review/pairs/latex/53f4166/claims.yaml`: needs a candidate's own files
+- `tests/fixtures/review/pairs/latex/53f4166/cv-a-devtools.pdf`: needs a candidate's own files
+- `tests/fixtures/review/pairs/latex/53f4166/cv-a-devtools.tex`: needs a candidate's own files
+- `tests/fixtures/review/pairs/latex/53f4166/cv-b-aiapp.pdf`: needs a candidate's own files
+- `tests/fixtures/review/pairs/latex/53f4166/cv-b-aiapp.tex`: needs a candidate's own files
+- `tests/fixtures/review/pairs/latex/53f4166/cv-c-backend.pdf`: needs a candidate's own files
+- `tests/fixtures/review/pairs/latex/53f4166/cv-c-backend.tex`: needs a candidate's own files
+- `tests/fixtures/review/pairs/latex/53f4166/cv-d-quant.pdf`: needs a candidate's own files
+- `tests/fixtures/review/pairs/latex/53f4166/cv-d-quant.tex`: needs a candidate's own files
+- `tests/fixtures/review/pairs/latex/53f4166/cv-e-research.pdf`: needs a candidate's own files
+- `tests/fixtures/review/pairs/latex/53f4166/cv-e-research.tex`: needs a candidate's own files
+- `tests/fixtures/review/pairs/latex/53f4166/cv-rules.md`: needs a candidate's own files
+- `tests/fixtures/review/pairs/latex/53f4166/resume-common.sty`: needs a candidate's own files
+- `tests/fixtures/review/pairs/latex/8200eed/bullets.tex`: needs a candidate's own files
+- `tests/fixtures/review/pairs/latex/8200eed/claims.yaml`: needs a candidate's own files
+- `tests/fixtures/review/pairs/latex/8200eed/cv-rules.md`: needs a candidate's own files
+- `tests/fixtures/review/pairs/latex/8200eed/resume-common.sty`: needs a candidate's own files
+- `tests/fixtures/review/pairs/manifest.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/pages/1342-8026.tex`: needs a candidate's own text
+- `tests/fixtures/review/pairs/pages/775-8025.tex`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/1342-8026.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/1977-C.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/2144-C.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/2568-C.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/2920-C.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/3238-B.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/3954-C.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/4202-D.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/4319-D.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/4488-E.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/4684-D.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/4829-A.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/4968-C.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/5-A.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/5149-C.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/5563-C.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/5666-B.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/5777-C.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/5833-B.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/5918-C.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/5979-A.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/5999-B.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/6042-C.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/6164-B.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/6356-C.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/6521-C.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/6556-C.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/6761-C.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/7061-C.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/7306-C.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/7437-A.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/7496-D.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/7504-A.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/7647-C.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/775-8025.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/790-A.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/866-C.json`: needs a candidate's own text
+- `tests/fixtures/review/pairs/requirements/919-B.json`: needs a candidate's own text
+- `tests/fixtures/review/review_8028.json`: needs a candidate's own text
+- `tests/fixtures/review/stored_v1.json`: needs a candidate's own text
+- `tests/fixtures/review/stored_v2.json`: needs a candidate's own text
+- `tests/fixtures/review/suite/suite.json`: needs a candidate's own text
+- `tests/fixtures/review/vercel_775.json`: needs a candidate's own text
+- `tests/fixtures/rules_regression.yaml`: needs a candidate's own text
+- `tests/fixtures/runner/issues-build.json`: needs a candidate's own text
+- `tests/fixtures/schedule/launchd/com.jobagent.api.plist`: needs a candidate's own text
+- `tests/fixtures/schedule/launchd/com.jobagent.discover.plist`: needs a candidate's own text
+- `tests/fixtures/schedule/launchd/com.jobagent.open.plist`: needs a candidate's own text
+- `tests/fixtures/schedule/launchd/com.jobagent.poll.plist`: needs a candidate's own text
+- `tests/fixtures/schedule/launchd/com.jobagent.worker-fetch.plist`: needs a candidate's own text
+- `tests/fixtures/schedule/launchd/com.jobagent.worker-triage-1.plist`: needs a candidate's own text
+- `tests/fixtures/schedule/launchd/com.jobagent.worker-triage-2.plist`: needs a candidate's own text
+- `tests/fixtures/schedule/launchd/com.jobagent.worker.plist`: needs a candidate's own text
+- `tests/fixtures/sections_regression.yaml`: needs a candidate's own text
+- `tests/fixtures/tailor/candidate.md`: needs a candidate's own files
+- `tests/fixtures/tailor/claims.yaml`: needs a candidate's own files
+- `tests/fixtures/tailor/latex/bullets.tex`: needs a candidate's own files
+- `tests/fixtures/tailor/latex/cv-a-devtools.tex`: needs a candidate's own files
+- `tests/fixtures/tailor/latex/cv-c-backend.tex`: needs a candidate's own files
+- `tests/fixtures/tailor/latex/cv-rules.md`: needs a candidate's own files
+- `tests/fixtures/tailor/latex/resume-common.sty`: needs a candidate's own files
+- `tests/fixtures/tailor/resume-checks.yaml`: needs a candidate's own files
+- `tests/fixtures/tailor/stories.yaml`: needs a candidate's own files
+- `tests/fixtures/text_regression.yaml`: needs a candidate's own text
+- `tests/fixtures/three-page/user_user_Resume.tex`: needs a candidate's own text
+- `tests/fixtures/topic_regression.yaml`: needs a candidate's own text
+- `tests/fixtures/work_regression.yaml`: needs a candidate's own text
+- `tests/fixtures/work_regression_run_nov30.json`: needs a candidate's own text
+- `tests/plan_check_jev.py`: needs a candidate's own text
+- `tests/read_budget.py`: needs a candidate's own text
+- `tests/slowest.txt`: needs a candidate's own text
+- `tests/test_activity.py`: needs a candidate's own text
 - `tests/test_add_contract_672.py`: fails on the example data (tests/test_add_contract_672.py)
-- `tests/test_add_posting.py`: holds his own text
-- `tests/test_answer_sources.py`: holds his own text
-- `tests/test_api.py`: holds his own text
+- `tests/test_add_posting.py`: needs a candidate's own text
+- `tests/test_answer_sources.py`: needs a candidate's own text
+- `tests/test_api.py`: needs a candidate's own text
 - `tests/test_api_draft_again_waiting.py`: fails on the example data (tests/test_api_draft_again_waiting.py)
-- `tests/test_api_error_log.py`: holds his own text
+- `tests/test_api_error_log.py`: needs a candidate's own text
 - `tests/test_api_failed_write.py`: fails on the example data (tests/test_api_failed_write.py)
 - `tests/test_api_model_lock_405.py`: fails on the example data (tests/test_api_model_lock_405.py)
-- `tests/test_api_note_filter.py`: holds his own text
+- `tests/test_api_note_filter.py`: needs a candidate's own text
 - `tests/test_api_revise_running.py`: fails on the example data (tests/test_api_revise_running.py)
 - `tests/test_api_slow_log.py`: fails on the example data (tests/test_api_slow_log.py)
 - `tests/test_api_slow_why.py`: fails on the example data (tests/test_api_slow_why.py::test_the_line_says_what_the_request_read_and_the_share_in_memory)
-- `tests/test_api_speed.py`: holds his own text
+- `tests/test_api_speed.py`: needs a candidate's own text
 - `tests/test_api_speed_postings.py`: fails on the example data (tests/test_api_speed_postings.py)
 - `tests/test_api_speed_search.py`: fails on the example data (tests/test_api_speed_search.py)
 - `tests/test_api_speed_tonight.py`: fails on the example data (tests/test_api_speed_tonight.py)
-- `tests/test_api_tailor_rejected.py`: holds his own text
-- `tests/test_api_whole.py`: holds his own text
+- `tests/test_api_tailor_rejected.py`: needs a candidate's own text
+- `tests/test_api_whole.py`: needs a candidate's own text
 - `tests/test_applications_budget_880.py`: fails on the example data (tests/test_applications_budget_880.py)
 - `tests/test_applications_contract_480.py`: fails on the example data (tests/test_applications_contract_480.py)
-- `tests/test_applications_page.py`: holds his own text
-- `tests/test_apply.py`: holds his own text
-- `tests/test_apply_decide.py`: holds his own text
+- `tests/test_applications_page.py`: needs a candidate's own text
+- `tests/test_apply.py`: needs a candidate's own text
+- `tests/test_apply_decide.py`: needs a candidate's own text
 - `tests/test_apply_decide_unreached.py`: fails on the example data (tests/test_apply_decide_unreached.py)
 - `tests/test_apply_decide_written.py`: fails on the example data (tests/test_apply_decide_written.py)
 - `tests/test_apply_landed_2452.py`: fails on the example data (tests/test_apply_landed_2452.py)
-- `tests/test_apply_legal_place.py`: holds his own text
-- `tests/test_apply_legal_place_2528.py`: holds his own text
+- `tests/test_apply_legal_place.py`: needs a candidate's own text
+- `tests/test_apply_legal_place_2528.py`: needs a candidate's own text
 - `tests/test_apply_replaced_2445.py`: fails on the example data (tests/test_apply_replaced_2445.py)
 - `tests/test_apply_suggest.py`: fails on the example data (tests/test_apply_suggest.py)
-- `tests/test_architecture.py`: holds his own text
+- `tests/test_architecture.py`: needs a candidate's own text
 - `tests/test_archive.py`: fails on the example data (tests/test_archive.py)
 - `tests/test_archive_button.py`: fails on the example data (tests/test_archive_button.py)
 - `tests/test_archive_many_458.py`: fails on the example data (tests/test_archive_many_458.py)
-- `tests/test_ask_first.py`: holds his own text
-- `tests/test_ats.py`: holds his own text
-- `tests/test_ats_published.py`: holds his own text
+- `tests/test_ask_first.py`: needs a candidate's own text
+- `tests/test_ats.py`: needs a candidate's own text
+- `tests/test_ats_published.py`: needs a candidate's own text
 - `tests/test_backup_daily.py`: fails on the example data (tests/test_backup_daily.py)
-- `tests/test_backup_drive.py`: holds his own text
+- `tests/test_backup_drive.py`: needs a candidate's own text
 - `tests/test_backup_memory.py`: fails on the example data (tests/test_backup_memory.py)
 - `tests/test_backup_newer_copy.py`: fails on the example data (tests/test_backup_newer_copy.py)
 - `tests/test_backup_one_copy_702.py`: fails on the example data (tests/test_backup_one_copy_702.py)
 - `tests/test_backup_portable_770.py`: fails on the example data (tests/test_backup_portable_770.py)
-- `tests/test_backup_room.py`: holds his own text
+- `tests/test_backup_room.py`: needs a candidate's own text
 - `tests/test_backup_unfinished_copy.py`: fails on the example data (tests/test_backup_unfinished_copy.py)
-- `tests/test_bank_pass.py`: holds his own text
-- `tests/test_bank_revision.py`: holds his own text
+- `tests/test_bank_pass.py`: needs a candidate's own text
+- `tests/test_bank_revision.py`: needs a candidate's own text
 - `tests/test_batch_late_lead.py`: fails on the example data (tests/test_batch_late_lead.py)
 - `tests/test_batch_said_all_fixes.py`: fails on the example data (tests/test_batch_said_all_fixes.py)
 - `tests/test_batch_said_fixes.py`: fails on the example data (tests/test_batch_said_fixes.py)
@@ -551,42 +551,42 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_batches.py`: fails on the example data (tests/test_batches.py)
 - `tests/test_bench.py`: fails on the example data (tests/test_bench.py)
 - `tests/test_bench_answers_715.py`: fails on the example data (tests/test_bench_answers_715.py)
-- `tests/test_bench_answers_round3_746.py`: holds his own text
+- `tests/test_bench_answers_round3_746.py`: needs a candidate's own text
 - `tests/test_bench_history.py`: fails on the example data (tests/test_bench_history.py)
 - `tests/test_bench_kept_and_refused.py`: fails on the example data (tests/test_bench_kept_and_refused.py)
-- `tests/test_bench_mindset.py`: holds his own text
-- `tests/test_bench_mindset_stages.py`: holds his own text
-- `tests/test_bench_outside.py`: holds his own text
-- `tests/test_bench_rate_stop_936.py`: holds his own text
-- `tests/test_bench_read.py`: holds his own text
+- `tests/test_bench_mindset.py`: needs a candidate's own text
+- `tests/test_bench_mindset_stages.py`: needs a candidate's own text
+- `tests/test_bench_outside.py`: needs a candidate's own text
+- `tests/test_bench_rate_stop_936.py`: needs a candidate's own text
+- `tests/test_bench_read.py`: needs a candidate's own text
 - `tests/test_bench_review_plan_flag.py`: fails on the example data (tests/test_bench_review_plan_flag.py)
 - `tests/test_bench_review_typed.py`: fails on the example data (tests/test_bench_review_typed.py)
-- `tests/test_bench_select.py`: holds his own text
+- `tests/test_bench_select.py`: needs a candidate's own text
 - `tests/test_bench_tailor_batch.py`: fails on the example data (tests/test_bench_tailor_batch.py)
 - `tests/test_bench_triage.py`: fails on the example data (tests/test_bench_triage.py)
 - `tests/test_bench_triage_2088.py`: fails on the example data (tests/test_bench_triage_2088.py)
 - `tests/test_bench_triage_no_check.py`: fails on the example data (tests/test_bench_triage_no_check.py)
-- `tests/test_bench_whole.py`: holds his own text
-- `tests/test_bench_whole_answers.py`: holds his own text
-- `tests/test_bench_whole_breaks.py`: holds his own text
+- `tests/test_bench_whole.py`: needs a candidate's own text
+- `tests/test_bench_whole_answers.py`: needs a candidate's own text
+- `tests/test_bench_whole_breaks.py`: needs a candidate's own text
 - `tests/test_bench_whole_cap_5d.py`: fails on the example data (tests/test_bench_whole_cap_5d.py)
 - `tests/test_bench_whole_cap_5e.py`: fails on the example data (tests/test_bench_whole_cap_5e.py)
 - `tests/test_bench_whole_cap_5f.py`: fails on the example data (tests/test_bench_whole_cap_5f.py)
 - `tests/test_bench_whole_findings_2061.py`: fails on the example data (tests/test_bench_whole_findings_2061.py)
-- `tests/test_bench_whole_findings_2088.py`: holds his own text
+- `tests/test_bench_whole_findings_2088.py`: needs a candidate's own text
 - `tests/test_bench_whole_findings_2100.py`: fails on the example data (tests/test_bench_whole_findings_2100.py)
-- `tests/test_bench_whole_lost.py`: holds his own text
+- `tests/test_bench_whole_lost.py`: needs a candidate's own text
 - `tests/test_bench_whole_lost_calls.py`: fails on the example data (tests/test_bench_whole_lost_calls.py)
 - `tests/test_bench_whole_pages_rebuilt.py`: fails on the example data (tests/test_bench_whole_pages_rebuilt.py)
 - `tests/test_bench_whole_prompts.py`: fails on the example data (tests/test_bench_whole_prompts.py)
-- `tests/test_bench_whole_rehearse.py`: holds his own text
+- `tests/test_bench_whole_rehearse.py`: needs a candidate's own text
 - `tests/test_bench_whole_rehearse_cap.py`: fails on the example data (tests/test_bench_whole_rehearse_cap.py)
-- `tests/test_bench_whole_resume.py`: holds his own text
-- `tests/test_bench_whole_round5c.py`: holds his own text
-- `tests/test_bench_whole_round5d.py`: holds his own text
-- `tests/test_bench_whole_round5d_blind.py`: holds his own text
-- `tests/test_bench_whole_round5e.py`: holds his own text
-- `tests/test_bench_whole_round5f.py`: holds his own text
+- `tests/test_bench_whole_resume.py`: needs a candidate's own text
+- `tests/test_bench_whole_round5c.py`: needs a candidate's own text
+- `tests/test_bench_whole_round5d.py`: needs a candidate's own text
+- `tests/test_bench_whole_round5d_blind.py`: needs a candidate's own text
+- `tests/test_bench_whole_round5e.py`: needs a candidate's own text
+- `tests/test_bench_whole_round5f.py`: needs a candidate's own text
 - `tests/test_bench_whole_round5f_batch.py`: fails on the example data (tests/test_bench_whole_round5f_batch.py)
 - `tests/test_bench_whole_round5f_resume.py`: fails on the example data (tests/test_bench_whole_round5f_resume.py)
 - `tests/test_bench_whole_unread.py`: fails on the example data (tests/test_bench_whole_unread.py)
@@ -595,44 +595,44 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_browser.py`: fails on the example data (tests/test_browser.py)
 - `tests/test_browser_forbidden.py`: fails on the example data (tests/test_browser_forbidden.py)
 - `tests/test_budget_midnight.py`: fails on the example data (tests/test_budget_midnight.py)
-- `tests/test_bullet_review.py`: holds his own text
-- `tests/test_by_hand.py`: holds his own text
+- `tests/test_bullet_review.py`: needs a candidate's own text
+- `tests/test_by_hand.py`: needs a candidate's own text
 - `tests/test_by_hand_drafts_549.py`: fails on the example data (tests/test_by_hand_drafts_549.py)
 - `tests/test_by_hand_table_gone_496.py`: fails on the example data (tests/test_by_hand_table_gone_496.py)
-- `tests/test_calibrate.py`: holds his own text
+- `tests/test_calibrate.py`: needs a candidate's own text
 - `tests/test_calibrate_stored_job.py`: fails on the example data (tests/test_calibrate_stored_job.py)
-- `tests/test_calibration_typed.py`: holds his own text
-- `tests/test_calibration_v2.py`: holds his own text
+- `tests/test_calibration_typed.py`: needs a candidate's own text
+- `tests/test_calibration_v2.py`: needs a candidate's own text
 - `tests/test_calls_in_flight.py`: fails on the example data (tests/test_calls_in_flight.py)
 - `tests/test_cancel.py`: fails on the example data (tests/test_cancel.py)
 - `tests/test_canceled_batch_count.py`: fails on the example data (tests/test_canceled_batch_count.py)
-- `tests/test_cap.py`: holds his own text
-- `tests/test_cells_inside.py`: holds his own text
+- `tests/test_cap.py`: needs a candidate's own text
+- `tests/test_cells_inside.py`: needs a candidate's own text
 - `tests/test_change_log.py`: fails on the example data (tests/test_change_log.py)
 - `tests/test_check_off.py`: fails on the example data (tests/test_check_off.py)
 - `tests/test_check_policy.py`: fails on the example data (tests/test_check_policy.py)
-- `tests/test_checks_webkit.py`: holds his own text
+- `tests/test_checks_webkit.py`: needs a candidate's own text
 - `tests/test_citizenship_counted_598.py`: fails on the example data (tests/test_citizenship_counted_598.py)
 - `tests/test_citizenship_default_612.py`: fails on the example data (tests/test_citizenship_default_612.py)
-- `tests/test_cli.py`: holds his own text
+- `tests/test_cli.py`: needs a candidate's own text
 - `tests/test_cli_review_findings_2227.py`: fails on the example data (tests/test_cli_review_findings_2227.py)
-- `tests/test_code_links.py`: holds his own text
-- `tests/test_company_full_983.py`: holds his own text
-- `tests/test_company_names_1002.py`: holds his own text
-- `tests/test_company_places.py`: holds his own text
-- `tests/test_compare_451.py`: holds his own text
-- `tests/test_compare_testmon.py`: holds his own text
+- `tests/test_code_links.py`: needs a candidate's own text
+- `tests/test_company_full_983.py`: needs a candidate's own text
+- `tests/test_company_names_1002.py`: needs a candidate's own text
+- `tests/test_company_places.py`: needs a candidate's own text
+- `tests/test_compare_451.py`: needs a candidate's own text
+- `tests/test_compare_testmon.py`: needs a candidate's own text
 - `tests/test_compare_testmon_reads.py`: fails on the example data (tests/test_compare_testmon_reads.py)
 - `tests/test_conftest.py`: fails on the example data (tests/test_conftest.py::test_the_browser_launchers_are_patched_in_every_test_process)
 - `tests/test_connection_notice_2143.py`: fails on the example data (tests/test_connection_notice_2143.py)
 - `tests/test_connector_writes.py`: fails on the example data (tests/test_connector_writes.py)
 - `tests/test_console_batch_wait.py`: fails on the example data (tests/test_console_batch_wait.py)
 - `tests/test_console_night_bar.py`: fails on the example data (tests/test_console_night_bar.py)
-- `tests/test_console_reads_309.py`: holds his own text
+- `tests/test_console_reads_309.py`: needs a candidate's own text
 - `tests/test_console_words_407.py`: fails on the example data (tests/test_console_words_407.py)
 - `tests/test_contract_406.py`: fails on the example data (tests/test_contract_406.py)
 - `tests/test_contract_seed_window.py`: fails on the example data (tests/test_contract_seed_window.py)
-- `tests/test_copies.py`: holds his own text
+- `tests/test_copies.py`: needs a candidate's own text
 - `tests/test_costs.py`: fails on the example data (tests/test_costs.py)
 - `tests/test_coverage_map.py`: fails on the example data (tests/test_coverage_map.py)
 - `tests/test_coverage_map_680.py`: fails on the example data (tests/test_coverage_map_680.py)
@@ -640,134 +640,135 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_coverage_map_771.py`: fails on the example data (tests/test_coverage_map_771.py)
 - `tests/test_coverage_map_848.py`: fails on the example data (tests/test_coverage_map_848.py)
 - `tests/test_coverage_map_884.py`: fails on the example data (tests/test_coverage_map_884.py)
-- `tests/test_credential_repeats_953.py`: holds his own text
-- `tests/test_credit_459.py`: holds his own text
-- `tests/test_cv_name_520.py`: holds his own text
+- `tests/test_credential_repeats_953.py`: needs a candidate's own text
+- `tests/test_credit_459.py`: needs a candidate's own text
+- `tests/test_cv_name_520.py`: needs a candidate's own text
 - `tests/test_daily_stats_455.py`: fails on the example data (tests/test_daily_stats_455.py)
 - `tests/test_day_batches.py`: fails on the example data (tests/test_day_batches.py)
-- `tests/test_db.py`: holds his own text
-- `tests/test_deadline.py`: holds his own text
-- `tests/test_decide_off_ceiling_734.py`: holds his own text
+- `tests/test_db.py`: needs a candidate's own text
+- `tests/test_deadline.py`: needs a candidate's own text
+- `tests/test_decide_off_ceiling_734.py`: needs a candidate's own text
 - `tests/test_deleted_bullet_reads.py`: fails on the example data (tests/test_deleted_bullet_reads.py)
-- `tests/test_description_read.py`: holds his own text
+- `tests/test_description_read.py`: needs a candidate's own text
 - `tests/test_design.py`: fails on the example data (tests/test_design.py)
-- `tests/test_discover.py`: holds his own text
+- `tests/test_discover.py`: needs a candidate's own text
 - `tests/test_discover_careers_link.py`: fails on the example data (tests/test_discover_careers_link.py)
-- `tests/test_discover_dropped.py`: holds his own text
+- `tests/test_discover_dropped.py`: needs a candidate's own text
 - `tests/test_discover_own_page.py`: fails on the example data (tests/test_discover_own_page.py)
-- `tests/test_discover_retry.py`: holds his own text
+- `tests/test_discover_retry.py`: needs a candidate's own text
 - `tests/test_discover_unread.py`: fails on the example data (tests/test_discover_unread.py)
 - `tests/test_draft_again_quote.py`: fails on the example data (tests/test_draft_again_quote.py)
 - `tests/test_draft_blocks_744.py`: fails on the example data (tests/test_draft_blocks_744.py)
-- `tests/test_draft_on_land.py`: holds his own text
+- `tests/test_draft_on_land.py`: needs a candidate's own text
 - `tests/test_draft_price_notes.py`: fails on the example data (tests/test_draft_price_notes.py)
-- `tests/test_education_page_one.py`: holds his own text
-- `tests/test_eightfold_373.py`: holds his own text
-- `tests/test_eightfold_373_fix1.py`: holds his own text
-- `tests/test_embedded_posting.py`: holds his own text
-- `tests/test_evidence_check.py`: holds his own text
+- `tests/test_education_page_one.py`: needs a candidate's own text
+- `tests/test_eightfold_373.py`: needs a candidate's own text
+- `tests/test_eightfold_373_fix1.py`: needs a candidate's own text
+- `tests/test_embedded_posting.py`: needs a candidate's own text
+- `tests/test_evidence_check.py`: needs a candidate's own text
 - `tests/test_extension.py`: fails on the example data (tests/test_extension.py)
-- `tests/test_extract.py`: holds his own text
-- `tests/test_extract_lean.py`: holds his own text
+- `tests/test_extract.py`: needs a candidate's own text
+- `tests/test_extract_lean.py`: needs a candidate's own text
 - `tests/test_failed_job_causes_and_runs.py`: fails on the example data (tests/test_failed_job_causes_and_runs.py)
 - `tests/test_failed_job_notices.py`: fails on the example data (tests/test_failed_job_notices.py)
 - `tests/test_failed_read_567.py`: fails on the example data (tests/test_failed_read_567.py)
-- `tests/test_field_day.py`: holds his own text
-- `tests/test_field_measure.py`: holds his own text
+- `tests/test_field_day.py`: needs a candidate's own text
+- `tests/test_field_measure.py`: needs a candidate's own text
 - `tests/test_field_measure_own_id.py`: fails on the example data (tests/test_field_measure_own_id.py)
 - `tests/test_field_measure_repeats.py`: fails on the example data (tests/test_field_measure_repeats.py)
-- `tests/test_field_options.py`: holds his own text
-- `tests/test_field_replay.py`: holds his own text
+- `tests/test_field_options.py`: needs a candidate's own text
+- `tests/test_field_replay.py`: needs a candidate's own text
 - `tests/test_fields.py`: fails on the example data (tests/test_fields.py)
 - `tests/test_fields_legal_place.py`: fails on the example data (tests/test_fields_legal_place.py)
 - `tests/test_fields_options.py`: fails on the example data (tests/test_fields_options.py)
-- `tests/test_fields_switch.py`: holds his own text
-- `tests/test_fill_choices_search.py`: holds his own text
-- `tests/test_fill_from_console.py`: holds his own text
+- `tests/test_fields_switch.py`: needs a candidate's own text
+- `tests/test_fill_choices_search.py`: needs a candidate's own text
+- `tests/test_fill_from_console.py`: needs a candidate's own text
 - `tests/test_fill_put_back.py`: fails on the example data (tests/test_fill_put_back.py)
-- `tests/test_fill_suggest.py`: holds his own text
-- `tests/test_fill_this_form.py`: holds his own text
-- `tests/test_fill_this_form_decide.py`: holds his own text
-- `tests/test_fill_yc_form.py`: holds his own text
-- `tests/test_first_paid_run_890.py`: holds his own text
-- `tests/test_fit_shown.py`: holds his own text
+- `tests/test_fill_suggest.py`: needs a candidate's own text
+- `tests/test_fill_this_form.py`: needs a candidate's own text
+- `tests/test_fill_this_form_decide.py`: needs a candidate's own text
+- `tests/test_fill_yc_form.py`: needs a candidate's own text
+- `tests/test_findings_2602.py`: fails on the example data (tests/test_findings_2602.py::test_a_bench_page_is_compiled_under_the_resumes_own_file_name)
+- `tests/test_first_paid_run_890.py`: needs a candidate's own text
+- `tests/test_fit_shown.py`: needs a candidate's own text
 - `tests/test_flags_in_detail_501.py`: fails on the example data (tests/test_flags_in_detail_501.py)
-- `tests/test_form_add_741.py`: holds his own text
+- `tests/test_form_add_741.py`: needs a candidate's own text
 - `tests/test_form_batch_936.py`: fails on the example data (tests/test_form_batch_936.py)
-- `tests/test_form_decide.py`: holds his own text
+- `tests/test_form_decide.py`: needs a candidate's own text
 - `tests/test_form_decide_unreached.py`: fails on the example data (tests/test_form_decide_unreached.py)
-- `tests/test_form_finish.py`: holds his own text
+- `tests/test_form_finish.py`: needs a candidate's own text
 - `tests/test_form_join_893.py`: fails on the example data (tests/test_form_join_893.py)
-- `tests/test_form_link.py`: holds his own text
-- `tests/test_form_link_edit_452.py`: holds his own text
-- `tests/test_form_only_added_1060.py`: holds his own text
+- `tests/test_form_link.py`: needs a candidate's own text
+- `tests/test_form_link_edit_452.py`: needs a candidate's own text
+- `tests/test_form_only_added_1060.py`: needs a candidate's own text
 - `tests/test_form_parked_text.py`: fails on the example data (tests/test_form_parked_text.py)
-- `tests/test_form_questions.py`: holds his own text
-- `tests/test_form_read_971.py`: holds his own text
-- `tests/test_form_reader.py`: holds his own text
-- `tests/test_form_redraft.py`: holds his own text
-- `tests/test_form_truth.py`: holds his own text
+- `tests/test_form_questions.py`: needs a candidate's own text
+- `tests/test_form_read_971.py`: needs a candidate's own text
+- `tests/test_form_reader.py`: needs a candidate's own text
+- `tests/test_form_redraft.py`: needs a candidate's own text
+- `tests/test_form_truth.py`: needs a candidate's own text
 - `tests/test_framed_greenhouse_confirmation.py`: fails on the example data (tests/test_framed_greenhouse_confirmation.py)
 - `tests/test_funnel.py`: fails on the example data (tests/test_funnel.py)
-- `tests/test_gate.py`: holds his own text
+- `tests/test_gate.py`: needs a candidate's own text
 - `tests/test_gate_leans.py`: fails on the example data (tests/test_gate_leans.py)
 - `tests/test_hand_added.py`: fails on the example data (tests/test_hand_added.py)
-- `tests/test_held_link_race.py`: holds his own text
-- `tests/test_history_654.py`: holds his own text
+- `tests/test_held_link_race.py`: needs a candidate's own text
+- `tests/test_history_654.py`: needs a candidate's own text
 - `tests/test_hold_line_words.py`: fails on the example data (tests/test_hold_line_words.py::test_a_held_pages_reason_names_the_same_line_and_the_sample_says_it_too)
-- `tests/test_ingest_saved_first.py`: holds his own text
+- `tests/test_ingest_saved_first.py`: needs a candidate's own text
 - `tests/test_insights_contract_484.py`: fails on the example data (tests/test_insights_contract_484.py)
-- `tests/test_insights_reads.py`: holds his own text
+- `tests/test_insights_reads.py`: needs a candidate's own text
 - `tests/test_issue_211.py`: fails on the example data (tests/test_issue_211.py)
 - `tests/test_issue_268.py`: fails on the example data (tests/test_issue_268.py::test_a_changed_claims_yaml_is_read_fresh_through_the_memo)
-- `tests/test_issue_275.py`: holds his own text
-- `tests/test_issue_357_refresh_checks.py`: holds his own text
-- `tests/test_jev.py`: holds his own text
-- `tests/test_jev_blind_530.py`: holds his own text
-- `tests/test_jev_degree.py`: holds his own text
+- `tests/test_issue_275.py`: needs a candidate's own text
+- `tests/test_issue_357_refresh_checks.py`: needs a candidate's own text
+- `tests/test_jev.py`: needs a candidate's own text
+- `tests/test_jev_blind_530.py`: needs a candidate's own text
+- `tests/test_jev_degree.py`: needs a candidate's own text
 - `tests/test_jev_description_551.py`: fails on the example data (tests/test_jev_description_551.py)
-- `tests/test_jev_fields_554.py`: holds his own text
-- `tests/test_jev_keeps_537.py`: holds his own text
-- `tests/test_jev_options_742.py`: holds his own text
-- `tests/test_jev_price_block_737.py`: holds his own text
-- `tests/test_jev_queue_526.py`: holds his own text
+- `tests/test_jev_fields_554.py`: needs a candidate's own text
+- `tests/test_jev_keeps_537.py`: needs a candidate's own text
+- `tests/test_jev_options_742.py`: needs a candidate's own text
+- `tests/test_jev_price_block_737.py`: needs a candidate's own text
+- `tests/test_jev_queue_526.py`: needs a candidate's own text
 - `tests/test_jev_regression_602.py`: fails on the example data (tests/test_jev_regression_602.py)
-- `tests/test_jev_replay.py`: holds his own text
-- `tests/test_jev_triage_528.py`: holds his own text
+- `tests/test_jev_replay.py`: needs a candidate's own text
+- `tests/test_jev_triage_528.py`: needs a candidate's own text
 - `tests/test_job_names.py`: fails on the example data (tests/test_job_names.py)
 - `tests/test_jobigent_name.py`: fails on the example data (tests/test_jobigent_name.py::test_the_bank_header_prints_jobigent_under_its_old_macro_name)
-- `tests/test_jobigent_room_556.py`: holds his own text
-- `tests/test_jobs.py`: holds his own text
+- `tests/test_jobigent_room_556.py`: needs a candidate's own text
+- `tests/test_jobs.py`: needs a candidate's own text
 - `tests/test_jobs_fetch_overnight.py`: fails on the example data (tests/test_jobs_fetch_overnight.py)
-- `tests/test_join.py`: holds his own text
+- `tests/test_join.py`: needs a candidate's own text
 - `tests/test_keeper.py`: fails on the example data (tests/test_keeper.py::test_the_api_starts_it_and_stops_it)
 - `tests/test_kept_at.py`: fails on the example data (tests/test_kept_at.py)
-- `tests/test_kind_rule.py`: holds his own text
-- `tests/test_knockouts.py`: holds his own text
+- `tests/test_kind_rule.py`: needs a candidate's own text
+- `tests/test_knockouts.py`: needs a candidate's own text
 - `tests/test_lanes.py`: fails on the example data (tests/test_lanes.py)
 - `tests/test_later_231.py`: fails on the example data (tests/test_later_231.py)
 - `tests/test_later_findings_205.py`: fails on the example data (tests/test_later_findings_205.py)
 - `tests/test_later_findings_317.py`: fails on the example data (tests/test_later_findings_317.py)
 - `tests/test_later_findings_358.py`: fails on the example data (tests/test_later_findings_358.py)
-- `tests/test_ledger.py`: holds his own text
-- `tests/test_ledger_705.py`: holds his own text
-- `tests/test_ledger_owned.py`: holds his own text
-- `tests/test_lift_names_batch.py`: holds his own text
+- `tests/test_ledger.py`: needs a candidate's own text
+- `tests/test_ledger_705.py`: needs a candidate's own text
+- `tests/test_ledger_owned.py`: needs a candidate's own text
+- `tests/test_lift_names_batch.py`: needs a candidate's own text
 - `tests/test_lift_words.py`: fails on the example data (tests/test_lift_words.py)
 - `tests/test_lifted_batch_reads.py`: fails on the example data (tests/test_lifted_batch_reads.py)
 - `tests/test_link_replies.py`: fails on the example data (tests/test_link_replies.py)
-- `tests/test_live_view.py`: holds his own text
-- `tests/test_llm.py`: holds his own text
-- `tests/test_llm_breaks.py`: holds his own text
+- `tests/test_live_view.py`: needs a candidate's own text
+- `tests/test_llm.py`: needs a candidate's own text
+- `tests/test_llm_breaks.py`: needs a candidate's own text
 - `tests/test_llm_cache.py`: fails on the example data (tests/test_llm_cache.py)
 - `tests/test_llm_cache_warm.py`: fails on the example data (tests/test_llm_cache_warm.py)
 - `tests/test_llm_night_held.py`: fails on the example data (tests/test_llm_night_held.py)
-- `tests/test_llm_outside.py`: holds his own text
-- `tests/test_llm_outside_zdr.py`: holds his own text
-- `tests/test_llm_reviewer.py`: holds his own text
-- `tests/test_llm_trailing.py`: holds his own text
-- `tests/test_main_resume.py`: holds his own text
-- `tests/test_make_room.py`: holds his own text
+- `tests/test_llm_outside.py`: needs a candidate's own text
+- `tests/test_llm_outside_zdr.py`: needs a candidate's own text
+- `tests/test_llm_reviewer.py`: needs a candidate's own text
+- `tests/test_llm_trailing.py`: needs a candidate's own text
+- `tests/test_main_resume.py`: needs a candidate's own text
+- `tests/test_make_room.py`: needs a candidate's own text
 - `tests/test_make_room_retry.py`: fails on the example data (tests/test_make_room_retry.py)
 - `tests/test_max_tokens_cost_896.py`: fails on the example data (tests/test_max_tokens_cost_896.py)
 - `tests/test_mcp_server.py`: fails on the example data (tests/test_mcp_server.py)
@@ -775,207 +776,208 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_mcp_server_sent.py`: fails on the example data (tests/test_mcp_server_sent.py)
 - `tests/test_mcp_server_signin.py`: fails on the example data (tests/test_mcp_server_signin.py)
 - `tests/test_mcp_server_writes.py`: fails on the example data (tests/test_mcp_server_writes.py)
-- `tests/test_measured.py`: holds his own text
-- `tests/test_migration_21.py`: holds his own text
-- `tests/test_mindset.py`: holds his own text
-- `tests/test_mindset_prompts_881.py`: holds his own text
+- `tests/test_measured.py`: needs a candidate's own text
+- `tests/test_migration_21.py`: needs a candidate's own text
+- `tests/test_mindset.py`: needs a candidate's own text
+- `tests/test_mindset_prompts_881.py`: needs a candidate's own text
 - `tests/test_mindset_real_897.py`: fails on the example data (tests/test_mindset_real_897.py)
-- `tests/test_names.py`: holds his own text
-- `tests/test_next_410.py`: holds his own text
+- `tests/test_names.py`: needs a candidate's own text
+- `tests/test_next_410.py`: needs a candidate's own text
 - `tests/test_night_budget_held_1014.py`: fails on the example data (tests/test_night_budget_held_1014.py)
 - `tests/test_night_empty_323.py`: fails on the example data (tests/test_night_empty_323.py)
 - `tests/test_night_poller.py`: fails on the example data (tests/test_night_poller.py)
 - `tests/test_night_progress_1503.py`: fails on the example data (tests/test_night_progress_1503.py)
-- `tests/test_night_wait_945.py`: holds his own text
+- `tests/test_night_wait_945.py`: needs a candidate's own text
 - `tests/test_nightly.py`: fails on the example data (tests/test_nightly.py)
 - `tests/test_nightly_contract_482.py`: fails on the example data (tests/test_nightly_contract_482.py)
-- `tests/test_nightly_group.py`: holds his own text
+- `tests/test_nightly_group.py`: needs a candidate's own text
 - `tests/test_no_cache_pages_381.py`: fails on the example data (tests/test_no_cache_pages_381.py)
-- `tests/test_no_scored.py`: holds his own text
+- `tests/test_no_scored.py`: needs a candidate's own text
 - `tests/test_no_waves.py`: fails on the example data (tests/test_no_waves.py)
-- `tests/test_notes.py`: holds his own text
-- `tests/test_notifications.py`: holds his own text
-- `tests/test_notifications_1084.py`: holds his own text
-- `tests/test_notifications_456.py`: holds his own text
-- `tests/test_off_field.py`: holds his own text
+- `tests/test_notes.py`: needs a candidate's own text
+- `tests/test_notifications.py`: needs a candidate's own text
+- `tests/test_notifications_1084.py`: needs a candidate's own text
+- `tests/test_notifications_456.py`: needs a candidate's own text
+- `tests/test_off_field.py`: needs a candidate's own text
 - `tests/test_older_review_fixes_280.py`: fails on the example data (tests/test_older_review_fixes_280.py)
 - `tests/test_one_click_add.py`: fails on the example data (tests/test_one_click_add.py)
 - `tests/test_one_console.py`: fails on the example data (tests/test_one_console.py)
 - `tests/test_open_check.py`: fails on the example data (tests/test_open_check.py)
 - `tests/test_open_check_wait_named.py`: fails on the example data (tests/test_open_check_wait_named.py)
 - `tests/test_open_check_waits.py`: fails on the example data (tests/test_open_check_waits.py)
-- `tests/test_ops_runner.py`: holds his own text
-- `tests/test_ops_runner_bench_triage.py`: holds his own text
-- `tests/test_ops_runner_faults.py`: holds his own text
-- `tests/test_ops_runner_measures.py`: holds his own text
+- `tests/test_ops_runner.py`: needs a candidate's own text
+- `tests/test_ops_runner_bench_triage.py`: needs a candidate's own text
+- `tests/test_ops_runner_faults.py`: needs a candidate's own text
+- `tests/test_ops_runner_measures.py`: needs a candidate's own text
 - `tests/test_ops_runner_notes.py`: fails on the example data (tests/test_ops_runner_notes.py)
-- `tests/test_ops_runner_postings.py`: holds his own text
+- `tests/test_ops_runner_postings.py`: needs a candidate's own text
 - `tests/test_ops_runner_resumed_batch.py`: fails on the example data (tests/test_ops_runner_resumed_batch.py)
-- `tests/test_ops_runner_slow.py`: holds his own text
-- `tests/test_ops_runner_start.py`: holds his own text
-- `tests/test_ops_runner_start_midnight.py`: holds his own text
+- `tests/test_ops_runner_slow.py`: needs a candidate's own text
+- `tests/test_ops_runner_start.py`: needs a candidate's own text
+- `tests/test_ops_runner_start_midnight.py`: needs a candidate's own text
 - `tests/test_ops_runner_start_off.py`: fails on the example data (tests/test_ops_runner_start_off.py)
-- `tests/test_ops_runner_start_waits.py`: holds his own text
-- `tests/test_ops_runner_tailor.py`: holds his own text
+- `tests/test_ops_runner_start_waits.py`: needs a candidate's own text
+- `tests/test_ops_runner_tailor.py`: needs a candidate's own text
 - `tests/test_ops_slow_cause.py`: fails on the example data (tests/test_ops_slow_cause.py)
-- `tests/test_oraclecloud_415.py`: holds his own text
+- `tests/test_oraclecloud_415.py`: needs a candidate's own text
 - `tests/test_outcome_edges.py`: fails on the example data (tests/test_outcome_edges.py)
 - `tests/test_outcome_notes.py`: fails on the example data (tests/test_outcome_notes.py)
-- `tests/test_overnight.py`: holds his own text
-- `tests/test_own_words.py`: holds his own text
-- `tests/test_page_answers.py`: holds his own text
-- `tests/test_page_break_555.py`: holds his own text
+- `tests/test_overnight.py`: needs a candidate's own text
+- `tests/test_own_words.py`: needs a candidate's own text
+- `tests/test_page_answers.py`: needs a candidate's own text
+- `tests/test_page_break_555.py`: needs a candidate's own text
 - `tests/test_page_bytes.py`: fails on the example data (tests/test_page_bytes.py)
-- `tests/test_page_one_fill.py`: holds his own text
-- `tests/test_page_read.py`: holds his details where they can't be swapped
+- `tests/test_page_one_fill.py`: needs a candidate's own text
+- `tests/test_page_read.py`: needs a candidate's own details
 - `tests/test_page_reads.py`: fails on the example data (tests/test_page_reads.py)
 - `tests/test_page_reads_steady.py`: fails on the example data (tests/test_page_reads_steady.py)
 - `tests/test_page_reads_traced.py`: fails on the example data (tests/test_page_reads_traced.py)
 - `tests/test_page_reads_tries.py`: fails on the example data (tests/test_page_reads_tries.py)
-- `tests/test_pages_at_once_2084.py`: holds his own text
-- `tests/test_pairs.py`: holds his own text
+- `tests/test_pages_at_once_2084.py`: needs a candidate's own text
+- `tests/test_pairs.py`: needs a candidate's own text
 - `tests/test_parity.py`: fails on the example data (tests/test_parity.py::test_each_test_on_the_list_exists_and_each_proof_test_it_names_does)
 - `tests/test_pending_asking.py`: fails on the example data (tests/test_pending_asking.py)
-- `tests/test_per_company_1028.py`: holds his own text
-- `tests/test_phenom_395.py`: holds his own text
+- `tests/test_per_company_1028.py`: needs a candidate's own text
+- `tests/test_phenom_395.py`: needs a candidate's own text
 - `tests/test_phone.py`: fails on the example data (tests/test_phone.py)
 - `tests/test_pick_at_end.py`: fails on the example data (tests/test_pick_at_end.py)
 - `tests/test_pinned_dependencies_1038.py`: fails on the example data (tests/test_pinned_dependencies_1038.py::test_the_runner_installs_with_the_constraints_when_the_checkout_has_them)
-- `tests/test_plain_words.py`: holds his own text
+- `tests/test_plain_words.py`: needs a candidate's own text
 - `tests/test_plan_check_quotes_957.py`: fails on the example data (tests/test_plan_check_quotes_957.py)
 - `tests/test_plan_check_settled_917.py`: fails on the example data (tests/test_plan_check_settled_917.py)
-- `tests/test_plan_revise.py`: holds his own text
+- `tests/test_plan_revise.py`: needs a candidate's own text
 - `tests/test_plan_spares.py`: fails on the example data (tests/test_plan_spares.py)
 - `tests/test_plan_spares_any_role.py`: fails on the example data (tests/test_plan_spares_any_role.py)
 - `tests/test_plan_spares_entry.py`: fails on the example data (tests/test_plan_spares_entry.py)
-- `tests/test_poll.py`: holds his own text
+- `tests/test_poll.py`: needs a candidate's own text
 - `tests/test_poll_fetch_only.py`: fails on the example data (tests/test_poll_fetch_only.py)
 - `tests/test_poller_switches_324.py`: fails on the example data (tests/test_poller_switches_324.py)
-- `tests/test_posting_notes_699.py`: holds his own text
+- `tests/test_posting_notes_699.py`: needs a candidate's own text
 - `tests/test_posting_notes_archived_815.py`: fails on the example data (tests/test_posting_notes_archived_815.py)
 - `tests/test_posting_page_892.py`: fails on the example data (tests/test_posting_page_892.py)
-- `tests/test_posting_read.py`: holds his own text
+- `tests/test_posting_read.py`: needs a candidate's own text
 - `tests/test_posting_reads_contract.py`: fails on the example data (tests/test_posting_reads_contract.py)
-- `tests/test_posting_sections_708.py`: holds his own text
-- `tests/test_posting_skills.py`: holds his own text
+- `tests/test_posting_sections_708.py`: needs a candidate's own text
+- `tests/test_posting_skills.py`: needs a candidate's own text
 - `tests/test_postings_budget_659.py`: fails on the example data (tests/test_postings_budget_659.py)
 - `tests/test_postings_contract_657.py`: fails on the example data (tests/test_postings_contract_657.py)
 - `tests/test_postings_facets_931.py`: fails on the example data (tests/test_postings_facets_931.py)
-- `tests/test_postings_pages_1092.py`: holds his own text
-- `tests/test_postings_places.py`: holds his own text
+- `tests/test_postings_pages_1092.py`: needs a candidate's own text
+- `tests/test_postings_places.py`: needs a candidate's own text
 - `tests/test_postings_reads_478.py`: fails on the example data (tests/test_postings_reads_478.py)
 - `tests/test_postings_review_parked.py`: fails on the example data (tests/test_postings_review_parked.py)
 - `tests/test_priority_rows.py`: fails on the example data (tests/test_priority_rows.py)
 - `tests/test_profile_sql.py`: fails on the example data (tests/test_profile_sql.py)
 - `tests/test_progress_457.py`: fails on the example data (tests/test_progress_457.py)
-- `tests/test_projection.py`: holds his own text
-- `tests/test_public_export.py`: holds his own text
+- `tests/test_projection.py`: needs a candidate's own text
+- `tests/test_public_export.py`: needs a candidate's own text
 - `tests/test_public_export_conftest.py`: fails on the example data (tests/test_public_export_conftest.py)
 - `tests/test_public_export_cut_summary.py`: fails on the example data (tests/test_public_export_cut_summary.py)
 - `tests/test_public_export_demo.py`: fails on the example data (tests/test_public_export_demo.py)
 - `tests/test_public_export_errors.py`: fails on the example data (tests/test_public_export_errors.py)
 - `tests/test_public_export_limits.py`: fails on the example data (tests/test_public_export_limits.py)
 - `tests/test_public_export_passages.py`: fails on the example data (tests/test_public_export_passages.py)
+- `tests/test_public_export_wording.py`: fails on the example data (tests/test_public_export_wording.py)
 - `tests/test_public_export_workers.py`: fails on the example data (tests/test_public_export_workers.py)
 - `tests/test_public_front.py`: fails on the example data (tests/test_public_front.py)
-- `tests/test_public_port_747.py`: holds his own text
-- `tests/test_publications_research_558.py`: holds his own text
+- `tests/test_public_port_747.py`: needs a candidate's own text
+- `tests/test_publications_research_558.py`: needs a candidate's own text
 - `tests/test_questions.py`: fails on the example data (tests/test_questions.py::test_his_own_ledger_gives_the_two_it_always_did)
-- `tests/test_questions_709.py`: holds his own text
+- `tests/test_questions_709.py`: needs a candidate's own text
 - `tests/test_queue_chosen_skips.py`: fails on the example data (tests/test_queue_chosen_skips.py)
 - `tests/test_queue_form.py`: fails on the example data (tests/test_queue_form.py)
-- `tests/test_queue_his_own.py`: holds his own text
-- `tests/test_queue_table_521.py`: holds his own text
-- `tests/test_readers_712.py`: holds his own text
+- `tests/test_queue_his_own.py`: needs a candidate's own text
+- `tests/test_queue_table_521.py`: needs a candidate's own text
+- `tests/test_readers_712.py`: needs a candidate's own text
 - `tests/test_recheck.py`: fails on the example data (tests/test_recheck.py)
-- `tests/test_record_forms.py`: holds his own text
+- `tests/test_record_forms.py`: needs a candidate's own text
 - `tests/test_redraft_estimate_821.py`: fails on the example data (tests/test_redraft_estimate_821.py)
 - `tests/test_refresh.py`: fails on the example data (tests/test_refresh.py::test_the_estimate_is_the_mean_of_the_last_twenty_answer_calls)
 - `tests/test_refresh_answer_hash_730.py`: fails on the example data (tests/test_refresh_answer_hash_730.py::test_the_hash_refresh_asks_for_is_the_one_the_call_logs[stories])
 - `tests/test_refresh_budget_558.py`: fails on the example data (tests/test_refresh_budget_558.py)
-- `tests/test_refresh_education.py`: holds his own text
+- `tests/test_refresh_education.py`: needs a candidate's own text
 - `tests/test_refresh_lock_558.py`: fails on the example data (tests/test_refresh_lock_558.py::test_apply_opens_a_patient_connection_and_a_dry_run_does_not)
-- `tests/test_refresh_old_contact_558.py`: holds his own text
-- `tests/test_refresh_retired_filled_1093.py`: holds his own text
+- `tests/test_refresh_old_contact_558.py`: needs a candidate's own text
+- `tests/test_refresh_retired_filled_1093.py`: needs a candidate's own text
 - `tests/test_refusal_said_872.py`: fails on the example data (tests/test_refusal_said_872.py)
 - `tests/test_rejudge_floor.py`: fails on the example data (tests/test_rejudge_floor.py)
 - `tests/test_rename_companies_unread.py`: fails on the example data (tests/test_rename_companies_unread.py)
 - `tests/test_replay_his_own.py`: fails on the example data (tests/test_replay_his_own.py)
-- `tests/test_replay_selection.py`: holds his own text
+- `tests/test_replay_selection.py`: needs a candidate's own text
 - `tests/test_replay_spares_untried.py`: fails on the example data (tests/test_replay_spares_untried.py)
 - `tests/test_reply_fixture.py`: fails on the example data (tests/test_reply_fixture.py)
-- `tests/test_requirement_eval.py`: holds his own text
-- `tests/test_research_710.py`: holds his own text
+- `tests/test_requirement_eval.py`: needs a candidate's own text
+- `tests/test_research_710.py`: needs a candidate's own text
 - `tests/test_resume_file_names.py`: fails on the example data (tests/test_resume_file_names.py)
-- `tests/test_resume_spelling_1041.py`: holds his own text
-- `tests/test_review.py`: holds his own text
-- `tests/test_review_bullets.py`: holds his own text
-- `tests/test_review_checks.py`: holds his own text
+- `tests/test_resume_spelling_1041.py`: needs a candidate's own text
+- `tests/test_review.py`: needs a candidate's own text
+- `tests/test_review_bullets.py`: needs a candidate's own text
+- `tests/test_review_checks.py`: needs a candidate's own text
 - `tests/test_review_findings_2048.py`: fails on the example data (tests/test_review_findings_2048.py)
 - `tests/test_review_findings_2066.py`: fails on the example data (tests/test_review_findings_2066.py)
 - `tests/test_review_findings_2156.py`: fails on the example data (tests/test_review_findings_2156.py)
 - `tests/test_review_fixes_ask_300.py`: fails on the example data (tests/test_review_fixes_ask_300.py)
 - `tests/test_review_fixes_on_request.py`: fails on the example data (tests/test_review_fixes_on_request.py)
-- `tests/test_review_held_1003.py`: holds his own text
-- `tests/test_review_log.py`: holds his own text
-- `tests/test_review_on_land.py`: holds his own text
-- `tests/test_review_quotes.py`: holds his own text
+- `tests/test_review_held_1003.py`: needs a candidate's own text
+- `tests/test_review_log.py`: needs a candidate's own text
+- `tests/test_review_on_land.py`: needs a candidate's own text
+- `tests/test_review_quotes.py`: needs a candidate's own text
 - `tests/test_review_suite_typed.py`: fails on the example data (tests/test_review_suite_typed.py)
-- `tests/test_review_typed.py`: holds his own text
-- `tests/test_review_v2.py`: holds his own text
+- `tests/test_review_typed.py`: needs a candidate's own text
+- `tests/test_review_v2.py`: needs a candidate's own text
 - `tests/test_review_votes.py`: fails on the example data (tests/test_review_votes.py)
 - `tests/test_roles.py`: fails on the example data (tests/test_roles.py)
 - `tests/test_row_batch_wait.py`: fails on the example data (tests/test_row_batch_wait.py)
-- `tests/test_ruled_pairs.py`: holds his own text
+- `tests/test_ruled_pairs.py`: needs a candidate's own text
 - `tests/test_rules_once.py`: fails on the example data (tests/test_rules_once.py::test_the_five_functions_answer_as_the_real_ones_on_the_bank)
-- `tests/test_runner.py`: holds his own text
-- `tests/test_runner_actions_log.py`: holds his own text
-- `tests/test_runner_actions_minutes.py`: holds his own text
-- `tests/test_runner_actions_refusal.py`: holds his own text
-- `tests/test_runner_api_errors.py`: holds his own text
-- `tests/test_runner_ask_once.py`: holds his own text
-- `tests/test_runner_batches_1106.py`: holds his own text
-- `tests/test_runner_bisect.py`: holds his own text
-- `tests/test_runner_blank_reply_819.py`: holds his own text
-- `tests/test_runner_build_limit_864.py`: holds his own text
+- `tests/test_runner.py`: needs a candidate's own text
+- `tests/test_runner_actions_log.py`: needs a candidate's own text
+- `tests/test_runner_actions_minutes.py`: needs a candidate's own text
+- `tests/test_runner_actions_refusal.py`: needs a candidate's own text
+- `tests/test_runner_api_errors.py`: needs a candidate's own text
+- `tests/test_runner_ask_once.py`: needs a candidate's own text
+- `tests/test_runner_batches_1106.py`: needs a candidate's own text
+- `tests/test_runner_bisect.py`: needs a candidate's own text
+- `tests/test_runner_blank_reply_819.py`: needs a candidate's own text
+- `tests/test_runner_build_limit_864.py`: needs a candidate's own text
 - `tests/test_runner_build_order.py`: fails on the example data (tests/test_runner_build_order.py)
 - `tests/test_runner_connector.py`: fails on the example data (tests/test_runner_connector.py)
 - `tests/test_runner_console_reads.py`: fails on the example data (tests/test_runner_console_reads.py)
 - `tests/test_runner_console_window.py`: fails on the example data (tests/test_runner_console_window.py)
-- `tests/test_runner_cut_short.py`: holds his own text
-- `tests/test_runner_deploy_580.py`: holds his own text
-- `tests/test_runner_dev_moves_api.py`: holds his own text
-- `tests/test_runner_disk_683.py`: holds his own text
-- `tests/test_runner_failed_tests.py`: holds his own text
+- `tests/test_runner_cut_short.py`: needs a candidate's own text
+- `tests/test_runner_deploy_580.py`: needs a candidate's own text
+- `tests/test_runner_dev_moves_api.py`: needs a candidate's own text
+- `tests/test_runner_disk_683.py`: needs a candidate's own text
+- `tests/test_runner_failed_tests.py`: needs a candidate's own text
 - `tests/test_runner_fallback_head.py`: fails on the example data (tests/test_runner_fallback_head.py)
 - `tests/test_runner_gathered_fixes.py`: fails on the example data (tests/test_runner_gathered_fixes.py)
 - `tests/test_runner_gathers_findings.py`: fails on the example data (tests/test_runner_gathers_findings.py)
 - `tests/test_runner_gathers_gave_up.py`: fails on the example data (tests/test_runner_gathers_gave_up.py)
-- `tests/test_runner_lab.py`: holds his own text
-- `tests/test_runner_lab_disk.py`: holds his own text
-- `tests/test_runner_lab_host.py`: holds his own text
+- `tests/test_runner_lab.py`: needs a candidate's own text
+- `tests/test_runner_lab_disk.py`: needs a candidate's own text
+- `tests/test_runner_lab_host.py`: needs a candidate's own text
 - `tests/test_runner_lab_map.py`: fails on the example data (tests/test_runner_lab_map.py)
 - `tests/test_runner_lab_packages.py`: fails on the example data (tests/test_runner_lab_packages.py)
-- `tests/test_runner_lab_sqlite.py`: holds his own text
-- `tests/test_runner_later_findings_202.py`: holds his own text
+- `tests/test_runner_lab_sqlite.py`: needs a candidate's own text
+- `tests/test_runner_later_findings_202.py`: needs a candidate's own text
 - `tests/test_runner_limits_1048.py`: fails on the example data (tests/test_runner_limits_1048.py)
-- `tests/test_runner_live_retry.py`: holds his own text
-- `tests/test_runner_log.py`: holds his own text
-- `tests/test_runner_login.py`: holds his own text
-- `tests/test_runner_mac_759.py`: holds his own text
-- `tests/test_runner_mac_heavy_817.py`: holds his own text
-- `tests/test_runner_map_680.py`: holds his own text
-- `tests/test_runner_map_771.py`: holds his own text
-- `tests/test_runner_map_797.py`: holds his own text
-- `tests/test_runner_map_848.py`: holds his own text
+- `tests/test_runner_live_retry.py`: needs a candidate's own text
+- `tests/test_runner_log.py`: needs a candidate's own text
+- `tests/test_runner_login.py`: needs a candidate's own text
+- `tests/test_runner_mac_759.py`: needs a candidate's own text
+- `tests/test_runner_mac_heavy_817.py`: needs a candidate's own text
+- `tests/test_runner_map_680.py`: needs a candidate's own text
+- `tests/test_runner_map_771.py`: needs a candidate's own text
+- `tests/test_runner_map_797.py`: needs a candidate's own text
+- `tests/test_runner_map_848.py`: needs a candidate's own text
 - `tests/test_runner_map_883.py`: fails on the example data (tests/test_runner_map_883.py)
 - `tests/test_runner_map_later_685.py`: fails on the example data (tests/test_runner_map_later_685.py)
-- `tests/test_runner_memory_967.py`: holds his own text
+- `tests/test_runner_memory_967.py`: needs a candidate's own text
 - `tests/test_runner_merge_round_running.py`: fails on the example data (tests/test_runner_merge_round_running.py)
-- `tests/test_runner_merges.py`: holds his own text
-- `tests/test_runner_merges_by_itself.py`: holds his own text
-- `tests/test_runner_nice.py`: holds his own text
-- `tests/test_runner_night_154.py`: holds his own text
+- `tests/test_runner_merges.py`: needs a candidate's own text
+- `tests/test_runner_merges_by_itself.py`: needs a candidate's own text
+- `tests/test_runner_nice.py`: needs a candidate's own text
+- `tests/test_runner_night_154.py`: needs a candidate's own text
 - `tests/test_runner_ops_restart.py`: fails on the example data (tests/test_runner_ops_restart.py)
 - `tests/test_runner_pages.py`: fails on the example data (tests/test_runner_pages.py)
 - `tests/test_runner_pages_release.py`: fails on the example data (tests/test_runner_pages_release.py)
@@ -983,51 +985,51 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_runner_pages_unfinished.py`: fails on the example data (tests/test_runner_pages_unfinished.py)
 - `tests/test_runner_public_export.py`: fails on the example data (tests/test_runner_public_export.py)
 - `tests/test_runner_reads_said.py`: fails on the example data (tests/test_runner_reads_said.py)
-- `tests/test_runner_release_592.py`: holds his own text
-- `tests/test_runner_release_merge.py`: holds his own text
-- `tests/test_runner_release_no_hold.py`: holds his own text
-- `tests/test_runner_release_waits.py`: holds his own text
-- `tests/test_runner_reports.py`: holds his own text
+- `tests/test_runner_release_592.py`: needs a candidate's own text
+- `tests/test_runner_release_merge.py`: needs a candidate's own text
+- `tests/test_runner_release_no_hold.py`: needs a candidate's own text
+- `tests/test_runner_release_waits.py`: needs a candidate's own text
+- `tests/test_runner_reports.py`: needs a candidate's own text
 - `tests/test_runner_review_findings.py`: fails on the example data (tests/test_runner_review_findings.py)
-- `tests/test_runner_review_limit_509.py`: holds his own text
-- `tests/test_runner_review_order_525.py`: holds his own text
-- `tests/test_runner_review_stop_513.py`: holds his own text
+- `tests/test_runner_review_limit_509.py`: needs a candidate's own text
+- `tests/test_runner_review_order_525.py`: needs a candidate's own text
+- `tests/test_runner_review_stop_513.py`: needs a candidate's own text
 - `tests/test_runner_reviewer_ended_idle.py`: fails on the example data (tests/test_runner_reviewer_ended_idle.py)
 - `tests/test_runner_round_ended_idle.py`: fails on the example data (tests/test_runner_round_ended_idle.py)
-- `tests/test_runner_run_on_live_587.py`: holds his own text
+- `tests/test_runner_run_on_live_587.py`: needs a candidate's own text
 - `tests/test_runner_run_on_live_held.py`: fails on the example data (tests/test_runner_run_on_live_held.py)
 - `tests/test_runner_scratch_git.py`: fails on the example data (tests/test_runner_scratch_git.py)
 - `tests/test_runner_second_look_1564.py`: fails on the example data (tests/test_runner_second_look_1564.py)
 - `tests/test_runner_setup_refused.py`: fails on the example data (tests/test_runner_setup_refused.py)
 - `tests/test_runner_shrink.py`: fails on the example data (tests/test_runner_shrink.py)
 - `tests/test_runner_shrink_cut_off.py`: fails on the example data (tests/test_runner_shrink_cut_off.py)
-- `tests/test_runner_stale_worktree_921.py`: holds his own text
+- `tests/test_runner_stale_worktree_921.py`: needs a candidate's own text
 - `tests/test_runner_start_record_253.py`: fails on the example data (tests/test_runner_start_record_253.py)
 - `tests/test_runner_suite_rerun_264.py`: fails on the example data (tests/test_runner_suite_rerun_264.py)
 - `tests/test_runner_travis_moves.py`: fails on the example data (tests/test_runner_travis_moves.py)
 - `tests/test_runner_travis_selection.py`: fails on the example data (tests/test_runner_travis_selection.py)
-- `tests/test_runner_two_builders_399.py`: holds his own text
+- `tests/test_runner_two_builders_399.py`: needs a candidate's own text
 - `tests/test_runner_ui_build_405.py`: fails on the example data (tests/test_runner_ui_build_405.py)
-- `tests/test_runner_waits_for_robin.py`: holds his own text
-- `tests/test_schedule.py`: fails on the example data (tests/test_schedule.py::test_a_poll_that_finished_37_hours_ago_shows_as_a_skipped_night)
-- `tests/test_scorecard.py`: holds his own text
+- `tests/test_runner_waits_for_user.py`: needs a candidate's own text
+- `tests/test_schedule.py`: fails on the example data (tests/test_schedule.py::test_a_worker_that_wont_stop_stops_install_and_nothing_is_written)
+- `tests/test_scorecard.py`: needs a candidate's own text
 - `tests/test_scratch_sweep_992.py`: fails on the example data (tests/test_scratch_sweep_992.py)
-- `tests/test_search_999.py`: holds his own text
+- `tests/test_search_999.py`: needs a candidate's own text
 - `tests/test_search_company_jobs.py`: fails on the example data (tests/test_search_company_jobs.py)
-- `tests/test_search_index.py`: holds his own text
-- `tests/test_search_link_query_445.py`: holds his own text
-- `tests/test_search_platforms_390.py`: holds his own text
+- `tests/test_search_index.py`: needs a candidate's own text
+- `tests/test_search_link_query_445.py`: needs a candidate's own text
+- `tests/test_search_platforms_390.py`: needs a candidate's own text
 - `tests/test_search_set_aside.py`: fails on the example data (tests/test_search_set_aside.py)
-- `tests/test_search_shelf.py`: holds his own text
+- `tests/test_search_shelf.py`: needs a candidate's own text
 - `tests/test_select_tests.py`: fails on the example data (tests/test_select_tests.py::test_json_keeps_its_meaning)
 - `tests/test_select_tests_in_place.py`: fails on the example data (tests/test_select_tests_in_place.py)
 - `tests/test_selection_report.py`: fails on the example data (tests/test_selection_report.py)
 - `tests/test_sent_on_confirmation_1011.py`: fails on the example data (tests/test_sent_on_confirmation_1011.py)
-- `tests/test_server.py`: holds his own text
-- `tests/test_server_swap_967.py`: fails on the example data (tests/test_server_swap_967.py::test_no_swap_prints_the_swap_files_steps_and_changes_nothing)
+- `tests/test_server.py`: needs a candidate's own text
+- `tests/test_server_swap_967.py`: fails on the example data (tests/test_server_swap_967.py::test_the_real_paths_are_the_defaults)
 - `tests/test_server_token.py`: fails on the example data (tests/test_server_token.py)
 - `tests/test_server_webkit_405.py`: fails on the example data (tests/test_server_webkit_405.py)
-- `tests/test_settings.py`: holds his own text
+- `tests/test_settings.py`: needs a candidate's own text
 - `tests/test_settings_contract_483.py`: fails on the example data (tests/test_settings_contract_483.py)
 - `tests/test_settings_db.py`: fails on the example data (tests/test_settings_db.py)
 - `tests/test_settings_night_1502.py`: fails on the example data (tests/test_settings_night_1502.py::test_never_saved_the_night_s_budget_is_the_policy_s_and_a_save_makes_it_the_switch_s)
@@ -1038,90 +1040,90 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_settings_sample.py`: fails on the example data (tests/test_settings_sample.py::test_the_sample_s_jev_fields_row_is_the_api_s[settings])
 - `tests/test_setup_timers_stay_on.py`: fails on the example data (tests/test_setup_timers_stay_on.py)
 - `tests/test_shopify_420.py`: fails on the example data (tests/test_shopify_420.py)
-- `tests/test_skills_rows.py`: holds his own text
+- `tests/test_skills_rows.py`: needs a candidate's own text
 - `tests/test_skip_blocked_nowhere.py`: fails on the example data (tests/test_skip_blocked_nowhere.py)
 - `tests/test_skipped_count_931.py`: fails on the example data (tests/test_skipped_count_931.py)
 - `tests/test_slowest_first.py`: fails on the example data (tests/test_slowest_first.py::test_every_listed_test_is_still_there)
-- `tests/test_slug_names.py`: holds his own text
-- `tests/test_small_fixes_599.py`: holds his own text
+- `tests/test_slug_names.py`: needs a candidate's own text
+- `tests/test_small_fixes_599.py`: needs a candidate's own text
 - `tests/test_small_fixes_611.py`: fails on the example data (tests/test_small_fixes_611.py)
-- `tests/test_split_swap.py`: holds his own text
+- `tests/test_split_swap.py`: needs a candidate's own text
 - `tests/test_stored_reviews_1636.py`: fails on the example data (tests/test_stored_reviews_1636.py)
-- `tests/test_stories.py`: holds his own text
-- `tests/test_successfactors_418.py`: holds his own text
-- `tests/test_sweep_638.py`: holds his own text
-- `tests/test_sweep_639.py`: holds his own text
-- `tests/test_sweep_640.py`: holds his own text
-- `tests/test_sweep_641.py`: holds his own text
-- `tests/test_tailor.py`: holds his own text
+- `tests/test_stories.py`: needs a candidate's own text
+- `tests/test_successfactors_418.py`: needs a candidate's own text
+- `tests/test_sweep_638.py`: needs a candidate's own text
+- `tests/test_sweep_639.py`: needs a candidate's own text
+- `tests/test_sweep_640.py`: needs a candidate's own text
+- `tests/test_sweep_641.py`: needs a candidate's own text
+- `tests/test_tailor.py`: needs a candidate's own text
 - `tests/test_tailor_all.py`: fails on the example data (tests/test_tailor_all.py)
 - `tests/test_tailor_all_ids.py`: fails on the example data (tests/test_tailor_all_ids.py)
-- `tests/test_tailor_facts.py`: holds his own text
-- `tests/test_tailor_plan.py`: holds his own text
+- `tests/test_tailor_facts.py`: needs a candidate's own text
+- `tests/test_tailor_plan.py`: needs a candidate's own text
 - `tests/test_tailor_plan_from.py`: fails on the example data (tests/test_tailor_plan_from.py)
 - `tests/test_tailor_retired_modes.py`: fails on the example data (tests/test_tailor_retired_modes.py)
 - `tests/test_talentbrew_421.py`: fails on the example data (tests/test_talentbrew_421.py)
 - `tests/test_test_times_883.py`: fails on the example data (tests/test_test_times_883.py)
-- `tests/test_timers_stay_on.py`: holds his own text
+- `tests/test_timers_stay_on.py`: needs a candidate's own text
 - `tests/test_title_paid_runs.py`: fails on the example data (tests/test_title_paid_runs.py)
 - `tests/test_title_rules_before_decide.py`: fails on the example data (tests/test_title_rules_before_decide.py)
-- `tests/test_tonight_409.py`: holds his own text
+- `tests/test_tonight_409.py`: needs a candidate's own text
 - `tests/test_tonight_932.py`: fails on the example data (tests/test_tonight_932.py)
-- `tests/test_tonight_add_1017.py`: holds his own text
+- `tests/test_tonight_add_1017.py`: needs a candidate's own text
 - `tests/test_tonight_open_check.py`: fails on the example data (tests/test_tonight_open_check.py)
 - `tests/test_tonight_reads.py`: fails on the example data (tests/test_tonight_reads.py)
-- `tests/test_tonight_sort.py`: holds his own text
+- `tests/test_tonight_sort.py`: needs a candidate's own text
 - `tests/test_tonight_watch.py`: fails on the example data (tests/test_tonight_watch.py)
-- `tests/test_topics.py`: holds his own text
-- `tests/test_topics_706.py`: holds his own text
+- `tests/test_topics.py`: needs a candidate's own text
+- `tests/test_topics_706.py`: needs a candidate's own text
 - `tests/test_topics_once.py`: fails on the example data (tests/test_topics_once.py::test_the_file_is_the_loaded_one_and_each_caller_gets_its_own_copy)
-- `tests/test_topics_withdrawn.py`: holds his own text
+- `tests/test_topics_withdrawn.py`: needs a candidate's own text
 - `tests/test_travis_browser_install.py`: fails on the example data (tests/test_travis_browser_install.py::test_the_step_fails_when_either_browsers_install_fails[none-True])
 - `tests/test_travis_node_install.py`: fails on the example data (tests/test_travis_node_install.py::test_the_step_fails_when_nodes_or_the_packages_install_fails[none-True])
 - `tests/test_travis_setup_889.py`: fails on the example data (tests/test_travis_setup_889.py::test_the_script_parses_and_is_executable)
-- `tests/test_triage.py`: holds his own text
-- `tests/test_triage_his_own.py`: holds his own text
-- `tests/test_triage_lane_376.py`: holds his own text
+- `tests/test_triage.py`: needs a candidate's own text
+- `tests/test_triage_his_own.py`: needs a candidate's own text
+- `tests/test_triage_lane_376.py`: needs a candidate's own text
 - `tests/test_triage_order_single_companies.py`: fails on the example data (tests/test_triage_order_single_companies.py)
-- `tests/test_triage_title_read.py`: holds his own text
+- `tests/test_triage_title_read.py`: needs a candidate's own text
 - `tests/test_turned_down.py`: fails on the example data (tests/test_turned_down.py)
 - `tests/test_two_kinds_730.py`: fails on the example data (tests/test_two_kinds_730.py)
-- `tests/test_two_pages.py`: holds his own text
+- `tests/test_two_pages.py`: needs a candidate's own text
 - `tests/test_undo_453.py`: fails on the example data (tests/test_undo_453.py)
 - `tests/test_undo_undated_outcome.py`: fails on the example data (tests/test_undo_undated_outcome.py)
 - `tests/test_unsure_titles.py`: fails on the example data (tests/test_unsure_titles.py)
 - `tests/test_unsure_waiting.py`: fails on the example data (tests/test_unsure_waiting.py)
-- `tests/test_untriaged_adds.py`: holds his own text
+- `tests/test_untriaged_adds.py`: needs a candidate's own text
 - `tests/test_us_cities.py`: fails on the example data (tests/test_us_cities.py)
-- `tests/test_verify.py`: holds his own text
-- `tests/test_verify_ledger.py`: holds his own text
-- `tests/test_version_route_383.py`: holds his own text
-- `tests/test_versions.py`: holds his own text
-- `tests/test_voice.py`: holds his own text
-- `tests/test_voice_reader.py`: holds his own text
-- `tests/test_voice_rules.py`: holds his own text
-- `tests/test_waited.py`: holds his own text
+- `tests/test_verify.py`: needs a candidate's own text
+- `tests/test_verify_ledger.py`: needs a candidate's own text
+- `tests/test_version_route_383.py`: needs a candidate's own text
+- `tests/test_versions.py`: needs a candidate's own text
+- `tests/test_voice.py`: needs a candidate's own text
+- `tests/test_voice_reader.py`: needs a candidate's own text
+- `tests/test_voice_rules.py`: needs a candidate's own text
+- `tests/test_waited.py`: needs a candidate's own text
 - `tests/test_waiting_batch_said.py`: fails on the example data (tests/test_waiting_batch_said.py)
-- `tests/test_whole_form_jobs.py`: holds his own text
+- `tests/test_whole_form_jobs.py`: needs a candidate's own text
 - `tests/test_word_copies.py`: fails on the example data (tests/test_word_copies.py)
-- `tests/test_work_lines_742.py`: holds his own text
-- `tests/test_work_reads_742.py`: holds his own text
+- `tests/test_work_lines_742.py`: needs a candidate's own text
+- `tests/test_work_reads_742.py`: needs a candidate's own text
 - `tests/test_work_regression_970.py`: fails on the example data (tests/test_work_regression_970.py)
-- `tests/test_work_rules_806.py`: holds his own text
-- `tests/test_workday_394.py`: holds his own text
-- `tests/test_worker.py`: holds his own text
+- `tests/test_work_rules_806.py`: needs a candidate's own text
+- `tests/test_workday_394.py`: needs a candidate's own text
+- `tests/test_worker.py`: needs a candidate's own text
 - `tests/test_worker_panel_words.py`: fails on the example data (tests/test_worker_panel_words.py)
-- `tests/test_workspace_450.py`: holds his own text
-- `tests/test_workspace_reads.py`: holds his own text
-- `tests/test_yc_boards.py`: holds his own text
+- `tests/test_workspace_450.py`: needs a candidate's own text
+- `tests/test_workspace_reads.py`: needs a candidate's own text
+- `tests/test_yc_boards.py`: needs a candidate's own text
 - `tests/test_yc_fix_round_2.py`: fails on the example data (tests/test_yc_fix_round_2.py)
 - `tests/test_yc_override.py`: fails on the example data (tests/test_yc_override.py)
-- `tests/test_yc_question_repaste_714.py`: holds his own text
+- `tests/test_yc_question_repaste_714.py`: needs a candidate's own text
 - `tests/test_yc_review_1.py`: fails on the example data (tests/test_yc_review_1.py)
-- `tests/test_you_454.py`: holds his own text
-- `tests/typed_page.py`: holds his own text
+- `tests/test_you_454.py`: needs a candidate's own text
+- `tests/typed_page.py`: needs a candidate's own text
 - `tests/ui/test_activity.py`: fails on the example data (tests/ui/test_activity.py)
-- `tests/ui/test_applications.py`: holds his own text
+- `tests/ui/test_applications.py`: needs a candidate's own text
 - `tests/ui/test_applications_paging.py`: fails on the example data (tests/ui/test_applications_paging.py)
 - `tests/ui/test_ask_fits.py`: fails on the example data (tests/ui/test_ask_fits.py)
 - `tests/ui/test_back_to_a_list.py`: fails on the example data (tests/ui/test_back_to_a_list.py)
@@ -1151,7 +1153,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/ui/test_page_reads_proof.py`: fails on the example data (tests/ui/test_page_reads_proof.py)
 - `tests/ui/test_page_reads_turned_down.py`: fails on the example data (tests/ui/test_page_reads_turned_down.py)
 - `tests/ui/test_postings.py`: fails on the example data (tests/ui/test_postings.py)
-- `tests/ui/test_postings_478.py`: holds his own text
+- `tests/ui/test_postings_478.py`: needs a candidate's own text
 - `tests/ui/test_postings_drawer_batch.py`: fails on the example data (tests/ui/test_postings_drawer_batch.py)
 - `tests/ui/test_postings_ticks_and_targets.py`: fails on the example data (tests/ui/test_postings_ticks_and_targets.py)
 - `tests/ui/test_row_marks.py`: fails on the example data (tests/ui/test_row_marks.py)
@@ -1159,82 +1161,82 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/ui/test_sample_counts.py`: fails on the example data (tests/ui/test_sample_counts.py::test_every_sample_s_counts_are_its_text_s)
 - `tests/ui/test_sample_words.py`: fails on the example data (tests/ui/test_sample_words.py)
 - `tests/ui/test_scans.py`: fails on the example data (tests/ui/test_scans.py)
-- `tests/ui/test_search_476.py`: holds his own text
+- `tests/ui/test_search_476.py`: needs a candidate's own text
 - `tests/ui/test_search_kinds.py`: fails on the example data (tests/ui/test_search_kinds.py)
 - `tests/ui/test_serving.py`: fails on the example data (tests/ui/test_serving.py)
 - `tests/ui/test_settings_483.py`: fails on the example data (tests/ui/test_settings_483.py)
 - `tests/ui/test_settings_night_1502.py`: fails on the example data (tests/ui/test_settings_night_1502.py)
 - `tests/ui/test_tonight.py`: fails on the example data (tests/ui/test_tonight.py)
-- `tests/ui/test_tonight_465.py`: holds his own text
-- `tests/ui/test_tonight_466.py`: holds his own text
+- `tests/ui/test_tonight_465.py`: needs a candidate's own text
+- `tests/ui/test_tonight_466.py`: needs a candidate's own text
 - `tests/ui/test_tonight_fixtures_465.py`: fails on the example data (tests/ui/test_tonight_fixtures_465.py::test_every_state_tonight_draws_has_its_fixture)
 - `tests/ui/test_tonight_his_own.py`: fails on the example data (tests/ui/test_tonight_his_own.py)
 - `tests/ui/test_tonight_live_487.py`: fails on the example data (tests/ui/test_tonight_live_487.py)
-- `tests/ui/test_tonight_rows_flags.py`: holds his own text
+- `tests/ui/test_tonight_rows_flags.py`: needs a candidate's own text
 - `tests/ui/test_tonight_watch.py`: fails on the example data (tests/ui/test_tonight_watch.py)
 - `tests/ui/test_waiting_questions.py`: fails on the example data (tests/ui/test_waiting_questions.py)
 - `tests/ui/test_workspace_live_488.py`: fails on the example data (tests/ui/test_workspace_live_488.py)
-- `tests/ui/test_you_485.py`: holds his own text
-- `tests/work_regression_rows.py`: holds his own text
-- `tools/append_pair_items.py`: brings his labelled pairs to his answer key
-- `tools/build_eval_cases.py`: builds the calibration sets from his bank and pages
-- `tools/build_requirement_gold.py`: builds requirement extraction's answer key from his marks
+- `tests/ui/test_you_485.py`: needs a candidate's own text
+- `tests/work_regression_rows.py`: needs a candidate's own text
+- `tools/append_pair_items.py`: brings labelled pairs to an answer key
+- `tools/build_eval_cases.py`: builds the calibration sets from a candidate's own files
+- `tools/build_requirement_gold.py`: builds requirement extraction's answer key from hand-made marks
 - `tools/compare_testmon.py`: compares two test selectors over the runner's merges into dev
-- `tools/freeze_review_pairs.py`: freezes the pairs he labelled
+- `tools/freeze_review_pairs.py`: freezes hand-labelled pairs
 - `tools/public_export.py`: writes this export from the working repository
 - `tools/replay_selection.py`: replays the runner's merges into dev
 - `tools/selection_report.py`: reports the runner's merges into dev
 - `tools/test_times.py`: reads the server's test times
-- `ui/... (a name holding his details, 177)`: named after his work or a company he applied to
-- `ui/sample/activity.json`: holds his own text
-- `ui/sample/activity@off.json`: holds his own text
-- `ui/sample/activity@paused.json`: holds his own text
-- `ui/sample/answers.json`: holds his own text
-- `ui/sample/applications.json`: holds his own text
-- `ui/sample/applications.page.json`: holds his own text
-- `ui/sample/applications.page@outside.json`: holds his own text
-- `ui/sample/applications.page@turned-down.json`: holds his own text
-- `ui/sample/applications.{application_id}@form-marks.json`: holds his own text
-- `ui/sample/ingest@link-alone.json`: holds his own text
-- `ui/sample/notifications.json`: holds his own text
-- `ui/sample/notifications.{notification_id}@alarm-backup-failed-2026-11-22t10-10-00z.json`: holds his own text
-- `ui/sample/notifications@arrived.json`: holds his own text
-- `ui/sample/notifications@read.json`: holds his own text
-- `ui/sample/postings.json`: holds his own text
-- `ui/sample/postings.{posting_id}@archived.json`: holds his own text
-- `ui/sample/postings@archived.json`: holds his own text
-- `ui/sample/postings@dropped.json`: holds his own text
-- `ui/sample/postings@notes-empty.json`: holds his own text
-- `ui/sample/postings@notes.json`: holds his own text
-- `ui/sample/postings@skipped.json`: holds his own text
-- `ui/sample/settings.json`: holds his own text
-- `ui/sample/settings@empty.json`: holds his own text
-- `ui/sample/settings@refused.json`: holds his own text
-- `ui/sample/tonight.json`: holds his own text
-- `ui/sample/tonight@actions.json`: holds his own text
-- `ui/sample/tonight@cards.json`: holds his own text
-- `ui/sample/tonight@long.json`: holds his own text
-- `ui/sample/you.profile.json`: holds his own text
-- `ui/test/activity-482.test.ts`: holds his own text
-- `ui/test/activity.test.ts`: holds his own text
-- `ui/test/add.test.ts`: holds his own text
-- `ui/test/applications-999.test.ts`: holds his own text
-- `ui/test/applications.test.ts`: holds his own text
-- `ui/test/console-1129.test.ts`: holds his own text
-- `ui/test/elsewhere-again.test.ts`: holds his own text
-- `ui/test/elsewhere.test.ts`: holds his own text
-- `ui/test/failed-search.test.ts`: holds his own text
-- `ui/test/notifications-open.test.ts`: holds his own text
-- `ui/test/postings-counts.test.ts`: holds his own text
-- `ui/test/postings-leaving.test.ts`: holds his own text
-- `ui/test/postings-places.test.ts`: holds his own text
-- `ui/test/postings-search.test.ts`: holds his own text
-- `ui/test/workers-2084.test.ts`: holds his own text
+- `ui/... (a name left out, 177)`: named after a candidate's own work or applications
+- `ui/sample/activity.json`: needs a candidate's own text
+- `ui/sample/activity@off.json`: needs a candidate's own text
+- `ui/sample/activity@paused.json`: needs a candidate's own text
+- `ui/sample/answers.json`: needs a candidate's own text
+- `ui/sample/applications.json`: needs a candidate's own text
+- `ui/sample/applications.page.json`: needs a candidate's own text
+- `ui/sample/applications.page@outside.json`: needs a candidate's own text
+- `ui/sample/applications.page@turned-down.json`: needs a candidate's own text
+- `ui/sample/applications.{application_id}@form-marks.json`: needs a candidate's own text
+- `ui/sample/ingest@link-alone.json`: needs a candidate's own text
+- `ui/sample/notifications.json`: needs a candidate's own text
+- `ui/sample/notifications.{notification_id}@alarm-backup-failed-2026-11-22t10-10-00z.json`: needs a candidate's own text
+- `ui/sample/notifications@arrived.json`: needs a candidate's own text
+- `ui/sample/notifications@read.json`: needs a candidate's own text
+- `ui/sample/postings.json`: needs a candidate's own text
+- `ui/sample/postings.{posting_id}@archived.json`: needs a candidate's own text
+- `ui/sample/postings@archived.json`: needs a candidate's own text
+- `ui/sample/postings@dropped.json`: needs a candidate's own text
+- `ui/sample/postings@notes-empty.json`: needs a candidate's own text
+- `ui/sample/postings@notes.json`: needs a candidate's own text
+- `ui/sample/postings@skipped.json`: needs a candidate's own text
+- `ui/sample/settings.json`: needs a candidate's own text
+- `ui/sample/settings@empty.json`: needs a candidate's own text
+- `ui/sample/settings@refused.json`: needs a candidate's own text
+- `ui/sample/tonight.json`: needs a candidate's own text
+- `ui/sample/tonight@actions.json`: needs a candidate's own text
+- `ui/sample/tonight@cards.json`: needs a candidate's own text
+- `ui/sample/tonight@long.json`: needs a candidate's own text
+- `ui/sample/you.profile.json`: needs a candidate's own text
+- `ui/test/activity-482.test.ts`: needs a candidate's own text
+- `ui/test/activity.test.ts`: needs a candidate's own text
+- `ui/test/add.test.ts`: needs a candidate's own text
+- `ui/test/applications-999.test.ts`: needs a candidate's own text
+- `ui/test/applications.test.ts`: needs a candidate's own text
+- `ui/test/console-1129.test.ts`: needs a candidate's own text
+- `ui/test/elsewhere-again.test.ts`: needs a candidate's own text
+- `ui/test/elsewhere.test.ts`: needs a candidate's own text
+- `ui/test/failed-search.test.ts`: needs a candidate's own text
+- `ui/test/notifications-open.test.ts`: needs a candidate's own text
+- `ui/test/postings-counts.test.ts`: needs a candidate's own text
+- `ui/test/postings-leaving.test.ts`: needs a candidate's own text
+- `ui/test/postings-places.test.ts`: needs a candidate's own text
+- `ui/test/postings-search.test.ts`: needs a candidate's own text
+- `ui/test/workers-2084.test.ts`: needs a candidate's own text
 
 ## Passages left out in place
 
-Files published with passages of the working candidate's own material cut, written as an example, or
-replaced by a line or string saying "left out of the public code: the working candidate's own material".
+Files published with passages cut, written as an example, or
+replaced by a line or string saying "your own text goes here".
 
 - `src/jobagent/agents/apply.py`: 1 passage
 - `src/jobagent/agents/discover.py`: 2 passages

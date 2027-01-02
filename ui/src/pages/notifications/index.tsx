@@ -1,12 +1,12 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Notifications; docs/console/notifications.md). The
-// Notifications page, at #/notifications: the plan's §4.14 (issue 477), and since issue 1084 only what needs him, a page
+// Notifications page, at #/notifications: the plan's §4.14 (issue 477), and since issue 1084 only what needs the user, a page
 // at a time. The newest PAGE_SIZE of the last 30 days, from the one read the bell and its menu share (GET
 // /api/notifications), so the counts agree; under them how many show of how many, and Show more, which asks for the
 // next page with the ones drawn kept in place. Each row opens under itself (Opened.tsx, issue 2075), one at a time, its
 // address `#/notifications?at=<id>`: the bell, its preview, Search and a reload land there with it open and in view, and
 // Back closes it. Opening marks it read; Mark all as read clears the dots and the bell's count (POST
 // /api/notifications/read), every one, past the page too. The rows are keyed by id, so a refresh keeps scroll and focus;
-// the opened one stays where it is until he closes it, though its last item is done and it has left the list. Its chunk
+// the opened one stays where it is until the user closes it, though its last item is done and it has left the list. Its chunk
 // loads only when it opens.
 
 import { type RefObject, useCallback, useEffect, useId, useRef, useState } from "react";
@@ -33,8 +33,8 @@ interface Entry {
 }
 
 /** Brings the notification an address opened into view once it is drawn, with focus on its button and one flash, unless
- * he has done something since, a key, a press or a scroll. Back to where a page was left keeps the page's own scroll; one
- * he opened from the list here moves nothing but a row partly off the screen. */
+ * the user has done something since, a key, a press or a scroll. Back to where a page was left keeps the page's own scroll; one
+ * the user opened from the list here moves nothing but a row partly off the screen. */
 function useArrival(at: string, row: RefObject<HTMLLIElement | null>, his: RefObject<string | null>): () => void {
   const nav = useNavigationType();
   const { state } = useLocation();

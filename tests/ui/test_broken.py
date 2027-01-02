@@ -4,7 +4,7 @@ can't be shown; ui/src/frame/Broken.tsx and files.ts; issue 2365), on the harnes
 the connection gone a page not opened before says so with Try again, which loads it with no reload; so does the browser
 coming back online. A file the server no longer has gives the newer build's line and Reload. A reply a page can't draw
 gives "This page couldn't be shown.". In each the frame and the address stay, another page opens from the menu, and the
-broken one is drawn again when he comes back. Marked slow: they need the build and a browser.
+broken one is drawn again when the user comes back. Marked slow: they need the build and a browser.
 """
 
 import re
@@ -139,7 +139,7 @@ def test_a_file_gone_from_a_server_that_answers_gives_the_newer_builds_line(harn
 
 
 def test_a_blip_opens_the_page_with_its_style(harness):
-    """The connection back before the API is asked: the files are asked for once more, and he sees no error."""
+    """The connection back before the API is asked: the files are asked for once more, and the user sees no error."""
     h = harness()
     page = h.open("#/tonight")
     failed = []

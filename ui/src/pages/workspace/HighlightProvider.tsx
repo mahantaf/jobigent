@@ -7,7 +7,7 @@
 // page", which pins it, opens the page and scrolls to it. A bullet the PDF's text doesn't hold whole and once gets no
 // mark: a tap opens its text in the sheet instead (issue 449's decision), and one asked for before the page was ever
 // drawn opens it over the page once it is (issue 1554). The pin is kept per application outside the
-// page's state, so a refresh, a change of tab or of width never moves it; only his own pointing or picking scrolls.
+// page's state, so a refresh, a change of tab or of width never moves it; only the user's own pointing or picking scrolls.
 
 import { type KeyboardEvent, type MouseEvent, type ReactNode, createContext, useCallback, useContext, useEffect, useMemo,
   useRef, useState } from "react";
@@ -50,13 +50,13 @@ export interface Highlight {
   readonly pinned: Target | null;
   readonly narrow: boolean;
   /** Pointing starts (a target) or ends (null); with the pointer's place, an enter or a leave at the place of the
-   * last enter taken is the page moving under a still pointer (the highlight's own scroll), not his pointing. */
+   * last enter taken is the page moving under a still pointer (the highlight's own scroll), not the user's pointing. */
   point(target: Target | null, at?: { readonly x: number; readonly y: number; readonly el: Element }): void;
   /** A click, a tap or Enter on a target; `line` is what the sheet says it is. */
   pick(target: Target, line: string): void;
   /** The bullets the drawn PDF holds whole and once, or AS_TEXT when the page shows as text, which holds every one. */
   setFound(found: Found): void;
-  /** The bullet to bring into sight, asked by his pointing or picking alone, and the page's answer once it has. */
+  /** The bullet to bring into sight, asked by the user's pointing or picking alone, and the page's answer once it has. */
   readonly scrollTo: { readonly seq: number; readonly keys: readonly string[] } | null;
   scrolled(seq: number): void;
 }

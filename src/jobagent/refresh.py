@@ -15,9 +15,9 @@ from jobagent import db, jobs, llm
 from jobagent.agents import review, tailor, tailor_skills
 from jobagent.verify import clarity, ledger, plain, review_inputs
 
-# Robin's bullet review, applied to the pages already in the queue (issue 349): each removed bullet's replacement, by ID,
+# The user's bullet review, applied to the pages already in the queue (issue 349): each removed bullet's replacement, by ID,
 # and the one removed with none. The old macros are named too, since today's bank no longer defines them.
-# J4 retired too (issue 984, Robin, Dec 6): J6 takes its place, and J2's, as on the variants.
+# J4 retired too (issue 984): J6 takes its place, and J2's, as on the variants.
 SWAPS = {"G3b": "G3", "G3c": "G3", "J2": "J6", "J4": "J6", "L16": "L6b", "L3c": "L3"}
 DROPS = ("L11",)
 OLD_MACROS = {"bulRecaShort": "G3b", "bulRecaAlly": "G3c", "bulJaFit": "J2", "bulJaJudges": "J4", "bulAgencyApi": "L16",
@@ -115,7 +115,7 @@ def role_title(corpus: tailor.Corpus, header: str) -> str:
 
 def moved(corpus: tailor.Corpus, tex: str) -> tuple[str, list[str], str | None]:
     """The page's .tex with each bullet printed under one Northwind role while today's ledger puts its first project under
-    the other moved to the end of that role's block (issue 357, Robin, Nov 22): (the .tex, each move in words, why the
+    the other moved to the end of that role's block (issue 357): (the .tex, each move in words, why the
     page is left or None). The role is read from claims.yaml's page_role now, never from the code. A move into a role
     that already prints MAX_PER_ROLE bullets, into a role the page doesn't print, or one that would empty the role it
     leaves, isn't made: the page is left, and the why says which."""
@@ -209,7 +209,7 @@ def reply_for(corpus: tailor.Corpus, kept: dict | None, tex: str, variant: str) 
 
 
 def checks(corpus: tailor.Corpus, reply: dict, compiled: tailor.Compiled, *, domain: str) -> list[dict]:
-    """left out of the public code: the working candidate's own material"""
+    """your own text goes here"""
     allowed = tailor.founding_printed(corpus, reply)
     if "plan" in reply and reply.get("order"):       # a plan page's layout is its order's, as the tailor checked it (issue 952)
         from jobagent.agents import tailor_facts as tf
@@ -330,7 +330,7 @@ SCHOLAR_ADDED = "Scholar in the contact line"        # a C or D page's row, when
 
 
 def research_tex(corpus: tailor.Corpus, tex: str, reply: dict) -> str:
-    """left out of the public code: the working candidate's own material"""
+    """your own text goes here"""
     if tailor.line_page(reply):
         tex = tailor.without_publications(tex)
     ids = [b["id"] for b in reply["bullets"] if tailor.role_of(corpus, b["id"]) == "graHeader"]
@@ -404,7 +404,7 @@ def education_tex(tex: str, reply: dict, research: dict | None, degree: dict | N
     if moved_tex == tex:
         return tex, [], {}, first is not None
     lines = [EDUCATION_LINE]
-    whys = {EDUCATION_LINE: "left out of the public code: the working candidate's own material"}
+    whys = {EDUCATION_LINE: "your own text goes here"}
     if first:
         lines.append(line := EDUCATION_FIRST_LINE.format(why=tailor.EDUCATION_FIRST[first]))
         whys[line] = f"Education prints first on a page whose posting asks for a master's or doctorate or that is a research page (issue 627)"
@@ -466,7 +466,7 @@ JOBAGENT_ADDED = "added the Jobigent entry"                                  # i
 
 def with_jobagent(corpus: tailor.Corpus, tex: str, posting: dict) -> tuple[str, list[str]]:
     """A requirement first page's .tex with the Jobigent entry's first bullet and J7 put in when it prints none of the
-    entry (issue 556, Robin, Nov 23): first in Projects, or in a Projects section where the title's order puts it, before
+    entry (issue 556): first in Projects, or in a Projects section where the title's order puts it, before
     the work section after it, else before Education; (the .tex, the IDs put in), the .tex unchanged and none when it
     prints the entry already."""
     from jobagent.agents import tailor_facts as tf
@@ -562,7 +562,7 @@ def filled(corpus: tailor.Corpus, posting: dict, reply: dict, tex: str, added: l
 
 
 def domain_of(posting: dict) -> str:
-    """left out of the public code: the working candidate's own material"""
+    """your own text goes here"""
     return "travel" if tailor.TRAVEL.search(posting["jd_text"] or "") else ""
 
 
@@ -660,7 +660,7 @@ def rebuild_one(conn: sqlite3.Connection, corpus: tailor.Corpus, row: dict, *, a
 def current_macros(tex: str) -> tuple[str, list[str]]:
     """An older page's .tex with each macro a release removed replaced by today's (RETIRED), and the row's line for it:
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     lines = []
     for old, new in RETIRED.items():
@@ -679,7 +679,7 @@ def swap_why(line: str, moves=(), whys: dict | None = None) -> str:
     if re.fullmatch(DROPPED.format(bid=r"\S+"), line):
         return "the stored reply named a bullet no bank entry holds, and none replaces it (issue 1093)"
     if line == SCHOLAR_ADDED:
-        return "left out of the public code: the working candidate's own material"
+        return "your own text goes here"
     if line.startswith(tailor_skills.ADDED):
         return tailor_skills.WHY
     if line.startswith(JOBAGENT_ADDED):
@@ -695,7 +695,7 @@ def land(conn: sqlite3.Connection, corpus: tailor.Corpus, row: dict, posting: di
          compiled: tailor.Compiled, swaps: list[str], moves: list[str] = (), whys: dict | None = None) -> str | None:
     """Land the rebuilt page as a re-tailor lands one (§1, §2.6), in one transaction: the new PDF on the same unsent
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     applied = [{"what": REBUILT, "why": "the bank changed since this page landed (issue 349)",
                 "said": f"Rebuilt from today's bank{': ' + '; '.join(swaps) if swaps else ''}."}]

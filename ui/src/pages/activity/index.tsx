@@ -66,7 +66,7 @@ function Page({ activity, now }: { readonly activity: ActivityRead; readonly now
   const [costDays, setCostDays] = useState(7);
   const [dailyDays, setDailyDays] = useState(14);
   const nightly = useQuery(queryOptions("nightly", { active: true }));
-  // The window drawn stays until the one he picked lands, so nothing on the page moves meanwhile (issue 1463).
+  // The window drawn stays until the one the user picked lands, so nothing on the page moves meanwhile (issue 1463).
   const costs = useQuery({ ...queryOptions("costs", { query: { days: costDays } }), placeholderData: keepPreviousData });
   const daily = useQuery({ ...queryOptions("daily", { query: { days: dailyDays } }), placeholderData: keepPreviousData });
   const n: Nightly | null = nightly.data ?? null;

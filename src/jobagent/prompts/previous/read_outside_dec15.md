@@ -1,20 +1,13 @@
 <!--
 read_outside.md: the outside reader, on one drafted answer or cover letter (architecture.md 2.6, the whole-text
-writer: the outside reader. docs/writer/judge/DESIGN.md. Robin, Dec 9, 9:55 PM: "For CL and Question another type of
-[left out of the public code: the working candidate's own material]
-policy.models.read_outside, a model of another maker than the writer's, over Vercel's AI Gateway. Never sent by
-[left out of the public code: the working candidate's own material]
-
-It records what a reader notices. It gives no score and no verdict, it changes no text, and nothing it says fails a
-draft: under policy.outside_reader report its comments are shown and printed.
-
-Fields: {company}, {title}, {posting}, {question} (the question's label with its help text, or "Cover letter"),
+writer: the outside reader. docs/writer/judge/DESIGN.md.
+Cover letter"),
 {limit} (the stated limit, or "none"), {others} (the form's other texts under their keys, or "none"), {draft} (the
 text with its brackets removed and its sentences numbered, [1], [2], paragraph breaks kept).
-Never sent: his material, the ledger, the plan, the cold reader's record, the company notes, his name, his contact
+Never sent: the user's material, the ledger, the plan, the cold reader's record, the company notes, the user's name, the user's contact
 lines. The reader has what a person at the company has: the posting and the text.
 
-Its wording names kinds of comment and quotes none of Robin's own notes, so that his notes can stay the answer key
+Its wording names kinds of comment and quotes none of the user's own notes, so that the user's notes can stay the answer key
 it is measured against (cli bench-outside).
 -->
 ## Your task

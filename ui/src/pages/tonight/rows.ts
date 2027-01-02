@@ -73,7 +73,7 @@ export const REVIEW_LINE = "A recruiter's read of the page against the posting. 
 export const TAILOR_QUEUED = "Tailoring queued.";
 export const REVIEW_QUEUED = "Review queued.";
 
-/** The Tailor question's body: the posting, and the version only when he chose one other than the posting's own. */
+/** The Tailor question's body: the posting, and the version only when the user chose one other than the posting's own. */
 export function tailorBody(row: Pick<Row, "id" | "variant">, chosen: string): { posting_id: number; variant?: Version } {
   const version = VERSIONS.find(([v]) => v === chosen)?.[0];
   return version !== undefined && version !== row.variant ? { posting_id: row.id, variant: version } : { posting_id: row.id };
@@ -188,7 +188,7 @@ export function skippedWords(row: Pick<Row, "company">): string {
 }
 
 /** Where Restore put a posting, from the posting its PATCH answers with (issue 1761): back where it was, except one the
- * poller found that is `rejected` still, its drop undone and its verdict's skip standing. One of his own, added or
+ * poller found that is `rejected` still, its drop undone and its verdict's skip standing. One of the user's own, added or
  * brought back, is in the queue with its reason even so (§2.5). */
 export function restoredWhere(reply: unknown): string {
   const p = (reply ?? {}) as { readonly state?: string; readonly source?: string; readonly kept_at?: string | null };
@@ -204,7 +204,7 @@ const TAILOR_MOVING = new Set(["queued", "running", "held", "waiting"]);
 
 /** A row Skip can take: a posting with no page, beside its Tailor or Tailor anyway, and while its tailor is queued,
  * waits for the night or runs, as the classic queue offered it beside Queued and Tailoring (issue 932). A parked
- * tailor's posting is a card in Needs you, not a row. One of his own that was skipped or blocked too, which keeps it out
+ * tailor's posting is a card in Needs you, not a row. One of the user's own that was skipped or blocked too, which keeps it out
  * of the queue (issue 1678). */
 export function skippable(view: RowView, row: Row): boolean {
   if (row.resume_path !== null) return false;

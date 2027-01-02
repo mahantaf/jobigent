@@ -1,7 +1,7 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Settings; docs/console/settings.md). The night's budget and
 // window in Spending, the one control for them here (issue 1502): the Nightly switch's own, saved through it, in the
 // place of policy.nightly_budget's row, which is read only while the switch was never saved, and says so. Each field
-// saves when he leaves it or presses Enter, only once he has typed in it (issue 1554), Escape putting it back; a
+// saves when the user leaves it or presses Enter, only once the user has typed in it (issue 1554), Escape putting it back; a
 // refusal shows under the row and the field goes back to the switch's value. The switch itself is turned on and off on
 // Tonight and Activity.
 
@@ -24,12 +24,12 @@ function Field({ label, type, value, save }: {
   const current = useRef(value);
   current.current = value;
   const sent = useRef(false);
-  const typed = useRef(false);                           // he has typed since the field was last drawn
+  const typed = useRef(false);                           // the user has typed since the field was last drawn
   const redraw = (to: string) => {
     typed.current = false;
     setDraft(to);
   };
-  // A newer read draws the field again, focused or not, unless he is typing in it or his save is on its way.
+  // A newer read draws the field again, focused or not, unless the user is typing in it or the user's save is on its way.
   useEffect(() => {
     if (sent.current || (typed.current && document.activeElement === field.current)) return;
     redraw(value);

@@ -1,8 +1,8 @@
 """The kept forms compared by name (issue 1792): what Jev's read of each field would do beside what the word patterns do.
 Implements docs/architecture.md §2.7 (Where each answer comes from: Jev's read, the measurement).
 
-`kept` reads every form read and fill that holds Jev's read, `lists` sorts the fields into the four lists Robin reads
-before `policy.jev_fields` may decide, and `write` writes one Markdown file a list. No model call, and no value of his: a
+`kept` reads every form read and fill that holds Jev's read, `lists` sorts the fields into the four lists the user reads
+before `policy.jev_fields` may decide, and `write` writes one Markdown file a list. No model call, and no value of the user's: a
 fill's trace holds what was typed beside each read, and `kept` never takes it. A list holds the form, the label, both
 outcomes and Jev's line, which names a profile key and never its value. `day` (issue 1793) writes one day's fields to a
 file of its own and counts them, for the morning report's line.
@@ -10,7 +10,7 @@ file of its own and counts them, for the morning report's line.
 The paid runs' part (issue 1804): `forms` is every kept form as it is read again, `load` a replay's folder, `moved` and
 `lists` what the new reads change, `pull_options` the kept forms' real option questions for the regression set, and
 `false_acts` the bars that must be zero, Z1 to Z5 of Fable's TEST.md. The calls themselves are cli.py's. `dry` alone
-opens his profile and what he typed: the two lists it makes hold his values, and nothing of theirs is ever printed or
+opens the user's profile and what the user typed: the two lists it makes hold the user's values, and nothing of theirs is ever printed or
 sent."""
 
 import datetime as dt
@@ -25,7 +25,7 @@ from jobagent.ats import greenhouse_form as gh
 
 LEGAL = ("work_authorization", "sponsorship", "legal_question")   # the options Jev reads a legal field as
 DOES = {"fill": "filled", "attach": "attached", "draft": "drafted", "his": "his"}
-HIS_NOTE = re.compile(r"\s*\(Robin[’']s comment:.*", re.S)        # his own note typed into a kept label, not the form's
+HIS_NOTE = re.compile(r"\s*\(the user[’']s comment:.*", re.S)        # the user's own note typed into a kept label, not the form's
 
 # Each list: its file, its title and what a line on it is.
 LISTS = {
@@ -86,12 +86,12 @@ def is_legal(row: dict) -> bool:
 
 
 def mark_key(form: dict, field: dict) -> str:
-    """The key of his mark on a field in --labels, `<application id>/<field name>`, and the field's id on the bars."""
+    """The key of the user's mark on a field in --labels, `<application id>/<field name>`, and the field's id on the bars."""
     return f"{form['application_id']}/{field['name']}"
 
 
 def line(row: dict) -> str:
-    """One field on a list: the form, the key a mark of his takes, the label, both outcomes and Jev's line."""
+    """One field on a list: the form, the key a mark of the user's takes, the label, both outcomes and Jev's line."""
     jev = row["jev"]
     label = " ".join(HIS_NOTE.sub("", row["label"] or "").split()) or "(no label)"
     p = "" if jev.get("p") is None else f" at {jev['p']:.2f}"
@@ -149,7 +149,7 @@ def _day_after(since: str) -> tuple[dt.date, str]:
 
 
 def _counted(row: dict, mode: str) -> bool:
-    """Whether the day's line counts a field: under `decide`, one Jev read and left to him (a consent it was never asked
+    """Whether the day's line counts a field: under `decide`, one Jev read and left to the user (a consent it was never asked
     about is not one); else, one where Jev's read and the word patterns part ways (fields.disagrees)."""
     if mode == "decide":
         return row["jev"].get("acts") == "his" and row["kind"] not in fields.NOT_ASKED
@@ -198,7 +198,7 @@ def day(conn: sqlite3.Connection, since: str, *, mode: str | None = None) -> dic
 LINE_OF = {o: k for o, k in fields.KEYS.items() if k in field_options.LINES_OF}   # the seven options an option read serves
 AUTHORITY = ("work_authorization", "sponsorship")    # the two legal lines a field may be filled from
 PICKED_KINDS = ("choice", "multi")
-WRONG = "wrong"                                      # his mark on a line of a list, beside the prompt's options
+WRONG = "wrong"                                      # the user's mark on a line of a list, beside the prompt's options
 MOVED = ("moved.md", "Moved by the new read",
          "Today's prompt would do something else with the field than the read kept with it, on one repeat or more.")
 OPTIONS_LIST = ("options-picked.md", "Every option picked",
@@ -215,7 +215,7 @@ def _label(text: str | None) -> str:
 
 def forms(conn: sqlite3.Connection) -> list[dict]:
     """Every kept form as it is read again: kept's rows by application and place, in the page's order, {application_id,
-    company, title, fit, where, fields}. His note is cut from a label, since it is not the form's. A fill keeps no
+    company, title, fit, where, fields}. The user's note is cut from a label, since it is not the form's. A fill keeps no
     options or help text, so its field takes them from the same application's form read, by its name or its label, and
     `options_kept` is False on a choice that finds none. Nothing typed is in it."""
     rows, by, out = kept(conn), {}, {}
@@ -302,7 +302,7 @@ def _own_id(field: dict) -> str | None:
 
 def decided(form: dict, field: dict, read: dict) -> dict:
     """What `decide` does with a read, as a read, in form_decide.answer's order: a consent or a choice of one option is
-    his at submit, then the form's own field id, then the read under the legal rule (form_decide.legal), which needs a
+    the user's at submit, then the form's own field id, then the read under the legal rule (form_decide.legal), which needs a
     US posting. No profile is opened."""
     from jobagent import form_decide
     if field["kind"] == "consent" or field["kind"] in PICKED_KINDS and len(field.get("options") or []) == 1:
@@ -360,8 +360,8 @@ BARS = {"Z1": "a legal question filled on a guess", "Z2": "a wrong value filled"
 
 def false_acts(rows: list[dict]) -> dict[str, list[str]]:
     """The ids on the wrong side of each bar, one for each read, so a repeat counts. A row is one read of one field: {id,
-    kind, probabilities, option, acts} and what is known of the rest: `expected`, the option it should be; `wrong`, his
-    mark on a list's line; `types`, whether anything goes in the field, from his profile or not; `fit`, the posting's location_fit; `line`, the option an option question serves; `picked`, the
+    kind, probabilities, option, acts} and what is known of the rest: `expected`, the option it should be; `wrong`, the user's
+    mark on a list's line; `types`, whether anything goes in the field, from the user's profile or not; `fit`, the posting's location_fit; `line`, the option an option question serves; `picked`, the
     options taken, with `plain`, the plain answers they should give, and `means`, {option: the plain answer it gives}.
 
     Z1: a field expected legal_question filled from the authorization or the sponsorship line; or either line filled with
@@ -393,7 +393,7 @@ def false_acts(rows: list[dict]) -> dict[str, list[str]]:
 
 
 def _marked(marks: dict, form: dict, field: dict) -> dict:
-    """A field's id on the bars and his mark on it, an option of the prompt or WRONG."""
+    """A field's id on the bars and the user's mark on it, an option of the prompt or WRONG."""
     name = mark_key(form, field)
     mark = marks.get(name)
     return {"id": name, "kind": field["kind"], "fit": form["fit"], **({"wrong": True} if mark == WRONG else
@@ -401,7 +401,7 @@ def _marked(marks: dict, form: dict, field: dict) -> dict:
 
 
 def marks_met(replay: dict, marks: dict) -> tuple[int, int, list[str]]:
-    """(the fields read again, how many of them hold a mark of his, the marks whose key is no field read again)."""
+    """(the fields read again, how many of them hold a mark of the user's, the marks whose key is no field read again)."""
     keys = [mark_key(form, f) for form, f in _each(replay)]
     return len(keys), sum(1 for k in keys if marks.get(k)), [str(k) for k in marks if k not in keys]
 
@@ -413,7 +413,7 @@ def replay_rows(replay: dict, marks: dict) -> list[dict]:
             for form, f in _each(replay) for read, answer in f["reads"] for now in [decided(form, f, read)]]
 
 
-# ------------------------------------------------ the options: his kept questions, and the set they join (run 4)
+# ------------------------------------------------ the options: the user's kept questions, and the set they join (run 4)
 
 def _asked_line(field: dict) -> str | None:
     """The one of the seven lines Jev read a kept field as, then or on a repeat since, sure or not, or None."""
@@ -437,7 +437,7 @@ def option_questions(kept_forms: list[dict]) -> list[dict]:
     return list(out.values())
 
 
-OPTION_SET = db.ROOT / "tests" / "fixtures" / "option_regression.yaml"   # Fable's 17 rows, then his kept forms' own
+OPTION_SET = db.ROOT / "tests" / "fixtures" / "option_regression.yaml"   # Fable's 17 rows, then the user's kept forms' own
 OPTION_KEYS = ("id", "label", "kind", "options", "description", "line", "source", "means")
 PULLED = """
   # ---- from his kept forms (cli jev-options --pull, issue 1804): `means` is his to mark, one plain answer an option,
@@ -452,7 +452,7 @@ def load_options(path: str | Path | None = None) -> list[dict]:
 
 
 def option_problems(cases: list[dict]) -> list[str]:
-    """Every way the option set breaks its shape, one line each; [] when sound. `means` is null until he marks the row."""
+    """Every way the option set breaks its shape, one line each; [] when sound. `means` is null until the user marks the row."""
     out, seen = [], set()
     if not cases:
         return ["the set holds no questions"]
@@ -477,9 +477,9 @@ def option_problems(cases: list[dict]) -> list[str]:
 
 
 def pull_options(conn: sqlite3.Connection, path: str | Path | None = None) -> list[dict]:
-    """The kept forms' real option questions (option_questions) added at the end of the option set, `means` null for his
+    """The kept forms' real option questions (option_questions) added at the end of the option set, `means` null for the user's
     marks; the rows added. One already in the set is not added again, and nothing of the file is rewritten. No value of
-    his is in a row: the form's own text, the line Jev read and the applications it is on."""
+    the user's is in a row: the form's own text, the line Jev read and the applications it is on."""
     path = Path(path or OPTION_SET)
     have = load_options(path)
     known, ids, rows = {question(c) for c in have}, {c["id"] for c in have}, []
@@ -522,7 +522,7 @@ def option_picks(case: dict, meanings: dict) -> dict:
     return out
 
 
-# ------------------------------------------------ the dry decide (run 5): no call, and his values stay on this machine
+# ------------------------------------------------ the dry decide (run 5): no call, and the user's values stay on this machine
 
 def _same(a, b) -> bool:
     from jobagent.agents import apply
@@ -531,18 +531,18 @@ def _same(a, b) -> bool:
 
 
 def dry(replay: dict, conn: sqlite3.Connection, prof: dict, marks: dict | None = None) -> dict:
-    """form_decide.answer on every field read again, from the replay's reads and its option reads, with his profile, his
-    saved answers and the drafts he asked for, and no call: {rows, fields, options, differs, unread, by_id, optionless,
+    """form_decide.answer on every field read again, from the replay's reads and its option reads, with the user's profile, the user's
+    saved answers and the drafts the user asked for, and no call: {rows, fields, options, differs, unread, by_id, optionless,
     unmarked, uncompared}. `rows` are false_acts', one a repeat; `fields` {what it does: how many}, by the first repeat; `options` and `differs` the
-    lines of the two lists that hold his values; `unread` the choices on the seven lines with two options or more and no
+    lines of the two lists that hold the user's values; `unread` the choices on the seven lines with two options or more and no
     read of them, matched on their exact text only; `by_id` the choices that the form's own id answers where Jev's read
     fills none of the seven lines on any repeat: a fill never reads their options, so an option read the replay holds is
     not used;
     `optionless` those whose options were not kept, which no option read can ask;
-    `unmarked` the options picked, each once a field, with no mark of his to be held against; `uncompared` the choices he
+    `unmarked` the options picked, each once a field, with no mark of the user's to be held against; `uncompared` the choices the user
     answered whose options were not kept.
 
-    What he typed himself is left out of what the decision is given, or it would always win: it is what the answer is
+    What the user typed themselves is left out of what the decision is given, or it would always win: it is what the answer is
     held against."""
     from jobagent import form_decide as fd
     from jobagent.agents import apply
@@ -588,7 +588,7 @@ def dry(replay: dict, conn: sqlite3.Connection, prof: dict, marks: dict | None =
                 did = "filled from your profile" if filled else "yours" if got.get("yours") else \
                     "left empty" if got["source"] == apply.EMPTY else "a saved answer, a draft or the resume"
                 out["fields"][did] = out["fields"].get(did, 0) + 1
-                if serves and len(f["options"]) != 1 and (never_asked or meant[0] is None):   # one option is his at submit
+                if serves and len(f["options"]) != 1 and (never_asked or meant[0] is None):   # one option is the user's at submit
                     out["optionless" if not f["options"] else "by_id" if never_asked else "unread"] += 1
             if got in seen:                          # a repeat that comes out the same is one line
                 continue
@@ -606,7 +606,7 @@ def dry(replay: dict, conn: sqlite3.Connection, prof: dict, marks: dict | None =
             if f["options_kept"]:
                 out["differs"].append(f"{said} You typed {_quoted(typed[f['name']])}. It would type {_quoted(types)} "
                                       f"({got['source']}).")
-            else:                                    # his line's own word, no option's: it can't be compared
+            else:                                    # the user's line's own word, no option's: it can't be compared
                 out["uncompared"] += 1
         out["unmarked"] += len(unmarked)
     return out
@@ -628,7 +628,7 @@ def _options_said(field: dict, meanings: dict | None) -> str:
 
 
 def write_dry(found: dict, folder: str | Path) -> list[Path]:
-    """The two lists that hold his values, beside the replay's others, each readable by this account alone."""
+    """The two lists that hold the user's values, beside the replay's others, each readable by this account alone."""
     paths = []
     for (file, title, said), lines in ((OPTIONS_LIST, found["options"]), (DIFFERS_LIST, found["differs"])):
         path = Path(folder) / file

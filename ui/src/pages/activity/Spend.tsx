@@ -1,5 +1,5 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Activity; docs/console/activity.md). Spend: today's
-// budget with the overdraft beside the limit, the calls made and the reset in his hour; an application's median; Credit
+// budget with the overdraft beside the limit, the calls made and the reset in the user's hour; an application's median; Credit
 // left, drawn only when the API sends `credit`; the backlog as one sentence; Spent each day, a column a day for the
 // last 14 days or 30 in dollars, the day's limit a dashed line and today outlined, its table behind the chart kit's
 // switch; and the cost table for 7 or 30 days, each step's postings, total, the average and the median of a posting,

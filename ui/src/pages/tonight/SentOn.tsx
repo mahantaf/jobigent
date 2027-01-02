@@ -2,7 +2,7 @@
 // sent with its day (issue 932): the classic Apply dialog's Sent on, today by default and never later, asked wherever
 // Proof records a send from outside Applications (Tonight's row menu, the workspace's header and Postings' page block).
 // Applications' own Record dialog asks the same day beside How it went out. A refusal shows above the buttons and
-// clears on his next edit; sample mode closes and says nothing was sent.
+// clears on the user's next edit; sample mode closes and says nothing was sent.
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";

@@ -2,7 +2,7 @@
 // The Stopped by rules tab (the plan's R3, §4.2 and §17.5): what gate 1 decided with no model call, from GET
 // /api/gate-1, in its groups, each folded with its total and what its rule tests: the latest 50, Show more asking that
 // group's next 50 after the last one shown, and each row with Send to the model through the Ask, or "Sent to the model"
-// once he has. The panel is read on open, on focus when older than 30 s and after an action, never on a timer; a refresh
+// once the user has. The panel is read on open, on focus when older than 30 s and after an action, never on a timer; a refresh
 // keeps every open fold, the rows Show more brought and focus, since the folds and the later pages are this tab's own.
 // A click anywhere on a row but its links and Send to the model opens its drawer, as its title does (issue 859).
 

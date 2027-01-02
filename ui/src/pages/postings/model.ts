@@ -30,7 +30,7 @@ export type Gate1Group = keyof Schemas["Gate1Totals"];
 
 // --------------------------------------------------------------- the tabs
 
-/** All first (Robin, Dec 27: "Postings page list should have all the postings no matter they are in queue or wherever"). */
+/** All first. */
 export const TABS = [
   { key: "all", label: "All" },
   { key: "poller", label: "Found for you" },
@@ -68,7 +68,7 @@ export function tabOf(row: Pick<PostingRow, "added_by">): "poller" | "you" {
   return row.added_by === "you" ? "you" : "poller";
 }
 
-/** Rows a page a tab starts at: the poller's 100, his own 50 (§6, issue 171). */
+/** Rows a page a tab starts at: the poller's 100, the user's own 50 (§6, issue 171). */
 export function startSize(tab: Tab): 25 | 50 | 100 {
   return tab === "you" ? 50 : 100;
 }
@@ -81,7 +81,7 @@ export const FROM_ROW = { from: "row" } as const;
 
 // --------------------------------------------------------------- the toolbar
 
-/** The three views beside the search: the archived set, the rules' skips, and what he dropped. One at a time. */
+/** The three views beside the search: the archived set, the rules' skips, and what the user dropped. One at a time. */
 export type View = "live" | "archived" | "skipped" | "dropped";
 
 export type FacetGroup = "state" | "decided_by" | "location_read" | "evidence_read" | "score_check" | "company";
@@ -91,7 +91,7 @@ export interface Filters {
   readonly view: View;
   readonly verdict: "apply" | "consider" | "skip" | "blocked" | "untriaged" | null;
   readonly facets: Readonly<Partial<Record<FacetGroup, string>>>;
-  /** Has a note: only the postings with a note of his (issue 700). Kept in the address, `?note=1`, never per tab. */
+  /** Has a note: only the postings with a note of the user's (issue 700). Kept in the address, `?note=1`, never per tab. */
   readonly note: boolean;
 }
 
@@ -109,7 +109,7 @@ export interface Order {
   readonly dir: "asc" | "desc";
 }
 
-/** The default order: Fit, best first (issue 1081, Robin, Dec 6: "My first thing is to sort based on fit"), where
+/** The default order: Fit, best first (issue 1081), where
  * issue 171's was Added, newest first. */
 export const DEFAULT_ORDER: Order = { sort: "fit", dir: "desc" };
 
@@ -122,7 +122,7 @@ export function filtersOn(f: Filters): number {
 /** The live view and Archived leave the skipped and blocked out with no words in the search, and list them with words. */
 const wordsShowSkips = (view: View): boolean => view === "live" || view === "archived";
 
-/** The filters as he left them, less a pressed Skip or Blocked the view can't match: the live view and Archived leave both
+/** The filters as the user left them, less a pressed Skip or Blocked the view can't match: the live view and Archived leave both
  * out but while the search box holds words, so with the words gone the chip would hold the list at no rows (issue 1554). */
 export function matchable(f: Filters): Filters {
   const hidden = wordsShowSkips(f.view) && !f.q.trim() && (f.verdict === "skip" || f.verdict === "blocked");
@@ -131,7 +131,7 @@ export function matchable(f: Filters): Filters {
 
 /** The filters with new words in the search. As the words go, a pressed Skipped or dropped goes with them on the live
  * view and Archived, which then hide the skipped and blocked again (issue 1958). Only then: with no words the chip can
- * still be pressed, for what he dropped by hand, so `matchable` never releases it. */
+ * still be pressed, for what the user dropped by hand, so `matchable` never releases it. */
 export function searchedFor(f: Filters, q: string): Filters {
   const next = matchable({ ...f, q });
   if (!wordsShowSkips(f.view) || !f.q.trim() || q.trim() || f.facets.state !== "rejected") return next;
@@ -142,7 +142,7 @@ export function searchedFor(f: Filters, q: string): Filters {
 /** The filters GET /api/postings and GET /api/triage-all take for a tab and its toolbar. Every list is asked with
  * hide_skip_blocked (§6, issue 396), but Skipped by rules, which asks for gate 1's skips alone, and the live view
  * and Archived while the search box holds words, so a search finds a rejected posting too (issues 1441 and 2336), and
- * Dropped by you, which asks for what a Skip of his rejected, whatever its verdict (`dropped`, issue 1686). */
+ * Dropped by you, which asks for what a Skip of the user's rejected, whatever its verdict (`dropped`, issue 1686). */
 export function filtersQuery(tab: Exclude<Tab, "rules">, f: Filters): PostingsQuery {
   const query: PostingsQuery = tab === "all" ? {} : { added_by: tab };
   const q = f.q.trim();
@@ -337,7 +337,7 @@ export const NOT_READ_EXPIRED = "Expired: no model read it.";
 export const NOT_READ_ARCHIVED = "Archived: no model read it.";
 export const NOT_READ = "No model read it.";
 
-/** Whether tonight's run reads a posting: Nightly on, and his own posting, or the poller's while the night takes the
+/** Whether tonight's run reads a posting: Nightly on, and the user's own posting, or the poller's while the night takes the
  * poller's too (§2.1, Overnight). */
 export function nightReads(row: Pick<PostingRow, "added_by">, nightly: { on: boolean; nightPoller: boolean } | null): boolean {
   if (nightly === null || !nightly.on) return false;
@@ -453,7 +453,7 @@ export function workingWord(row: { readonly pending_job?: PostingRow["pending_jo
   return job && (job.state === "running" || job.state === "waiting") ? WORKING[job.kind] ?? null : null;
 }
 
-/** Where a posting is, in plain words (issue 1930, `PLACES`); one being triaged or tailored says that (`workingWord`); a posting he dropped reads "dropped by you", every row of Dropped by you (`dropped`) included,
+/** Where a posting is, in plain words (issue 1930, `PLACES`); one being triaged or tailored says that (`workingWord`); a posting the user dropped reads "dropped by you", every row of Dropped by you (`dropped`) included,
  * and one whose tailor waits for the night run says so
  * in its place (issue 945). A night review or revise leaves the state as it is: its page is there already. */
 export function stateWords(row: Pick<PostingRow, "state" | "triage_verdict"> & { pending_job?: PostingRow["pending_job"] },

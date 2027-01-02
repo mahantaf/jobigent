@@ -1,5 +1,5 @@
 <!--
-read_facts.md, proposed Dec 17: the fact check of a cover letter (fable-facts-dec17/DESIGN.md; Robin, Dec 17, 6:24 PM).
+read_facts.md, proposed Dec 17: the fact check of a cover letter (fable-facts-dec17/DESIGN.md).
 Written for a model of another maker, sent through llm.outside on models.read_outside. One read, never repeated. It
 checks facts and nothing else, and rewrites nothing. Fields above "## The job", the reviewer's five of the material
 block (writer.READ_FIELDS): {record} {tellings} {own} {jobigent} {interests}. Below it: {company} {title} {posting}

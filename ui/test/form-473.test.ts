@@ -2,8 +2,8 @@
 // issue 473), in jsdom: the Form tab's rules as plain functions (the head line, which section each question takes, the
 // live count against a limit in words, characters and sentences, Redraft's and the earlier draft's rules, the parked
 // fill's fields, the folded parts); and the tab drawn from its fixtures: every section in the plan's order, an edit
-// saved as he typed it and kept across a refresh, Redraft through the Ask with his edit's warning, Use the earlier
-// draft, a close wording used only on his click, Paste and Draft's refusals, Add your own questions, Remove, and a
+// saved as the user typed it and kept across a refresh, Redraft through the Ask with the user's edit's warning, Use the earlier
+// draft, a close wording used only on the user's click, Paste and Draft's refusals, Add your own questions, Remove, and a
 // sent application with no controls; and the parked fill's questions, answered through the Ask. No network.
 
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -103,7 +103,7 @@ describe("the Form tab's rules", () => {
   });
 
   it("puts each question in its section", () => {
-    expect(sectionOf(q(FULL, "team"))).toBe("yours");          // not drafted, no edit of his
+    expect(sectionOf(q(FULL, "team"))).toBe("yours");          // not drafted, no edit of the user's
     expect(sectionOf(q(FULL, "why_larkspur"))).toBe("written");
     const { yours, written } = bySection(FULL);
     expect(yours.map((d) => d.name)).toEqual(["team"]);
@@ -172,10 +172,10 @@ describe("the Form tab, drawn", () => {
     expect(written.querySelector("[data-q=hard_problem] [data-second-read]")).not.toBeNull();
     expect(written.querySelector("[data-q=hard_problem] [data-count]")!.hasAttribute("data-over")).toBe(true);
     expect(written.querySelector("[data-edit-line]")!.textContent).toBe(EDIT_LINE);
-    expect(written.querySelector("[data-q=on_call] [data-remove]")).not.toBeNull();   // a question he added
+    expect(written.querySelector("[data-q=on_call] [data-remove]")).not.toBeNull();   // a question the user added
     expect(written.querySelector("[data-q=why_larkspur] [data-saved]")!.textContent).toBe("Your edit is saved");
     expect((written.querySelector("[data-q=why_larkspur] textarea") as HTMLTextAreaElement).value)
-      .toBe(q(FULL, "why_larkspur").edit!.text);                // his edit, not the draft
+      .toBe(q(FULL, "why_larkspur").edit!.text);                // the user's edit, not the draft
     expect(el.querySelector("[data-pending]")).toBeNull();
   });
 
@@ -208,7 +208,7 @@ describe("the Form tab, drawn", () => {
     const dialog = document.querySelector("dialog[data-k=ask]")!;
     expect(dialog.textContent).toContain(REDRAFT_CONFIRM);
     expect(dialog.textContent).toContain("Redrafting replaces your edit with a new draft, and your edit is not kept.");
-    expect(posts(sent)).toEqual([]);                             // nothing goes before his yes
+    expect(posts(sent)).toEqual([]);                             // nothing goes before the user's yes
     await click(dialog.querySelector("[data-go]"));
     await settle();
     expect(posts(sent)[0]![0]).toBe("/api/applications/302/form/redraft");
@@ -310,7 +310,7 @@ describe("the parked fill's questions", () => {
     expect((rust.querySelector("input") as HTMLInputElement).value).toBe("");   // never assumed
     await click(rust.querySelector("[data-use-it]"));
     await settle();
-    expect((rust.querySelector("input") as HTMLInputElement).value).toBe("3");  // on his click
+    expect((rust.querySelector("input") as HTMLInputElement).value).toBe("3");  // on the user's click
     await click(el.querySelector("[data-save-answers]"));
     await settle();
     expect(document.querySelector("dialog[data-k=ask]")!.textContent).toContain("Answer and run the form fill again for Larkspur Health?");
@@ -335,11 +335,11 @@ describe("the parked fill's questions", () => {
     await settle();
     const area = () => box!.querySelector("[data-field=team] textarea") as HTMLTextAreaElement;
     expect(area().value).toBe("");
-    act(() => root!.render(node(drafted("A team that writes things down."))));   // the draft he paid for, read again
+    act(() => root!.render(node(drafted("A team that writes things down."))));   // the draft the user paid for, read again
     expect(area().value).toBe("A team that writes things down.");
     type(area(), "A team that reviews carefully.");
     act(() => root!.render(node(drafted("Another draft."))));
-    expect(area().value).toBe("A team that reviews carefully.");              // his text stays
+    expect(area().value).toBe("A team that reviews carefully.");              // the user's text stays
   });
 
   it("refuses to save with nothing answered", async () => {

@@ -40,7 +40,7 @@ export function NightlyRun({ nightly, hours = false }: NightlyRunProps) {
     mutationFn: (body: NightlyIn) => send("put", "/api/nightly", { body }) as Promise<Nightly>,
   });
 
-  // A newer read draws the switch again, unless a save is on its way or a field holds his typing.
+  // A newer read draws the switch again, unless a save is on its way or a field holds the user's typing.
   useEffect(() => {
     if (save.isPending) return;
     setSaved(nightly);

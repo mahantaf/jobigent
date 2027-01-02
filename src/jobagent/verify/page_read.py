@@ -41,7 +41,7 @@ def printed_macro(body):
     """An education or publication macro as lines of print: its layout commands and links gone, its arguments joined."""
     lines = []
     for block in re.split(r"\\cv(?:line|pub|sub)\b", body):
-        code = re.match(r"\s*\[[^\]]*\]", block)          # left out of the public code: the working candidate's own material
+        code = re.match(r"\s*\[[^\]]*\]", block)          # your own text goes here
         block = block[code.end():] if code else block
         text = printed_text(re.sub(r"https?://\S+?(?=\})", "", block))
         text = re.sub(r"\}\s*\{\}?", " | ", text).replace("$|$", "|").replace(" --- ", ", ").replace("--", "–")

@@ -7,8 +7,8 @@ until the writer's build 12 retires it. Each logs its own prompt hash.
 Wording t.
 voice_edit.md: the edit pass on a drafted answer or cover letter (architecture.md 2.6, The form questions: the
 edit pass). One call per flagged section and pass, at most two passes (CLAUDE.md rule 8). It sees the question,
-the section with each sentence numbered, the flagged sentences with why each was flagged, his own rewrites as
-the examples of his writing, and the topics the section draws on. It rewrites, splits or deletes the flagged
+the section with each sentence numbered, the flagged sentences with why each was flagged, the user's own rewrites as
+the examples of the user's writing, and the topics the section draws on. It rewrites, splits or deletes the flagged
 sentences only.
 
 Fields: {kind} {question} {section} {flagged} {rewrites} {topics}
@@ -21,9 +21,9 @@ returns a score.
 Wording s.
 voice_edit.md: the edit pass on a drafted answer or cover letter (architecture.md 2.6, The form questions: the
 edit pass; issue 351, the voice study's C). One call per flagged section and pass, at most two passes (CLAUDE.md
-rule 8). It sees the section with each sentence numbered and marked as his or the model's own, the flagged
-sentences with why each was flagged, his stories as the examples of his writing, and the ledger's projects the
-section draws on. It rewrites or deletes the flagged sentences only, and may drop one of his sentences where a
+rule 8). It sees the section with each sentence numbered and marked as the user's or the model's own, the flagged
+sentences with why each was flagged, the user's stories as the examples of the user's writing, and the ledger's projects the
+section draws on. It rewrites or deletes the flagged sentences only, and may drop one of the user's sentences where a
 rewritten join no longer needs it.
 
 Fields: {kind} {section} {flagged} {stories} {ledger}

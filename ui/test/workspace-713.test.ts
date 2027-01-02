@@ -1,8 +1,8 @@
 // Implements docs/architecture.md §2.6 (The form questions, The writer's marks) and §6 (Proof, the new interface: The
 // workspace, Form; issue 713), in jsdom: which card each written question takes; the "Yours to answer" sentence for
-// every reason, with the words his material can't cover; the research state beside a company reason and on YC's card;
+// every reason, with the words the user's material can't cover; the research state beside a company reason and on YC's card;
 // "About the company only" and "Part of this is yours"; the chosen topic and its close second, the interest and the
-// section that decided; the link line; YC's card first, its Copy taking the text alone; the box saving his text as he
+// section that decided; the link line; YC's card first, its Copy taking the text alone; the box saving the user's text as the user
 // typed it; a withdrawn draft folded; and a sent form with no box. Recorded fixtures, no network.
 
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -120,7 +120,7 @@ describe("the Form tab", () => {
     expect(yc.textContent).toContain(YC_TITLE);
     expect(yc.textContent).toContain(YC_LINE);
     expect(yc.querySelector("[data-copy]")).not.toBeNull();
-    expect(yc.querySelector("textarea")).toBeNull();             // no box to fill: he copies it
+    expect(yc.querySelector("textarea")).toBeNull();             // no box to fill: the user copies it
     expect(yc.querySelectorAll("[data-note]").length).toBe(2);
     expect(yc.querySelector("[data-research=ok]")).not.toBeNull();
 

@@ -1,6 +1,6 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Postings, The posting drawer; docs/console/postings.md),
 // in jsdom: a row's Questions opens the drawer at Form questions, scrolled to and focused, and pressed again while that
-// drawer is open brings him back to it; a refresh of the read alone never does (issue 1611).
+// drawer is open brings the user back to it; a refresh of the read alone never does (issue 1611).
 
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";

@@ -5,9 +5,9 @@ docs/architecture.md §2.3 (Is it still open, issue 1278), with the `check_open`
 No model call and not an agent. The night's timer and `cli check-open` enqueue it (`jobs.enqueue_check_open`); it
 runs while `policy.poller_paused` is on, since it fetches no new posting and starts nothing that spends. It reads each
 posting whose state is neither `rejected` nor `expired`, that is not archived and that has a web address, and the
-rejected ones the queue holds as his own (db.OWN_QUEUED, issue 1686), the one read longest ago first (one never read
+rejected ones the queue holds as the user's own (db.OWN_QUEUED, issue 1686), the one read longest ago first (one never read
 before all), skipping one read in the last RECHECK_HOURS, each at its site's pace (ats/sites.py), for at most CHECK_SECONDS,
-then hands the rest to a `check_open` of its own at BACKGROUND, so a link he adds never waits behind the whole night.
+then hands the rest to a `check_open` of its own at BACKGROUND, so a link the user adds never waits behind the whole night.
 
 Each ATS answers from its own job-level read: Greenhouse's and Lever's job endpoints, Ashby's posting call, a YC job's
 page and each search platform's one-job read (`job`, §5). Gone (404 or 410, or Ashby's empty posting) is `closed`; a
@@ -17,7 +17,7 @@ reads no page text to decide, and unknown changes nothing but its own count, whi
 it can never find the posting open, so its unknown is evidence of nothing (issue 1347).
 
 A closed posting becomes `expired`, as a board that stops listing it would make it (db.expire_missing): an applied one
-only has its result recorded, `open_result` and `closed_at`, its state, archive and place untouched (Robin, Dec 16),
+only has its result recorded, `open_result` and `closed_at`, its state, archive and place untouched,
 and so does a lead while a copy of it is live. Three unknowns in a row are listed in GET /api/alarms (`open_unknown`),
 an applied posting never (issue 1347). A site stopped by a second 429 stays stopped for the rest of the run, its
 follow-on jobs included: the rest's payload carries the stopped sites.
@@ -85,9 +85,9 @@ def due(conn) -> list:
     """The postings to read (§2.3): live, not archived, with a web address, not read in the last RECHECK_HOURS; the one
     read longest ago first, one never read before all, then by id (issue 1436), so what a stop leaves unread one night
     is read first the next. Applied, tailored, queued, parked and hand-added ones included, and a rejected one the queue
-    holds as his own (db.OWN_QUEUED, issue 1686). A run hands on no cursor: what it has read is out by RECHECK_HOURS, a
-    stopped site by its payload's `stopped`. A link he added whose page isn't read yet is its read's, never this
-    check's, so none closes before he has seen it (issue 1705)."""
+    holds as the user's own (db.OWN_QUEUED, issue 1686). A run hands on no cursor: what it has read is out by RECHECK_HOURS, a
+    stopped site by its payload's `stopped`. A link the user added whose page isn't read yet is its read's, never this
+    check's, so none closes before the user has seen it (issue 1705)."""
     return conn.execute(
         f"""SELECT p.id, p.url, p.state, p.copy_of, p.closed_at, p.open_unknowns FROM posting p
            WHERE p.user_id = 1 AND p.archived_at IS NULL AND NOT {db.UNFILLED_SQL}
@@ -166,7 +166,7 @@ def check_open(payload: dict, *, conn, job_id: int) -> dict:
                 answered += heard
                 found.append((row, result, said))
         finally:
-            for where in where_of.values():          # left out of the public code: the working candidate's own material
+            for where in where_of.values():          # your own text goes here
                 if (close := getattr(where, "close", None)) is not None:
                     close()
     if read and not answered:                        # nothing answered: say nothing of any posting, read again (§2.3)
@@ -211,7 +211,7 @@ def adapter_reads(url: str) -> bool:
 def record(conn, posting_id: int, result: str, stamp: str, *, counts: bool = True) -> bool:
     """One posting's read written (§2.3): open_checked_at, open_result and the unknowns in a row; closed sets closed_at
     once and expires the posting, unless it is applied, a lead with a live copy, or rejected and not one the queue holds
-    as his own (issue 1686), which only record. An open read clears closed_at. An unknown adds to the count only when
+    as the user's own (issue 1686), which only record. An open read clears closed_at. An unknown adds to the count only when
     `counts`, a read that could have found it open (issue 1347); otherwise the count goes back to 0. Whether its state changed."""
     now = conn.execute("SELECT state, copy_of, closed_at, open_unknowns, archived_at FROM posting WHERE id = ?",
                        (posting_id,)).fetchone()

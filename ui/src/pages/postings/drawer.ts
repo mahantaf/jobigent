@@ -1,6 +1,6 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Postings, The posting drawer; docs/console/postings.md).
 // The drawer's rules with no React (the plan's R3, §4.2 and §17.5): where the posting came from in one line, with no
-// wave; its stage on the track; how it was decided ("Sent to the model" for a posting gate 1 stopped that he sent on);
+// wave; its stage on the track; how it was decided ("Sent to the model" for a posting gate 1 stopped that the user sent on);
 // "Archived <time> ..." on an archived one; where the fit lost points in score_account's words; the requirement table's
 // rows, Python's scoring beside the model's reply and the evidence check's reading of each part, a brief reply's why
 // said from its status and facts (issue 931), and its folded line, open by default on a skip; the evidence check's
@@ -44,12 +44,12 @@ export function stageOf(p: Pick<PostingDetail, "state" | "sent" | "triage_verdic
   return 0;
 }
 
-/** A posting gate 1 decided that he sent on to the model: decided by a rule, waiting for its triage (§6). */
+/** A posting gate 1 decided that the user sent on to the model: decided by a rule, waiting for its triage (§6). */
 export function sentOn(p: Pick<PostingDetail, "decided_by" | "state">): boolean {
   return p.decided_by === "gate_1" && p.state === "discovered";
 }
 
-/** How it was decided, in one line: "Sent to the model." for a rule's decision he overrode, a rule's own line, a
+/** How it was decided, in one line: "Sent to the model." for a rule's decision the user overrode, a rule's own line, a
  * triage in line by its job's state, or not read yet. Null for a model's verdict, whose verdict line says it. */
 export function decidedWords(p: Pick<PostingDetail, "decided_by" | "state" | "triage_verdict" | "triage_pending" |
                                     "triage_pending_said" | "link_read">): string | null {

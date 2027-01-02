@@ -1,5 +1,5 @@
 """
-Issue 486: the new console as an app on his phone (docs/architecture.md §6, Proof, the new interface: The installable
+Issue 486: the new console as an app on the user's phone (docs/architecture.md §6, Proof, the new interface: The installable
 app; docs/console/app.md; the plan's §10.1 and §12.8). Without a build: the manifest parses and names what the plan
 says, every icon it names exists at the size it claims; index.html holds each tag, the launch screen first in its body
 with inline CSS, and no service worker anywhere; create_app serves the manifest and the icons with their types; the
@@ -393,7 +393,7 @@ def test_reload_under_more_the_theme_sets_the_status_bar_links_elsewhere_and_no_
     page.click(".tabbar [data-to=more]")
     page.click("dialog.more button:has-text('Switch to dark theme')")
     page.wait_for_function("document.documentElement.dataset.theme === 'dark'")
-    assert page.evaluate(colors) == [BAR["dark"], BAR["dark"]]                 # his pick holds over the system's
+    assert page.evaluate(colors) == [BAR["dark"], BAR["dark"]]                 # the user's pick holds over the system's
     page.wait_for_selector("dialog.more[open]")                              # More stays open after the switch
     page.evaluate("window.__before = 1")
     with page.expect_navigation():

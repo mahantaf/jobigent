@@ -1,7 +1,7 @@
 """
 Requirement extraction. Implements docs/architecture.md §2.6 ("Requirement extraction", build 7.5).
 
-Robin, Nov 7: requirement extraction "is the fundamentals of the score, review, revise and verdict." Code does
+The user: requirement extraction "is the fundamentals of the score, review, revise and verdict." Code does
 bookkeeping only (sections.py): it numbers the posting's lines, builds items from the roles the model gives, checks
 quotes word for word, accounts for every line and keeps IDs. Everything that reads meaning is a closed question:
 
@@ -39,12 +39,12 @@ EXTRACT_CALLS = 60                                   # rule 8: one extraction's 
 ATTEMPTS = 2                                         # a keyed reply that misses keys is asked again once, then those keys alone
 EXTRACT_CAP = "extract_cap"
 TYPES = ("technical", "years", "education", "soft", "mixed", "domain", "scale", "track_record", "logistics", "mission")
-NOT_SCORED = ("logistics", "mission")                # stored, listed as not scored, never in the review's list (Robin, Nov 7)
+NOT_SCORED = ("logistics", "mission")                # stored, listed as not scored, never in the review's list
 QUALIFICATION_HEADINGS = ("heading_required", "heading_preferred")
 UNPARSED = (llm.InvalidReply, ValidationError)
 # The qualification headings the prompts' examples use (requirement_lines' three variants and requirement_lines_check):
 # the eval's "in examples" group compares each key heading with these, normalized and whole (build 7.5).
-EXAMPLE_HEADINGS = ("left out of the public code: the working candidate's own material", "You might excel if you:",
+EXAMPLE_HEADINGS = ("your own text goes here", "You might excel if you:",
                     "We'd love to hear from you if most of the following sounds like you.")
 
 Role = Literal["heading_required", "heading_preferred", "heading_other", "item", "sub_item", "item_multi",
@@ -97,7 +97,7 @@ class ItemAnswer(BaseModel):
     model_config = STRICT
     key: str
     type: Literal[TYPES]
-    core_reason: str                                 # reason before answer (Robin, Nov 8)
+    core_reason: str                                 # reason before answer
     core: bool
     hard_minimum: bool = False                       # build 7.6: closed answers code needs for years, education and knockouts
     minimum_quote: str = ""
@@ -109,7 +109,7 @@ class ItemAnswer(BaseModel):
     in_progress_quote: str = ""
     floor_kind: Literal["none", "clearance"] = "none"
     clearance_quote: str = ""
-    experience_kind: Literal["any", "industry", "research"] = "any"   # Robin, Nov 8: which months a years item counts
+    experience_kind: Literal["any", "industry", "research"] = "any"   # which months a years item counts
     experience_quote: str = ""
 
 
@@ -570,7 +570,7 @@ def judge_items(calls: Calls, items: list[dict], jd: str, core_votes: int, escal
             core = cores.count(True) * 2 > len(cores)
             reason = next(a["core_reason"] for a in got if a["core"] == core)
         closed, closed_flags = closed_answers(got[0], it)
-        never = core and it.get("section") != "required"   # a preferred item is never core (Robin, Nov 8), whatever the votes
+        never = core and it.get("section") != "required"   # a preferred item is never core, whatever the votes
         out.append({**it, "type": kind, "core": False if never else core, "core_reason": reason, **closed,
                     "flags": it["flags"] + (["core_split"] if k in split and k not in decided else []) + closed_flags
                     + (["preferred_never_core"] if never else [])})
@@ -648,7 +648,7 @@ def reverify(items: list[dict]) -> list[dict]:
     """A stored list's items with their closed fields checked again from their stored quotes, by today's rules (the fix
     round of 0122): a field that no longer verifies is dropped, its flag added once. An item stored before the closed
     fields keeps their defaults. Wherever stored items are read: calibrate-review --lists, eval-requirements --from, and
-    a posting's stored list. A preferred item marked core is read as not core, flagged (Robin, Nov 8), however old."""
+    a posting's stored list. A preferred item marked core is read as not core, flagged, however old."""
     out = []
     for it in items or []:
         if not isinstance(it, dict):
@@ -718,8 +718,8 @@ def ids_ever(conn: sqlite3.Connection, posting: dict, but_job: int | None = None
 
 
 def scored(items: list[dict]) -> list[dict]:
-    """The items the review reads: every item but a logistics or mission one, which are stored and listed as not scored
-    (Robin, Nov 7), each with its stored ID."""
+    """The items the review reads: every item but a logistics or mission one, which are stored and listed as not scored,
+    each with its stored ID."""
     return [it for it in with_ids(items) if it.get("type") not in NOT_SCORED]
 
 

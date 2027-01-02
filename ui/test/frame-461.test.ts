@@ -1,5 +1,5 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: The frame; issue 461): the frame's words worked out
-// from GET /api/activity (the spend, the overdraft, the reset in his words, what runs now), his theme kept per browser
+// from GET /api/activity (the spend, the overdraft, the reset in the user's words, what runs now), the user's theme kept per browser
 // with every read and write wrapped, and the keys: `?` opens the list, single keys are off while a field has focus.
 
 import { afterEach, describe, expect, it, vi } from "vitest";

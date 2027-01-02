@@ -4,7 +4,7 @@
 // line and both scores, the revised one marked projected while no review has read it, and the classic console's
 // measured and projected lines; What changed on the page, found by comparing the two, one row a change, pointing at a
 // row outlining that bullet on both pages, its bullet folding open to its full text (before and after of a rewording);
-// What you asked for, each fix and his words Done, or Not done with why; Keep current and Use revised; then the pages
+// What you asked for, each fix and the user's words Done, or Not done with why; Keep current and Use revised; then the pages
 // (ComparePages.tsx). The reply is asked on open, on focus once it is 30 s old, and again for a new revised page (its
 // job is in the key); a refresh keeps every fold, the view, the switch and the row pointed at.
 
@@ -23,7 +23,7 @@ import {
 import { ComparePages } from "./ComparePages";
 import { type Read, pageKey } from "./model";
 
-/** How he last chose to show the pages; side by side to begin with (the plan's `compareView`). */
+/** How the user last chose to show the pages; side by side to begin with (the plan's `compareView`). */
 let VIEW: View = "side";
 
 /** What Compare's reply is kept under: the application, and the revised page's job, so a new revised page asks again. */

@@ -115,7 +115,7 @@ export function dateValue(at: string | null, timeZone?: string): string {
 
 // --------------------------------------------------------------- the lists
 
-/** A filled form not sent yet (§6): parked by the filler, or filled in his browser by the extension, whether its tab is
+/** A filled form not sent yet (§6): parked by the filler, or filled in the user's browser by the extension, whether its tab is
  * still open or it asks "Did it go through?" (issue 1011: such a form may have been sent, so it never drops out of
  * sight). An unsent page with no fill stays on Tonight. */
 export function isFilled(row: AppRow): boolean {
@@ -148,7 +148,7 @@ export function keepPlaces(drawn: readonly number[], now: readonly number[], sta
 
 // --------------------------------------------------------------- a row's cells
 
-/** The Sent cell: a day he recorded by hand has no time; a form filler's send has its time. */
+/** The Sent cell: a day the user recorded by hand has no time; a form filler's send has its time. */
 export function sentCell(row: AppRow, timeZone?: string): string {
   return (row.submit_mode === "manual" ? dayWords(row.submitted_at, timeZone) : atWords(row.submitted_at, timeZone)) ?? "";
 }

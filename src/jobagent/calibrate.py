@@ -1,5 +1,5 @@
 """
-Triage calibration: Robin's labels, scores recomputed with no model call, the
+Triage calibration: the user's labels, scores recomputed with no model call, the
 postings an older prompt or candidate block judged, and cli compare's and
 cli recheck's estimates and reports; cli bench-triage's sample, its two arms and its report (issue 2072; the
 run itself is bench.py's); and cli jev-replay's postings, what the new
@@ -33,7 +33,7 @@ def load_labels(path: str | Path = LABELS_PATH) -> list[dict]:
     """The labels: each {posting_id, company, title, verdict}. Anything else in
     an entry, a score range included, or a posting labelled twice, by id or
     by company and title once normalized (the key match_labels reads), raises
-    ValueError: the file holds Robin's reading and nothing else (§2.4)."""
+    ValueError: the file holds the user's reading and nothing else (§2.4)."""
     data = llm.load_yaml(Path(path).read_text(encoding="utf-8")) or {}
     labels = data.get("labels")
     if not isinstance(labels, list):
@@ -58,7 +58,7 @@ def load_labels(path: str | Path = LABELS_PATH) -> list[dict]:
 def normalized(text: str | None) -> str:
     """A company or title as labels are matched on it: case folded, every run of
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     return " ".join(re.sub(r"(?:[^\w+#]|_)+", " ", unicodedata.normalize("NFKC", text or "").casefold()).split())
 
@@ -115,7 +115,7 @@ def gate_1(posting: dict, overridden: bool) -> dict | None:
     """Gate 1's decision on a posting as the pipeline would make it today, as
     {verdict, gate_1: its rationale}; None when it goes to gate 2 or its latest
     triage job overrode gate 1 (§2.4). The posting carries its company name, which the field rule reads (issue 189), and
-    its source and kept_at, since no title rule reads his own (triage.own; issues 1682 and 1696; an older compare file has
+    its source and kept_at, since no title rule reads the user's own (triage.own; issues 1682 and 1696; an older compare file has
     neither)."""
     if overridden:
         return None
@@ -619,7 +619,7 @@ def again_arm(case: dict, replies: dict, calls: list[dict], block: str, threshol
 
 
 def compared_arms(stored: dict, again: dict, label: str | None) -> dict:
-    """What moved between the two arms: the verdict, and against his label toward it, away from it or neither; the fit's
+    """What moved between the two arms: the verdict, and against the user's label toward it, away from it or neither; the fit's
     difference, None where either has none; the flags and the rows only one arm has, rows matched by text as labels are
     (`normalized`), a text given twice matched twice."""
     old, new = Counter(normalized(r["text"]) for r in stored["rows"]), Counter(normalized(r["text"]) for r in again["rows"])
@@ -643,7 +643,7 @@ def compared_arms(stored: dict, again: dict, label: str | None) -> dict:
 
 
 def bench_totals(postings: list[dict]) -> dict:
-    """The report's counts over the postings with both arms (`changes` set); the labels' over those of them he labelled,
+    """The report's counts over the postings with both arms (`changes` set); the labels' over those of them the user labelled,
     those with a new arm only counted apart (`labelled_alone`), and the prices over those whose stored calls are still
     there, so both arms count the same postings."""
     both = [p for p in postings if p.get("changes")]
@@ -933,7 +933,7 @@ def replay_postings(conn: sqlite3.Connection, days: int) -> list[dict]:
     """The postings a replay asks about (§2.4, The replay by name), newest first, no copy among them: each one a Python
     title rule skipped in the last `days` days, and each one Python passed that triage then read in the same days, by
     triage_at. Each with its facts as they stand now: {id, company, title, location, url, date, own (added or brought back
-    by him), described, open, verdict, tailored, sent, then: {skipped, group, leaving, words}}, `leaving` when a family of
+    by the user), described, open, verdict, tailored, sent, then: {skipped, group, leaving, words}}, `leaving` when a family of
     triage.JEV_FAMILIES skipped it, whose list Python stops reading under policy.title_read `decide`. A skip of Jev's or of
     another rule is in neither set."""
     families = {spec["label"]: f for f, spec in triage.OFF_FIELD.items()}
@@ -978,10 +978,10 @@ def replay_now(p: dict, answers: dict, blocks: list[dict], *, jev: dict | None =
     first Jev call's, `jev` the description call's where the years run asked it, `haiku` one kept reply of the
     description read (its `broken`, `skip` and `figure`). {skip, group (the block's label), words, unsure (its block, or
     None), asks (the parts of the description read it would be asked for), would}. While both arms of the years are
-    measured, either one's skip is a skip and the words give both. His own posting is skipped only by a block that skips
-    his in the triage job (gate.read's `own`: the location's), and `would` says that another read would have (issue 2224)."""
+    measured, either one's skip is a skip and the words give both. The user's own posting is skipped only by a block that skips
+    the user's in the triage job (gate.read's `own`: the location's), and `would` says that another read would have (issue 2224)."""
     state = gate.state(p, p["company"])
-    his = gate.read(answers, state, blocks=blocks, own=True) if p["own"] else None   # what skips his own too
+    his = gate.read(answers, state, blocks=blocks, own=True) if p["own"] else None   # what skips the user's own too
     found = his or gate.read(answers, state, blocks=blocks)
     if found is not None:
         group, words, unsure, asks = found["label"], gate.reason(found, state), None, []
@@ -1012,20 +1012,20 @@ def replay_now(p: dict, answers: dict, blocks: list[dict], *, jev: dict | None =
 
 
 def must_hold(titles: list[dict]) -> set[tuple[str, str]]:
-    """(company, title) of his rows that must pass (gate_regression.yaml's `titles`), as `holds` compares them; the
+    """(company, title) of the user's rows that must pass (gate_regression.yaml's `titles`), as `holds` compares them; the
     company empty where the row names none."""
     return {(gate.clean(r["company"]).casefold(), gate.clean(r["title"]).casefold()) for r in titles
             if r.get("must_hold") and r["expected"] == "pass"}
 
 
 def holds(p: dict, must: set[tuple[str, str]]) -> bool:
-    """Is the posting one of his must-hold rows: the row's title, at its company where the row names one."""
+    """Is the posting one of the user's must-hold rows: the row's title, at its company where the row names one."""
     title = p["title"].casefold()
     return (p["company"].casefold(), title) in must or ("", title) in must
 
 
 def replay_lists(rows: list[dict]) -> dict:
-    """The lists he reads by name before `decide` (Robin, Dec 24, 7:24 PM; §2.4, The replay by name): {list: {group:
+    """The lists the user reads by name before `decide` (§2.4, The replay by name): {list: {group:
     [rows]}} for each of REPLAY_LISTS, the largest group first, its rows newest first. Each row is replay_postings' with
     `now`, replay_now's, and `must_hold`. A posting that both let through is on none. What Python skipped is grouped by
     Python's rule or family, and what only the new read skips by its block. A wrong skip stays on its own list too."""

@@ -8,7 +8,7 @@ These are questions from a job application form. For each one, name the single k
 whose value answers it exactly, or answer with an empty key when no key does.
 
 Rules:
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 - A question about the candidate's preferences, plans, history with this company, compensation, location
   preferences or experience with a tool is answered by no key unless a key names exactly that.
 - Never name a key for a question about work authorization, sponsorship, citizenship or clearance: those are not

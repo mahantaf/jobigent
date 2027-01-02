@@ -1,6 +1,6 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Tonight, Needs you's cards; docs/console/tonight.md), in
-// jsdom: a card that leaves asks for the page again once, whether its fade ends on the page, he presses Hide during it,
-// or he leaves the page during it. The fade is stood in for, ended by the test. No network.
+// jsdom: a card that leaves asks for the page again once, whether its fade ends on the page, the user presses Hide during it,
+// or the user leaves the page during it. The fade is stood in for, ended by the test. No network.
 
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, createElement as h, useState } from "react";

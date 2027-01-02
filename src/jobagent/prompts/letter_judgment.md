@@ -1,14 +1,6 @@
 <!--
 letter_judgment.md: the judgment, a model reading the finished mindset, choosing the letter's spine and supports, and
-writing the complete plan the writer executes (architecture.md 2.6, The mindset writer. Robin, Dec 1, 10:49 PM:
-"after the mindset shaped, then one model reads ... the main spine should be go after this experience or these
-projects ... I want a model to judge that"; Dec 2, 10:27 AM: "Opus will say what to write and how to write and
-Sonnet writes it", and role questions "can be part of the new writer"; 10:45 AM: a role answer "should name my
-interests, my experiences", and what he likes about the role "is still on me"; 10:55 AM: the smaller parts of the
-job his other work answers "needs to be presented with lower amount of text and should not be diminished from the
-letter"; 10:58 AM: "four paragraph is enough. The opening, the spine and branching on the spine ... 3rd pargraph
-(optional and as needed) if the responsibilities need other works than the spine. The closing pragraphs which
-concludes what we said above."). Sent by llm.call, one call a posting, after
+writing the complete plan the writer executes (architecture.md 2.6, The mindset writer). Sent by llm.call, one call a posting, after
 letter_mindset.md. Fable's design of Dec 2 as revised, section 3.2.
 
 Fields above the mark, fixed for every posting: {ledger}
@@ -17,8 +9,8 @@ Fields below it: {topics} {interests} {company} {title} {posting} {read} {mindse
 The text above the mark is the same, byte for byte, as letter_mindset.md's and letter_mindset_judgment.md's, so one
 cached block serves them.
 
-Its inputs and nothing else: the ledger view; one line a topic of config/topics.yaml that is on; his interests of
-that file that are on, each with its id, his text and its suits line; the posting's whole text; the parts the mindset said it read and left; the mindset's reply as text (mindset.render); his note for a
+Its inputs and nothing else: the ledger view; one line a topic of config/topics.yaml that is on; the user's interests of
+that file that are on, each with its id, the user's text and its suits line; the posting's whole text; the parts the mindset said it read and left; the mindset's reply as text (mindset.render); the user's note for a
 re-judgment, when there is one. Never a number computed from the mindset: Python counts nothing in it.
 
 The choice and the plan are the model's, in words, with their grounds in the posting and the ledger (revision 1, Dec 3:
@@ -27,8 +19,8 @@ different spines, ids the mindset cited, topics that are on) and holds the plan 
 figures, its tool names). No rank, count or threshold in Python or in this prompt touches the spine, the supports,
 the pick or the plan.
 
-[left out of the public code: the working candidate's own material]
-closes on his own closing, and tells Jobigent only in his own texts. Three fields join below the mark: {openings}
+[your own text goes here]
+closes on the user's own closing, and tells Jobigent only in the user's own texts. Three fields join below the mark: {openings}
 (answer.openings of config/topics.yaml: id, for, text), {closing} (answer.closing's text, slot and all) and {jobigent}
 (jobigent.why, part, proud, letters, hard_problems in rank order and ordinary, each text under its id). {topics} no
 longer lists a topic that rests on job-agent alone. The plan gains `opening` and `domain`, each point gains `text`,

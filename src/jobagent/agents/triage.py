@@ -128,7 +128,7 @@ SMART = re.compile(rf"(?<!\w)smart(?:\s+|{_HYPHEN})$", re.I)   # "smart contract
 # engineer, a solutions architect, a manager, or a level above the target, as whole words in
 # any case, a space matching any whitespace and the hyphen any of the four joining
 # hyphens. "Solutions Engineer" and "Software Architect" are untouched. Staff, as a whole word, is a level above the
-# target (Robin, Nov 8), except in "Member of Technical Staff", in any case or spacing, which is no level.
+# target, except in "Member of Technical Staff", in any case or spacing, which is no level.
 OFF_TARGET = ("forward deployed", "forward-deployed", "solutions architect", "solution architect", "principal",
               "distinguished", "director", "manager", "managers", "head of", "VP", "vice president", "chief", "CTO", "CEO", "CFO", "COO",
               "CIO", "CISO", "staff")
@@ -150,7 +150,7 @@ ENGINEERING_TITLE = re.compile(
 # Gate 1's field rule (§2.4, issue 189), read last: a title naming a family below is a skip. Each family's label for
 # its rationale; its terms that count anywhere in the title, those that count only in its role (the title up to its
 # first separator, role_of); the terms that keep it anywhere in the title; and the companies it never skips at,
-# trimmed, in any case. Families are read in this order and the first that matches decides (Robin, Nov 18).
+# trimmed, in any case. Families are read in this order and the first that matches decides.
 OFF_FIELD = {
     "hardware": {
         "label": "hardware or another engineering field",
@@ -490,7 +490,7 @@ def short_term(title: str) -> str | None:
 def off_target(title: str) -> str | None:
     """Gate 1's off-target title rule (§2.4, v3.1): the first OFF_TARGET term the
     title names, as written, invisible characters removed; None when it names none. "Member of Technical Staff" is set
-    aside first, so its Staff is no level (Robin, Nov 8)."""
+    aside first, so its Staff is no level."""
     m = OFF_TARGET_TITLE.search(MEMBER_OF_TECHNICAL_STAFF.sub(" ", ats.visible(title)))
     return m[0] if m else None
 
@@ -550,7 +550,7 @@ def hard_stop_decision(title: str, jd: str) -> dict | None:
 
 
 def block_on_add(conn, posting_id: int) -> str | None:
-    """A posting you added by hand, checked for the two hard stops as it is written (rule 1; Robin, Nov 8): a match is
+    """A posting you added by hand, checked for the two hard stops as it is written (rule 1): a match is
     stored as gate 1 stores one, blocked and rejected, Override still reaching it; returns the rationale, or None when
     nothing matched and the posting waits untriaged for you. Nothing else runs."""
     posting = db.get(conn, "posting", posting_id)
@@ -625,8 +625,8 @@ def regate(conn, *, dry_run: bool = False) -> dict:
 
 
 def own(posting: dict) -> bool:
-    """Is this posting his own (db.his_own): one he added (source manual) or brought back (kept_at set)? No title rule
-    and no description read skips it (§2.4; Robin, Dec 24; issues 1682 and 1696). A posting that carries neither field,
+    """Is this posting the user's own (db.his_own): one the user added (source manual) or brought back (kept_at set)? No title rule
+    and no description read skips it (§2.4; issues 1682 and 1696). A posting that carries neither field,
     as in an older compare file, is not."""
     return db.his_own({"source": posting.get("source"), "kept_at": posting.get("kept_at")})
 
@@ -636,8 +636,8 @@ def gate_1(title: str, jd: str, location: str, company: str, *, own: bool = Fals
     cli compare and cli regate: the hard stops, then the location rule, then the short-term
     title rule, then the off-target title rule, then the no-engineering title rule,
     then the field rule, which reads the posting's company name ("" for none).
-    `own` is own()'s answer for the posting: one he added or brought back himself meets only the
-    hard stops and the location rule, never a title rule (Robin, Dec 24; issues 1682 and 1696).
+    `own` is own()'s answer for the posting: one the user added or brought back themselves meets only the
+    hard stops and the location rule, never a title rule (issues 1682 and 1696).
     {verdict, rationale, result}, result the job result's own keys; None when
     no rule decides and the posting goes to gate 2."""
     if decided := hard_stop_decision(title, jd):
@@ -645,7 +645,7 @@ def gate_1(title: str, jd: str, location: str, company: str, *, own: bool = Fals
     if outside_us(location):
         return {"verdict": "skip", "rationale": db.GATE_1_RATIONALES["outside_us"] + location,
                 "result": {"outside_us": location}}
-    if own:                                          # his own: no title rule skips it (issues 1682, 1696)
+    if own:                                          # the user's own: no title rule skips it (issues 1682, 1696)
         return None
     if (match := short_term(title)) is not None:
         return {"verdict": "skip", "rationale": db.GATE_1_RATIONALES["short_term"] + match,
@@ -733,7 +733,7 @@ NEVER = re.compile(r"(?<!\w)(?:" + "|".join(r"[\s-]+".join(map(re.escape, t.spli
 
 
 def never_claimed(text: str) -> bool:
-    """Does a part name what Robin never claims, tool calling, function calling or MCP? Whole words in any
+    """Does a part name what the user never claims, tool calling, function calling or MCP? Whole words in any
     case, a hyphen read as a space, so "tool-calling" and "tool/function calling" count (§2.4)."""
     return NEVER.search(text or "") is not None
 
@@ -779,7 +779,7 @@ def _recombine(r: dict, join: str) -> None:
 
 
 def _never(rows: list[dict], fields: dict) -> list[dict]:
-    """Python's last word on the rows: each counted part naming what Robin never claims (NEVER_CLAIMED) at 0,
+    """Python's last word on the rows: each counted part naming what the user never claims (NEVER_CLAIMED) at 0,
     its row combined again. It runs after the evidence check, which is asked what it always was (§2.4)."""
     for r, row in zip(rows, fields["requirements"]):
         if any(x["never_claimed"] for x in r["parts"]):
@@ -840,7 +840,7 @@ def scoring(fields: dict, *, title: str, jd: str, facts: dict[str, str],
 
 def _total(fields: dict, rows: list[dict]) -> dict:
     """required_fit, preferred_fit, fit and score from each row's credit (§2.4's score block). With no
-    scored row nothing counts, so there is no fit: fit and score are None, never 0 (Robin, Nov 12)."""
+    scored row nothing counts, so there is no fit: fit and score are None, never 0."""
     w = WEIGHTS
     sums = {"required": [0.0, 0], "preferred": [0.0, 0]}   # per section: sum(weight x credit), sum(weight)
     for r, row in zip(rows, fields["requirements"]):
@@ -1029,8 +1029,7 @@ def score_account(fields: dict, scored: dict) -> dict | None:
     not met, {n, p, text, section, status}, its text and status the part's,
     which no score counts; a v2 eligibility row is its one part. no_scored:
     true when no row counts toward the score, so there is no fit and the
-    console says so instead of "Nothing: every scored row is fully met."
-    (Robin, Nov 12)."""
+    console says so instead of "Nothing: every scored row is fully met."."""
     if "requirements" not in fields or not scored.get("rows"):
         return None
     losses = []
@@ -1100,8 +1099,7 @@ def decide(fields: dict, scored: dict) -> dict:
     """Python's verdict, by the score block's verdict line (§2.4, v3.1), as
     {verdict, reason, line}: a skip for a different discipline or not a role
     (reason discipline), or for the model's own skip, which vetoes (model);
-    else a consider when no row is scored, since there is no fit (no_scored,
-    Robin, Nov 12); else a skip for a score under the line (score); else a consider when
+    else a consider when no row is scored, since there is no fit (no_scored); else a skip for a score under the line (score); else a consider when
     a required scored row of weight 4 or 5 is not met, its shown status, the
     preferred scored rows standing in when no required row is scored (key_row);
     else an apply (met). line is the one sentence the console shows. The model's
@@ -1273,7 +1271,7 @@ FAMILIAR_LINE = re.compile(r"(\*\*Working familiarity:\*\*)(.*?)(?=\n\s*\n|\Z)",
 
 def candidate_text() -> str:
     """config/candidate.md as triage reads it: its "Not in the inventory" and "Working familiarity" lines with the
-    claims ledger's skills block applied, the block winning (record.skills_lists, Robin, Nov 8), as the tailor reads them;
+    claims ledger's skills block applied, the block winning (record.skills_lists), as the tailor reads them;
     a line the block doesn't change is kept as written. candidate.md itself is never edited."""
     text = CANDIDATE_PATH.read_text(encoding="utf-8")
     if not (INVENTORY_LINE.search(text) or FAMILIAR_LINE.search(text)):   # triage never required them: nothing to apply
@@ -1464,7 +1462,7 @@ def full_swept(conn: sqlite3.Connection, posting_id: int) -> dict:
 
 def jev_asks(conn: sqlite3.Connection, posting: dict, skip_gate_1: bool, job_id: int, switch: str) -> bool:
     """Does this triage ask Jev first (§2.4, Jev before triage; issues 528 and 1696)? Under policy.title_read `report` or
-    `decide` (`switch`, as the job read it), yes, one he brought back included, whose reads are only his to look at; under `off`, as
+    `decide` (`switch`, as the job read it), yes, one the user brought back included, whose reads are only the user's to look at; under `off`, as
     policy.jev_before_triage says, and never for one brought back (kept_at). Under any, not for a posting you overrode
     (skip_gate_1), and not on the run that takes a batch's reply: Jev kept the posting on the run that sent the request,
     and asking again could throw away a reply already paid for (db.batch_held)."""
@@ -1477,7 +1475,7 @@ def jev_read(conn: sqlite3.Connection, posting: dict, company: str, job_id: int,
     of the first call asked, read at gate.FLOOR (gate.read); then, only when it rejects nothing, a second call on the
     description alone (gate.description_state), the blocks that name `description` asked, none when the description
     is empty. {state, answers, found, model, prompt_hash, description}: `answers` both calls', `found` the block that
-    rejects it, or None when Jev keeps it, never a block that reads the title or the description for his own posting
+    rejects it, or None when Jev keeps it, never a block that reads the title or the description for the user's own posting
     (own; issues 1682 and 1696), `description` {read, cut, length} once the first call kept it. A failed call
     raises, as any call does, and decides nothing (§2.1). A broken registry (gate.problems(), a hand edit after the lane
     started) raises before the first call, so nothing is paid or skipped (issue 599).
@@ -1486,7 +1484,7 @@ def jev_read(conn: sqlite3.Connection, posting: dict, company: str, job_id: int,
     `posting.title_read` as soon as it answers, so a retry never pays for it twice, and not asked while the kept one
     stands (db.title_read_current). The second reading takes both calls' answers together, so a description block whose
     `with` reads the title can fire, and `unsure` is the id of the block the title is unsure of (gate.lean), None when
-    it is sure, skipped or his own. Under `off` nothing of this is kept or read, and the second call's answers are read
+    it is sure, skipped or the user's own. Under `off` nothing of this is kept or read, and the second call's answers are read
     alone, as before."""
     if found := gate.problems():
         raise ValueError(f"{gate.PROMPT}.md breaks its grammar, so Jev is not asked: {'; '.join(found)}")
@@ -1495,7 +1493,7 @@ def jev_read(conn: sqlite3.Connection, posting: dict, company: str, job_id: int,
     his, keeping = own(posting), switch != "off"
     blocks = [b for b in gate.categories() if b["id"] in first]
 
-    def leans(answers, state, found) -> str | None:  # never his own, never a posting a block rejected
+    def leans(answers, state, found) -> str | None:  # never the user's own, never a posting a block rejected
         block = None if his or found is not None else gate.lean(answers, state)
         return block["id"] if block is not None else None
 
@@ -1703,7 +1701,7 @@ def search_described(conn: sqlite3.Connection, posting: dict) -> dict:
 
 
 def yc_described(conn: sqlite3.Connection, posting: dict) -> dict:
-    """An overridden YC job's own page read before its triage (issue 180, Robin's answer, Nov 19; §2.4, Overriding a
+    """An overridden YC job's own page read before its triage (issue 180; §2.4, Overriding a
     false block), through the YC reader, its pace and its refusals: the description stored on the posting, which is
     `discovered` again, and the posting returned. A 429 defers the job by its Retry-After; a page that can't be read
     (a failure, a 404, no description, a stop holding or one this read sets) parks the job YC_UNREAD with the reason in
@@ -1904,7 +1902,7 @@ def _check(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> dict:
     A posting triaged again since the job was enqueued, or already checked, or
     not a model apply or consider with at least one requirement row, or no
     longer in triaged, queued or tailored, ends skipped with no call (P3), and so
-    does one with no part to rule (nothing_to_check, Robin, Nov 12), and, with
+    does one with no part to rule (nothing_to_check), and, with
     policy.evidence_check false, one that would be asked (off, issue 150): triage's
     verdict, score and flags stand, evidence_at stays NULL, and the chain's tailor comes.
     A check whose request is already in a batch (db.batch_held) is finished with its
@@ -1925,7 +1923,7 @@ def _check(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> dict:
     facts = kept_facts(posting["triage_scoring"])      # the fact texts triage read, whatever the ledger says now
     kept = kept_projects(posting["triage_scoring"])
     first = scoring(fields, title=title, jd=jd, facts=facts, projects=kept)
-    if not asked(first):                             # nothing to rule: no call (Robin, Nov 12)
+    if not asked(first):                             # nothing to rule: no call
         return {"posting_id": posting_id, "skipped": "nothing_to_check", TAILORS: True}
     if not llm.evidence_check() and not db.batch_held(conn, job_id):   # switched off: triage's reading stands (issue 150);
         return {"posting_id": posting_id, "skipped": db.CHECK_OFF,    # a request already in a batch is finished and used

@@ -3,7 +3,7 @@
 // §4.3 and §17.3), as the classic console's Apply has it. With the extension here: the page Fill the form opens (the
 // read's `form_page`), linked, and "Use a different link" folded, which keeps any web link as the application's form
 // (PUT /api/applications/{id}/form-link, issue 452) or says the route's refusal, "That is not a web link."; with no
-// page to open, why, and the box open; a page off Ashby and Greenhouse that he didn't choose is searched for its
+// page to open, why, and the box open; a page off Ashby and Greenhouse that the user didn't choose is searched for its
 // Greenhouse form first, and a form found replaces it. Without the extension: the search for the Greenhouse form,
 // "Looking for its Greenhouse form…", its line, the box (a pasted link that leads to a Greenhouse form is stored, POST
 // /api/postings/{id}/application-link), and "Fill and watch here" disabled until a form is found, then the server's
@@ -45,7 +45,7 @@ function said(e: unknown): string {
 }
 
 /** Whether the form line searches for the posting's Greenhouse form: with the extension, only for a page off Ashby and
- * Greenhouse he didn't choose himself; without it, whenever the page isn't a Greenhouse form, since the server's fill
+ * Greenhouse the user didn't choose themselves; without it, whenever the page isn't a Greenhouse form, since the server's fill
  * reads only Greenhouse. A read with no page at all (`form_page` null) has nothing to search from. */
 export function searches(read: Pick<Read, "form_page" | "form" | "submitted_at">, extension: boolean): boolean {
   const page = read.form_page;
@@ -126,7 +126,7 @@ export function FormLine({ read }: { readonly read: Read }) {
   );
 
   if (withExtension) {
-    const url = read.form.link !== null ? page : found ?? page;   // a link he kept outranks a form the search found
+    const url = read.form.link !== null ? page : found ?? page;   // a link the user kept outranks a form the search found
     return (
       <section className="ws-block ws-where" aria-labelledby="ws-where" data-where="extension">
         <h2 id="ws-where" className="h-block">{WHERE}</h2>

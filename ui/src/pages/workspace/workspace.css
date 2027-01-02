@@ -108,7 +108,7 @@
 .ws-grounds ul { margin: var(--sp-4) 0 0; padding-left: 18px; }
 .ws-box { display: grid; gap: var(--sp-8); }
 
-/* ---- the rest of the Form tab: Yours to do, his edits, the parked fill, the folded parts (issue 473) */
+/* ---- the rest of the Form tab: Yours to do, the user's edits, the parked fill, the folded parts (issue 473) */
 .ws-list { margin: 0; padding-left: 18px; display: grid; gap: var(--sp-8); overflow-wrap: anywhere; }
 .ws-list li { display: grid; gap: var(--sp-4); min-width: 0; }
 .ws-warn { padding: var(--sp-10) var(--sp-12); border-radius: var(--r-ctl); background: var(--wait-soft); color: var(--ink); }
@@ -234,7 +234,7 @@ del.cmp-w { text-decoration: line-through #A82720; text-decoration-thickness: 2p
 
 /* ---- the fill bar (issue 472; the plan's §4.3, moment 6): always in the document, at no height while closed; it opens
    and collapses by expanding over 220 ms (the one height change it makes), three fixed rows so every state is one
-   height at 1100 px and wider; blue while Proof works, amber when it is his turn, green once recorded; its steps change
+   height at 1100 px and wider; blue while Proof works, amber when it is the user's turn, green once recorded; its steps change
    color in 200 ms. Below 1100 px its text may wrap. Under reduced motion it opens at once (--m is 0). */
 .ws-bar-wrap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows calc(var(--m) * var(--d-collapse)) var(--ease-out); min-width: 0; }
 .ws-bar-wrap.open { grid-template-rows: 1fr; }

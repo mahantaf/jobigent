@@ -1,6 +1,6 @@
 <!--
 jev_domain.md: whether a company works in a field the applicant has worked in (architecture.md 2.6, The form
-questions: the domain line. 3, Decisions. Robin, Nov 29). Sent by llm.decide to Jev, never by llm.call. One
+questions: the domain line. 3, Decisions). Sent by llm.decide to Jev, never by llm.call. One
 call per posting, kept on the posting.
 
 The state is {company, about_company}: the company's name and the About the company section as
@@ -12,7 +12,7 @@ One question, `domain`. A failed call decides nothing.
 The state is one company: its name and what it says it does (`about_company`). Say which of these fields the company's own product is in. Judge by what the company sells or builds, not by its customers' fields and not by the tools it uses. Most companies are in none of them.
 ## payments_finance
 The company's product moves, lends, holds or settles money: payments, payouts, billing, lending, banking or stablecoins.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 ## autonomous_vehicles
 The company builds software for autonomous or driver-assisted vehicles or other moving machines, or tools to simulate and test them.
 ## accessibility

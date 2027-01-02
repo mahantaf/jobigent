@@ -1,6 +1,6 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: The workspace, Revise), in jsdom: a send refused because
-// a revise started in between. The refresh after it draws that revise running, with the refusal and his words under it,
-// and his words are still in the box once it ends, a change of tab included. Recorded fixtures, no network.
+// a revise started in between. The refresh after it draws that revise running, with the refusal and the user's words under it,
+// and the user's words are still in the box once it ends, a change of tab included. Recorded fixtures, no network.
 
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, createElement as h } from "react";

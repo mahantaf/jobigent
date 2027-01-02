@@ -40,10 +40,10 @@ export function said(error: unknown): string {
   return error instanceof Error && error.message ? error.message : UNREACHABLE;
 }
 
-/** What the page lends its rows: Skip, the jobs he asked to stop, and moment 5's bookkeeping. */
+/** What the page lends its rows: Skip, the jobs the user asked to stop, and moment 5's bookkeeping. */
 export interface Rows {
   readonly skip: (row: Row) => Promise<void>;
-  /** Jobs he asked to stop, "Stopping" in their menus until the read says so. */
+  /** Jobs the user asked to stop, "Stopping" in their menus until the read says so. */
   readonly asked: ReadonlySet<number>;
   readonly stop: (job: number) => void;
   readonly onGone: (key: string) => void;
@@ -112,7 +112,7 @@ export function NextStep({ row, view, kind }: { readonly row: Row; readonly view
     setAsking(step.does);
     setOpen(true);
   };
-  const anyway = anywayWords(row);                       // past a knockout, or past his own posting's skip (issue 1678)
+  const anyway = anywayWords(row);                       // past a knockout, or past the user's own posting's skip (issue 1678)
   const versions = (
     <label htmlFor={id} className="tn-version">
       {VERSION_LABEL}{" "}

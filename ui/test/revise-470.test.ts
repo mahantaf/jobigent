@@ -1,9 +1,9 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: The workspace, Revise; issue 470), in jsdom: the Revise
 // tab's rules and each of its states from the fixtures: Fixes to send with their defaults, Other changes you can make
-// (the rows that lower the score) with why he might want each, the projected score and Gaps; his ticks and words kept
+// (the rows that lower the score) with why the user might want each, the projected score and Gaps; the user's ticks and words kept
 // across a refresh; Ask for fixes in its two forms; "Nothing to tick: ... Your change can still go."; no Revise at all,
 // with Tailor again; a structural revise free; the question saying it replaces a waiting page; and a change the tailor
-// refused shown above the box with his words still in it. Recorded fixtures, no network.
+// refused shown above the box with the user's words still in it. Recorded fixtures, no network.
 
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, createElement as h } from "react";

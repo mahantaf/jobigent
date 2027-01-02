@@ -15,7 +15,7 @@ import { toast } from "./Toast";
 
 export const SELECTED_LINE = "Builds a two page resume for each posting. Every sentence must be backed by your facts.";
 
-/** The page he is on, without its filters, which a list writes into its address. */
+/** The page the user is on, without its filters, which a list writes into its address. */
 const pageNow = () => window.location.hash.split("?")[0];
 
 export function TailorSelected({ ids, size = "md", onDone }: {
@@ -39,7 +39,7 @@ export function TailorSelected({ ids, size = "md", onDone }: {
       toast(tailoredWords(0, got.left_out));
       return;
     }
-    if (pageNow() !== page) return;          // he went to another page while it was read
+    if (pageNow() !== page) return;          // the user went to another page while it was read
     const n = got.postings, left = got.left_out;
     openAsk({
       action: "tailor-all", body: { posting_ids: got.posting_ids }, title: `Tailor ${n} ${n === 1 ? "page" : "pages"}?`,

@@ -3,8 +3,8 @@ Issue 713: the writer's marks in the workspace's Form tab, in a browser (docs/ar
 The writer's marks; §6, The writer's marks; docs/console/workspace.md, Form), on the harness's fixtures
 (tests/ui/harness.py) in Chromium, one browser a module. YC's card above the form's line with Copy taking the text
 alone and no box; every "Yours to answer" card with its sentence, the research beside a company reason, the box and
-the withdrawn draft folded; the marks under each draft; Save sending his text as typed; a refresh that moves no typed
-text or open fold; YC's question left to him; the page's scans in tests/ui/test_scans.py (issue 1227); and nothing sideways at 1440, 1024 or 390 px. Marked
+the withdrawn draft folded; the marks under each draft; Save sending the user's text as typed; a refresh that moves no typed
+text or open fold; YC's question left to the user; the page's scans in tests/ui/test_scans.py (issue 1227); and nothing sideways at 1440, 1024 or 390 px. Marked
 slow: they need the build and a browser.
 """
 

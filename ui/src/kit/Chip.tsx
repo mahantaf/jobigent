@@ -1,6 +1,6 @@
-// Implements docs/architecture.md §6 (Proof, the new interface: The kit; docs/console/kit.md). Chip: a filter he turns
+// Implements docs/architecture.md §6 (Proof, the new interface: The kit; docs/console/kit.md). Chip: a filter the user turns
 // on and off (`aria-pressed`), with its count beside its words in the second ink. A count of zero isn't drawn, except
-// on the pressed chip, so he can see why the list is empty. Chips: a row of them under a label.
+// on the pressed chip, so the user can see why the list is empty. Chips: a row of them under a label.
 
 import type { ReactNode } from "react";
 import "./kit.css";

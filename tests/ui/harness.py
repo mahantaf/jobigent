@@ -246,7 +246,7 @@ def still(page) -> None:
 
 
 def open_needs(page) -> None:
-    """Tonight's Needs you opened, as his Show does: it starts closed (issue 1085). Nothing when it isn't drawn or is
+    """Tonight's Needs you opened, as the user's Show does: it starts closed (issue 1085). Nothing when it isn't drawn or is
     open already."""
     toggle = page.locator("[data-section=needs] [data-needs-toggle][aria-expanded=false]")
     if toggle.count():

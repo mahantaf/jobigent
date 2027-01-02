@@ -115,7 +115,7 @@ rewriting or trimming one. On this page:
 
 ## Lines that print together
 
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 list for one who turns the page. Never flag them as a repeat or propose dropping
 either. Two pages is the intended length, never a fault.
 
@@ -123,7 +123,7 @@ either. Two pages is the intended length, never a fault.
 
 {target_traits}
 
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 
 Return ONLY this JSON. Quote the page verbatim wherever a field asks for
 evidence, and keep each quote under 20 words.

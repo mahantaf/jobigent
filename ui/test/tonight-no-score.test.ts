@@ -1,5 +1,5 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Tonight; docs/console/tonight.md; issue 1657), in
-// jsdom: a posting he chose to tailor shows whatever its verdict, and a row with no fit says "No score", whoever decided
+// jsdom: a posting the user chose to tailor shows whatever its verdict, and a row with no fit says "No score", whoever decided
 // it; one not read yet and with no page still says "Not read yet". Recorded fixtures, no network.
 
 import { QueryClientProvider } from "@tanstack/react-query";

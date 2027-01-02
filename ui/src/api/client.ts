@@ -184,7 +184,7 @@ function answered(method: Method, path: string, status: number, body: unknown): 
 // --------------------------------------------------------------- a write that may have gone through (issue 2378)
 
 const PROXY = new Set([502, 504]);                     // tailscale serve's own, when the API died or was too slow (issue 2392)
-const BY_ITSELF = "/api/waited";                       // Proof's own report of a wait: no press of his, nothing to look at
+const BY_ITSELF = "/api/waited";                       // Proof's own report of a wait: no press of the user's, nothing to look at
 let readAgain: (() => void) | null = null;
 
 /** What reads the page's data again after a write that may have gone through: the query client's afterAction, set by

@@ -1,8 +1,8 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Settings; docs/console/settings.md). One knob's control:
 // a switch for a yes or no, its words beside it and never a double negative; a menu where the knob has choices; a field
-// for a number or a word, saved when he leaves it or presses Enter, only once he has typed in it. Beside it where its
+// for a number or a word, saved when the user leaves it or presses Enter, only once the user has typed in it. Beside it where its
 // value comes from, and while the console's value holds, the file's and Reset. A refusal is the API's sentence under
-// the row, and the control goes back to the value in force. What he is typing is never replaced by a refresh.
+// the row, and the control goes back to the value in force. What the user is typing is never replaced by a refresh.
 
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { Button } from "../../kit/Button";
@@ -31,12 +31,12 @@ export function Control({ row, label, actions }: { readonly row: SettingRow; rea
   const current = useRef(row);
   current.current = row;
   const sent = useRef(false);
-  const typed = useRef(false);                           // he has typed since the field was last drawn
+  const typed = useRef(false);                           // the user has typed since the field was last drawn
   const redraw = (to: string) => {
     typed.current = false;
     setDraft(to);
   };
-  // A newer read draws the field again, focused or not, unless he is typing in it; the reply to what he sent always does.
+  // A newer read draws the field again, focused or not, unless the user is typing in it; the reply to what the user sent always does.
   useEffect(() => {
     if (sent.current || !typed.current || document.activeElement !== field.current) redraw(shown(row));
     sent.current = false;

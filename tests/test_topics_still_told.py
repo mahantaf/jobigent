@@ -1,5 +1,5 @@
 """What the `withdrawn` list of config/topics.yaml may hold back and call still told, as topics.py checks it
-(docs/architecture.md §2.6, The form questions: his topics file): no project one of his texts rests on, and no place
+(docs/architecture.md §2.6, The form questions: the user's topics file): no project one of the user's texts rests on, and no place
 that is not a telling of the file."""
 
 import copy

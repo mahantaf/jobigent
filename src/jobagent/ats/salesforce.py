@@ -1,11 +1,11 @@
 """
-Salesforce's career site, www.salesforce.com/company/careers/jobs: Robin's search read from the job list its page reads,
+Salesforce's career site, www.salesforce.com/company/careers/jobs: the user's search read from the job list its page reads,
 a Workday report Salesforce publishes as a static file, `GET https://a.sfdcstatic.com/digital/xsf/careers/prod/
-jobs_2.json`, with his filters applied by the reader as the page applies them. Implements docs/architecture.md §2.3
+jobs_2.json`, with the user's filters applied by the reader as the page applies them. Implements docs/architecture.md §2.3
 (Search boards, The Salesforce reader), with the search links of §2.2 and the link shapes of §5 (issue 416).
 
-A search link is the jobs page Robin filtered, `https://www.salesforce.com/company/careers/jobs/?{filters}`, kept as he
-gave it (company.searches, §1). Recorded on Nov 23 from his link, the page's script (`careers.js`) asks no search of
+A search link is the jobs page the user filtered, `https://www.salesforce.com/company/careers/jobs/?{filters}`, kept as the user
+gave it (company.searches, §1). Recorded on Nov 23 from the user's link, the page's script (`careers.js`) asks no search of
 any server: it reads `jobs_1.json`, every job without its description, then `jobs_2.json`, every job with it, and falls
 back to `jobs_1_backup.json` and `jobs_2_backup.json` when they fail; it filters and pages them in the browser. The
 reader reads `jobs_2.json`, which holds every job of `jobs_1.json` and its description too, else its backup, once a
@@ -116,7 +116,7 @@ def _words(value: str) -> str:
 
 
 def filters(link: str) -> tuple[str, dict[str, list[str]]]:
-    """His link as the page applies it (§2.3): (its search words, and each filter the page applies, under the name it
+    """The user's link as the page applies it (§2.3): (its search words, and each filter the page applies, under the name it
     reads it as, its values lowercased and trimmed, each once, in order). Every other parameter (`page`, `bc`) is
     none of them."""
     try:
@@ -249,7 +249,7 @@ def _fields(entry: dict) -> dict:
 
 
 def searched(found: list[dict], text: str, teams: set[str]) -> list[dict]:
-    """The jobs his search words keep, as the page's script keeps them (§2.3). With none, every job. Each word is looked
+    """The jobs the user's search words keep, as the page's script keeps them (§2.3). With none, every job. Each word is looked
     for in a job's title and team (its primary fields) and in its id, description and locations too. When the words
     are a team's name, the jobs with every word in a primary field, then the best of those with every word anywhere
     (a quarter of the first, at least 3 and at most 20); else the jobs with every word anywhere, failing those the
@@ -309,8 +309,8 @@ def _one(entry: dict) -> dict:
 
 
 def search(client: httpx.Client, link: str, where: Site | None = None) -> dict:
-    """Every job his search shows, from the one list (§2.3): {postings, errors, complete, pages}; the one page is the
-    last. A job that won't parse is listed in errors, still on the site, when his filters would keep it; a job listed
+    """Every job the user's search shows, from the one list (§2.3): {postings, errors, complete, pages}; the one page is the
+    last. A job that won't parse is listed in errors, still on the site, when the user's filters would keep it; a job listed
     twice is one posting. The list failing raises BoardError, Stopped on a second 429."""
     where = where or site(client, link)
     found = [e for e in entries(client, where) if isinstance(e, dict)]

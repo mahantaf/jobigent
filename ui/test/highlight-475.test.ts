@@ -216,7 +216,7 @@ describe("the Review tab, pointing and picking", () => {
     expect(seen.bullets).toEqual(["B1", "B2"]);
     fire(row(el, "Front end tooling"), "mouseover", { clientX: 10, clientY: 10 });
     expect(seen.bullets).toEqual(["B1", "B2"]);
-    fire(full, "mouseout", { clientX: 10, clientY: 40 });             // he moved away
+    fire(full, "mouseout", { clientX: 10, clientY: 40 });             // the user moved away
     expect(seen.bullets).toEqual([]);
     fire(full, "click");
     expect(seen.pinned).toBe("requirement:required:Full stack work across React and Python.");

@@ -2,7 +2,7 @@
 poll_all: seed, then fetch every resolved board, diff against known URLs,
 expire what left, count empty boards. Implements docs/architecture.md §2.3.
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
 
 import math
@@ -166,7 +166,7 @@ def known_urls(conn: sqlite3.Connection, company: dict) -> set[str]:
 def fetch_searches(company: dict, known: set[str], *, client, described: int = 0) -> dict:
     """Every page of each of a company's searches, on the platform its link belongs to, and a description fetched for
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     where_of = {}
     try:
@@ -234,7 +234,7 @@ def _fetch_searches(company: dict, known: set[str], *, client, where_of: dict, d
 def store_searches(conn: sqlite3.Connection, company: dict, got: dict, *, source: str, marked: bool) -> dict:
     """A company's read written (§2.3): its ready jobs stored, a known one getting last_seen; what no search lists any
     more expired under the site's prefix, only when every search was read whole and every error names its job, and
-    never a job added by hand (`source` `manual`, issue 640), which his searches' filters may leave out."""
+    never a job added by hand (`source` `manual`, issue 640), which the user's searches' filters may leave out."""
     listed, errors, failed, stop = got["listed"], got["errors"], got["failed"], got["stop"]
     new = expired = 0
     if got["ready"]:
@@ -242,7 +242,7 @@ def store_searches(conn: sqlite3.Connection, company: dict, got: dict, *, source
                                                         for p in got["ready"]], source=source, marked=marked)["new"])
     if listed and got["complete"] and stop is None and all(e["url"] for e in errors):
         board = ats.posting_url(company["ats"], company["ats_slug"], "")
-        mine = {r[0] for r in conn.execute(       # a job added by hand may sit outside his filters: never expired by them
+        mine = {r[0] for r in conn.execute(       # a job added by hand may sit outside the user's filters: never expired by them
             "SELECT url FROM posting WHERE user_id = 1 AND source = 'manual' AND substr(url, 1, length(?)) = ?",
             (board, board))}                         # (issue 640, §2.3)
         expired = db.expire_missing(conn, board, set(listed) | {e["url"] for e in errors} | mine)
@@ -356,7 +356,7 @@ def poll_yc(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> dict:
             elif skipped:                            # listed, but none parses: a failure, as on any board (§2.3)
                 empty.append(count_empty(conn, company, skipped[0]["error"]))
                 unarchive(conn, company)
-            else:                                    # no jobs listed: archived, no alarm (Robin, Nov 19)
+            else:                                    # no jobs listed: archived, no alarm
                 db.update(conn, "company", company["id"], {"empty_streak": 0, "last_polled_at": db.now(conn),
                                                            "archived_at": company["archived_at"] or db.now(conn)})
                 expired += db.expire_missing(conn, ats.posting_url("ycombinator", company["ats_slug"], ""), set(),

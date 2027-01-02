@@ -1,9 +1,9 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Postings, The posting drawer; docs/console/postings.md
-// and tonight.md). The posting drawer's two blocks for a posting with a page (issue 1092, Robin's review of Dec 6, items
+// and tonight.md). The posting drawer's two blocks for a posting with a page (issue 1092, items
 // 9 and 11), wherever the drawer opens: **Your CV**, the page tailored for the posting with its review in plain words,
 // opened as a PDF in a new tab or downloaded; and **Form questions**, the form's questions and their drafts read from
 // the workspace's own read, GET /api/applications/{id} (its `form`, no timer: on open, on focus and after an action),
-// each question with its draft or his edit, "Not drafted yet." for none, the questions left to him under Yours to do,
+// each question with its draft or the user's edit, "Not drafted yet." for none, the questions left to the user under Yours to do,
 // and the Form tab one click away. A row's Questions opens the drawer at this block, scrolled to and focused.
 
 import { useQuery } from "@tanstack/react-query";
@@ -39,7 +39,7 @@ export function CvBlock({ applicationId, score, verdict }: { readonly applicatio
   );
 }
 
-/** The text a drafted question shows: his edit when he made one, else the draft, else null. */
+/** The text a drafted question shows: the user's edit when the user made one, else the draft, else null. */
 function answerOf(q: { text?: string | null; edit?: { text?: string | null } | null }): string | null {
   return q.edit?.text ?? q.text ?? null;
 }

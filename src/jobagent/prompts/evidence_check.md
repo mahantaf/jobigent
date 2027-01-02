@@ -25,7 +25,7 @@ and the rows below it (§3, "Caching").
 credited related work for "8+ years as SA or Field CTO" and cited a message
 queue for an event-streaming requirement.
 
-2026-10-27, after the first recording (Robin): a technology in a project's
+2026-10-27, after the first recording: a technology in a project's
 Tech list is hands-on use in that project's facts, with the everyday skill it
 needs, and each cited fact now shows its project and Tech list (case 1 ruled
 "Python or TypeScript" partial because no fact text named Python, while cases
@@ -47,7 +47,7 @@ said whether one specific candidate meets it,
 citing facts about the candidate. Your job is to read the cited facts and say
 whether they show what was claimed. Be strict and literal.
 
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 Return ONLY this JSON:
 
 {{

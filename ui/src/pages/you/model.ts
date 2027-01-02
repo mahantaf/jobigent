@@ -1,7 +1,7 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: You; docs/console/you.md). The You page's words and
 // the little it works out, with no React: each item's name for its "This is wrong" note (the API's `profile:<key>`,
 // `answer:<id>`, `project:<id>` and `fact:<id>`), a value as it is drawn, a note's date, and the notes beside an item,
-// the read's own and the ones he just kept, one each.
+// the read's own and the ones the user just kept, one each.
 
 import type { components } from "../../api/schema";
 import { localTime } from "../../kit/time";
@@ -68,19 +68,19 @@ export const wordingsWords = (n: number): string => (n === 1 ? "Also confirmed f
   `Also confirmed for ${n} other wordings`);
 export const limitWords = (n: number): string => `At most ${n.toLocaleString("en-US")} characters`;
 
-/** A note he kept on this visit, and when its reply landed, by this browser's clock. */
+/** A note the user kept on this visit, and when its reply landed, by this browser's clock. */
 export interface KeptNote {
   readonly note: ItemNote;
   readonly at: number;
 }
 
-/** The kept notes a part's last read, landed at `readAt`, came before: a read that landed since holds each note he
+/** The kept notes a part's last read, landed at `readAt`, came before: a read that landed since holds each note the user
  * hasn't cleared, so a kept note it lacks was cleared in Watch, and none is kept past it (issue 1463). */
 export function stillKept(kept: readonly KeptNote[] = [], readAt: number): ItemNote[] {
   return kept.filter((k) => k.at >= readAt).map((k) => k.note);
 }
 
-/** The notes beside an item: the read's own, then any he kept since that the read doesn't hold yet, oldest first. */
+/** The notes beside an item: the read's own, then any the user kept since that the read doesn't hold yet, oldest first. */
 export function notesOf(read: readonly ItemNote[], kept: readonly ItemNote[] = []): ItemNote[] {
   const ids = new Set(read.map((n) => n.id));
   return [...read, ...kept.filter((n) => !ids.has(n.id))];

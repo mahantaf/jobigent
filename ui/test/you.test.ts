@@ -1,6 +1,6 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: You; docs/console/you.md), in jsdom on the page harness
-// (ui/test/harness.ts), issue 1463: This is wrong opened again after a refusal starts without it, his text kept; and a
-// note he kept leaves the page once a read that landed since lacks it.
+// (ui/test/harness.ts), issue 1463: This is wrong opened again after a refusal starts without it, the user's text kept; and a
+// note the user kept leaves the page once a read that landed since lacks it.
 
 import { act, fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
@@ -35,7 +35,7 @@ describe("This is wrong", () => {
     type(page, "Too long");
     await click(`${DIALOG} [data-go]`);
     await page.until(() => page.text(`${DIALOG} [data-error]`) === "A note is at most 4000 characters.");
-    await click(`${DIALOG} [aria-label=Close]`);                            // Cancel drops his text (issue 2369)
+    await click(`${DIALOG} [aria-label=Close]`);                            // Cancel drops the user's text (issue 2369)
     await page.until(() => page.all(DIALOG).length === 0);
     await click(WRONG);
     await page.until(() => page.all(DIALOG).length === 1);

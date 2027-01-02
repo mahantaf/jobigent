@@ -1,6 +1,6 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: The kit; docs/console/kit.md, A note not added yet;
-// issue 2369). The text of a note he is typing, kept in this browser under its own key until it is added, saved,
-// cancelled or cleared by him, so a box that goes (Escape, a tap outside, another page, a reload) loses nothing; and its
+// issue 2369). The text of a note the user is typing, kept in this browser under its own key until it is added, saved,
+// cancelled or cleared by the user, so a box that goes (Escape, a tap outside, another page, a reload) loses nothing; and its
 // one send at a time, known to the whole page, so a box closed and opened again while its note is on its way is still
 // busy and empties when it lands. A browser that refuses storage keeps the text only while the box is open.
 
@@ -59,7 +59,7 @@ export interface Unsent {
 }
 
 /** A note box's text, kept under `key`. `saved` is what the note says already, "" for a new one. `onLanded` runs in the
- * box on screen once the text it shows has landed; text he changed meanwhile stays, still unsent. */
+ * box on screen once the text it shows has landed; text the user changed meanwhile stays, still unsent. */
 export function useUnsent(key: string, saved = "", onLanded?: () => void): Unsent {
   const [first] = useState(() => readUnsent(key, saved));
   const [text, setText] = useState(first ?? saved);

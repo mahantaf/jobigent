@@ -1,12 +1,12 @@
 <!--
 requirement_items.md: requirement extraction's item question (architecture.md 2.6, "Requirement extraction";
-build 7.5). Each extracted item's type and whether it is core: Robin's test (Nov 8), whether someone would be unable
+build 7.5). Each extracted item's type and whether it is core: the user's test (Nov 8), whether someone would be unable
 to do this job without it, read from the whole posting, never the list's order, which is shuffled per call. Build 7.6 adds the closed answers code needs for
 years, education and knockouts, each checked in the item's own words. Core is asked once by default, three times
 with policy.requirement_core_votes 3, a split escalated to requirement_core_check. The model never scores.
-Every example company is invented. Issue 38 (Robin, Nov 12) adds the kind rule to "soft", in the terms triage.md
+Every example company is invented. Issue 38 adds the kind rule to "soft", in the terms triage.md
 and posting_requirements.md use (architecture.md 2.4, 3).
-Issue 2024 (Robin, Dec 28): no cache mark, since no call read what this one wrote; the text sent is unchanged.
+Issue 2024: no cache mark, since no call read what this one wrote; the text sent is unchanged.
 -->
 The posting:
 
@@ -42,7 +42,7 @@ systems role that says "we use Go"; one named among others, or one a team uses a
 an experienced engineer picks up another language in weeks.
 This rule holds even when the item says "strong", "deep", "hands-on" or "expert": a language, framework or tool is core only when the job is built around it. Only required items can be core: an item marked [preferred] is never core. Give the one-line reason
 first and the core answer after it: the answer must agree with the reason.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 Kubernetes, the item "Kubernetes and Go" is core for Go: the job is built around Go, and its core reason names Go.
 
 Then, for every item, these closed answers, each read from the item's own words:

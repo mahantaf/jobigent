@@ -1,6 +1,6 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Tonight, Watch; docs/console/tonight.md; issue 2076), in
 // jsdom on ui/sample/: each alarm in Notifications' words, its details asked only as it opens and marking it read, one
-// open at a time, a group keeping its row as its items are fixed, one that is over staying until he closes it, its
+// open at a time, a group keeping its row as its items are fixed, one that is over staying until the user closes it, its
 // buttons none of them the page's filled one, and a workspace opened from it going back to Tonight.
 
 import { act } from "react";
@@ -45,7 +45,7 @@ async function press(kind: string): Promise<void> {
 async function reads(page: Page, watch: TonightRead["watch"]): Promise<void> {
   page.answer("GET", TONIGHT, { ...cards, watch });
   const before = page.asked("GET", TONIGHT);
-  act(() => { window.dispatchEvent(new Event("visibilitychange")); });      // his coming back asks at once
+  act(() => { window.dispatchEvent(new Event("visibilitychange")); });      // the user's coming back asks at once
   await page.until(() => page.asked("GET", TONIGHT) > before, 7000);        // else the 5 s timer does
   await page.idle();
 }
@@ -74,7 +74,7 @@ describe("Watch", () => {
     expect(page.all("[data-section=watch] [data-opened]").length).toBe(1);
     expect(page.$(`${row("failed_jobs")} details`).hasAttribute("open")).toBe(false);
     const asked = page.requests.map(([, path]) => path).filter((path) => path.startsWith("/api/notifications/alarm"));
-    expect(new Set(asked).size).toBe(2);                                    // the two he opened, and no other
+    expect(new Set(asked).size).toBe(2);                                    // the two the user opened, and no other
     await press("needs_review");
     expect(page.all("[data-section=watch] [data-opened]").length).toBe(0);
   });

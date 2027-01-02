@@ -1,6 +1,5 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Postings, The posting drawer; docs/console/postings.md,
-// The page). One side panel everywhere (issue 998, Robin, Dec 6, items 14 and 18: "Side panels should be almost
-// identical with the one in the tonights page"): a posting with a page shows, in its drawer wherever it opens, what
+// The page). One side panel everywhere (issue 998): a posting with a page shows, in its drawer wherever it opens, what
 // its page can do and what its review said. Its next step, the workspace header's one button in the same words
 // (model.ts's headOf): Review and Tailor again ask first through the Ask, Record as sent sends its route, and a tab's
 // step (Revise, Compare the pages, Fill the form, Submit) opens that tab of the workspace, whose Back returns to the

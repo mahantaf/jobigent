@@ -6,11 +6,11 @@
 // the Ask; Record as sent and the went-through question send their routes; a tab's step opens its tab; Next opens the
 // next application. With the fill bar (issue 472): Fill the form starts the fill through the extension when its mark is
 // here, and opens the Form tab with none; while the extension opens and fills the button reads Filling, disabled; while
-// the form is open in his browser it is Record as sent, whose toast the bar's green replaces after a fill started here.
+// the form is open in the user's browser it is Record as sent, whose toast the bar's green replaces after a fill started here.
 // The server's path (issue 474): with no extension the button is "Fill and watch here", the server's fill through the
 // Ask when the form is a Greenhouse form, else the Form tab, where it is found; a form the server filled is Submit,
 // after its question (the live view's on a machine with no screen), or with the extension "Open the filled form". Since
-// issue 1011, Record as sent in the button's place while the form is open in his browser asks first ("Did you submit
+// issue 1011, Record as sent in the button's place while the form is open in the user's browser asks first ("Did you submit
 // the form?", with Not yet), so a second click on what was Fill the form never records a send. Under the track, a job of
 // the page's waiting for its batch, with Now (issue 2079). On a sent page, Turned down, or its day, note, Change and Undo
 // once marked (TurnedDown.tsx, issue 2518).
@@ -43,7 +43,7 @@ import { useTurnedDown } from "./TurnedDown";
 
 export { WENT_TITLE, WENT_LINE };
 
-/** Record as sent's question while the form is open in his browser (issue 1011). */
+/** Record as sent's question while the form is open in the user's browser (issue 1011). */
 export const RECORD_ASK = "Did you submit the form?";
 
 function said(e: unknown): string {
@@ -54,7 +54,7 @@ const PENDING = new Set(["queued", "running", "held", "waiting"]);
 
 /** The page's job Cancel stops, as Tonight's row menu finds one (§17.2, issue 932): a running one, else the newest still
  * to run; a running form fill, which no Cancel stops, is left out before it picks, so a job queued beside it keeps its
- * Cancel (issue 1442). `asked` holds the jobs he asked to stop: "Stopping". */
+ * Cancel (issue 1442). `asked` holds the jobs the user asked to stop: "Stopping". */
 export function pageCancelable(read: Pick<Read, "jobs">, asked: ReadonlySet<number> = new Set()): Cancelable | null {
   const jobs = (read.jobs ?? []).filter((j) => PENDING.has(j.state) && !(j.state === "running" && j.kind === "fill_application"));
   const job = jobs.find((j) => j.state === "running") ?? [...jobs].sort((a, b) => b.id - a.id)[0];
@@ -63,7 +63,7 @@ export function pageCancelable(read: Pick<Read, "jobs">, asked: ReadonlySet<numb
   return { id: job.id, kind: job.kind, said: job.kind_said, running, stopping: asked.has(job.id) };
 }
 
-/** A route he sends with no question: its toast, or its refusal toasted; sample mode says nothing was sent. Once the
+/** A route the user sends with no question: its toast, or its refusal toasted; sample mode says nothing was sent. Once the
  * API took it, every read an action changes is asked again, the workspace's own included (§12.5). */
 async function sendAndSay(client: QueryClient, go: () => Promise<unknown>, done: string | null): Promise<boolean> {
   try {
@@ -103,7 +103,7 @@ export function Header({ read, back, openTab, openNext, openPosting }: HeaderPro
   const site = jobPage(read.posting.url);
   const client = useQueryClient();
   const record = () => askSentOn(true);                 // Record as sent asks the day, today by default (issue 932)
-  // The form open in his browser and submitted just now: the day is today, so his yes to "Did you submit the form?"
+  // The form open in the user's browser and submitted just now: the day is today, so the user's yes to "Did you submit the form?"
   // records it with no second question (issue 1011).
   const recordToday = () => sendAndSay(client, () => send("post", "/api/applications/{application_id}/sent",
                                                   { path: { application_id: read.id }, body: { date: today() } }),

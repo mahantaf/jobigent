@@ -64,7 +64,7 @@ describe("the header's button does its step", () => {
     page.answer("POST", "/api/applications/{application_id}/sent", {});
     await click("[data-head] .btn.filled");
     await page.until(() => document.querySelector("dialog[data-k=record-ask] [data-go]") !== null);
-    await click("dialog[data-k=record-ask] [data-go]");                     // the form open in his browser: asked first
+    await click("dialog[data-k=record-ask] [data-go]");                     // the form open in the user's browser: asked first
     await toast(page, "Recorded as sent.");
     const [, path, body] = page.sent().at(-1)!;
     expect(path).toBe("/api/applications/302/sent");                       // the read's own id

@@ -47,7 +47,7 @@ export function money(dollars: number): string {
   return `${sign}$${Math.abs(dollars).toFixed(2)}`;
 }
 
-/** Dollars as he entered them: "$175" for a whole amount, "$12.50" otherwise. */
+/** Dollars as the user entered them: "$175" for a whole amount, "$12.50" otherwise. */
 export function entered(dollars: number): string {
   return Number.isInteger(dollars) ? `$${grouped(dollars)}` : money(dollars);
 }
@@ -296,7 +296,7 @@ export function todayWords(g: Budget): { spent: string; overdraft: string | null
   };
 }
 
-/** An application, triage to page, its review with it when he asked for one (§17.2, issue 2066), or why there is none. */
+/** An application, triage to page, its review with it when the user asked for one (§17.2, issue 2066), or why there is none. */
 export function applicationWords(c: Pick<Costs, "days" | "application">): string {
   const a = c.application;
   return a.median === null

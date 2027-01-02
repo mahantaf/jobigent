@@ -29,10 +29,10 @@ BANNED_VOCAB = re.compile(
     re.IGNORECASE,
 )
 
-# Stock phrases a form answer or cover letter fails on (Robin, Nov 12, the form questions' part 6), matched in any case with
+# Stock phrases a form answer or cover letter fails on (the form questions' part 6), matched in any case with
 # a hyphen read as a space; the answer checks in agents/tailor.py read them (§2.6, The form questions). From issue 707
 # jev_rules.md's stock_phrase block judges the same list, and verify/voice.py's report reads it beside Jev; the
-# writer's check fails on it until the rules reader's failures feed the writer (§4, His voice rules).
+# writer's check fails on it until the rules reader's failures feed the writer (§4, The user's voice rules).
 STOCK_PHRASES = ("I am writing to express my interest", "I am excited to apply", "I am thrilled", "passionate about",
                  "perfect fit", "great fit", "dream job", "I have always been fascinated", "proven track record",
                  "team player", "detail-oriented", "hit the ground running", "results-driven", "self-starter",
@@ -41,11 +41,11 @@ STOCK_PHRASES = ("I am writing to express my interest", "I am excited to apply",
 
 CONTRACTED = {"i'm": "i am", "i've": "i have"}        # read in full before a stock phrase is matched (fix round 2)
 
-# left out of the public code: the working candidate's own material
-# left out of the public code: the working candidate's own material
+# your own text goes here
+# your own text goes here
 # `exempt_sentences` (issue 747). Only the whole sentence, exactly as written, is exempt: the phrase in any other
 # sentence, or in a changed form of this one, still counts. jev_rules.md's stock_phrase block skips the same sentences
-# (verify/voice.py; §4, His voice rules; issue 707).
+# (verify/voice.py; §4, The user's voice rules; issue 707).
 CHECKS_PATH = pathlib.Path(__file__).resolve().parents[3] / "config" / "resume-checks.yaml"
 EXEMPT_SPLIT = re.compile(r"(?<=[.!?])\s+")
 
@@ -83,8 +83,8 @@ def stock_phrases(text, exempt_sentences=None):
 
 
 EM_DASH, EN_DASH = "\u2014", "\u2013"           # written as escapes, so this file holds neither (rule 4, issue 747)
-# The word with any accent, "r\u00e9sum\u00e9" and its plural included: written "resume" in everything Robin sends
-# (rule 4's check, issue 1041, Robin, Dec 6). An e with its accent as a combining mark counts the same.
+# The word with any accent, "r\u00e9sum\u00e9" and its plural included: written "resume" in everything the user sends
+# (rule 4's check, issue 1041). An e with its accent as a combining mark counts the same.
 ACCENTED_RESUME = re.compile(r"\br(?:[e\u00e9]\u0301?)sum(?:[e\u00e9]\u0301?)s?(?![\w\u0301])", re.I)
 RESUME_RULE = 'accented resume: write "resume"'
 

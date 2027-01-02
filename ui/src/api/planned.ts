@@ -140,7 +140,7 @@ export interface PostingDetail extends Omit<Schemas["PostingDetail"], "triage_fi
   knockout: Open & Knockout;
 }
 
-/** Why the writer left a question to him (docs/architecture.md §2.6, The form questions, The writer's marks; issue
+/** Why the writer left a question to the user (docs/architecture.md §2.6, The form questions, The writer's marks; issue
  * 713): its card's sentence is marks.ts's, by this code. `no_working_source` is never a card: it is the cause of an
  * "About the company only" draft. */
 export type WriterReason =
@@ -148,7 +148,7 @@ export type WriterReason =
   | "unclear" | "links_or_fact" | "draft_did_not_answer" | "writer_declined" | "company_too_thin"
   | "no_working_reason" | "no_working_source" | "opening_missed_the_work";
 
-/** The section of the posting that decided a choice, in his order, or the posting's text when it has no sections. */
+/** The section of the posting that decided a choice, in the user's order, or the posting's text when it has no sections. */
 export type DecidedBy = "responsibilities" | "about_role" | "qualifications" | "posting";
 
 /** A chosen topic or interest: its id in config/topics.yaml, its words (a topic's `name`, an interest's `text`), the
@@ -184,7 +184,7 @@ export interface WrittenQuestion {
   failures?: unknown[];
   edit?: { text: string; at: string; words: number; characters: number } | null;
   edit_said?: string | null;
-  /** What a Redraft's question adds about his edit, which a Redraft replaces (issue 452). */
+  /** What a Redraft's question adds about the user's edit, which a Redraft replaces (issue 452). */
   redraft_said?: string | null;
   /** Whether the limit caps characters and sentences beside words, and the draft's sentences (#142). */
   characters_limit?: boolean;
@@ -196,13 +196,13 @@ export interface WrittenQuestion {
   flagged?: { text: string; reasons: string[] }[];
   /** The second read's line, when it ran. */
   second_read?: string | null;
-  /** `manual`: the writer left it to him ("Yours to answer"), with `reason`. */
+  /** `manual`: the writer left it to the user ("Yours to answer"), with `reason`. */
   state?: "drafted" | "manual";
   /** The card's reason when `manual`; on a drafted one, the cause of its mark. */
   reason?: WriterReason | null;
   /** "About the company only" (cause `no_working_source`) or "Part of this is yours". */
   mark?: "company_only" | "part_yours" | null;
-  /** The words of the question his material can't answer, as the one Haiku call quoted them. */
+  /** The words of the question the user's material can't answer, as the one Haiku call quoted them. */
   lacks?: string | null;
   /** A draft withdrawn because it didn't answer the question: kept folded under the card, never filled. */
   withdrawn?: string | null;
@@ -348,7 +348,7 @@ export interface LetterPlan {
   sentence: string | null;
 }
 
-/** One field a parked fill asks him about (apply.asked_field, §2.7): its name and label, its kind and options, why it
+/** One field a parked fill asks the user about (apply.asked_field, §2.7): its name and label, its kind and options, why it
  * parked, and a written question's passing draft, never a profile value. `refers`, the part of the posting a written
  * question refers to, is the plan's (§4.1, issue 473) and no API sends it yet: the card shows it only when it comes. */
 export interface ParkedField {
@@ -363,7 +363,7 @@ export interface ParkedField {
 }
 
 /** A parked job's result as GET /api/jobs/{job_id} gives it (§2.1): its reason, the field it stopped on, and every
- * field that needs him in `detail.fields` (§2.7). */
+ * field that needs the user in `detail.fields` (§2.7). */
 export interface JobResult {
   reason?: string | null;
   field?: string | null;

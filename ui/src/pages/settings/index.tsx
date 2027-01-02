@@ -7,7 +7,7 @@
 // with PUT /api/settings/{knob}, the night's budget and window with PUT /api/nightly (issue 1502), but a raised limit and a changed model, which ask first; Reset sends its POST; each
 // reply is the page drawn again. A refusal is the API's sentence under its row, and the control goes back to the value
 // in force. The start check's refusal of the policy in force shows above everything. File keys show only with "Show
-// file keys" on. Everything is keyed, so a refresh keeps scroll, focus, the open fold and what he typed.
+// file keys" on. Everything is keyed, so a refresh keeps scroll, focus, the open fold and what the user typed.
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -98,7 +98,7 @@ function Page({ read }: { readonly read: SettingsRead }) {
   const back = useMutation({ mutationFn: (knob: string) =>
     send("post", "/api/settings/{knob}/reset", { path: { knob } }) as Promise<SettingsRead> });
 
-  // The switch's four are saved together, so the three he didn't change are read from it now, never from an old read:
+  // The switch's four are saved together, so the three the user didn't change are read from it now, never from an old read:
   // a switch turned off on another page stays off.
   const nightly = useMutation({ mutationFn: async (patch: NightPatch) => {
     const body = nightBody(await get("/api/nightly"), patch);

@@ -1,7 +1,7 @@
 """
 Would a busy reader from another industry get this bullet in one read? The
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
 
 import functools
@@ -20,7 +20,7 @@ WARN_WORDS = 32                                      # past 32 words is a warnin
 MONTHS = (r"(?:january|february|march|april|may|june|july|august|september|october|november|december|"
           r"jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec)")
 # A number after "since" is a starting point only as a year, a day of a month or an ISO date, never a share or a count
-# left out of the public code: the working candidate's own material
+# your own text goes here
 TIME_SINCE = (r"(?:then\b|(?:19|20)\d\d\b|\d{1,2}(?:st|nd|rd|th)?\s+" + MONTHS + r"\b|\d{4}-\d{2}(?:-\d{2})?\b|"
               r"day\s+one\b|inception\b|(?:(?:its|the|their|our)\s+)?(?:(?:19|20)\d\d\s+)?(?:launch\w*|founding|release\w*)\b|joining\b|"
               rf"{MONTHS}\b|(?:a|an|one|two|three|four|five|six|several|many)\s+(?:years?|months?|weeks?|days?)\b)")
@@ -43,7 +43,7 @@ def _tech_name(t):
 
 
 def quantities(body, tech=()):
-    """left out of the public code: the working candidate's own material"""
+    """your own text goes here"""
     for t in sorted(tech, key=len, reverse=True):
         body = _tech_name(t).sub(" ", body)
     body = re.sub(r"\b(19|20)\d\d\b", " ", body)
@@ -52,7 +52,7 @@ def quantities(body, tech=()):
     return QTY.findall(collapsed)
 
 
-# left out of the public code: the working candidate's own material
+# your own text goes here
 # clarity read it (build 7.6).
 TRAVEL = re.compile(r"\b(?:hotels?|hospitality|lodging|airlines?|travel (?:industry|platform|booking|agency|agencies|tech))\b",
                     re.I)
@@ -102,21 +102,21 @@ CONCEPTS = {"llm": r"\bllms?\b|large language models?|\bai\b|\bgpt|\bclaude\b|mo
 
 
 def concepts_of(term):
-    """left out of the public code: the working candidate's own material"""
+    """your own text goes here"""
     return {name for name, pattern in CONCEPTS.items() if re.search(pattern, term.lower())}
 
 
 def summary_tools(summary, tech, core_texts, themes=(), standards=()):
-    """The summary rule's tool half (Robin, Nov 8): [(sentence index from 1, technology)] for each ledger technology a
+    """The summary rule's tool half: [(sentence index from 1, technology)] for each ledger technology a
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     core = " ".join(core_texts).lower()
     asked = {name for name, pattern in CONCEPTS.items() if re.search(pattern, core)}
     out = []
     for i, sentence in enumerate(summary, 1):
         for t in technologies(sentence, tech, standards):
-            if t.lower() in themes:                  # the platform's theme, never a detailed tool (Robin, Nov 10: the plan)
+            if t.lower() in themes:                  # the platform's theme, never a detailed tool (the plan)
                 continue
             if any(re.search(rf"(?<![\w.]){re.escape(n.lower())}(?![\w+#])", core) for n in filter(None, (t, short_form(t)))):
                 continue
@@ -138,7 +138,7 @@ def vocabulary(ledger):
 
 
 def standards_of(ledger):
-    """left out of the public code: the working candidate's own material"""
+    """your own text goes here"""
     return frozenset((ledger.get("meta") or {}).get("standards") or [])
 
 
@@ -150,7 +150,7 @@ def short_form(name):
 def technologies(body, tech, standards=()):
     """The technologies a bullet names, each once, `standards` left out (standards_of): a name and its short form are one
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     found = []
     for t in tech:
@@ -162,8 +162,8 @@ left out of the public code: the working candidate's own material
     return sorted(kept - set(standards))
 
 
-# A participle after a noun, before a preposition, describes the noun and is no main verb: "a feedback loop built on ReAct"
-# (Robin's G5, Nov 12). A verb after "and", "or" or a comma still counts.
+# A participle after a noun, before a preposition, describes the noun and is no main verb: "a feedback loop built on ReAct".
+# A verb after "and", "or" or a comma still counts.
 PARTICIPLE = re.compile(r"\s+(?:on|upon|by|with|from|for|in|into|around)\b", re.I)
 NOUN_BEFORE = re.compile(r"(?<![,;:])\b(?!(?:and|or|then|but|to)\b)[a-z][\w-]*\s+$")
 
@@ -184,7 +184,7 @@ def main_verbs(body):
     return found
 
 
-# A summary sentence about the record, not the work (Robin, Nov 12, on a live page: "The record joins production services kept
+# A summary sentence about the record, not the work (on a live page: "The record joins production services kept
 # running at scale with empirical studies..."): its opening, or "joins" or "bridges" linking two themes.
 RECORD_OPENINGS = ("The record", "His record", "This record", "His background", "Together", "This combination")
 RECORD_OPENING = re.compile(r"^[\s\"'“‘(]*(?:" + "|".join(re.escape(o) for o in RECORD_OPENINGS) + r")\b", re.I)
@@ -192,9 +192,9 @@ RECORD_LINK = re.compile(r"\b(?:joins|bridges)\b.*\b(?:with|and|to)\b", re.I)
 
 
 def record_sentence(sentence):
-    """Why a summary sentence is about the record rather than his work, or None (Robin, Nov 12): every sentence states his
+    """Why a summary sentence is about the record rather than the user's work, or None: every sentence states the user's
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     if m := RECORD_OPENING.match(sentence):
         opening = m[0].strip(" \"'“‘(")           # stripped first: Python 3.11 takes no backslash in a replacement field
@@ -205,19 +205,19 @@ left out of the public code: the working candidate's own material
 
 
 def summary_issues(sentences):
-    """[(sentence index from 1, issue)] for a summary's sentences: the record sentence (Robin, Nov 12). Rule R1's hyphen
-    check is retired (Robin, Nov 21, issue 341)."""
+    """[(sentence index from 1, issue)] for a summary's sentences: the record sentence. Rule R1's hyphen
+    check is retired (issue 341)."""
     out = []
     for i, sentence in enumerate(sentences, 1):
         if why := record_sentence(sentence):
-            out.append((i, "left out of the public code: the working candidate's own material"))
+            out.append((i, "your own text goes here"))
     return out
 
 
 def bullet_issues(text, *, tech, plain, domain_of, domain="", standards=()):
     """The rules one bullet breaks, each as "rule (detail)"; empty when it is clear.
     domain: the reader's, e.g. travel, whose own terms are not jargon. A standard compound keeps its hyphen (rule R1
-    retired, Robin, Nov 21, issue 341)."""
+    retired, issue 341)."""
     body = re.sub(r"\s*\([^()]*\b(19|20)\d\d\b[^()]*\)\.?\s*$", "", text)   # venue tag
     words = len(body.split())                          # as a reader counts them: "4,500", "requests/second" and "program's" are one each
     techs = technologies(body, tech, standards)
@@ -318,7 +318,7 @@ ROLE_HEADERS = {"senior": "northwindSeniorHeader", "engineer": "northwindEngHead
 def entry_pins_of(ledger):
     """bullet ID -> (the header of the entry it prints in, the place it prints at, 1 first), from meta.entry_pins: a
     Projects entry's header for J7 (rule R6), else the role its first backing project's page_role names, L21 first under
-    Software Engineer (issue 76, Robin, 2026-11-13) (§2.6). A pin no project backs raises ValueError."""
+    Software Engineer (issue 76) (§2.6). A pin no project backs raises ValueError."""
     entries = {bid: p["entry"]["header"] for p in ledger.get("projects") or [] if p.get("entry") for bid in p["entry"].get("bullets") or []}
     roles = {}
     for p in ledger.get("projects") or []:
@@ -352,7 +352,7 @@ def missing_pins(ids, variant, pinned):
 def versions_of(ledger):
     """Each version group of every project (claims.yaml `versions`), in ledger order: {project, bullets,
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     return [{"project": p["id"], "bullets": list(g["bullets"]), "lines": list(g.get("lines") or []), "with": list(g.get("with") or []),
              "facts": list(g.get("facts") or []), "states": g.get("states", ""),
@@ -363,7 +363,7 @@ left out of the public code: the working candidate's own material
 def version_problems(ledger):
     """What is wrong with the ledger's version groups: a bullet neither its project nor a project its `with` names backs,
     a `with` project the ledger lacks, a fact its project doesn't have, a group of fewer than two things, or of none when
-    it names facts: a written bullet citing them is its second (Marlpit's [G3], Robin, Nov 21, issue 341). Empty when
+    it names facts: a written bullet citing them is its second (Marlpit's [G3], issue 341). Empty when
     they are sound."""
     projects, out = {p["id"]: p for p in ledger["projects"]}, []
     for g in versions_of(ledger):
@@ -404,7 +404,7 @@ SUMMARY_SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-Z])")   # a summary's sentenc
 
 
 def summary_sentences(tex_summary):
-    """A variant's \\cvsummary as its sentences, plain text (Robin, Nov 12: the version's summary prints word for word)."""
+    """A variant's \\cvsummary as its sentences, plain text (the version's summary prints word for word)."""
     return [s for s in SUMMARY_SENTENCE.split(plain(tex_summary)) if s.strip()]
 
 

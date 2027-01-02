@@ -1,7 +1,7 @@
 """
 The Application Agent, part one: fill a Greenhouse form and stop before Submit. Implements docs/architecture.md §2.7
-(step 9, part one; Robin, Nov 9), part two's submit in his window, and part three's plan and session for Submit in his
-own browser (Robin, Nov 12): the extension in extension/ fills the form from the stored trace.
+(step 9, part one), part two's submit in the user's window, and part three's plan and session for Submit in the user's
+own browser: the extension in extension/ fills the form from the stored trace.
 
 fill_application reads the form's fields from the Job Board API, gives every field exactly one source in a strict
 order (a one-off answer you gave, the profile by a fixed table, the answer bank, apply_field.md naming a profile key,
@@ -43,11 +43,11 @@ CV_STEM_CHARS = 100                                  # a résumé's stem going o
 YOURS = "yours at submit"
 EMPTY = "left empty"
 
-# Step 9 part two (Robin, Nov 9): he clicks Submit himself, in a visible window; the filler never does (§2.7).
-SUBMIT_WAIT_MINUTES = 20                              # how long the window waits for his submit; a constant, no profile key
+# Step 9 part two: the user clicks Submit themselves, in a visible window; the filler never does (§2.7).
+SUBMIT_WAIT_MINUTES = 20                              # how long the window waits for the user's submit; a constant, no profile key
 SUBMIT_HEADED = True                                  # tests set it False: no test may open a visible window
-# The server has no display (docs/server.md): a submit there refills the form headless and waits for him in the live
-# view, the page streamed to the console and his taps and typing sent back (Robin, Nov 12). Never "A window is open on
+# The server has no display (docs/server.md): a submit there refills the form headless and waits for the user in the live
+# view, the page streamed to the console and the user's taps and typing sent back. Never "A window is open on
 # your Mac" there.
 NO_DISPLAY = "The form is open in the live view. Check it, type the code Greenhouse emails, and tap Submit in it."
 FILLING_LINE = "Filling the form on the server."
@@ -59,13 +59,13 @@ LIVE_MAX_WIDTH = 1280                                 # the viewport the console
 LIVE_MAX_HEIGHT = 2000                                # and at most this tall (§5)
 LIVE_TEXT_MAX = 2000                                  # characters in one text event
 LIVE_KEYS = ("Tab", "Shift+Tab", "Backspace", "Enter", "Escape", "Space", "ArrowUp", "ArrowDown", "ArrowLeft",
-             "ArrowRight")                            # the only keys he can send
+             "ArrowRight")                            # the only keys the user can send
 LIVE_VIEWPORT = {"width": 1280, "height": 720}        # Playwright's own default, when the console sent none
 
 
 def can_show_window(platform: str | None = None, env: dict | None = None) -> bool:
     """Whether a headed window can open: always on macOS; on Linux only with an X or Wayland display, which the
-    server has none of, so a submit there refills headless and waits for him in the live view (§2.7, §8)."""
+    server has none of, so a submit there refills headless and waits for the user in the live view (§2.7, §8)."""
     platform, env = platform or sys.platform, os.environ if env is None else env
     return platform == "darwin" or bool(env.get("DISPLAY") or env.get("WAYLAND_DISPLAY"))
 
@@ -82,7 +82,7 @@ CONFIRM_URL = re.compile(r"/confirmation\b|/thank[-_]?you\b|[?&]submitted=true",
 THANKS = re.compile(r"thank you for (applying|your application|submitting)|thanks for applying|"
                     r"application (has been |was )?(submitted|received)|we.ve received your application", re.I)
 SECURITY = re.compile(r"^security-input-\d+$")      # the emailed code's boxes: never touched
-BEFORE_WAIT = None                                    # tests: what Robin does in the window, given the page
+BEFORE_WAIT = None                                    # tests: what the user does in the window, given the page
 
 # The fixed table: a field's DOM id, or a label pattern for a custom question, to the profile key that answers it.
 STANDARD = {"first_name": "identity.first_name", "last_name": "identity.last_name", "email": "identity.email",
@@ -187,7 +187,7 @@ POINTS = re.compile(
     rf"\b{_GIVEN}\s+(?:\w+\s+)?{_PLACE}(?!\w)|"
     rf"\b{_PLACE}[^.?!]{{0,40}}\b(?:above|(?:previous|prior|last|preceding) (?:response|answer|question|selection))\b", re.I)
 # The job's own place, which its posting gives and no answer of the form does: "the location listed for this role", "the
-# location specified in the job description". Never one he gave ("you selected") or chose ("the location selected").
+# location specified in the job description". Never one the user gave ("you selected") or chose ("the location selected").
 _JOB_NOUN = r"(?:role|job|position|opening|vacancy|opportunity)"
 _POSTING_NOUN = rf"(?:(?:{_JOB_NOUN}\s+)?(?:posting|description|listing|advert(?:isement)?|ad))"
 JOB_OWN = re.compile(
@@ -195,7 +195,7 @@ JOB_OWN = re.compile(
     r"(?:indicated|specified|listed|provided|mentioned|stated|named|given)\s+(?:for|in|on|by|with)\s+(?:the|this|our)\s+"
     rf"(?:{_POSTING_NOUN}(?:\s+above)?|{_JOB_NOUN})(?!\w)", re.I)
 HOME_PLACE = re.compile(r"\b(?:current|home) (?:location|country)\b|\byou (?:currently |now )?live\b|"
-                        r"\bresid(?:e|es|ing|ence|ency)\b", re.I)   # where he lives, not where the job is
+                        r"\bresid(?:e|es|ing|ence|ency)\b", re.I)   # where the user lives, not where the job is
 # In a home question, what may make it ask for the job's place: "Which office do you live closest to?"
 WORKPLACE = re.compile(r"\b(?:offices?|(?:on-?)?sites?|hubs?|campus(?:es)?|work\w*|nearest|closest|closer)\b", re.I)
 PLACE_ASKED = re.compile(rf"\b{_PLACE}(?!\w)|\bwhere\b", re.I)   # the question whose answer such a label points to
@@ -220,9 +220,9 @@ NOT_US = "This posting isn't read as in the US, so this legal question is yours.
 CONSENT = re.compile(r"consent|certif|acknowledg|\bpolic(y|ies)\b|agree|arbitrat|gdpr|privacy|terms (of|and)|"
                      r"i (have )?(read|understand|reviewed)", re.I)
 WHY = re.compile(r"\bwhy\b", re.I)
-# A fact only he can give (Robin, Nov 12; §2.7): the form reader lists such a question for him and never drafts it, even
+# A fact only the user can give (§2.7): the form reader lists such a question for the user and never drafts it, even
 # as a textarea (rules 2, 6). Precision first: each pattern names the fact, never a word a written question also uses.
-# The filler's own order is unchanged, since such a field parks for him there either way.
+# The filler's own order is unchanged, since such a field parks for the user there either way.
 FACTS = re.compile(
     r"salary|compensation|\bpay (expectations?|range|requirements?)\b|\b(desired|expected) pay\b|"
     r"\bstart(ing)? date\b|\bearliest\b.{0,40}\b(start|begin|join)|\bwhen (can|could|would|will) you (start|begin|join)\b|"
@@ -232,14 +232,14 @@ FACTS = re.compile(
     r"\byears of (\w+ ){0,3}experience\b|\bhow many years\b|\bgpa\b|grade point|"
     r"\b(home|mailing|street|current|physical|postal|your) address\b|\baddress (from|where)\b|^address\b|zip code|postal code",
     re.I)
-# A question that speaks to an AI tool, a language model or an assistant, or tells the drafting model what to do, is his:
-# never sent to a model, listed under "For you" (Robin, Nov 13, #72; §2.7). A fixed list, precision first: a plain
+# A question that speaks to an AI tool, a language model or an assistant, or tells the drafting model what to do, is the user's:
+# never sent to a model, listed under "For you" (#72; §2.7). A fixed list, precision first: a plain
 # question that only mentions AI ("What AI tools are you currently using today?") is still drafted.
 _AI = (r"(?:an? )?(?:AI (?:tool|model|assistant|agent|system|writing tool)|AI|A\.I\.|artificial intelligence|LLM|"
        r"large language model|language model|chat ?bot|ChatGPT|GPT(?:-?\d+(?:\.\d+)?o?(?:-(?:mini|turbo|preview))?)?|Claude(?:[- ]\d+(?:\.\d+)?)?|bot|assistant)s?")
-# What may follow an AI term addressed to him (fix round 3): punctuation or an em or en dash, touching or not ("an AI—tell
+# What may follow an AI term addressed to the user (fix round 3): punctuation or an em or en dash, touching or not ("an AI—tell
 # us"); a hyphen only after a space ("an AI - please"), since one touching the term makes a compound word ("AI-native",
-# left out of the public code: the working candidate's own material
+# your own text goes here
 # -turbo or -preview suffix, Claude its version ("Claude-3", "Claude 3.5") (fix rounds 3, 4).
 _ENDS = r"(?=\s*(?:[,.?!:;)—–]|$)|\s+-|\s+(?:helping|reading|writing|drafting|filling|completing|please)\b)"
 # Never "that" or "who" after it, and "or" or "and" only when another AI term follows and ends the address: "If you are
@@ -298,7 +298,7 @@ class Park(Exception):
         super().__init__(why)
         self.reason, self.field, self.why = reason, field, why
         self.options = options if options is not None else field.get("options") or []
-        self.diagnostics = diagnostics                   # what the page showed, for the next time; never his values (§2.7)
+        self.diagnostics = diagnostics                   # what the page showed, for the next time; never the user's values (§2.7)
         self.draft = None                                # a written question's passing draft, for the card's box (#72)
 
 
@@ -450,10 +450,10 @@ def in_us(posting: dict | None) -> bool:
 def elsewhere(field: dict) -> str | None:
     """The line when a work authorization or sponsorship question asks beyond the United States, which the profile's two
     lines never answer, else None (issue 2524, §2.7, the legal rule). The caller says it is such a question: the word
-    patterns in `legal`, Jev's read in form_decide.legal and fields.rule. His when its label or help text names another
+    patterns in `legal`, Jev's read in form_decide.legal and fields.rule. The user's when its label or help text names another
     country, the US beside it or not; when it points to another answer of the form, unless `chose`, that answer, is one
     place in the US; and when its label doesn't name the US, unless `us`, the posting is in the US. Both come from
-    in_form; a field without them is his. The job's own place, as its posting gives it (JOB_OWN), is no other answer."""
+    in_form; a field without them is the user's. The job's own place, as its posting gives it (JOB_OWN), is no other answer."""
     label = field.get("label") or ""
     text = f"{label} . {field.get('description') or ''}"
     if names := abroad(text):
@@ -469,7 +469,7 @@ def in_form(field: dict, earlier: list[tuple[dict, object]], posting: dict | Non
     """A field with what `elsewhere` reads beside its own words: `us`, whether the posting is in the US, and `chose`, the
     answer, as a list, of the nearest question before it that may be the one it points to: one not passed_over. It is
     empty when that question is unanswered, or is no choice that asks for a place ("Preferred hub", a text box), since
-    nothing then says which place it gives; and when that question asks where he lives too ("Which office do you live
+    nothing then says which place it gives; and when that question asks where the user lives too ("Which office do you live
     closest to?"). `earlier` are the fields before it with their answers, None for one unanswered."""
     near, answer = next(((f, a) for f, a in reversed(earlier) if not passed_over(f)), (None, None))
     if near is None or answer is None or near["kind"] not in ("choice", "multi") or not PLACE_ASKED.search(near["label"]) \
@@ -482,7 +482,7 @@ def in_form(field: dict, earlier: list[tuple[dict, object]], posting: dict | Non
 
 def passed_over(field: dict) -> bool:
     """Whether a question can't be the one a later label points to for a place: a legal one, a file, one the fixed table
-    answers (his name, a link, the phone's country), or one about where he lives, unless it also names a workplace
+    answers (the user's name, a link, the phone's country), or one about where the user lives, unless it also names a workplace
     (WORKPLACE) and asks for more than a yes or a no."""
     home = HOME_PLACE.search(field["label"]) and (
         not WORKPLACE.search(field["label"]) or {gh.normal(o) for o in field["options"]} == {"yes", "no"})
@@ -514,7 +514,7 @@ def missing_line(key: str) -> str:
     return f"Add {key} to your profile; the form requires it."
 
 
-# A written question the form requires, on the fill's card (#72): his draft from Form questions, or what to do without one.
+# A written question the form requires, on the fill's card (#72): the user's draft from Form questions, or what to do without one.
 WRITTEN_DRAFT = "Your draft from Form questions is in the box: edit it if you like, then Answer."
 WRITTEN_FAILED = "The draft didn't pass: {failures}. Fix it in Form questions or write it here."
 WRITTEN_NONE = "The form requires a written answer. Draft it in Form questions, or write it here."
@@ -539,7 +539,7 @@ def typed_text(text):
 def written_park(field: dict, drafts: dict | None) -> "Park":
     """The park for a required written question the bank doesn't answer (#72): a draft that passed its checks starts in
     the card's box (`draft`), one that didn't shows why, and with none, the line saying where to write it. A draft that
-    holds an open [[YOURS: ...]] mark starts in the box with the mark, and the line says it is his to fill (issue 1167)."""
+    holds an open [[YOURS: ...]] mark starts in the box with the mark, and the line says it is the user's to fill (issue 1167)."""
     d = (drafts or {}).get(field["name"]) or {}
     if d.get("text") and d.get("passed"):
         p = Park("needs_you", field, WRITTEN_DRAFT if typed_text(d["text"]) is not None else OPEN_MARK_LINE)
@@ -559,7 +559,7 @@ def is_consent(field: dict) -> bool:
     return bool(CONSENT.search(field["label"]))
 
 
-# The fixed table by label, for a form read off Greenhouse (Robin, Nov 12; §2.7, The form reader): the same profile keys,
+# The fixed table by label, for a form read off Greenhouse (§2.7, The form reader): the same profile keys,
 # matched on the whole label, precision first, since no element id names them there. A full name is both name keys.
 LEGAL_NAME = "identity.legal_name"                    # a legal name only from its own entry, never put together (rule 2; #162)
 LABELS = ((re.compile(r"^(your )?(full )?legal (full )?name$"), LEGAL_NAME),
@@ -570,7 +570,7 @@ LABELS = ((re.compile(r"^(your )?(full )?legal (full )?name$"), LEGAL_NAME),
           (re.compile(r"^(your )?(current )?location( city)?$|^where are you (currently )?(located|based)$"), "identity.location"))
 RESUME = re.compile(r"\bres[uú]m[eé]\b|\bcv\b|curriculum vitae", re.I)
 # The phone's country offered as a choice, by its whole label (#312: YC's "Phone country"), precision first: a bare
-# "Country" may ask where he lives, so it isn't one.
+# "Country" may ask where the user lives, so it isn't one.
 PHONE_COUNTRY = re.compile(r"^(phone|mobile|telephone)( number)? country( code)?$|^country (dialing |calling )?code$")
 
 
@@ -621,7 +621,7 @@ def education_value(field: dict, prof: dict, key: str) -> dict:
 
 
 def bank(conn: sqlite3.Connection, label: str) -> dict | None:
-    """The answer bank: a normalized match on the question text, else on a wording he confirmed for a saved answer
+    """The answer bank: a normalized match on the question text, else on a wording the user confirmed for a saved answer
     (§2.7; issue 454); writing to it is step 10's."""
     want = gh.normal(label)
     row = conn.execute("SELECT id, answer_text FROM answer_bank WHERE user_id = 1 AND question_normalized = ? "
@@ -632,7 +632,7 @@ def bank(conn: sqlite3.Connection, label: str) -> dict | None:
 
 
 # A question close to a saved answer's (issue 454, §2.7, Wordings): compared in Python with no model, offered and never
-# applied; his click confirms the wording, which bank() then answers from.
+# applied; the user's click confirms the wording, which bank() then answers from.
 CLOSE_RATIO = 0.8                                     # difflib's ratio of the two normalized texts, at least (the builder's pick)
 SUGGEST_SAID = 'You answered "{question}" to a close wording. Use it here too?'
 SAVED_SAID = "Answered from your saved answer."
@@ -640,7 +640,7 @@ SAVED_SAID = "Answered from your saved answer."
 
 def saved_answers(conn: sqlite3.Connection) -> list[dict]:
     """Every saved answer with text, newest first, with the normalized wordings it answers: its question and each one
-    he confirmed. Read once per request, so a list of forms makes two queries, never one per question."""
+    the user confirmed. Read once per request, so a list of forms makes two queries, never one per question."""
     wordings: dict[int, list[str]] = {}
     for w in conn.execute("SELECT answer_id, wording_normalized FROM answer_wording WHERE user_id = 1 ORDER BY id"):
         wordings.setdefault(w["answer_id"], []).append(w["wording_normalized"])
@@ -659,7 +659,7 @@ def answered_by(label: str, saved: list[dict]) -> dict | None:
 
 
 def close_answer(label: str, saved: list[dict]) -> dict | None:
-    """The saved answer whose question, or a wording he confirmed for it, is closest to this one, at CLOSE_RATIO or
+    """The saved answer whose question, or a wording the user confirmed for it, is closest to this one, at CLOSE_RATIO or
     more, with the ratio; None for a question a saved answer already answers, or one close to none. A tie goes to the
     newest answer, as bank() takes the newest."""
     want = gh.normal(label)
@@ -678,8 +678,8 @@ def resolve(field: dict, prof: dict, conn: sqlite3.Connection, answers: dict, pi
     """One field's answer and source, in the strict order (§2.7), or None when only apply_field can say; Park when
     nothing may answer it. `answers` are your one-off answers (payload.answers), `picks` apply_field's stored ones,
     `drafts` the application's drafts from Form questions (form_drafts' fields), which a written question's park offers
-    (#72). A question aimed at AI tools is never sent to a model: the bank, else his (#72)."""
-    if field["name"] == "resume":                    # the résumé and the consents stay his, before any answer (the checks of bf77882)
+    (#72). A question aimed at AI tools is never sent to a model: the bank, else the user's (#72)."""
+    if field["name"] == "resume":                    # the résumé and the consents stay the user's, before any answer (the checks of bf77882)
         return {"answer": None, "source": "résumé"}
     if is_consent(field):
         return {"answer": None, "source": YOURS}
@@ -754,7 +754,7 @@ def option_for(field: dict, value, options: list[str], category: str | None = No
     return out
 
 
-# Plain demographic answers, matched to each form's own wording (§2.7; Robin, Nov 9): a category's plain answer takes the
+# Plain demographic answers, matched to each form's own wording (§2.7): a category's plain answer takes the
 # one option whose words mean it. "decline" means the same in every category.
 DECLINE = r"declin|don.?t wish|do not wish|do not want|prefer not|choose not|not to (say|answer|disclose|self)"
 PLAIN = {
@@ -809,14 +809,14 @@ def city_state(value) -> tuple[str, str, str] | None:
     return (parts[0], abbr, US_STATES[abbr]) if abbr else None
 
 
-# A box whose suggestions load as he types (issue 1806), its lines as the extension's panel words them (fill.js).
+# A box whose suggestions load as the user types (issue 1806), its lines as the extension's panel words them (fill.js).
 NO_SUGGESTION = "No suggestion appeared."
 NOT_KEPT = "The box didn't keep the suggestion picked."
 
 
 def suggest_rules(field: dict, value, own: bool = False) -> dict:
     """What to type in one of Greenhouse's boxes that suggest, and the rules a suggestion must pass: form_decide.suggest's
-    {type, accept} for the value of the field's own profile line. His own answer (`own`) may be a suggestion's whole text,
+    {type, accept} for the value of the field's own profile line. The user's own answer (`own`) may be a suggestion's whole text,
     in any words: one that names no US state is typed up to its first comma. Park when the profile's line names no city
     and state."""
     from jobagent import form_decide                 # it imports this module: on use
@@ -832,9 +832,9 @@ def suggest_rules(field: dict, value, own: bool = False) -> dict:
 
 
 def suggestion_for(field: dict, value, rules: list[dict], seen: list[str], own: bool = False) -> str:
-    """The one suggestion that is his, by form_decide.one's exact tests; park on none or several, naming the profile's
-    line, never a value. His own answer takes the one suggestion it words exactly, even where a second names the same
-    place, so what he picks from a park's options settles it."""
+    """The one suggestion that is the user's, by form_decide.one's exact tests; park on none or several, naming the profile's
+    line, never a value. The user's own answer takes the one suggestion it words exactly, even where a second names the same
+    place, so what the user picks from a park's options settles it."""
     from jobagent import form_decide                 # it imports this module: on use
     hit = (form_decide.one([{"whole": gh.normal(shown(value))}], seen) if own else None) or form_decide.one(rules, seen)
     if hit is not None:
@@ -884,7 +884,7 @@ class Form:
 
     @classmethod
     def open(cls, playwright, slug: str, job_id: str, *, headed: bool = False, viewport: dict | None = None) -> "Form":
-        """The form's page, at the live view's viewport when one is given, so the fill lays out as he will see it."""
+        """The form's page, at the live view's viewport when one is given, so the fill lays out as the user will see it."""
         browser = playwright.chromium.launch(headless=not headed)
         try:
             page = browser.new_page(**({"viewport": {"width": viewport["width"], "height": viewport["height"]}}
@@ -914,7 +914,7 @@ class Form:
         self.browser.close()
 
     def el(self, dom: str):
-        if SECURITY.match(dom):                       # the security code is his to type (§2.7)
+        if SECURITY.match(dom):                       # the security code is the user's to type (§2.7)
             raise RuntimeError("the filler never touches the security-code inputs")
         return self.page.locator(f"{gh.FORM} [id=\"{dom}\"]")
 
@@ -972,7 +972,7 @@ class Form:
                                                dom)).split())
 
     def suggest(self, field: dict, value, own: bool = False) -> str:
-        """Fill a box whose suggestions load as he types (§2.7, issue 1806): type, take the one suggestion that is his
+        """Fill a box whose suggestions load as the user types (§2.7, issue 1806): type, take the one suggestion that is the user's
         among the first SUGGESTIONS shown, click it, read the box back. Anything else empties the box and parks."""
         import time
         what = suggest_rules(field, value, own)
@@ -982,7 +982,7 @@ class Form:
             end = time.monotonic() + MENU_MS / 1000
             while self.shown(field["dom"]) != " ".join(option.split()) and time.monotonic() < end:
                 self.page.wait_for_timeout(MENU_POLL_MS)
-            self.el(field["dom"]).blur()              # a box that drops its pick as he leaves it is caught here
+            self.el(field["dom"]).blur()              # a box that drops its pick as the user leaves it is caught here
             self.page.wait_for_timeout(MENU_POLL_MS)
             if self.shown(field["dom"]) != " ".join(option.split()):
                 raise Park("readback", field, NOT_KEPT)
@@ -1012,7 +1012,7 @@ class Form:
 
     def choose(self, field: dict, value, category: str | None = None, own: bool = False) -> list[str]:
         """Open the menu, type the option's label, pick the exact option (§2.7); the option(s) picked. A box that suggests
-        takes the one suggestion that is his (`suggest`; `own`, he gave the answer himself); the phone's country the
+        takes the one suggestion that is the user's (`suggest`; `own`, the user gave the answer themselves); the phone's country the
         picker's entry for its ISO code; a demographic answer may be plain, matched to the form's wording."""
         picked_ = []
         values = value if isinstance(value, list) else [value]
@@ -1058,7 +1058,7 @@ class Form:
         return self.page.evaluate(COUNTRY_SHOWN, dom) or {"text": "", "codes": []}
 
     def file_state(self, dom: str, name: str) -> dict:
-        """What a file field holds and shows now (§2.7; Robin's fills of Nov 10): whether its input is on the page, the
+        """What a file field holds and shows now (§2.7): whether its input is on the page, the
         input's file names, the field's text, any error under it, and whether its own controls changed the way an attach
         changes them (a Remove or Replace control; the Attach button gone). The field is found by its group's label
         (`upload-label-<name>`), so a page that swaps the input out still has it."""
@@ -1162,9 +1162,9 @@ def ashby_form(url: str) -> str | None:
 
 
 def form_page(application: dict, posting: dict) -> dict:
-    """The page the console's Fill the form opens in his browser (§2.7, Fill this form; §5; #307), {url, site}, with no
-    model call and no fetch: the link he chose with Use this link (`answers.form_link`, issue 452) when he chose one; else
-    the form address of this application's last fill in his browser (`answers.url`) when it has one; else an Ashby posting link with `/application` added (ashby_form); else the Greenhouse form (form_link, as
+    """The page the console's Fill the form opens in the user's browser (§2.7, Fill this form; §5; #307), {url, site}, with no
+    model call and no fetch: the link the user chose with Use this link (`answers.form_link`, issue 452) when the user chose one; else
+    the form address of this application's last fill in the user's browser (`answers.url`) when it has one; else an Ashby posting link with `/application` added (ashby_form); else the Greenhouse form (form_link, as
     `job-boards.greenhouse.io/<slug>/jobs/<id>`); else the posting's own link, None when it isn't a web link. `site` from
     the page's host (page_site); an Ashby or Greenhouse page always as https, the only scheme the extension fills on
     (issue 317)."""
@@ -1184,8 +1184,8 @@ def form_page(application: dict, posting: dict) -> dict:
 
 
 NOT_A_LINK = "That is not a web link."               # PUT /api/applications/:id/form-link's refusal (issue 452)
-EDIT_SAVED = "Your edit is saved"                     # beside a drafted answer he edited (issue 452)
-WROTE = ("text", "textarea")                          # the kinds his edit of a drafted answer is typed into (issue 452)
+EDIT_SAVED = "Your edit is saved"                     # beside a drafted answer the user edited (issue 452)
+WROTE = ("text", "textarea")                          # the kinds the user's edit of a drafted answer is typed into (issue 452)
 
 
 def web_link(text: str) -> str | None:
@@ -1202,17 +1202,17 @@ def web_link(text: str) -> str | None:
 
 
 def chosen_link(answers: dict | None) -> str | None:
-    """The link he chose as this application's form (Use this link, `answers.form_link`, issue 452), or None."""
+    """The link the user chose as this application's form (Use this link, `answers.form_link`, issue 452), or None."""
     return ((answers or {}).get("form_link") or {}).get("url") or None
 
 
 def edits(answers: dict | None) -> dict[str, str]:
-    """His edits of drafted answers, by the question's name (`answers.edits`, issue 452): what is filled in their place."""
+    """The user's edits of drafted answers, by the question's name (`answers.edits`, issue 452): what is filled in their place."""
     return {k: e["text"] for k, e in ((answers or {}).get("edits") or {}).items() if isinstance(e, dict) and e.get("text")}
 
 
 def edits_by_label(application: dict) -> dict[str, str]:
-    """His edits by their question's label as gh.normal reads it, for a form read in his browser, whose handles are never
+    """The user's edits by their question's label as gh.normal reads it, for a form read in the user's browser, whose handles are never
     the stored names (Fill this form, issue 452); a label two edits share is dropped, as by_label drops it."""
     labels = {f["name"]: f.get("label") for f in (application.get("form") or {}).get("fields") or []}
     return by_label(edits(application.get("answers")), labels)
@@ -1394,7 +1394,7 @@ def named_file(kind: str) -> str:
 
 
 def upload_name(conn: sqlite3.Connection, application: dict) -> str:
-    """The résumé's name where it leaves the server, to a form and to a download (§2.7, §5; issue 520, Robin, Nov 23):
+    """The résumé's name where it leaves the server, to a form and to a download (§2.7, §5; issue 520):
     <First>_<Last>_CV_<company>.pdf (named_file), and _<title> after the company when another of its postings has a
     tailored page too, the stem at most CV_STEM_CHARS, cut at an underscore. Computed each time, so a page's name gains its role the day
     a second page of its company is tailored; the file on disk keeps tailor.file_name's."""
@@ -1443,7 +1443,7 @@ SHOT_STATES = ("filled", "parked", "failed", "confirmation", "closed", "timed_ou
 
 def keep_shot(form, application: dict, job_id: int, state: str) -> str | None:
     """The form's last state as a full-page screenshot, out/forms/<application>/<job>-<state>.png, kept on every path
-    while he debugs the filler (Robin, Nov 10): best effort, since a page already gone has nothing to show. Whenever a
+    while the user debugs the filler: best effort, since a page already gone has nothing to show. Whenever a
     page exists it is taken, over any earlier one, as park() takes its own, so a fill run again shows its newest page
     (the check of da31a48)."""
     path = SHOTS / str(application["id"]) / f"{job_id}-{state}.png"
@@ -1476,7 +1476,7 @@ def fill_application(payload: dict, *, conn: sqlite3.Connection, job_id: int) ->
     try:
         return fill_form(payload, conn=conn, job_id=job_id, live=live)
     finally:
-        if live is not None:                          # the session's frames and his input go on every path (§2.7)
+        if live is not None:                          # the session's frames and the user's input go on every path (§2.7)
             live.close()
 
 
@@ -1501,12 +1501,12 @@ def fill_form(payload: dict, *, conn: sqlite3.Connection, job_id: int, live: "Li
     api_fields = [f for f in gh.fields(job) if f["name"] not in gh.ABSENT_ON_LOAD and f["kind"] != "hidden"]
     jev = jev_read(conn, job_id, application, api_fields, job) if not submit else None   # beside each answer (issue 554)
     typed = {f["name"] for f in api_fields if f["kind"] in WROTE}
-    added_drafts, added_edits = added_for(application, api_fields)   # his added questions, by their label (issue 741)
+    added_drafts, added_edits = added_for(application, api_fields)   # the user's added questions, by their label (issue 741)
     drafts = {**added_drafts, **drafts}
-    his = {k: v for k, v in {**added_edits, **edits(stored)}.items() if k in typed}   # his edit, as he typed it (issue 452)
+    his = {k: v for k, v in {**added_edits, **edits(stored)}.items() if k in typed}   # the user's edit, as the user typed it (issue 452)
     answers = {**mine, **his, **(payload.get("answers") or {})}
     told, posting = descriptions_of(job), db.get(conn, "posting", application["posting_id"])
-    plan, open_, asks = {}, [], []                   # asks: every field that needs him, parked together (§2.7)
+    plan, open_, asks = {}, [], []                   # asks: every field that needs the user, parked together (§2.7)
 
     def placed(f: dict) -> dict:                     # with its help text, and the form's answers before it (issue 2524)
         before = list(itertools.takewhile(lambda g: g["name"] != f["name"], api_fields))
@@ -1550,12 +1550,12 @@ def fill_form(payload: dict, *, conn: sqlite3.Connection, job_id: int, live: "Li
         form.driver_pid = driver_pid(session)
         if submit and form.driver_pid is None:        # the wait goes on with its deadline checks (§2.7)
             warnings.append(NO_WATCHDOG)
-        def opened():                                 # he can see the form now: a crash from here on asks (§2.7)
+        def opened():                                 # the user can see the form now: a crash from here on asks (§2.7)
             with db.transaction(conn):
                 result = db.get(conn, "job", job_id)["result"] or {}
                 db.update(conn, "job", job_id, {"result": {**result, "window_opened": db.now(conn),
                                                            **({"warnings": warnings} if warnings else {})}})
-        if submit and live is None:                   # his window shows the fill itself
+        if submit and live is None:                   # the user's window shows the fill itself
             opened()
         elif live is not None:                        # the live view: once its first frame is written, never before
             live.shown = opened
@@ -1580,7 +1580,7 @@ def fill_form(payload: dict, *, conn: sqlite3.Connection, job_id: int, live: "Li
                         precheck(f, plan[f["name"]])
                     except Park as p:
                         asks.append(p)
-            if asks:                                  # every field that needs him, in one park
+            if asks:                                  # every field that needs the user, in one park
                 raise asked(asks)
             check_challenge(form, submit)
             trace = run_fill(form, fields, plan, application, cap, went)
@@ -1596,7 +1596,7 @@ def fill_form(payload: dict, *, conn: sqlite3.Connection, job_id: int, live: "Li
             readback(form, trace, fields + [f for f in api_fields if f["name"] in gh.SHOWN_AFTER], application, prof)
             check_challenge(form, submit)
             shot = form.shot(SHOTS / str(application["id"]) / f"{job_id}-filled.png")
-            if submit:                                # his turn: the filler never acts on the submit itself
+            if submit:                                # the user's turn: the filler never acts on the submit itself
                 with db.transaction(conn):            # when the wait ends, for the live view's countdown (§5)
                     ends_at = conn.execute("SELECT strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?)",
                                            (f"+{int(SUBMIT_WAIT_MINUTES * 60)} seconds",)).fetchone()[0]
@@ -1605,11 +1605,11 @@ def fill_form(payload: dict, *, conn: sqlite3.Connection, job_id: int, live: "Li
                 outcome = wait_for_submit(form, live)
                 if outcome == "confirmed":
                     confirmed = form.shot(SHOTS / str(application["id"]) / f"{job_id}-confirmation.png")
-                else:                                 # the wait's end, as the page then stands (Robin, Nov 10)
+                else:                                 # the wait's end, as the page then stands
                     keep_shot(form, application, job_id, outcome)
         except Park as p:
             park(form, application, job_id, p)
-    except NeedsInput:                                # a park's page; park() keeps its own, any other here (Robin, Nov 10)
+    except NeedsInput:                                # a park's page; park() keeps its own, any other here
         keep_shot(form, application, job_id, "parked")
         raise
     except Exception:                                 # a failed fill keeps the page it failed on
@@ -1623,14 +1623,14 @@ def fill_form(payload: dict, *, conn: sqlite3.Connection, job_id: int, live: "Li
         counts[src] = counts.get(src, 0) + 1
     if submit:
         done = submitted(conn, application, stored, outcome, confirmed if outcome == "confirmed" else None, form.url,
-                         ask=live is None or live.counter > 0)   # no frame shown, so nothing he could have sent
+                         ask=live is None or live.counter > 0)   # no frame shown, so nothing the user could have sent
         return {**done, "warnings": warnings} if warnings else done
     if jev is not None:                              # Jev's read beside today's group, by field name (issue 554)
         trace = [{**t, "jev": {**jev["reads"][t["name"]], "group": jev["groups"][t["name"]]}} if t["name"] in jev["reads"]
                  else t for t in trace]
     with db.transaction(conn):
         kept = {k: v for k, v in (db.get(conn, "application", application["id"])["answers"] or {}).items()
-                if k in ("browser", "edits", "form_link")}   # his session, his edits and his link outlive a fill (issue 452)
+                if k in ("browser", "edits", "form_link")}   # the user's session, the user's edits and the user's link outlive a fill (issue 452)
         kept.update({"jev_fields": jev["record"]} if jev is not None else {})
         db.update(conn, "application", application["id"], {"answers": {"picks": picks, "fields": trace, "url": form.url,
                                                                        "counts": counts, **kept},   # n keeps counting
@@ -1651,13 +1651,13 @@ def by_jev(stored: dict, submit: bool) -> bool:
 
 def decided_entry(field: dict, read: dict | None, prof: dict, conn, mine: dict, drafts: dict, posting: dict) -> dict:
     """One field of the server's fill under policy.jev_fields decide: form_decide.answer's as the plan holds it, {answer,
-    source, decided} with its `why` and `review` (§2.7, One function that answers a field; issue 1803). A field left his
+    source, decided} with its `why` and `review` (§2.7, One function that answers a field; issue 1803). A field left the user's
     parks with form_decide's line when the form requires it, when it asks for work authorization or sponsorship, when
     LEGAL_PARK finds citizenship, residence, export rules or a clearance in it, as the legal rule parks one today
     whatever Jev read but a sure written question or cover letter ("Describe a data export pipeline", issue 2060; one
-    is_consent knows, read as a consent or as nothing his profile answers, doesn't park for it), when Jev couldn't be
-    reached and is_legal matches it (issue 2094), or when an answer he gave or a profile line has no place in it; any
-    other optional one is left untouched, its line kept on its row: "If yes, which visa?" may have no answer of his, and
+    is_consent knows, read as a consent or as nothing the user's profile answers, doesn't park for it), when Jev couldn't be
+    reached and is_legal matches it (issue 2094), or when an answer the user gave or a profile line has no place in it; any
+    other optional one is left untouched, its line kept on its row: "If yes, which visa?" may have no answer of the user's, and
     a park takes no blank one."""
     from jobagent import fields as field_read, form_decide   # they import this module: on use
     meanings = ((read or {}).get("options") or {}).get("meanings")
@@ -1687,13 +1687,13 @@ def decided_entry(field: dict, read: dict | None, prof: dict, conn, mine: dict, 
         return entry
     p = Park("legal" if legal_ else "missing_profile_key" if why.startswith("Add ")   # ADD and missing_line open so
              else "no_option" if unplaced and field["options"] else "needs_you", field, why)
-    if marked:                                       # his text back in the card's box, the mark his to fill (issue 1167)
+    if marked:                                       # the user's text back in the card's box, the mark the user's to fill (issue 1167)
         p.draft = mine[name] if given else (drafts.get(name) or {}).get("text")
     raise p
 
 
 def nothing_answers(field: dict, got: dict) -> Park:
-    """The park of a required field nothing answers, with form_decide's line when it left the field his."""
+    """The park of a required field nothing answers, with form_decide's line when it left the field the user's."""
     return Park("needs_you", field, got["why"] if got["source"] == HIS else "The form requires it, and nothing answers it.")
 
 
@@ -1719,7 +1719,7 @@ def jev_read(conn, job_id: int, application: dict, api_fields: list[dict], job: 
             "groups": {f["name"]: form_group({**f, "us": in_us(posting)}) for f in read}, "record": field_read.record(found)}
 
 
-ASKED = ("needs_you", "no_option", "several_options", "legal", "missing_profile_key")   # parks his answer settles
+ASKED = ("needs_you", "no_option", "several_options", "legal", "missing_profile_key")   # parks the user's answer settles
 
 
 def gather(asks: list, plan: dict, field: dict, how) -> None:
@@ -1745,14 +1745,14 @@ def precheck(field: dict, got: dict) -> None:
 
 
 def asked_field(p: Park) -> dict:
-    """One field a park asks him about: its label, kind, options and why, and a written question's passing draft, which
+    """One field a park asks the user about: its label, kind, options and why, and a written question's passing draft, which
     starts in the card's box (#72); never a profile value."""
     return {"name": p.field["name"], "label": p.field["label"], "kind": p.field["kind"], "options": p.options, "why": p.why,
             "reason": p.reason, **({"draft": p.draft} if getattr(p, "draft", None) else {})}
 
 
 def asked(asks: list) -> Park:
-    """One park for every field that needs him: the first as the park's field, all of them in `fields`, each with its
+    """One park for every field that needs the user: the first as the park's field, all of them in `fields`, each with its
     label, kind, options and why, never a value (§2.7)."""
     first = asks[0]
     listed = [asked_field(p) for p in asks]
@@ -1763,7 +1763,7 @@ def asked(asks: list) -> Park:
 
 
 def check_challenge(form: Form, submit: bool) -> None:
-    """A visible challenge frame parks a fill `captcha`; in his own window or his live view, a submit's, it is his to
+    """A visible challenge frame parks a fill `captcha`; in the user's own window or the user's live view, a submit's, it is the user's to
     solve (§2.7)."""
     if not submit and form.challenge():
         raise Park("captcha", {"name": "captcha", "label": "a challenge frame", "kind": "captcha", "options": []},
@@ -1774,10 +1774,10 @@ NO_WATCHDOG = "the deadline watchdog is unavailable"   # no driver PID to end: t
 
 
 def wait_for_submit(form: Form, live: "Live | None" = None) -> str:
-    """Wait for him to submit, up to SUBMIT_WAIT_MINUTES (§2.7): "confirmed" once the URL turns to a confirmation path or
-    the form leaves the page with a thank-you message; "closed" when the window is closed, or in the live view at his
-    end event; else "timed_out". It only watches: no click, no key of its own; in the live view it applies his input,
-    exactly as he made it."""
+    """Wait for the user to submit, up to SUBMIT_WAIT_MINUTES (§2.7): "confirmed" once the URL turns to a confirmation path or
+    the form leaves the page with a thank-you message; "closed" when the window is closed, or in the live view at the user's
+    end event; else "timed_out". It only watches: no click, no key of its own; in the live view it applies the user's input,
+    exactly as the user made it."""
     import time
     if BEFORE_WAIT is not None:
         BEFORE_WAIT(form.page)
@@ -1798,7 +1798,7 @@ def wait_for_submit(form: Form, live: "Live | None" = None) -> str:
 
 def watch(form, deadline: float, live: "Live | None" = None) -> str:
     """The wait's passes (wait_for_submit): the deadline first, outside any error handling; in the live view each pass
-    also applies his new input, in order, and writes the page's frame, every LIVE_POLL_MS."""
+    also applies the user's new input, in order, and writes the page's frame, every LIVE_POLL_MS."""
     import time
     poll = LIVE_POLL_MS if live is not None else POLL_MS
 
@@ -1816,7 +1816,7 @@ def watch(form, deadline: float, live: "Live | None" = None) -> str:
             if form.page.locator(gh.FORM).count() == 0 and THANKS.search(form.page.locator("body").inner_text(timeout=PAGE_MS)):
                 return "confirmed"
             if live is not None:
-                if live.apply(form.page):             # his end event: Done, with no confirmation found
+                if live.apply(form.page):             # the user's end event: Done, with no confirmation found
                     return "closed"
                 live.frame(form.page)
             form.page.wait_for_timeout(poll)
@@ -1825,10 +1825,10 @@ def watch(form, deadline: float, live: "Live | None" = None) -> str:
                 return "timed_out"
             if gone(form):
                 return "closed"
-            time.sleep(poll / 1000)                   # the navigation after his click, say: wait one poll, look again
+            time.sleep(poll / 1000)                   # the navigation after the user's click, say: wait one poll, look again
 
 
-# ------------------------------------------------------------- the live view: frames out, his input in (§2.7, §8)
+# ------------------------------------------------------------- the live view: frames out, the user's input in (§2.7, §8)
 
 LIVE_FIELDS = {"tap": {"type", "x", "y"}, "scroll": {"type", "dy"}, "text": {"type", "text"}, "key": {"type", "key"},
                "end": {"type"}}                     # each event's fields, exactly
@@ -1837,7 +1837,7 @@ LIVE_FIELDS = {"tap": {"type", "x", "y"}, "scroll": {"type", "dy"}, "text": {"ty
 def live_refusal(event, viewport: dict) -> str | None:
     """Why one live-view event can't be taken, or None (§5): one JSON object with exactly its type's fields
     (LIVE_FIELDS), a tap inside the viewport, a scroll at most a viewport's height either way, text of 1 to LIVE_TEXT_MAX
-    characters, a key from LIVE_KEYS, or the end. The reason never quotes the event, so his text never comes back."""
+    characters, a key from LIVE_KEYS, or the end. The reason never quotes the event, so the user's text never comes back."""
     if not isinstance(event, dict):
         return "An event is one JSON object."
     kind = event.get("type")
@@ -1866,8 +1866,8 @@ def live_refusal(event, viewport: dict) -> str | None:
 
 class Live:
     """One live-view session (§2.7, §8): out/live/<application>/, holding the page's latest frame (frame.jpg, beside it
-    frame.json with a counter, the time and the page's host) and his input (input.jsonl, one event a line, appended by
-    the API). Created empty when the submit starts and deleted when it ends, on every path. His text lives only there:
+    frame.json with a counter, the time and the page's host) and the user's input (input.jsonl, one event a line, appended by
+    the API). Created empty when the submit starts and deleted when it ends, on every path. The user's text lives only there:
     never logged, never in a result."""
 
     def __init__(self, application_id: int, viewport: dict):
@@ -1895,7 +1895,7 @@ class Live:
         return self.events()
 
     def events(self) -> list[dict]:
-        """His new events, in order: whole lines only, so an append still being written waits for the next pass."""
+        """The user's new events, in order: whole lines only, so an append still being written waits for the next pass."""
         import json
         try:
             with open(self.folder / "input.jsonl", "rb") as f:
@@ -1918,10 +1918,10 @@ class Live:
         return out
 
     def apply(self, page) -> bool:
-        """Apply his new input to the page, exactly as he made it and nothing else: a tap as page.mouse.click in the
-        page's CSS pixels, a scroll as page.mouse.wheel, text as page.keyboard.type, a key from LIVE_KEYS. True at his
+        """Apply the user's new input to the page, exactly as the user made it and nothing else: a tap as page.mouse.click in the
+        page's CSS pixels, a scroll as page.mouse.wheel, text as page.keyboard.type, a key from LIVE_KEYS. True at the user's
         end event. An event the API should have refused is skipped; one that fails is dropped, its error unrecorded,
-        so his text never reaches a log."""
+        so the user's text never reaches a log."""
         for event in self.events():
             if live_refusal(event, self.viewport) is not None:
                 continue
@@ -2024,7 +2024,7 @@ def kill_browser(form) -> None:
 
 
 def gone(form: Form) -> bool:
-    """Is his window closed, or the browser disconnected? A failing check counts as gone."""
+    """Is the user's window closed, or the browser disconnected? A failing check counts as gone."""
     try:
         return form.page.is_closed() or not form.browser.is_connected()
     except Exception:
@@ -2035,7 +2035,7 @@ def submitted(conn, application: dict, stored: dict, outcome: str, shot: str | N
               lines: list[str] | None = None, ask: bool = True) -> dict:
     """What a submit's wait found, stored (§2.7): confirmed, the application sent now, its submit_mode kept parked and the
     posting applied, as Record as sent does; else not submitted, asked about in the console, never retried by itself.
-    `ask` false (a live view he ended before its first frame) records no question: he never saw the form."""
+    `ask` false (a live view the user ended before its first frame) records no question: the user never saw the form."""
     with db.transaction(conn):
         now = db.now(conn)
         if outcome == "confirmed":
@@ -2161,7 +2161,7 @@ URLISH = re.compile(r"^(https?://|www\.)|\.[a-z]{2,}(/|$)", re.I)
 
 
 def same_meaning(field: dict, shown_now, wanted, prof: dict) -> bool:
-    """Does the page show what was filled, as the widget means it, not as it formats it (§2.7; Robin's first fills)? A
+    """Does the page show what was filled, as the widget means it, not as it formats it (§2.7)? A
     phone compares digits, the country's dialing code allowed in front; a URL ignores its scheme, `www.` and a trailing
     slash; other text ignores leading and trailing space and case."""
     now, want = str(shown_now or ""), str(wanted or "")
@@ -2204,7 +2204,7 @@ def name_shown(text: str, name: str) -> bool:
 
 
 def resume_verdict(state: dict, name: str) -> str | None:
-    """None when the page really holds the résumé, else why not (§2.7; Robin's fills of Nov 10): no error under the field;
+    """None when the page really holds the résumé, else why not (§2.7): no error under the field;
     the input's first file is the PDF; and the page shows its name, or its own controls changed as an attach changes them
     (a Remove or Replace control, the Attach button gone). An input the page swapped out needs both: the name and a Remove
     or Replace control."""
@@ -2303,7 +2303,7 @@ def trace_view(answers: dict) -> dict | None:
     parts = [(count("profile"), "from your profile"), (count("bank"), "saved answer"), (count("you"), "from you"),
              (count("résumé"), "resume"), (count(YOURS), YOURS), (count(EMPTY), EMPTY)]
     parts += [(n, words) for n, words in ((count(DRAFT), "drafts to review" if count(DRAFT) != 1 else "draft to review"),
-                                         (count(HIS), HIS)) if n]   # a form answered in his browser (#162)
+                                         (count(HIS), HIS)) if n]   # a form answered in the user's browser (#162)
     line = ", ".join(f"{n} {'saved answers' if words == 'saved answer' and n != 1 else words}" for n, words in parts)
     return {"rows": rows, "line": line}
 
@@ -2336,12 +2336,12 @@ def submit_jobs(conn) -> dict:
 
 
 def submit_view(conn, application: dict, pending: dict | None = None) -> dict:
-    """What the console shows of an application's submit (§6): `waiting`, the job only while it runs (his window open on
-    his Mac, or on the server the form filling or open in the live view), and `line` saying so; `pending`, a submit
+    """What the console shows of an application's submit (§6): `waiting`, the job only while it runs (the user's window open on
+    the user's Mac, or on the server the form filling or open in the live view), and `line` saying so; `pending`, a submit
     still to finish, its `line` "Submit queued" (queued or held) or "Submit is waiting in Needs you" (parked); `ask`, why
-    a window or a live view ended with no confirmation (closed, timed out, or the worker crashed mid-wait), until he says
+    a window or a live view ended with no confirmation (closed, timed out, or the worker crashed mid-wait), until the user says
     whether it went through; `confirmation`, whether there is a confirmation screenshot; `left`, the questions left for
-    him; `screen`, whether this machine can show his window. With no screen (the server) a running submit's line is
+    the user; `screen`, whether this machine can show the user's window. With no screen (the server) a running submit's line is
     FILLING_LINE until the live view's first frame, then NO_DISPLAY, never WAIT_LINE (§2.7). While the submit runs and
     its form's fields are known, `filled` and `fields`: the fields its fill has gone through of the form's (issue 457).
     `pending`, a list's `submit_jobs`, read once for every row (issue 880)."""
@@ -2370,8 +2370,8 @@ def row_submit(conn, application_id: int | None, submits: dict) -> dict:
     """What Tonight's row says of its page's submit (§5, GET /api/tonight), from `submit_view` over `submit_jobs`' one
     read: `submit_said`, its line, None with no submit still to finish, on a sent application and while an ended window
     asks "Did it go through?"; `submit_live`, whether there is a live view to see, by the rule the workspace's bar uses
-    (fill.ts's fromRead): a submit queued, held or running, never one parked in Needs you, a form filled in his browser,
-    or one whose window is open on his Mac (issue 1442)."""
+    (fill.ts's fromRead): a submit queued, held or running, never one parked in Needs you, a form filled in the user's browser,
+    or one whose window is open on the user's Mac (issue 1442)."""
     job = submits.get(application_id)
     if job is None:
         return {"submit_said": None, "submit_live": False}
@@ -2395,10 +2395,10 @@ def fill_count(job) -> dict:
     return {"filled": numbers["filled"], "fields": numbers["fields"]}
 
 
-# ------------------------------------------------------------- step 9, part three: submit in his own browser
+# ------------------------------------------------------------- step 9, part three: submit in the user's own browser
 
-# Robin, Nov 12: on his laptop, in Chrome, a small extension (extension/) opens the form in a new tab of his browser and
-# fills it from the stored trace; he checks it, types the code Greenhouse emails, and clicks Submit himself (§2.7).
+# on the user's laptop, in Chrome, a small extension (extension/) opens the form in a new tab of the user's browser and
+# fills it from the stored trace; the user checks it, types the code Greenhouse emails, and clicks Submit themselves (§2.7).
 BROWSER_LINES = {"filling": "Filling in your browser", "filled": "Filled in your browser. Check it and click Submit there."}
 REFILL = "Fill it again first: it's free, the stored picks are used and no model is called."
 SUBMIT_PENDING = "A submit of this application is still to finish on the server: let it finish, or settle it in Needs you."
@@ -2445,7 +2445,7 @@ def browser_state(conn, answers: dict) -> str | None:
 
 
 def browser_deadline(b: dict) -> str:
-    """When a session stops waiting, in §1's format: BROWSER_FILLED_HOURS after its last `filled` report, since he may be
+    """When a session stops waiting, in §1's format: BROWSER_FILLED_HOURS after its last `filled` report, since the user may be
     writing answers; with no report, SUBMIT_WAIT_MINUTES after its start (fix round 1)."""
     import datetime as dt
     if b.get("filled_at"):
@@ -2457,7 +2457,7 @@ def browser_deadline(b: dict) -> str:
 
 
 def written(t: dict) -> bool:
-    """A written question, his in the browser: a textarea, or a text field whose label asks why (§2.7). Putting the
+    """A written question, the user's in the browser: a textarea, or a text field whose label asks why (§2.7). Putting the
     drafts into the page is a later build."""
     return t.get("type") == "textarea" or (t.get("type") == "text" and bool(WHY.search(t.get("label") or "")))
 
@@ -2483,15 +2483,15 @@ def browser_plan(application: dict) -> dict:
     `dom`, `kind`, `label` and `required`; for a field the fill answered, the text, or the exact option(s) it picked with
     what to type to find each (a location's city, the phone country's name, else the option itself), and for the phone
     country its ISO code, dialing code and name (`iso`, `dial`, `country`), which its read back takes (#72); `yours` for yours at
-    submit, left empty, left to him or a written question, which carry no value and are left untouched, but a written question the
-    fill answered with his edit of its draft, which carries his text (issue 452)."""
+    submit, left empty, left to the user or a written question, which carry no value and are left untouched, but a written question the
+    fill answered with the user's edit of its draft, which carries the user's text (issue 452)."""
     answers = application["answers"] or {}
     fields = answers.get("fields") or []
     country = next((t["answer"] for t in fields if t["name"] == "country" and t.get("answer")), None)
     entries = []
     mine = edits(answers)
     for t in fields:
-        edited = t["source"] == "you" and t["name"] in mine and t["answer"] == mine[t["name"]]   # his edit (issue 452)
+        edited = t["source"] == "you" and t["name"] in mine and t["answer"] == mine[t["name"]]   # the user's edit (issue 452)
         yours = t["source"] in (YOURS, EMPTY, HIS, DRAFT) or (t["source"] != "résumé" and written(t) and not edited)
         entry = {"name": t["name"], "dom": t["dom"], "kind": t["type"], "label": t["label"], "required": t["required"],
                  "yours": yours}
@@ -2528,22 +2528,22 @@ def typed_for(t: dict, option: str) -> str:
     return option
 
 
-# ------------------------------------------------------------- Fill this form: a form read in his browser (#162)
+# ------------------------------------------------------------- Fill this form: a form read in the user's browser (#162)
 
-# Robin, Nov 17: "the job page (application) is opened by me but data is filled by extension and I submit the form." The
+# The
 # extension reads the form on the page and sends its fields; the console answers each one here, in the request, with no
 # job and no model call, by resolve's strict order, or under policy.jev_fields decide by form_decide.answer from Jev's
 # read (§2.7, Fill this form).
 PAGE_KINDS = ("text", "textarea", "choice", "multi", "checkbox", "file", "consent", "location",
-              "suggest")                              # the form reader's, and a box whose suggestions load as he types
+              "suggest")                              # the form reader's, and a box whose suggestions load as the user types
 NO_LINE = "No profile line matches this question."
-HIS = "yours to answer"                               # a field the page answers leave to him, with its line
-DRAFT = "draft"                                       # his passing draft from Form questions, marked for his review
+HIS = "yours to answer"                               # a field the page answers leave to the user, with its line
+DRAFT = "draft"                                       # the user's passing draft from Form questions, marked for the user's review
 
 
 def page_refusal(conn, application: dict) -> str | None:
-    """Why no form read in his browser is answered (§2.7, Fill this form): an application already sent, or no PDF. Any
-    site: the form is on the page he opened."""
+    """Why no form read in the user's browser is answered (§2.7, Fill this form): an application already sent, or no PDF. Any
+    site: the form is on the page the user opened."""
     if application["submitted_at"] is not None or db.sent_application(conn, application["posting_id"]):
         return SENT
     if not application["resume_path"] or not pdf_path(application).is_file():
@@ -2568,8 +2568,8 @@ def by_label(named: dict, labels: dict) -> dict:
 
 def page_sources(conn, application: dict) -> tuple[dict, dict, dict]:
     """What resolve reads for this application, by the question's label, since a page's own handle for a field is never
-    a stored name: his answers (the trace's `you` rows, then his answers to its latest fill), apply_field's stored picks,
-    and his drafts from Form questions (§2.7, Fill this form)."""
+    a stored name: the user's answers (the trace's `you` rows, then the user's answers to its latest fill), apply_field's stored picks,
+    and the user's drafts from Form questions (§2.7, Fill this form)."""
     stored = application["answers"] or {}
     trace = stored.get("fields") or []
     labels = {f["name"]: f.get("label") for f in (application.get("form") or {}).get("fields") or []}
@@ -2605,7 +2605,7 @@ def is_resume(field: dict) -> bool:
 def decided(field: dict, prof: dict, conn, mine: dict, drafts: dict, read: dict | None, posting: dict | None) -> dict:
     """One page field's answer under policy.jev_fields decide: form_decide.answer from Jev's read of it, None when Jev
     couldn't be reached, what its options mean, and the posting's `triage_fields` (§2.7, One function that answers a
-    field). His answers and drafts come by the question's label, as page_sources gives them."""
+    field). The user's answers and drafts come by the question's label, as page_sources gives them."""
     from jobagent import form_decide                 # it imports this module: on use
     label, name = gh.normal(field["label"]), field["name"]
     named = lambda by: {name: by[label]} if label in by else {}   # noqa: E731
@@ -2620,10 +2620,10 @@ def page_answer(field: dict, prof: dict, conn, mine: dict, picks: dict, drafts: 
 
     Then it goes in resolve's strict order with no model call (§2.7, Fill this form): {source} with
     `value` (text, or a multi's list), `options` (a choice's exact option texts) or `file` "resume"; `review` true on a
-    draft; `yours` true with `why` for what is his. A written question or a cover letter the bank and his answers leave
-    open takes his draft when it passed its checks, required or not; with none, or one that failed, a required one is his
+    draft; `yours` true with `why` for what is the user's. A written question or a cover letter the bank and the user's answers leave
+    open takes the user's draft when it passed its checks, required or not; with none, or one that failed, a required one is the user's
     with the written lines (WRITTEN_NONE, WRITTEN_FAILED) and an optional one is left empty, as resolve has it. A legal
-    name comes only from identity.legal_name; without it the field is his, NO_LINE (rule 2, fix round 1)."""
+    name comes only from identity.legal_name; without it the field is the user's, NO_LINE (rule 2, fix round 1)."""
     from jobagent import fields as field_read
     if (mode or field_read.mode()) == "decide":
         return decided(field, prof, conn, mine, drafts, read, posting)
@@ -2642,10 +2642,10 @@ def page_answer(field: dict, prof: dict, conn, mine: dict, picks: dict, drafts: 
     legal_name = label_key(field) == LEGAL_NAME
     try:
         got = resolve(field, prof, conn, mine, picks, drafts)
-        if passing and (got is None or got["source"] == EMPTY):   # nothing of his or the bank's: his draft, to review
+        if passing and (got is None or got["source"] == EMPTY):   # nothing of the user's or the bank's: the user's draft, to review
             raise written_park(field, drafts)
     except Park as p:
-        if legal_name and p.reason == "missing_profile_key":    # no legal name entry: his, never first and last joined
+        if legal_name and p.reason == "missing_profile_key":    # no legal name entry: the user's, never first and last joined
             return his(NO_LINE)
         if p.draft:                                   # never typed with an open mark; an empty optional one goes (1167)
             value = typed_text(p.draft)
@@ -2655,7 +2655,7 @@ def page_answer(field: dict, prof: dict, conn, mine: dict, picks: dict, drafts: 
         return his(NO_LINE)
     if got["source"] == YOURS:
         return {"source": YOURS, "yours": True}
-    if legal_name and got["source"] == EMPTY:       # optional or not, a legal name nobody gave is his (rule 2)
+    if legal_name and got["source"] == EMPTY:       # optional or not, a legal name nobody gave is the user's (rule 2)
         return his(NO_LINE)
     if got["source"] == EMPTY or got["answer"] is None:
         return {"source": EMPTY}
@@ -2676,7 +2676,7 @@ def page_answer(field: dict, prof: dict, conn, mine: dict, picks: dict, drafts: 
 
 def page_row(field: dict, key: str, got: dict, application: dict) -> dict:
     """The record of one page field, a trace row as the server fill's (§2.7): its handle as `name`, no `dom`, so the
-    extension's own plan is never built from it (REFILL); a draft keeps `review`, his field its `why`. A box that suggests
+    extension's own plan is never built from it (REFILL); a draft keeps `review`, the user's field its `why`. A box that suggests
     records what is typed in it."""
     option = got.get("options")
     option = (option if field["kind"] == "multi" else option[0]) if option else None
@@ -2735,10 +2735,10 @@ def tab_address(url: str) -> str:
 
 
 def page_match(conn, urls: list[str]) -> dict:
-    """Which application a form he opened belongs to (§2.7, Fill this form, #163): the tab's address and its frames',
+    """Which application a form the user opened belongs to (§2.7, Fill this form, #163): the tab's address and its frames',
     each read by form_job, matched to a posting's link or form link (form_link) by the same (ats, job id). A match is that
     posting's application, {application: {id, company, title}}, when it is unsent and has its PDF; a posting with no
-    tailored page or one already sent is {line} (NO_PAGE, MATCH_SENT). No match, or matches on two postings, lists his
+    tailored page or one already sent is {line} (NO_PAGE, MATCH_SENT). No match, or matches on two postings, lists the user's
     unsent applications with a PDF, newest first, to pick from: {choices: [{id, company, title}]}. An unsent
     application whose chosen link (Use this link, `answers.form_link`) is the tab's address or a frame's, compared as
     tab_address reads them, matches its posting too, on any site (issue 606)."""
@@ -2752,7 +2752,7 @@ def page_match(conn, urls: list[str]) -> dict:
                 found[p["id"]] = p
     unsent = [a for a in db.applications(conn, listed=True) if a["submitted_at"] is None]
     tabs = {tab_address(u) for u in urls[:MATCH_IDS]} - {""}
-    for a in unsent:                                  # the link he chose, on any site (issue 606)
+    for a in unsent:                                  # the link the user chose, on any site (issue 606)
         if (link := chosen_link(a["answers"])) and tab_address(link) in tabs:
             found.setdefault(a["posting_id"], {"id": a["posting_id"]})
     brief = lambda a: {"id": a["id"], "company": a["company"], "title": a["title"]}   # noqa: E731
@@ -2769,8 +2769,8 @@ def page_match(conn, urls: list[str]) -> dict:
 def page_answers(conn, application: dict, fields: list[dict], reads: list[dict | None] | None = None,
                  posting: dict | None = None) -> tuple[list[dict], list[dict]]:
     """Every field the page sent, answered (page_answer), and the record of each as the server fill's trace: (the reply's
-    entries, each with its `key`, and the rows). A text or written field whose label is a question he edited the draft
-    of takes his edit, as his own answer, before anything else of his (issue 452). The résumé's row records the name it
+    entries, each with its `key`, and the rows). A text or written field whose label is a question the user edited the draft
+    of takes the user's edit, as the user's own answer, before anything else of the user's (issue 452). The résumé's row records the name it
     goes out under, upload_name's, as the reply's `resume` gives it (issue 529). `reads` is Jev's read of each field, in
     the fields' order, None when nothing was read, and `posting` the application's: page_answer uses both only under
     policy.jev_fields decide (issue 1802), read once here for the whole form."""
@@ -2785,7 +2785,7 @@ def page_answers(conn, application: dict, fields: list[dict], reads: list[dict |
         field = in_form(page_field(raw), earlier, posting)   # the form's answers before it (issue 2524)
         label = gh.normal(field["label"])
         typed = field["kind"] in (*WROTE, "suggest")
-        own = {**mine, label: his[label]} if typed and label in his else mine   # his edit first (issue 452)
+        own = {**mine, label: his[label]} if typed and label in his else mine   # the user's edit first (issue 452)
         got = page_answer(field, prof, conn, own, picks, drafts, read, posting, mode=mode)
         entries.append({"key": raw["key"], **got})
         earlier.append((field, got.get("options") or got.get("value")))
@@ -2794,7 +2794,7 @@ def page_answers(conn, application: dict, fields: list[dict], reads: list[dict |
 
 
 def running_line(application_id: int, screen: bool) -> str:
-    """A running submit's sentence (§2.7, §6): his window on his Mac; on the server the form filling, then open in the
+    """A running submit's sentence (§2.7, §6): the user's window on the user's Mac; on the server the form filling, then open in the
     live view once its first frame is written."""
     if screen:
         return WAIT_LINE
@@ -2809,7 +2809,7 @@ def live_view(conn, application_id: int) -> dict:
     (queued or held), filling (running, no frame yet), live (running, a frame written) or ended; `frame`, the latest
     frame's counter; `ends_at`, when the wait ends; `reason` once ended: confirmed, closed, timed_out, a park's reason, or
     failed, or `cancelled` (Done while queued); `viewport`, the page's size in CSS pixels, which a tap is scaled to; `ask`,
-    whether "Did it go through?" is open for it, true only once he could have seen the form."""
+    whether "Did it go through?" is open for it, true only once the user could have seen the form."""
     found = conn.execute("""SELECT id FROM job WHERE kind = 'fill_application'
                             AND json_extract(payload, '$.application_id') = ? AND json_type(payload, '$.submit') = 'true'
                             ORDER BY id DESC LIMIT 1""", (application_id,)).fetchone()
@@ -2832,7 +2832,7 @@ def live_view(conn, application_id: int) -> dict:
 
 
 def went_ask(conn, application_id: int) -> bool:
-    """Whether "Did it go through?" is open for the application: its submit ended unconfirmed after he could see it."""
+    """Whether "Did it go through?" is open for the application: its submit ended unconfirmed after the user could see it."""
     row = db.get(conn, "application", application_id)
     unconfirmed = (row["answers"] or {}).get("unconfirmed") or {}
     return row["submitted_at"] is None and bool(unconfirmed) and not unconfirmed.get("answered")
@@ -2841,7 +2841,7 @@ def went_ask(conn, application_id: int) -> bool:
 def live_input(conn, application_id: int, event: dict) -> None:
     """POST /api/applications/:id/live/input and …/live/end (§5): append one event to the session's input.jsonl, where
     the job's next pass applies it. LiveRefused(409) unless the live view is open (for the end, filling or live) and
-    he hasn't ended it; ValueError for an event live_refusal refuses. Nothing is logged: his text lives only in that
+    the user hasn't ended it; ValueError for an event live_refusal refuses. Nothing is logged: the user's text lives only in that
     file, which the job deletes as the session ends."""
     import json
     view = live_view(conn, application_id)
@@ -2887,17 +2887,17 @@ FETCH = lambda slug, job_id: gh.fetch(slug, job_id)  # noqa: E731  the Job Board
 
 FORM_GROUPS = ("flagged", "written", "cover_letter", "yours", "yours_at_submit", "usual")   # how the form section lists them
 GONE = "The form is gone: the posting is closed."
-# Why a form wasn't read, each with the paste box under it (Robin, Nov 12; §2.7, The form reader).
+# Why a form wasn't read, each with the paste box under it (§2.7, The form reader).
 NO_LINK = "This posting has no link to its form: paste its questions."
 SIGN_IN = "This site asks you to sign in before its form, which is never done for you: paste its questions."
 CHALLENGE = "This site showed a challenge page, which is never solved for you: paste its questions."
 NO_FORM = "No application form was found on its page: paste its questions."
 STEPS = "This form shows its questions only after earlier steps: paste its questions."
-ANSWER_WORDS = 150                                    # a written answer with no stated limit (Robin, Nov 12)
+ANSWER_WORDS = 150                                    # a written answer with no stated limit
 COVER_WORDS = (250, 350)                              # a cover letter with no stated limit: under or over fails (Nov 12, fix round 1)
-WORDS_PER_SENTENCE = 25                               # a sentence limit's words: this times its count (#142, Robin can change it)
+WORDS_PER_SENTENCE = 25                               # a sentence limit's words: this times its count (#142)
 # The topics writer's lengths when the form states none (issue 711; Fable's design of Nov 27, step 6, and of Nov 28,
-# section 10.5; Robin, Nov 27): words at most, by what the question asks, the first kind deciding; "both" is a question
+# section 10.5): words at most, by what the question asks, the first kind deciding; "both" is a question
 # asking company_interest and working_there; None a question that asks nothing in particular. A stated limit is held as
 # stated, a ceiling and never a target. The cover letter's is a range, a starting point's three sentences too.
 TOPIC_WORDS = {"company_interest": 120, "working_there": 120, "both": 140, "why_role": 120, "fit": 120,
@@ -2910,7 +2910,7 @@ STARTING_SENTENCES = 3
 
 def topic_cover_words(pol: dict | None = None) -> tuple[int, int]:
     """The topics writer's cover letter with no stated limit, in words: 200 to 300 while policy.letter_plan is on, the
-    writer following the plan, else 180 to 260 (Fable 4.10; Robin, Nov 29, question 5; issue 744)."""
+    writer following the plan, else 180 to 260 (Fable 4.10; issue 744)."""
     from jobagent import questions
     return TOPIC_COVER_WORDS_PLANNED if questions.letter_plan_mode(pol) == "on" else TOPIC_COVER_WORDS
 LIMIT_UNITS = {"char": "characters", "character": "characters", "word": "words"}
@@ -3007,7 +3007,7 @@ def stated_limit(*texts: str) -> dict | None:
     """Every limit the question states in its label or description, at once (#142): a word or character limit, {max, unit}
     ("500 characters max", "in 150 words or less", "Character limit: 500", "Please limit your response to 200 words"),
     a range ("200 to 400 words", "great answers are often 200-400 words") being the target, {min, max, unit}, its upper
-    end the limit (Robin, Nov 12, fix round 1); and a sentence limit, `sentences` {max} or {min, max} ("in one sentence",
+    end the limit; and a sentence limit, `sentences` {max} or {min, max} ("in one sentence",
     "(1-2 sentences)", "3 sentences or fewer", "up to 3 sentences", "a sentence or two", "a couple of sentences", "a few
     sentences", "share 3-4 sentences", "give us 2 sentences"). None when none is stated. Precision first: only a number
     pair or a bound joined to "words" or "characters", never a live counter ("Word count: 0/300"), and a count joined to
@@ -3022,7 +3022,7 @@ def stated_limit(*texts: str) -> dict | None:
 
 def is_cover_letter(field: dict) -> bool:
     """A file or text field named as a cover letter, or whose label or description asks for one ("Additional
-    Information: add a cover letter or anything else", Robin, Nov 12, fix round 1)."""
+    Information: add a cover letter or anything else")."""
     if field["name"] in ("cover_letter", "cover_letter_text"):
         return True
     for text in (field["label"] or "", field.get("description") or ""):   # each on its own: a label's negation never reaches it
@@ -3037,7 +3037,7 @@ def form_group(field: dict) -> str:
     """Where the form section lists a field, by the filler's own rules in the filler's order (resolve), so the reader and
     the filler always agree, with FACTS added: usual (the résumé, a field the fixed table answers, a sponsorship or
     authorization question the legal rule answers), flagged (a LEGAL_PARK question: a flag, never a rejection), yours at
-    submit (a consent), cover_letter, yours (a fact only he gives, a question aimed at AI tools, or anything else) and
+    submit (a consent), cover_letter, yours (a fact only the user gives, a question aimed at AI tools, or anything else) and
     written (a textarea, or a label asking why), §2.7. `us` says whether the posting is in the US; a field read with no
     posting known leaves it out, and is then taken as in the US."""
     if field["name"] == "resume" or (field["group"] == "form" and field["kind"] == "file" and RESUME.search(field["label"])
@@ -3048,7 +3048,7 @@ def form_group(field: dict) -> str:
     if is_legal(field):
         if LEGAL_PARK.search(field["label"] + " " + " ".join(field["options"])):
             return "flagged"
-        if elsewhere({**field, "us": field.get("us", True)}):   # the legal rule leaves it his (issue 2524)
+        if elsewhere({**field, "us": field.get("us", True)}):   # the legal rule leaves it the user's (issue 2524)
             return "yours"
         return "usual" if len([k for k, pat in LEGAL_KEYS.items() if pat.search(field["label"])]) == 1 else "yours"
     if is_cover_letter(field):
@@ -3058,7 +3058,7 @@ def form_group(field: dict) -> str:
     if table_key(field):
         return "usual"
     if FACTS.search(field["label"]) or ai_aimed(field):
-        return "yours"                                # a fact only he gives, or a question aimed at AI tools (#72)
+        return "yours"                                # a fact only the user gives, or a question aimed at AI tools (#72)
     if field["kind"] == "textarea" or WHY.search(field["label"]):
         return "written"
     return "yours"
@@ -3076,8 +3076,8 @@ def decided_group(field: dict, read: dict | None, posting: dict, greenhouse: boo
     """Where the form section lists a stored field under policy.jev_fields decide, as the fill answers it (issue 1803):
     form_decide's exact steps first, a consent or a choice of one option yours at submit and Greenhouse's own field ids
     usual, then form_decide.group_of Jev's read. A cover letter stays a cover letter when the form takes it as a file,
-    so it can still be drafted when he asks, and a legal line the legal rule leaves to him, by the posting's location or
-    the country it asks about, is his."""
+    so it can still be drafted when the user asks, and a legal line the legal rule leaves to the user, by the posting's location or
+    the country it asks about, is the user's."""
     from jobagent import form_decide                 # it imports this module: on use
     if field["kind"] == "consent" or (field["kind"] in ("choice", "multi") and len(field["options"]) == 1):
         return "yours_at_submit"
@@ -3097,7 +3097,7 @@ def decided_groups(form: dict, posting: dict) -> dict:
 
 
 def unread_fields(form: dict) -> set[str]:
-    """The names of the fields only Jev could have listed that no read of Jev's covers, now or before: what a draft he
+    """The names of the fields only Jev could have listed that no read of Jev's covers, now or before: what a draft the user
     asked for can't be written from when Jev can't be reached (issue 1803, fix round 1)."""
     return {f["name"] for f in form["fields"] if f["group"] == "yours" and not f.get("jev") and f["kind"] != "hidden"}
 
@@ -3123,7 +3123,7 @@ API_SOURCES = ("greenhouse", "ashby")                 # read from the site's dat
 
 def read_form(posting: dict, stored: dict | None = None) -> dict:
     """The posting's form as form_as_read gives it, each work authorization or sponsorship question listed with the
-    posting's location known: one about the job's country is his unless the posting is in the US (issue 2524)."""
+    posting's location known: one about the job's country is the user's unless the posting is in the US (issue 2524)."""
     form = form_as_read(posting, stored)
     if form.get("kept"):                              # the stored form, whose groups stand until a site's next read
         return form
@@ -3192,9 +3192,9 @@ def not_read(why: str) -> dict:
     return {"source": "not_read", "why": why, "fields": []}
 
 
-# YC's standard question (issue 714; Fable's design of Nov 28, section 10.2; Robin, Nov 28, 8:17 AM and 12:07 PM): every
+# YC's standard question (issue 714; Fable's design of Nov 28, section 10.2): every
 # YC posting's form asks it, and the form is never read, so the form job adds it, under policy.answer_writer topics only.
-YC_QUESTION = "Why are you interested in {company}?"   # his wording, the company's name filled in
+YC_QUESTION = "Why are you interested in {company}?"   # the user's wording, the company's name filled in
 YC_KEY, YC_STANDARD = "yc_interest", "ycombinator"   # the field's name, and its `standard`: not read from a form
 YC_WORDS = 50                                         # policy.yc_interest_words absent (jev-additions 7: shorter than 80)
 
@@ -3284,8 +3284,8 @@ def page_form_field(raw: dict) -> dict:
 
 
 def pasted_form(questions: list[str], cover_letter: bool) -> dict:
-    """Questions he pasted, one per line, as the form's fields (source `pasted`), each a written field sorted by the same
-    rules, so a pasted salary question is still his and a pasted consent still yours at submit; the tick adds an optional
+    """Questions the user pasted, one per line, as the form's fields (source `pasted`), each a written field sorted by the same
+    rules, so a pasted salary question is still the user's and a pasted consent still yours at submit; the tick adds an optional
     cover letter (§2.7)."""
     fields = []
     for i, line in enumerate(q for q in (" ".join(x.split()) for x in questions) if q):
@@ -3297,7 +3297,7 @@ def pasted_form(questions: list[str], cover_letter: bool) -> dict:
     return {"source": "pasted", "fields": fields}
 
 
-ADDED = "his"                                         # a field's `source` when he added it to the form (issue 741)
+ADDED = "his"                                         # a field's `source` when the user added it to the form (issue 741)
 
 
 def same_label(label: str) -> str:
@@ -3306,14 +3306,14 @@ def same_label(label: str) -> str:
 
 
 def is_added(field: dict) -> bool:
-    """Whether the form's field is a question he added (source `his`, issue 741)."""
+    """Whether the form's field is a question the user added (source `his`, issue 741)."""
     return field.get("source") == ADDED
 
 
 def added_fields(questions: list[str], fields: list[dict]) -> tuple[list[dict], list[str]]:
-    """His questions, one a line, as fields to append to the form's `fields` (§2.6, The form questions: his own questions;
+    """The user's questions, one a line, as fields to append to the form's `fields` (§2.6, The form questions: the user's own questions;
     issue 741): each a textarea sorted by the same rules as a pasted one, source `his`, named `his_<n>` past every name the
-    form holds; a question already on the form, or twice in his lines, by its label with spaces and case aside, is not
+    form holds; a question already on the form, or twice in the user's lines, by its label with spaces and case aside, is not
     added. (the new fields, the labels not added)."""
     seen = {same_label(f.get("label")) for f in fields}
     taken = {f["name"] for f in fields}
@@ -3336,7 +3336,7 @@ def added_fields(questions: list[str], fields: list[dict]) -> tuple[list[dict], 
 
 
 def with_added(form: dict, added: list[dict]) -> dict:
-    """The form with his added questions after its own, none twice, the counts following (issue 741): what a re-read keeps.
+    """The form with the user's added questions after its own, none twice, the counts following (issue 741): what a re-read keeps.
     An added question whose label, by same_label, is now one of the form's own questions, or an earlier added one's, is
     left out, so no question is on the form twice or drafted twice (issue 1187, from #773's review)."""
     if not added:
@@ -3353,7 +3353,7 @@ def with_added(form: dict, added: list[dict]) -> dict:
 
 
 def added_for(application: dict, fields: list[dict]) -> tuple[dict, dict]:
-    """His added questions' drafts and edits, keyed by the name of the read field whose label is the question's, gh.normal
+    """The user's added questions' drafts and edits, keyed by the name of the read field whose label is the question's, gh.normal
     aside, for each field with no draft or edit of its own: so the server's fill fills an added question as any written
     one (§2.7, issue 741). (drafts, edits)."""
     added = {f["name"]: gh.normal(f["label"]) for f in (application.get("form") or {}).get("fields") or [] if is_added(f)}

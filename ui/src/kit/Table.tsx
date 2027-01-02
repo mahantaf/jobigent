@@ -1,6 +1,6 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: The kit; docs/console/kit.md). Table: rows by key in a
 // panel. On a phone (760 px and narrower) each row is a card titled by its first cell, every other cell under it with
-// its column's name (the plan's §17.7). A row he can open is in the Tab order, opens on a click anywhere on it but its
+// its column's name (the plan's §17.7). A row the user can open is in the Tab order, opens on a click anywhere on it but its
 // tick box, its links and its buttons, never one that ends a text selection (rowClick.ts, issue 859), or Enter, and draws its
 // focus ring inside its edge (§9); a ticked row keeps its color under the pointer. A table with no rows shows its one
 // line, never a lone header. Loading (§4.15, moments 16 and 22): `loading="first"` with no rows to show draws grey rows
@@ -48,7 +48,7 @@ export interface TableProps {
   readonly label: string;
   readonly columns: readonly Column[];
   readonly rows: readonly Row[];
-  /** The one line an empty table shows, in his words: "Nothing was sent this week." */
+  /** The one line an empty table shows, in the user's words: "Nothing was sent this week." */
   readonly empty: string;
   readonly onOpen?: (key: string) => void;
   /** The keys of the ticked rows; given with onTick, each row has a tick box. */

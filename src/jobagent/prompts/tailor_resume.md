@@ -37,9 +37,9 @@ it prints, its text.
 ## The variants: what a good page looks like
 
 Each variant's bullets are where the page starts, and its printed lines how long
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 Senior Software Engineer role on C and D) whole on page 1, and page 2 at least 15
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 role under 6; a page need not be full. On a full page a line added anywhere has to
 come out somewhere: count a swap's lines from the bank.
 
@@ -54,29 +54,29 @@ trait in words ("self-starter", "fast learner", "passionate").
 
 ## How to route a posting, when no variant is given
 
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 
 ## The method
 
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
    carry, and copy each one verbatim into `phrases`. Each must then appear
    word for word in your summary, a bullet or a skills row. Only phrases for
    skills the ledger shows, never invented ones.
 2. Swap bullets by ID to surface what the posting emphasizes, and reorder them.
    The first two bullets under a role carry the strongest ones. A role prints at
-   [left out of the public code: the working candidate's own material]
+   [your own text goes here]
    Prefer a two-line bullet to a three-line one.
 3. Choose, order and swap bank bullets. Rewrite one only as the Rewrites section allows.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
    row labels and terms, and the `tech` of page projects.
 5. With rewrites off, Python prints the variant's summary word for word: return
-   [left out of the public code: the working candidate's own material]
+   [your own text goes here]
    Place a posting phrase where it reads naturally; if it doesn't read naturally
    in the summary,
    leave it out.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 
 ## Rewrites
 
@@ -95,12 +95,12 @@ bank's text instead, in that same pass.
 
 ## Selections
 
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 {selections}. One prints only as the last bullet in its role.
 
 ## Pinned lines
 
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 count toward that role's 6: {pinned}
 
 ## Versions of one bullet
@@ -113,7 +113,7 @@ version that fits the posting, and never print two:
 ## Projects entries
 
 Jobigent's bullets (J1, J5, J6, J7 and J8) print in its Projects entry, J7 always second there. Python adds an entry when you
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 
 ## Rules for every word you write
 
@@ -161,7 +161,7 @@ pages: page 2 under 15 lines needs more on the page; the anchor role or, on C an
 D, G10 running onto page 2 needs less above it; on C and D a publications list
 starting on page 1 needs more above it.
 
-A line marked `[your_change]` is Robin's own change, in his words. `summary_asked`
+A line marked `[your_change]` is the user's own change, in his words. `summary_asked`
 says whether it asks for a different summary: "yes" only when his words ask to
 change what the summary says, then write that summary in `summary`; "no" when they don't, or
 only mention it ("drop that bullet and leave the summary as it is"), and with no
@@ -187,7 +187,7 @@ Return ONLY this JSON:
   "changes": [
     {{"bullet": "<bank ID>", "change": "add | drop | swap | move", "replaces": "<the bank ID it replaces, for a swap, else empty>", "why": "<one plain sentence>"}}
   ],
-  "summary_asked": "<yes or no: does Robin's change ask for a different summary>"
+  "summary_asked": "<yes or no: does the user's change ask for a different summary>"
 }}
 
 `bullets` is in print order; `rewrite` is null for the bank's text. Python places each under the role its project belongs to. `projects` on a bullet must be among those the bank lists for it.

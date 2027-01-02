@@ -275,7 +275,7 @@ def posting_list(conn: sqlite3.Connection, posting_id: int, jd: str, job_id: int
 
 
 def not_scored(conn: sqlite3.Connection, posting_id: int) -> list[dict]:
-    """The posting's stored logistics and mission items, which the review lists as not scored (Robin, Nov 7)."""
+    """The posting's stored logistics and mission items, which the review lists as not scored."""
     return [{k: it.get(k) for k in ("id", "text", "type")} for it in extract.not_scored(db.get(conn, "posting", posting_id)["requirement_list"])]
 
 
@@ -634,9 +634,9 @@ def fix_sets(review: Review, printed: list[tuple[str, str]], selections, role_of
 
 GAP_REASONS = ("gap", "rewording_off", "not_offered", "selection", "unmatched", "second_version", "founding_pair", "role_full", "pinned",
                "past_limit", "plan_page", "summary")   # why a fix is on the Gaps row (§6); plan_page: not on a requirement-first page yet
-                                                        # (Nov 12); summary: no fix rewrites it, Robin's own words in Revise do (Nov 12)
+                                                        # (Nov 12); summary: no fix rewrites it, the user's own words in Revise do (Nov 12)
 # A fix naming the summary, by the word or by a summary sentence's review key (S1): the review reads and scores the summary,
-# and its notes may name a problem with it, but no fix it proposes rewrites it (Robin, Nov 12, 19:57).
+# and its notes may name a problem with it, but no fix it proposes rewrites it.
 SUMMARY_TARGET = re.compile(r"\s*(?:the\s+)?(?:summary\b|S\d+\b)", re.I)
 
 
@@ -725,7 +725,7 @@ def sorted_fixes(review: Review, printed: list[tuple[str, str]], selections, rol
 
     def judged(fix: dict) -> tuple[dict, str | None, str | None, str | None]:
         """(the fix as marked, why it is on the Gaps row or None, the printed bullet it names, the role it adds to)."""
-        if fix["action"] != "add" and SUMMARY_TARGET.match(fix.get("target") or ""):   # never a summary (Robin, Nov 12)
+        if fix["action"] != "add" and SUMMARY_TARGET.match(fix.get("target") or ""):   # never a summary
             return fix, "summary", None, None
         if fix["action"] not in actions:
             return fix, "gap" if fix["action"] == "gap" else "rewording_off", None, None
@@ -802,13 +802,13 @@ def page_hash(pdf_path: Path) -> str:
     return hashlib.sha256(pdf_path.read_bytes()).hexdigest()
 
 
-DELETED_ON_PAGE = "This page prints {} the bank no longer has{}. Tailor it again to review it."   # Robin, Nov 14 (issue #65)
+DELETED_ON_PAGE = "This page prints {} the bank no longer has{}. Tailor it again to review it."   # (issue #65)
 
 
 def deleted_refusal(conn: sqlite3.Connection, posting: dict) -> str | None:
     """Why the review can't read this posting's unsent page, or None: the page prints a bullet the bank has since deleted
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     application = db.unsent_application(conn, posting["id"])
     tex = (ROOT / application["resume_path"]).with_suffix(".tex") if application and application["resume_path"] else None
@@ -873,7 +873,7 @@ VERSION_FIXES = "auto"                               # a version page's review a
 
 
 def version_revise(conn: sqlite3.Connection, posting_id: int) -> dict:
-    """After a version page's review (issue 383; Robin, Nov 22): the revise in code that follows it with no click, as
+    """After a version page's review (issue 383): the revise in code that follows it with no click, as
     this job's successor, `revise_resume` with `auto`, when the review offers a fix code builds (a move, a swap, a drop
     or an add); none for a page the review reads as send, or while a revise of the page is pending. {version_page,
     enqueue} or {version_page, revise: why none follows}."""
@@ -971,7 +971,7 @@ def calibration_lines(expects: list[dict], scored: dict[str, dict]) -> tuple[lis
 #
 # Closed questions, one call per factor, each asked VOTES times with its items in an order seeded per vote; every answer
 # corrected by code before the votes are counted; bullet verdicts cached by their text's hash; never asked more than
-# VOTES times, near a line or not (Robin, Nov 7: "Do not re-ask it costs model"); at most REVIEW_V2_CALLS calls per review
+# VOTES times, near a line or not; at most REVIEW_V2_CALLS calls per review
 # (rule 8). Nothing from an earlier review, score, fix or revision reaches a call.
 
 VOTES = 3
@@ -1083,7 +1083,7 @@ class TypedPairsReply(BaseModel):
 
 
 class TypedAnswer(BaseModel):
-    """Reason before answer (Robin, Nov 8): the quote and the reason come first, the status last, agreeing with them."""
+    """Reason before answer: the quote and the reason come first, the status last, agreeing with them."""
     model_config = STRICT
     key: str
     quote: Text = ""
@@ -1098,7 +1098,7 @@ class TypedReply(BaseModel):
 
 
 class SoftAnswer(BaseModel):
-    """Reason before answer (Robin, Nov 8): the quote and the reason first, the answer last."""
+    """Reason before answer: the quote and the reason first, the answer last."""
     model_config = STRICT
     key: str
     quote: Text = ""
@@ -1112,11 +1112,11 @@ class SoftReply(BaseModel):
     items: list[SoftAnswer] = Field(min_length=1)
 
 
-CODEBOOK = ROOT / "config" / "review-codebook.md"   # Robin's added rules for the requirement question (build 7.6)
+CODEBOOK = ROOT / "config" / "review-codebook.md"   # The user's added rules for the requirement question (build 7.6)
 
 
 def codebook() -> str:
-    """The codebook's rules (Robin's approved text, Nov 8), any comment left out; a missing file fails loudly (rule 6)."""
+    """The codebook's rules, any comment left out; a missing file fails loudly (rule 6)."""
     if not CODEBOOK.is_file():
         raise ValueError("config/review-codebook.md is missing: the requirement question reads it (§2.6, rule 6)")
     return re.sub(r"<!--.*?-->", "", CODEBOOK.read_text(encoding="utf-8"), flags=re.S).strip()
@@ -1155,7 +1155,7 @@ class Calls:
     def send(self, prompt: str, reply, f: dict) -> llm.Reply:
         """Each prompt's call with its fields named, as every agent names them (§3, §10)."""
         conn, job_id = self.conn, self.job_id
-        if prompt == "review_requirements":         # the codebook's rules, Robin's, from build 7.6 (§2.6)
+        if prompt == "review_requirements":         # the codebook's rules, the user's, from build 7.6 (§2.6)
             return llm.call("review_requirements", conn=conn, job_id=job_id, reply=reply, page_block=f["page_block"], codebook=codebook(),
                             order=f["order"])
         if prompt == "review_soft":
@@ -1466,7 +1466,7 @@ def review_typed(conn: sqlite3.Connection, job_id: int | None, *, fields: dict, 
     Impact, ownership, traits and doubt are never asked. With policy.review_votes adaptive (issue 135) each of the three
     voted questions is asked twice, and a third time only for the items (requirements, bullets) or the page (consistency)
     the two leave unsettled. With `fixes_mode` ask (policy.fixes_mode, issue 300) review_fixes is never asked: a repeated
-    pair's must-revise fix is still written in code, and a page that isn't send reads revise, never park, until Robin
+    pair's must-revise fix is still written in code, and a page that isn't send reads revise, never park, until the user
     asks the fixes (asked_fixes). Returns the stored review: {engine: "typed", reply, corrected, computed,
     checks, llm_call_ids, prompt_hashes, model, ...}."""
     if fixes_mode not in llm.FIXES_MODES:
@@ -1525,7 +1525,7 @@ def review_typed(conn: sqlite3.Connection, job_id: int | None, *, fields: dict, 
 
     soft: dict = {}
     soft_votes: dict = {}
-    if softs:                                        # one vote: soft and mixed share a few points (Robin, Nov 8)
+    if softs:                                        # one vote: soft and mixed share a few points
         keys = [q["id"] for q in softs]
         got = calls.keyed("review_soft", SoftReply, keys, page_block=block, order=", ".join(seeded(keys, seed + "S", 1)))
         rows = []
@@ -1563,7 +1563,7 @@ def review_typed(conn: sqlite3.Connection, job_id: int | None, *, fields: dict, 
         ask_items(calls, conn, own, context, range(1, first + 1), "page", stamp)
         if adaptive and (third := [e for e in own if not clear_settled(e["votes"].get("clear") or [])]):
             ask_items(calls, conn, third, context, range(VOTES, VOTES + 1), "page", stamp)
-    # Travel terms are never explained and never deducted, on every posting (Robin's rule): a bullet unclear only for a
+    # Travel terms are never explained and never deducted, on every posting: a bullet unclear only for a
     # term of the ledger's travel vocabulary isn't counted.
     claims = review_inputs.read_claims(latex)
     travel_terms = [t.lower() for t, d in clarity.vocabulary(claims)[2].items() if d == "travel"]
@@ -1579,7 +1579,7 @@ def review_typed(conn: sqlite3.Connection, job_id: int | None, *, fields: dict, 
                         "clear_reason": next((v["reason"] for v in lost), "")})
 
     # ---- repeats: a pair listed by a majority of the votes counts; one every vote lists is the duplicate block. A pair
-    # Robin ruled two achievements (meta.two_achievements, issue 221), or one with a credential line on either side
+    # the user ruled two achievements (meta.two_achievements, issue 221), or one with a credential line on either side
     # (meta.credential_lines, issue 953), never counts: kept in the view, marked `dropped` with why (a ruled pair
     # `ruled_two` too), before the must-revise fixes, the deduction and the duplicate block are made.
     summary_keys = {k["key"] for k in keyed if k["kind"] == "summary"}
@@ -1644,7 +1644,7 @@ def review_typed(conn: sqlite3.Connection, job_id: int | None, *, fields: dict, 
     settle(calls, computed, view["fixes"], bank=bank, claims=claims, latex=latex, must_revise=bool(repeats))
     if fixes_mode == "ask":                          # no fixes asked: send stays send, anything else revise (issue 300)
         computed.update(typed.unasked(computed))
-    # The summary rule's tool half, reported with no points (Robin, Nov 8): a ledger technology a summary sentence names
+    # The summary rule's tool half, reported with no points: a ledger technology a summary sentence names
     # that no core item of the posting names.
     sentences = [k for k in keyed if k["kind"] == "summary"]
     computed["summary_tools"] = [{"key": sentences[i - 1]["key"], "tech": name} for i, name in clarity.summary_tools(
@@ -1668,7 +1668,7 @@ def review_typed(conn: sqlite3.Connection, job_id: int | None, *, fields: dict, 
 def typed_block(fields: dict, keyed: list[dict], kept: list[dict], page: str) -> str:
     """The page block every typed call reads (§2.6, The review, typed). Its requirement list is exactly the items the
     review asks about, whatever list `fields` was built from (the typed-c1 fault: a frozen page's R list under a stored
-    list's IDs); checked before any call (Robin, Nov 8)."""
+    list's IDs); checked before any call."""
     on_list = [q for q in kept if q["type"] in typed.ASKED + typed.SOFT]
     block = review_inputs.page_block({**fields, "requirements": review_inputs.requirements_field(on_list)}, keyed)
     typed.check_block(block, on_list, page)
@@ -1744,7 +1744,7 @@ def failures_text(page_view: dict) -> str:
             said = 'contradict each other' if p['kind'] == 'contradict' else 'repeat one achievement'
             restated = [k for k in p["keys"] if k in summary] if p["kind"] == "repeat" else []
             fix = (f": the summary sentence {restated[0]} restates the bullet, a note only, since no fix rewrites the summary"
-                   if len(restated) == 1 else "")   # a summary restating a bullet is noted; its fix is never the summary (Robin, Nov 12)
+                   if len(restated) == 1 else "")   # a summary restating a bullet is noted; its fix is never the summary
             lines.append(f"- {p['keys'][0]} and {p['keys'][1]} {said}{fix}.")
     return "\n".join(lines) or "- Nothing failed."
 

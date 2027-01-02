@@ -1,17 +1,17 @@
 """
 The voice check: one whole written section (a summary the tailor writes, an
 answer, a cover letter) scored for how much it reads as a model's and not as
-Robin's own writing. Implements docs/architecture.md §4 (The voice check).
+the user's own writing. Implements docs/architecture.md §4 (The voice check).
 
 `check(text, kind)` returns {score, words, hits}, each hit {rule, weight,
 sentence}; the score is 100 times the sum of the hits' weights over the
 section's words. `calibrate(labels)` scores the texts of
-`config/voice-labels.yaml` against Robin's own answers, for
+`config/voice-labels.yaml` against the user's own answers, for
 `cli calibrate-voice`. Stdlib only: no model, no network, nothing written.
 The answer writer records `check` with each draft (issue 347): it fails nothing, and a section above
 policy.voice_threshold goes to the edit pass (issue 351). `reader_calibrate(labels, readings)` holds the second
-reader's recorded answers against his labels, for `cli calibrate-voice` too.
-From issue 707 (§4, His voice rules) each of his voice rules is judged by Jev, the jev_rules prompt, one sentence at a
+reader's recorded answers against the user's labels, for `cli calibrate-voice` too.
+From issue 707 (§4, The user's voice rules) each of the user's voice rules is judged by Jev, the jev_rules prompt, one sentence at a
 time: `rules_states` builds its state, `read_rules` asks it and fails a sentence at policy.voice_rules_threshold, and
 `report` keeps Python's patterns, round 1's included, as a report that fails nothing, with `notes` (the semicolon
 note) and `disagreements` (a pattern against Jev, for `cli calibrate-voice`).
@@ -181,8 +181,8 @@ def flat(text: str) -> str:
 def calibrate(labels: list[dict]) -> dict:
     """Every labelled text scored, for `cli calibrate-voice` (§4). A text is flagged at a threshold when its score is
     above it. Returns {thresholds, best, rules, marked, unflagged}: per whole threshold 0 to 20 its {threshold,
-    flags_send, passes_hold, agree}; best, the thresholds that agree with Robin most often, ties going to the fewer of
-    his send: true texts flagged (a run of equal ones, which flag and pass the same texts); per rule its
+    flags_send, passes_hold, agree}; best, the thresholds that agree with the user most often, ties going to the fewer of
+    the user's send: true texts flagged (a run of equal ones, which flag and pass the same texts); per rule its
     {rule, send_hits, send_texts, hold_hits, hold_texts, marked}, marked None for a whole-section rule; and how many
     marked phrases fall in no flagged sentence."""
     scored = [(entry, check(entry["text"], entry["kind"])) for entry in labels]
@@ -213,15 +213,15 @@ def calibrate(labels: list[dict]) -> dict:
             "rules": rules, "marked_total": len(marks), "unflagged": unflagged}
 
 
-# ---------------------------------------------------------------- the second reader against his labels (issue 351)
+# ---------------------------------------------------------------- the second reader against the user's labels (issue 351)
 
 READER_THRESHOLDS = tuple(round(0.5 + 0.05 * i, 2) for i in range(10))   # Jev's thresholds calibrate-voice reports
 
 
 def reader_calibrate(labels: list[dict], readings: list[tuple[str, dict]], extra: float | None = None) -> dict:
-    """The second reader's recorded answers against his labels, for `cli calibrate-voice` (§4, issue 351). `readings`
+    """The second reader's recorded answers against the user's labels, for `cli calibrate-voice` (§4, issue 351). `readings`
     is each (text, reading) recorded with a draft; a labelled text takes the first reading of the same text, whitespace
-    and case aside. A free sentence counts as marked when one of his marked phrases falls in it. Per threshold of
+    and case aside. A free sentence counts as marked when one of the user's marked phrases falls in it. Per threshold of
     READER_THRESHOLDS, and `extra` too: how many marked and unmarked free sentences Jev gives "an AI assistant" at or
     above it. Returns {texts, read, missing, marked, unmarked, thresholds}."""
     index: dict[str, dict] = {}
@@ -244,9 +244,9 @@ def reader_calibrate(labels: list[dict], readings: list[tuple[str, dict]], extra
             "unmarked": len(judged) - marked, "thresholds": rows}
 
 
-# ---------------------------------------------------------------- his voice rules, judged by Jev (issue 707)
+# ---------------------------------------------------------------- the user's voice rules, judged by Jev (issue 707)
 #
-# §4, His voice rules: each of Robin's voice rules is a block of the jev_rules prompt, asked of one sentence at a time,
+# §4, The user's voice rules: each of the user's voice rules is a block of the jev_rules prompt, asked of one sentence at a time,
 # and a yes at policy.voice_rules_threshold or above is a failure of that sentence. Python's patterns below judge
 # nothing: they are a report stored beside Jev's reading, for calibrate-voice's disagreement list, and for the one note
 # a draft shows, a semicolon Python sees where Jev read the sentence as clean.
@@ -334,7 +334,7 @@ def rules_route(sentence_readings: list[dict]) -> str | None:
 
 def read_rules(conn, job_id: int | None, text: str, kind: str, question: str, *, team_asked: bool,
                pol: dict | None = None) -> dict:
-    """Jev reads one drafted answer or cover letter against his voice rules (§4, His voice rules; issue 707): one
+    """Jev reads one drafted answer or cover letter against the user's voice rules (§4, The user's voice rules; issue 707): one
     llm.decide call per sentence, the blocks rules_asked names, each a noul whose yes at policy.voice_rules_threshold
     or above fails the sentence. A call the gateway refuses or answers wrongly decides nothing for its sentence, which
     keeps its error. Returns {model, prompt_hash, threshold, sentences, route, patterns}: per sentence {n, text, words,
@@ -360,7 +360,7 @@ def read_rules(conn, job_id: int | None, text: str, kind: str, question: str, *,
             "patterns": report(text, kind, question)}
 
 
-# The report's patterns (§4, His voice rules: the patterns Python keeps): name -> (the jev_rules.md block it stands
+# The report's patterns (§4, The user's voice rules: the patterns Python keeps): name -> (the jev_rules.md block it stands
 # beside, or None where the rule is the draft reader's, a whole-section judgment; where it reads: "first" or "each").
 _TAILS = RULES["contrast tail"][2].pattern
 REPORT_PATTERNS = {
@@ -386,7 +386,7 @@ REPORT_PATTERNS = {
     "detail words": ("resume_detail", "each", re.compile(
         _phrases("commit", "lines of", "spec of").pattern + r"|\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,}\b",
         re.I)),
-    "stock phrase": (STOCK_BLOCK, "each", None),                 # ai_tells.stock_phrases, his exempt sentence aside
+    "stock phrase": (STOCK_BLOCK, "each", None),                 # ai_tells.stock_phrases, the user's exempt sentence aside
 }
 
 
@@ -426,7 +426,7 @@ def sentence_patterns(sentence: str, *, first: bool, question: str = "") -> list
 
 def report(text: str, kind: str, question: str = "") -> list[dict]:
     """Python's patterns on every sentence of a section, {n, text, words, patterns}: stored on the draft, failing
-    nothing (§4, His voice rules). A letter's question is "Cover letter", as the rules reader's state says."""
+    nothing (§4, The user's voice rules). A letter's question is "Cover letter", as the rules reader's state says."""
     label = LETTER_QUESTION if kind == "cover_letter" else question
     return [{"n": n, "text": s, "words": words(s), "patterns": sentence_patterns(s, first=n == 1, question=label)}
             for n, s in enumerate(sentences(text), 1)]
@@ -437,7 +437,7 @@ def _blocks_seen(patterns: list[str]) -> set[str]:
 
 
 def notes(reading: dict) -> list[str]:
-    """The draft's safety notes (§4, His voice rules): "Python sees a semicolon in sentence <n>" for each sentence
+    """The draft's safety notes (§4, The user's voice rules): "Python sees a semicolon in sentence <n>" for each sentence
     where the semicolon pattern hit and Jev answered semicolon_or_colon under the threshold. A note, never a failure."""
     at = reading["threshold"]
     by_n = {p["n"]: p for p in reading.get("patterns") or []}
@@ -447,7 +447,7 @@ def notes(reading: dict) -> list[str]:
 
 
 def disagreements(reading: dict) -> list[dict]:
-    """Every sentence and block where a pattern and Jev disagree (§4, His voice rules: the cheapest cases for him to
+    """Every sentence and block where a pattern and Jev disagree (§4, The user's voice rules: the cheapest cases for the user to
     label): {n, text, block, patterns, jev}, `patterns` the report's names that stand beside the block, empty where
     Jev read a yes no pattern saw. Only blocks some pattern stands beside, and only those Jev answered."""
     at = reading["threshold"]

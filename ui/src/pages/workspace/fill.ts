@@ -1,6 +1,6 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: The workspace, The fill bar; docs/console/workspace.md).
 // The fill bar's table (the plan's §4.3), as plain data and no React: for each state on the extension's path and on the
-// server's (issue 474), what produces it, whose turn it is (blue while Proof works, amber when it is his, green for a
+// server's (issue 474), what produces it, whose turn it is (blue while Proof works, amber when it is the user's, green for a
 // moment once recorded), its three rows (the headline, the steps, one detail line) and its buttons, and the header's
 // one button while it shows. Every word is here or the API's and the extension's own.
 
@@ -10,12 +10,12 @@ import { RECORDED } from "../tonight/rows";
 import type { HeadButton, Read } from "./model";
 
 /** Each state of the bar on the extension's path, and "asked", the tab closed with no confirmation; then the server's
- * (issue 474): its fill running, the form it filled, a submit queued or running (its line, with Live view), his
+ * (issue 474): its fill running, the form it filled, a submit queued or running (its line, with Live view), the user's
  * window open on the Mac, and a submit parked in Needs you. */
 export type BarState = "opening" | "filled" | "another" | "no_answer" | "refused" | "version" | "recorded" | "asked"
   | "server_filling" | "server_filled" | "submitting" | "window" | "submit_parked";
 
-/** Whose turn it is: Proof's (blue), his (amber), or done (green). */
+/** Whose turn it is: Proof's (blue), the user's (amber), or done (green). */
 export type Tone = "work" | "yours" | "done";
 
 /** A button of the bar and what it does. */
@@ -66,7 +66,7 @@ export const SERVER_FILLED_LINE = "Check it, type the code Greenhouse emails, an
 export const SUBMIT_QUEUED = "Submit queued";
 export const LIVE_LINE = "Live view shows the form as the server has it. You tap Submit in it.";
 export const WINDOW = "Window open on your Mac";
-/** A submit queued on a machine with a screen: it goes to a window on his Mac, never the live view (issue 1460). */
+/** A submit queued on a machine with a screen: it goes to a window on the user's Mac, never the live view (issue 1460). */
 export const WINDOW_NEXT = "The form opens in a window on your Mac when it starts.";
 export const PARKED_LINE = "Settle it in Needs you, on Tonight.";
 export const SEE_FORM = "See the form";
@@ -89,7 +89,7 @@ export function serverFilledWords(submit: Pick<Read["submit"], "filled" | "field
     : "Filled on the server. Now it is yours.";
 }
 
-/** What is left for him: the extension's own line when it gave one, else what the API says is left. */
+/** What is left for the user: the extension's own line when it gave one, else what the API says is left. */
 function leftWords(line: string | null, left: readonly string[]): string {
   if (line) return line;
   return left.length ? `Left for you: ${left.join("; ")}.` : FILLED_LINE;
@@ -142,7 +142,7 @@ export function barOf(state: BarState, read: Pick<Read, "submit">, line: string 
       return { state, tone: "yours", headline: serverFilledWords(read.submit),
                detail: read.submit.left.length ? leftWords(null, read.submit.left) : SERVER_FILLED_LINE, step: 2,
                buttons: [SEE], moving: false };
-    case "submitting": {                                  // queued: Proof's turn; running: the form is his in the live view
+    case "submitting": {                                  // queued: Proof's turn; running: the form is the user's in the live view
       if (read.submit.screen) {                           // its form goes to a window, and once it runs the state is window
         return { state, tone: "work", headline: read.submit.line ?? SUBMIT_QUEUED, detail: WINDOW_NEXT, step: 2, buttons: [],
                  moving: true };
@@ -170,8 +170,8 @@ export function versionWords(version: string | null): string {
 const MOVING = new Set(["queued", "running", "held", "waiting"]);
 
 /** What the bar shows from the read alone, with no fill of this page's open: a tab closed with no confirmation asks
- * "Did it go through?", a form his browser filled is his to check; then the server's path (issue 474): a submit still
- * to finish, queued or running (with a screen and running, his window on the Mac) or parked in Needs you; the server's
+ * "Did it go through?", a form the user's browser filled is the user's to check; then the server's path (issue 474): a submit still
+ * to finish, queued or running (with a screen and running, the user's window on the Mac) or parked in Needs you; the server's
  * fill running, a fill_application job in motion that isn't a submit; the form it filled, the read's next step being
  * Submit; anything else, nothing. A sent page shows none. */
 export function fromRead(read: Pick<Read, "submit" | "submitted_at"> & Partial<Pick<Read, "jobs" | "next_step">>): BarState | null {
@@ -188,12 +188,12 @@ export function fromRead(read: Pick<Read, "submit" | "submitted_at"> & Partial<P
   return null;
 }
 
-/** While the bar shows one of these, the header's one button is Record as sent: the form is open in his browser. */
+/** While the bar shows one of these, the header's one button is Record as sent: the form is open in the user's browser. */
 export function recordsNow(state: BarState | null): boolean {
   return state === "filled" || state === "another";
 }
 
-/** Whether the bar is open in a state that waits on the extension or on him, so the read is asked every 3 s for a
+/** Whether the bar is open in a state that waits on the extension or on the user, so the read is asked every 3 s for a
  * send recorded elsewhere (the plan's §14, item 3). A form the server filled and a submit parked wait on nothing that
  * moves by itself, so they ask nothing on a timer (§12.5). */
 export function watching(state: BarState | null): boolean {
@@ -214,7 +214,7 @@ export function byHandHead(buttons: readonly HeadButton[], read: Pick<Read, "by_
 export const OPEN_FILLED = "Open the filled form";
 
 /** The header's buttons while the bar shows (the plan's §4.3): Filling, disabled, while the extension opens and fills;
- * Record as sent while the form is open in his browser; Fill the form, with the extension here (any version: an old
+ * Record as sent while the form is open in the user's browser; Fill the form, with the extension here (any version: an old
  * one's click says to update it), is the fill itself, and with none it is "Fill and watch here", the server's fill
  * (issue 474); a form the server filled is Submit, after its question, the live view's with no screen, or with the
  * extension here "Open the filled form", which posts `start` after its question. */

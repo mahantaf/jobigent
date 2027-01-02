@@ -12,7 +12,7 @@ all read them there.
 NAMES or `triggers` needs a migration that runs `made_again`, and owes the fill again where a record already indexed
 would be found by other texts.
 
-What no table holds is found from memory (issue 1911): `Shelf` keeps the text of each resume page and of his files in
+What no table holds is found from memory (issue 1911): `Shelf` keeps the text of each resume page and of the user's files in
 `config/` in the API's own process, never in the database, and each search lays its notifications and its failed and
 waiting jobs on one of its own. `state_of` reads the words of a query that name a state, "turned down", "sent last week".
 """
@@ -56,7 +56,7 @@ FIELDS = {
         UNION ALL SELECT 'reason', triage_rationale FROM posting WHERE id = {{id}}
         UNION ALL SELECT 'requirement', r.value ->> '$.text' FROM posting x, json_each({_json('x.requirement_list')}) r
             WHERE x.id = {{id}} AND r.type = 'object'""",
-    # A draft he edited stands as his edit, never as it was drafted (`answers.edits`, §1), and an answer he wrote to a
+    # A draft the user edited stands as the user's edit, never as it was drafted (`answers.edits`, §1), and an answer the user wrote to a
     # question with no draft stands by itself, its label the form's
     "application": f"""SELECT 'company' AS field, c.name AS text FROM application a JOIN posting x ON x.id = a.posting_id
             JOIN company c ON c.id = x.company_id WHERE a.id = {{id}}
@@ -625,7 +625,7 @@ MONTHS = ("january", "february", "march", "april", "may", "june", "july", "augus
 
 class State(NamedTuple):
     """What a query's words say of a state: an application's `outcomes`, `sent` or `filled`, a posting's `archived`,
-    `verdicts` and `aside`, skipped by triage or by him, a job's states; `period`, the local days asked, [first, past the last); `rest`, its other words; and `kept`, every word but the
+    `verdicts` and `aside`, skipped by triage or by the user, a job's states; `period`, the local days asked, [first, past the last); `rest`, its other words; and `kept`, every word but the
     period's, which the jobs are found by."""
     outcomes: tuple[str, ...]
     sent: bool
@@ -704,7 +704,7 @@ def state_of(q: str) -> State | None:
             kept.append(token)
         n += took
     sent, filled = any(t in SENT_WORDS and t in known for t in tokens), "filled" in tokens
-    # a no is a company's or his own, and these words say either: a posting set aside is found too, unless another word
+    # a no is a company's or the user's own, and these words say either: a posting set aside is found too, unless another word
     # asks for applications alone (issue 2515)
     aside = set(outcomes) == {"turned_down"} and not (sent or filled)
     return State(tuple(outcomes), sent, filled, "archived" in tokens, tuple(verdicts), tuple(states), period,
@@ -785,7 +785,7 @@ def _postings_in(conn, state: State) -> dict[str, list[tuple[int, str]]]:
     index, column, values = (("posting_untriaged", "triage_verdict", state.verdicts) if state.verdicts
                              else ("posting_state", "state", ("rejected",) if state.aside else db.POSTING_STATES))
     lead = "AND copy_of IS NULL" if state.aside else ""   # equal in the index, so the newest come first with no sort
-    if state.aside and state.verdicts:               # found by its verdict, which a posting he brought back keeps
+    if state.aside and state.verdicts:               # found by its verdict, which a posting the user brought back keeps
         lead += " AND state = 'rejected'"
     found = []
     for value in values:                             # each through its index, so only the rows shown are read
@@ -810,7 +810,7 @@ def _state_said(conn, kind: str, record: int) -> str:
         archived, verdict, at, skipped_from = conn.execute(
             "SELECT archived_at, triage_verdict, state, skipped_from FROM posting WHERE id = ?", (record,)).fetchone()
         said = [f"archived {_day(archived)}"] if archived else []
-        if at == "rejected" and (skipped_from or verdict not in ("skip", "blocked")):   # his Skip, as db.DROPPED reads it
+        if at == "rejected" and (skipped_from or verdict not in ("skip", "blocked")):   # the user's Skip, as db.DROPPED reads it
             said.append("dropped by you")
         elif verdict:
             said.append({"skip": "skipped"}.get(verdict, verdict))

@@ -1,10 +1,10 @@
 <!--
 write_text.md: the writer, pass 1 of the whole-text writer (architecture.md 2.6, The whole-text writer; Fable's design
-of Dec 7, docs/writer/DESIGN.md section 4, its letter wording from LETTER-DESIGN-REVISED.md section 4, with Robin's
-four edits of Dec 10 in docs/writer/DEC10-CHANGES.md, items 1 to 4, word for word; issue 1165). Its craft part is
+of Dec 7, docs/writer/DESIGN.md section 4, its letter wording from LETTER-DESIGN-REVISED.md section 4,
+word for word; issue 1165). Its craft part is
 Fable's of Dec 13, docs/writer/judgment/: the counted craft rules are replaced by one research brief, "What makes a
-text strong", and the plan says in `choice` what it keeps and drops and why (Robin, Dec 13: "I don't want to like add
-like one by one rule"). This file is docs/writer/judgment/write_text.md byte for byte. Two wordings, answer and letter.
+text strong", and the plan says in `choice` what it keeps and drops and why.
+This file is docs/writer/judgment/write_text.md byte for byte. Two wordings, answer and letter.
 Its lean blocks are Test 0b's run with the lines that code and Jev can check taken out (DESIGN.md section 14; issue
 1168, cli bench-whole); every other call sends the full blocks. Sent by llm.call through writer.write, one call a text,
 asked once more only when its reply is not the shape (rule 8). Above the cache mark, the same bytes as read_text.md's
@@ -91,7 +91,7 @@ Before you write, settle five things. They go in the reply as the plan, and he r
 - The point. The one thing the reader should believe after this text, for this question and this job. One sentence.
 - What it rests on. The tellings, the words of his or the projects that make the point true, by id. Choose them before you write. The text then cites only these. Usually one piece of work. Sometimes none of his work: a reason for wanting a job can rest on one of his interests and a sentence about how he has worked.
 - The choice. His material holds more than any text carries. Say what of the chosen work this text keeps, what it says only at a high level and what it leaves out, each with its reason: what this question asks and what this job needs, by "What makes a text strong". Name each figure and each technology the text keeps and say why it is there. Where the job asks for a technology or a scale that his work has, that is a reason to keep it. He reads this to see that nothing was kept or cut by habit.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 - The end. Where the text stops. It ends on something the text has set up: what he would do with that work here, what he wants next, or simply the result. It does not end on one of his interests. Stopping when the point is made is a good ending.
 
 The plan is the thinking and not a layout. In a short text the tie can be one clause and the end can be the last fact.
@@ -126,7 +126,7 @@ A stated limit is exact. With none, the answer is as long as its point needs. Sh
 <!-- variant: letter -->
 ## The cover letter
 
-So a letter here is short, carries one thread, and is about him. It is written to this job. It is not a list of ways he matches it.
+It is written to this job. It is not a list of ways he matches it.
 
 Settle these in the plan before you write. He reads them.
 
@@ -139,7 +139,7 @@ Settle these in the plan before you write. He reads them.
 Then the letter. These are its parts, in their order. How much each one holds, and how many paragraphs they make, is your judgment by "What makes a text strong".
 
 1. Who he is, then why he wants this job. Say who he is by what he has done, with the strongest fact for the side this job needs: his role, the scale, or the recognition. When the job touches both of his sides, name both here. His openings show how he names himself. The letter starts on him. The sentence on what he wants comes after that, and it is about this job, in words of your own.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 3. The other side of him, from `shows`, told briefly, with its strongest fact. It needs no tie of its own. It is there so the reader knows who is writing. It stays when the letter is tight. What gets shorter first is detail in the lead.
 4. The close. What he wants next, said briefly. Then what he would bring, from `brings`, resting on what the letter has said. The letter ends on what he brings, not on a wish.
 

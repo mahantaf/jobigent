@@ -1,7 +1,7 @@
 """
 The typed review's score. Implements docs/architecture.md §2.6 ("The review, typed", build 7.6).
 
-Python's, never the model's: 100 minus deductions, using Robin's values (TYPED_VALUES), from the posting's extracted
+Python's, never the model's: 100 minus deductions, using the user's values (TYPED_VALUES), from the posting's extracted
 list (build 7.5: each item's type, section, core and stable ID) and the review's corrected answers.
 
   typed_status   one vote on a technical, domain, scale or track-record item as code corrects it: never raised
@@ -30,12 +30,12 @@ TYPED_VALUES = {
     "unclear": 1.0,             # each unclear bullet ...
     "unclear_cap": 5.0,         # ... at most this much in all
 }
-# What the extraction's core flag does (Robin, Nov 9):
+# What the extraction's core flag does:
 #   "park"  core judged and scored (5e54a3c): a core miss costs 18 and, under the core park rule, parks the page;
 #   "off"   core ignored (07:24, d9d3f57): every required item counts the same, and the park decision is the score rule;
 #   "flag"  must-haves flag, never park (08:09): scored as "off", and a required core item missing with no counted fix
 #           proving it is a must-have gap, stored on the verdict: a page with a gap is revise, never send and never
-#           parked for it; he makes the park call.
+#           parked for it; the user makes the park call.
 CORE_MODES = ("off", "park", "flag")
 CORE_MODE = "flag"
 
@@ -51,14 +51,13 @@ def core_flag(item: dict) -> bool:
 
 
 def summary_rule_texts(items: list[dict]) -> list[str]:
-    """The item texts a summary may name its tools from (the summary rule, Robin, Nov 8): the core items' (Robin, Nov 9,
-    08:09: core read again), or every required item's under CORE_MODE "off", all of them counting the same."""
+    """The item texts a summary may name its tools from (the summary rule): the core items' (core read again), or every required item's under CORE_MODE "off", all of them counting the same."""
     from jobagent.verify import review_score
     return [review_score.item_text(it) for it in items
             if (core_flag(it) if CORE_MODE != "off" else it.get("section") == "required")]
 
 
-SEND_TYPED, PARK_TYPED = 75.0, 60.0                  # the send line stays 75 until his labels hold at least 8 sends (Robin, Nov 8)
+SEND_TYPED, PARK_TYPED = 75.0, 60.0                  # the send line stays 75 until the user's labels hold at least 8 sends
 ASKED = ("technical", "domain", "scale", "track_record")   # the types the requirements question asks
 SOFT = ("soft", "mixed")                             # read once from the whole page, at low weight
 CODE = ("years", "education")                        # computed by code from the record, never asked
@@ -97,7 +96,7 @@ def block_list(block: str) -> dict:
 
 
 def check_block(block: str, items: list[dict], page: str) -> None:
-    """The guard before any typed call (Robin, Nov 8): every asked item's ID is in the block's requirement list with its
+    """The guard before any typed call: every asked item's ID is in the block's requirement list with its
     exact text, and the list holds no other ID. ValueError naming the page and the first differing ID; nothing is sent."""
     from jobagent.verify import review_score
     got = {k: " ".join(v.split()) for k, v in block_list(block).items()}
@@ -136,7 +135,7 @@ def years_check(item: dict, ctx: dict) -> dict:
     minimum = years[0]["low"]
     skill = (item.get("years_skill") or "").strip()
     kind = item.get("experience_kind") if item.get("experience_kind") in record.EXPERIENCE_KINDS else "any"
-    if skill:                                        # Robin's own figure from the skills block, or unread (Nov 8)
+    if skill:                                        # The user's own figure from the skills block, or unread (Nov 8)
         listed = record.skill_years(skill, ctx["claims"])
         if listed is None:
             return {"read": False, "cost": 0.0, "skill": skill, "flag": "years_skill_not_listed",
@@ -153,7 +152,7 @@ def years_check(item: dict, ctx: dict) -> dict:
 
 
 def education_check(item: dict, ctx: dict) -> dict:
-    """An education item against the profile's degrees: met when his highest degree reaches the extraction's
+    """An education item against the profile's degrees: met when the user's highest degree reaches the extraction's
     `degree_floor` (a degree in progress counting when `in_progress_ok`); unread with no floor."""
     floor = item.get("degree_floor")
     if floor not in record.DEGREES:
@@ -169,11 +168,11 @@ TYPES_READ = ASKED + SOFT + CODE                     # every type the score read
 
 def scored_items(items: list[dict]) -> tuple[list[dict], bool]:
     """(the items the score reads, logistics and mission left out; whether the preferred ones stand in as required): when
-    a posting lists no required item at all, its preferred items count as required (the old fallback, Robin, Nov 8). An
+    a posting lists no required item at all, its preferred items count as required (the old fallback). An
     item the extraction gave no type (`type_unanswered`) is asked as technical, `type_unknown` set, never left free."""
     kept = [it if it.get("type") in TYPES_READ else {**it, "type": "technical", "type_unknown": True}
             for it in items if it.get("type") not in NOT_SCORED]
-    # A preferred item is never core (Robin, Nov 8): one the extraction marked core is read as not core, flagged.
+    # A preferred item is never core: one the extraction marked core is read as not core, flagged.
     kept = [{**it, "core": False, "core_preferred": True} if it.get("core") and it.get("section") != "required" else it
             for it in kept]
     if kept and not any(it.get("section") == "required" for it in kept):
@@ -218,7 +217,7 @@ def typed_score(items: list[dict], answers: dict, soft: dict, ctx: dict, *, repe
         if it.get("type") in ASKED:
             return answer_of(answers.get(it["id"]) or {}, reading)
         if it.get("type") in SOFT:
-            return "named" if soft.get(it["id"]) == "present" else "missing"   # an inferred trait is named (Robin, Nov 8)
+            return "named" if soft.get(it["id"]) == "present" else "missing"   # an inferred trait is named
         if it.get("type") == "education":
             c = checks[it["id"]]
             return "shown" if not c["read"] or c["met"] else "missing"
@@ -323,14 +322,14 @@ def reachable(computed: dict, fixes: list[dict], *, bank=(), rewrite_ok=lambda f
 
 
 PARK_RULES = ("score", "core")
-PARK_RULE = "core"                                   # the live rule: Robin approved it, Nov 8 (23:28); "score" stays an option
+PARK_RULE = "core"                                   # the live rule: the user approved it, Nov 8 (23:28); "score" stays an option
 
 
 def uncovered_core(computed: dict, fixes: list[dict], bank=(), rewrite_ok=lambda fix: False) -> list[str]:
     """The required core items missing on the page (the plain reading) that no counted fix proves (counted_fixes): under
-    CORE_MODE "park" they park the page, under "flag" they are its must-have gaps (Robin, Nov 9, 08:09), under "off"
+    CORE_MODE "park" they park the page, under "flag" they are its must-have gaps, under "off"
     none. Soft and mixed items never count, core or not (their deductions are "soft"); a preferred item is never core."""
-    if CORE_MODE == "off":                           # core off (Robin, Nov 9): nothing is a must-have
+    if CORE_MODE == "off":                           # core off: nothing is a must-have
         return []
     covered = {r for f in counted_fixes(fixes, bank, rewrite_ok) for r in f.get("requirements") or []}
     what = ("core",) if CORE_MODE == "park" else ("required",)   # "flag": scored as required, its core flag kept on the line
@@ -346,7 +345,7 @@ def typed_verdict(computed: dict, reach: dict, must_revise: bool, *, park_rule: 
     page with a required core item missing that no counted fix proves (`uncovered`), else reads as "score" does."""
     if park_rule not in PARK_RULES:
         raise ValueError(f"park rule {park_rule!r}: one of {', '.join(PARK_RULES)}")
-    if CORE_MODE != "park":                          # "off" and "flag" (Robin, Nov 9): the park decision is the score rule
+    if CORE_MODE != "park":                          # "off" and "flag": the park decision is the score rule
         park_rule = "score"
     if CORE_MODE == "off":
         uncovered = ()
@@ -425,7 +424,7 @@ def awaits_fixes(stored: dict | None) -> bool:
 def repeat_fixes(pairs: list[dict], bank_id: dict, text_of: dict | None = None) -> list[dict]:
     """A must-revise fix per repeated pair of bullets (§2.6, The review, typed): drop the later one, by its bank ID, in
     v1's Fix shape; a pair whose later bullet has no bank ID gets none, its deduction standing. Its `serves` names the
-    two bullets by their words (`text_of`, key -> printed text), never by their keys (Robin, Nov 12)."""
+    two bullets by their words (`text_of`, key -> printed text), never by their keys."""
     out = []
     for p in pairs:
         later = max(p["keys"], key=lambda k: int("".join(ch for ch in k if ch.isdigit()) or 0))
@@ -437,19 +436,19 @@ def repeat_fixes(pairs: list[dict], bank_id: dict, text_of: dict | None = None) 
 
 
 def ruled_two(keys, bank_id: dict, ruled) -> bool:
-    """Is this pair of page keys a pair Robin ruled two achievements (`ruled`, ledger.two_achievements: frozensets of
+    """Is this pair of page keys a pair the user ruled two achievements (`ruled`, ledger.two_achievements: frozensets of
     bank IDs; issue 221)? Only when both keys print a bank bullet."""
     ids = frozenset(bank_id.get(k) for k in keys)
     return len(ids) == 2 and None not in ids and ids in ruled
 
 
 # Why a repeat on a pair never counts (§2.6, The review, typed), as the stored pair's `dropped` says it.
-DROPPED = {"ruled_two": "ruled two achievements by Robin (meta.two_achievements)",
+DROPPED = {"ruled_two": "ruled two achievements by the user (meta.two_achievements)",
            "credential": "a credential line (meta.credential_lines) lists credentials with no result, so it repeats none"}
 
 
 def excused(keys, bank_id: dict, ruled=frozenset(), credential=frozenset()) -> str | None:
-    """Why a repeat on this pair of page keys never counts, or None (§2.6, The review, typed): "ruled_two", a pair Robin
+    """Why a repeat on this pair of page keys never counts, or None (§2.6, The review, typed): "ruled_two", a pair the user
     ruled two achievements (ledger.two_achievements; issue 221), or "credential", a pair with a credential line
     (ledger.credential_lines, G10 and G10b) on either side (issue 953). Only when both keys print a bank bullet, so a
     summary copy is neither."""
@@ -497,7 +496,7 @@ def spelled_today(block: dict, spelled) -> bool:
 def rescored(entry: dict, core: dict, bank=(), park_rule: str = PARK_RULE, ruled=frozenset(), credential=frozenset(),
              spelled=None) -> dict:
     """A stored typed review scored again with no call, each item's core replaced where `core` ({item id: bool}) gives
-    one (the calibration's core recompute, Robin, Nov 8): the stored votes, soft reads, checks, page findings, blocks
+    one (the calibration's core recompute): the stored votes, soft reads, checks, page findings, blocks
     and fixes, read back; the score, the reachable score and the verdict computed again. A repeat on a pair in `ruled`
     (ledger.two_achievements, issue 221) is dropped as a fresh review drops it: no deduction, no duplicate block and no
     must-revise for it, the pair kept in `ruled_two`; and so is a repeat with a credential line in `credential`
@@ -544,7 +543,7 @@ def rescored(entry: dict, core: dict, bank=(), park_rule: str = PARK_RULE, ruled
 def rollback(earlier: dict, revised: dict) -> dict | None:
     """Why a revise rolls back to the page it set out from (§2.6, The review, typed), or None when the revised page lands:
     it scores lower (the approved rule); it drops a requirement the earlier page proved, shown there and not on the
-    revised page (the approved rule); or it brings a block the earlier page lacked (Claude's addition, pending Robin).
+    revised page (the approved rule); or it brings a block the earlier page lacked (Claude's addition).
     {score_gap, dropped: [{id, text}], new_blocks, said}: what triggered it, in words for the Scorecard."""
     gap = round(earlier["score_raw"] - revised["score_raw"], 2)
     kept = {s["id"] for s in revised.get("shown") or []}

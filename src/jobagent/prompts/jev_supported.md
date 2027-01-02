@@ -7,7 +7,7 @@ Each section after the instructions is one option, its text the criteria sent fo
 
 Python reads the probability of `supported`. Under policy.supported_threshold (absent 0.80): a company note is
 dropped. A draft's company sentence is flagged for the edit pass with the reason "says more about the company
-than its sources do". A sentence about his work is recorded only, until round 2's labels set its threshold.
+than its sources do". A sentence about the user's work is recorded only, until round 2's labels set its threshold.
 -->
 ## instructions
 The state holds a `claim`, one sentence, and its `sources`, the only texts it may rest on. Decide whether everything the claim states as fact is stated in the sources. Wording may differ. A fact may be left out. Nothing may be added: no product, customer, number, quality or purpose that the sources do not state. The author's own wishes and interests in the claim ("I want", "I am interested in") are not facts to check.

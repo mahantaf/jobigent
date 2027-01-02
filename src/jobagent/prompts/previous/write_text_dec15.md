@@ -1,7 +1,7 @@
 <!--
 write_text.md: the writer, pass 1 of the whole-text writer (architecture.md 2.6, The whole-text writer; Fable's design
-of Dec 7, docs/writer/DESIGN.md section 4, its letter wording as LETTER-DESIGN-REVISED.md section 4 gives it, with
-Robin's four edits of Dec 10 in docs/writer/DEC10-CHANGES.md, items 1 to 4, word for word; issue 1165, the writer's
+of Dec 7, docs/writer/DESIGN.md section 4, its letter wording as LETTER-DESIGN-REVISED.md section 4 gives it,
+word for word; issue 1165, the writer's
 second of five builds). Two wordings, answer and letter. Its lean blocks are Test 0b's run with the
 lines that code and Jev can check taken out (DESIGN.md section 14; issue 1168, cli bench-whole); every other call sends
 the full blocks, the text as printed. Sent by llm.call through writer.write, one call a text, asked
@@ -74,7 +74,7 @@ Before you write, settle four things. They go in the reply as the plan, and he r
 
 - The point. The one thing the reader should believe after this text, for this question and this job. One sentence.
 - What it rests on. The tellings, the words of his or the projects that make the point true, by id. Choose them before you write. The text then cites only these. Usually one piece of work. Sometimes none of his work: a reason for wanting a job can rest on one of his interests and a sentence about how he has worked.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 - The end. Where the text stops. It ends on something the text has set up: what he would do with that work here, what he wants next, or simply the result. It does not end on one of his interests. Stopping when the point is made is a good ending.
 
 The plan is the thinking and not a layout. In a short text the tie can be one clause and the end can be the last fact.
@@ -114,7 +114,7 @@ A stated limit is exact. With none, a "why" answer or a fit answer runs up to 12
 <!-- variant: letter -->
 ## The cover letter
 
-So a letter here is short, carries one thread, and is about him. It is written to this job. It is not a list of ways he matches it.
+It is written to this job. It is not a list of ways he matches it.
 
 Settle these in the plan before you write. He reads them.
 
@@ -127,7 +127,7 @@ Settle these in the plan before you write. He reads them.
 Then the letter, in 180 to 260 words and three or four paragraphs.
 
 1. Who he is, then why he wants this job. Two to four sentences. Say who he is by what he has done, with the strongest fact for the side this job needs: his role, the scale, or the recognition. When the job touches both of his sides, name both here. His openings show how he names himself. The letter starts on him. The sentence on what he wants comes after that, and it is about this job, in words of your own.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 3. The other side of him, from `shows`: two or three sentences with its strongest fact. It needs no tie of its own. It is there so the reader knows who is writing. It stays when the letter is tight. What gets shorter first is detail in the lead.
 4. The close. One sentence on what he wants next. Then what he would bring, from `brings`, resting on what the letter has said. The letter ends on what he brings, not on a wish.
 

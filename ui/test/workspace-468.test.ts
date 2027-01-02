@@ -158,7 +158,7 @@ describe("History", () => {
     ]);
     expect(passReview({ ...pass, review: { score: 81.24, verdict: "send" } })).toBe("Review: 81.2, send.");
     const applied = { said: "Code added G10 at the end of Research Experience: it prints there.", original: "applied: added G10" };
-    expect(passLines({ ...pass, warnings: [], applied: [applied] }).lines[0]).toEqual(applied);   // what code applied, before his words
+    expect(passLines({ ...pass, warnings: [], applied: [applied] }).lines[0]).toEqual(applied);   // what code applied, before the user's words
     expect(passReview(pass)).toBeNull();
   });
 

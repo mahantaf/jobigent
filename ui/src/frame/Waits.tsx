@@ -1,4 +1,4 @@
-// Implements docs/architecture.md §6 (Proof, the new interface: The frame, What he waits for; issue 1923). Hands the
+// Implements docs/architecture.md §6 (Proof, the new interface: The frame, What the user waits for; issue 1923). Hands the
 // router's moves to timing.ts, from inside the frame around every page: an address as the router begins to open it, its
 // page's code still loading, and again once it is there. Draws nothing.
 

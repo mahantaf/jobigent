@@ -12,8 +12,8 @@
 // the final height, and the rows fade in there; while another page, sort, filter or tab loads, the rows stay and a
 // 2 px bar runs on the box's top edge. A row's role opens the posting's drawer (issue 479), and so does a click
 // anywhere else on the row but its tick box, its links and its buttons, which follows the role's link (issue 859).
-// The row's Job page, CV and Questions are buttons under its actions (issues 1091 and 1092, Robin's review of Dec 6,
-// items 3, 9 and 11; RowLinks), and the page's review under the fit ("page 72.3, revise", item 6). Issue 1081, the
+// The row's Job page, CV and Questions are buttons under its actions (issues 1091 and 1092;
+// RowLinks), and the page's review under the fit ("page 72.3, revise", item 6). Issue 1081, the
 // same review's items 19, 20 and 17: every sortable header marked as one, a faint arrow on those not in use; Select all
 // in the Tick column's header (and above the cards on a phone), the rows of this page only; and every cell's text
 // wrapping inside its own column. A link whose page isn't read yet has its state in Why, with Retry and Paste the
@@ -63,7 +63,7 @@ export interface TableProps {
   /** Select all: every row on the page that takes a tick, ticked, or none (issue 1081). */
   readonly onTickAll: (on: boolean) => void;
   readonly night: (row: PostingRow) => boolean;
-  /** Whether a posting he added says so: on All, where both kinds are. */
+  /** Whether a posting the user added says so: on All, where both kinds are. */
   readonly mine: boolean;
   /** "first" while no rows are here yet, "again" while another page, sort, filter or tab loads. */
   readonly loading: "first" | "again" | false;

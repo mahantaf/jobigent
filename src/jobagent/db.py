@@ -39,13 +39,13 @@ NOW = "(strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))"
 # AFTER trigger runs inside it, so a column set to STAMP and state_changed_at set by the trigger always agree (§1).
 STAMP = object()
 
-# The archive's cutoff (§1, migration 17): what existed when Robin asked for it. A posting whose last
+# The archive's cutoff (§1, migration 17): what existed when the user asked for it. A posting whose last
 # change of state, else its first sighting, is before it, and that isn't applied, was archived.
 ARCHIVE_CUTOFF = "2026-11-05T03:27:00Z"
 LEAD = "p.copy_of IS NULL"                           # a posting that is no copy (issue 194): every table shows a group's lead only (§5)
 LIVE = f"p.archived_at IS NULL AND {LEAD}"           # not archived and no copy: everything but Show archived reads only these (§5)
 ARCHIVED = "p.archived_at IS NOT NULL"
-BROWSER_FILLED = "json_extract(a.answers, '$.browser.filled_at')"   # a form filled in his browser (issue 1011)
+BROWSER_FILLED = "json_extract(a.answers, '$.browser.filled_at')"   # a form filled in the user's browser (issue 1011)
 # A job naming an archived posting, for a query over job: nothing runs or alarms for one (§2.1, §5).
 ARCHIVED_JOB = ("EXISTS (SELECT 1 FROM posting ap WHERE ap.id = json_extract(job.payload, '$.posting_id')"
                 " AND ap.archived_at IS NOT NULL)")
@@ -92,7 +92,7 @@ REPLACED_JOB = (f"(EXISTS (SELECT 1 {_LATER_WITH} AND {_ENDED}) OR EXISTS (SELEC
                 f" OR EXISTS (SELECT 1 {_LATER_DRAFT} AND {_ENDED}))")
 
 # The morning call (#155, §1, §5): one per page, set by hand. The first three are how a sent page went out, as it was
-# tailored, after Revise with the review's fixes, or after his own changes with no review fix; dropped is a page he
+# tailored, after Revise with the review's fixes, or after the user's own changes with no review fix; dropped is a page the user
 # chose not to send, with one of DROP_REASONS: the role on a closer read, the page itself, the posting closed, other.
 MORNING_CALLS = ("as_is", "review_fix", "own_change", "dropped")
 SENT_CALLS = MORNING_CALLS[:3]
@@ -515,7 +515,7 @@ MIGRATIONS = [
         "ALTER TABLE llm_call ADD COLUMN night_of TEXT",
     ),
     (
-        # Application notes (§1, §5, build 6c): Robin's notes on an application, a deleted one kept with deleted_at,
+        # Application notes (§1, §5, build 6c): the user's notes on an application, a deleted one kept with deleted_at,
         # and one row per status change with the day it happened. No existing row changes; nothing is backfilled.
         f"""CREATE TABLE application_note (
             id                 INTEGER PRIMARY KEY,
@@ -595,7 +595,7 @@ MIGRATIONS = [
     (
         "ALTER TABLE job ADD COLUMN cancel_requested_at TEXT",
     ),
-    # 25: form questions (Robin, Nov 12; §1, §2.6, §2.7): the application's form as read, and the drafts written for it
+    # 25: form questions (§1, §2.6, §2.7): the application's form as read, and the drafts written for it
     (
         "ALTER TABLE application ADD COLUMN form TEXT NOT NULL DEFAULT '{}'",
         "ALTER TABLE application ADD COLUMN form_drafts TEXT NOT NULL DEFAULT '{}'",
@@ -758,11 +758,11 @@ MIGRATIONS = [
         "CREATE INDEX IF NOT EXISTS posting_copy ON posting (copy_of)",
     ),
     # 38: the gateway's own cost (issue 233, §1, §3): a decision call's dollars as Vercel's AI Gateway reported them, kept
-    # left out of the public code: the working candidate's own material
+    # your own text goes here
     (
         "ALTER TABLE llm_call ADD COLUMN gateway_cost REAL",
     ),
-    # 39: brought back by hand (issue 237, §1, §2.5): when Robin last brought the posting back from the archive, so no
+    # 39: brought back by hand (issue 237, §1, §2.5): when the user last brought the posting back from the archive, so no
     # company's pick archives it again; the mark a triage's payload carried before it (`kept`) copied here, at the
     # earliest such triage's created_at
     (
@@ -788,7 +788,7 @@ MIGRATIONS = [
         "CREATE INDEX IF NOT EXISTS llm_call_night ON llm_call (night_of)",
         "CREATE INDEX IF NOT EXISTS posting_state ON posting (state, archived_at, copy_of)",
     ),
-    # 42: career-site searches (issue 373, §1, §2.3): each company's search links as Robin gave them, with his filters,
+    # 42: career-site searches (issue 373, §1, §2.3): each company's search links as the user gave them, with the user's filters,
     # an empty list on every existing row; a company with searches is polled from them
     (
         "ALTER TABLE company ADD COLUMN searches TEXT NOT NULL DEFAULT '[]'",
@@ -809,7 +809,7 @@ MIGRATIONS = [
         "ALTER TABLE application ADD COLUMN sent_record TEXT NOT NULL DEFAULT '{}'",
     ),
     # 45: the You page (issue 454, §1, §5): each other wording a saved answer was confirmed for, by one click, and each
-    # "This is wrong" note, shown in Watch until he clears it; both empty on an existing database
+    # "This is wrong" note, shown in Watch until the user clears it; both empty on an existing database
     (
         f"""CREATE TABLE IF NOT EXISTS answer_wording (
             id                 INTEGER PRIMARY KEY,
@@ -829,7 +829,7 @@ MIGRATIONS = [
             cleared_at         TEXT
         ) STRICT""",
     ),
-    # 46: read notifications (issue 456, §1, §5; decision 22 of the console's plan): each notification he has read, by
+    # 46: read notifications (issue 456, §1, §5; decision 22 of the console's plan): each notification the user has read, by
     # its id, so the phone and the laptop agree; the notifications themselves are derived, never stored; empty on an
     # existing database
     (
@@ -848,7 +848,7 @@ MIGRATIONS = [
     ),
     # 48: company research (issue 710, §1, §2.1, §2.6, The form questions: company research): job.kind gains
     # research_company, rebuilt the enum-change way, every row and reference kept; the company's research and YC's own
-    # block about it, {} on every existing row; and each page of its own site the research read, or he pasted
+    # block about it, {} on every existing row; and each page of its own site the research read, or the user pasted
     (
         f"""CREATE TABLE job_new (
             id                 INTEGER PRIMARY KEY,
@@ -902,7 +902,7 @@ MIGRATIONS = [
     (
         "ALTER TABLE posting ADD COLUMN work TEXT NOT NULL DEFAULT '{}'",
     ),
-    # 50: notes on a posting (issue 699, §1, §5; Robin, Nov 28): his own notes on a posting, shaped as application_note,
+    # 50: notes on a posting (issue 699, §1, §5): the user's own notes on a posting, shaped as application_note,
     # a deleted one kept with deleted_at; a note is never activity and changes no state; empty on an existing database
     (
         f"""CREATE TABLE IF NOT EXISTS posting_note (
@@ -1108,7 +1108,7 @@ MIGRATIONS = [
     # GET /api/activity, /api/stats or /api/nightly asks, and with a WHERE only the rows it counts, so the read opens none
     # of the rows it doesn't show and never a posting's long texts. A JSON value is held as ->> gives it: the server's
     # SQLite, 3.45.1, answers no json_extract from an index. docs/decisions/issue-1822.md names each one's read.
-    # The queue's places, his own and the open applications are read from 61's indexes, the saved links from 63's job_fetches
+    # The queue's places, the user's own and the open applications are read from 61's indexes, the saved links from 63's job_fetches
     (
         """CREATE INDEX IF NOT EXISTS job_checks ON job (CAST(payload ->> '$.posting_id' AS INTEGER),
            payload ->> '$.triage_at', state, result ->> '$.skipped') WHERE kind = 'check_evidence'""",
@@ -1199,7 +1199,7 @@ MIGRATIONS = [
     # is indexed stays as it is, so no fill is owed
     search_index.made_again(),
     # 69: why a company's last search found no board, in words, and when (issue 2073, §1, §2.2): NULL on every row until
-    # discovery gives up on it again, or he lets it go
+    # discovery gives up on it again, or the user lets it go
     (
         "ALTER TABLE company ADD COLUMN review_reason TEXT",
         "ALTER TABLE company ADD COLUMN review_at TEXT",
@@ -1315,7 +1315,7 @@ def turn_down(conn: sqlite3.Connection, table: str) -> None:
 def decode_company_names(conn: sqlite3.Connection) -> dict:
     """Migration 40's fill (§1, issue 295): each company name holding a percent escape, as a link's slug named it,
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     decoded, left = [], []
     for r in conn.execute("SELECT id, name FROM company WHERE instr(name, '%') > 0 ORDER BY id").fetchall():
@@ -1376,7 +1376,7 @@ def _rescore_said(plan: dict, wrote: int) -> str:
 
 def _no_scored_read(conn: sqlite3.Connection, *, pages=None, latex=None, checks=None) -> dict | None:
     """Migration 26's read, with no model call: every model skip by score, its verdict recomputed from the stored
-    reply as calibrate recomputes it; those with no scored row, now a consider (Robin, Nov 12, §2.4). None when
+    reply as calibrate recomputes it; those with no scored row, now a consider (§2.4). None when
     there are none."""
     from jobagent.agents import triage                # triage imports db: here, on use
     found = []
@@ -1888,13 +1888,13 @@ def title_read_current(posting: dict, blocks: list[dict]) -> bool:
 
 
 def his_own(p) -> bool:
-    """A posting he added (source manual) or brought back (kept_at set): the queue holds it whatever its verdict (§2.5,
+    """A posting the user added (source manual) or brought back (kept_at set): the queue holds it whatever its verdict (§2.5,
     issue 1678)."""
     return p["source"] == roles.MANUAL or p["kept_at"] is not None
 
 
 def ruled_out(p) -> bool:
-    """Rejected by gate 1, a hard stop or triage, and not dropped by him since (`skipped_from`; §2.5, issue 1678)."""
+    """Rejected by gate 1, a hard stop or triage, and not dropped by the user since (`skipped_from`; §2.5, issue 1678)."""
     return p["state"] == "rejected" and p["triage_verdict"] in ("skip", "blocked") and p["skipped_from"] is None
 
 
@@ -1904,7 +1904,7 @@ def restore_to(conn: sqlite3.Connection, p: dict) -> str | None:
     Cancel puts a queued posting whose tailor no longer runs, `tailored` with an unsent page that has its PDF and
     otherwise the state its verdict gives (UNEXPIRED), `rejected` included: the drop's mark clears and its verdict's skip
     stands (issue 1747). A hand skip from before the record (db.hand_skip, no
-    `skipped_from`) goes to `triaged`, as it always did. One of his own (his_own) whose verdict is skip or blocked, dropped
+    `skipped_from`) goes to `triaged`, as it always did. One of the user's own (his_own) whose verdict is skip or blocked, dropped
     with no page, stays `rejected` and is back in the queue with its reason (§2.5, issue 1678). None for any other
     posting: there is no skip to undo."""
     if p["state"] != "rejected":
@@ -1983,7 +1983,7 @@ def posting_by_url(conn: sqlite3.Connection, url: str, *, nocase: bool = False) 
     return get(conn, "posting", found["id"]) if found else None
 
 
-# A link he added whose page isn't read yet (issue 1705, §5, How ingest_url ingests): the row the add saved, whose
+# A link the user added whose page isn't read yet (issue 1705, §5, How ingest_url ingests): the row the add saved, whose
 # `jd_fetched_at` no read, paste or poll has written, and the ingest_url job naming it, written with it. No column says so:
 # these do. It is never triaged, tailored, expired by a board or read by the open check until it has its description.
 # typeof answers from the row's head, where IS NULL reads on past the posting's text (as _NIGHT_COUNTED), and the jobs'
@@ -1999,7 +1999,7 @@ def unfilled(conn: sqlite3.Connection, p) -> bool:
 
 
 def fill_posting(conn: sqlite3.Connection, posting_id: int, p: dict, company_id: int | None) -> None:
-    """An unfilled posting takes what its page, its board or his paste gave, a canonical posting (§2.3), and its company
+    """An unfilled posting takes what its page, its board or the user's paste gave, a canonical posting (§2.3), and its company
     (issue 1705, §5), inside the caller's transaction. It becomes readable now, so nothing from before counts as its triage."""
     stamp = now(conn)
     update(conn, "posting", posting_id, {
@@ -2018,7 +2018,7 @@ def link_reads(conn: sqlite3.Connection, ids) -> dict[int, dict]:
     """How each unfilled posting among `ids` stands, by id (issue 1705, §5): `link_read` {state, said, reason, field,
     job_id, link}, from its newest ingest_url job and never kept on the posting. `reading` while that job is still to
     run or running, else `failed`, `said` its reason in words (plain.link_failed_said) and `field` what a parked one asks
-    him for. A posting with its text has no entry."""
+    the user for. A posting with its text has no entry."""
     out = {}
     among, given = _ids_sql(ids)
     for r in conn.execute(f"SELECT p.id, p.url FROM posting p WHERE p.id IN {among} AND {UNFILLED_SQL}", (given,)).fetchall():
@@ -2041,12 +2041,12 @@ def add_postings(conn: sqlite3.Connection, company_id: int, postings: list[dict]
     false, stores each new one with poll_gate waiting in the same insert (issue 171). A new one that is a copy of an
     earlier one (copy_lead; never one you add, source manual) is inserted with copy_of its group's lead in the same
     insert, and a copy new or seen brings its expired lead back (revive_lead), so the row stays while any of its
-    postings is on its board (issue 194). A board's URL no posting has exactly may be one he added in another letter case,
+    postings is on its board (issue 194). A board's URL no posting has exactly may be one the user added in another letter case,
     typed for a board no company held yet: that posting is the known one, and takes the board's spelling, which
     expire_missing compares (issue 1747). Returns {"new": [ids], "copies": [ids], "seen": count}: `new` the new
     postings that are no copy, each a new row, and `copies` the new copies, each folded into a row."""
     new, copies, seen, stamp = [], [], 0, now(conn)
-    his = None                                       # his postings' ids by their URLs in lower case, read at the first new URL
+    his = None                                       # the user's postings' ids by their URLs in lower case, read at the first new URL
     with transaction(conn):
         for p in postings:
             known = posting_by_url(conn, p["url"])
@@ -2074,7 +2074,7 @@ def add_postings(conn: sqlite3.Connection, company_id: int, postings: list[dict]
                     revive_lead(conn, lead)
                 continue
             seen += 1
-            if unfilled(conn, known) and (p["jd"] or "").strip():   # a link he added, unread: the board has it (issue 1705)
+            if unfilled(conn, known) and (p["jd"] or "").strip():   # a link the user added, unread: the board has it (issue 1705)
                 from jobagent.agents import triage       # triage imports db: read at call time
                 fill_posting(conn, known["id"], p, company_id)
                 triage.block_on_add(conn, known["id"])
@@ -2436,7 +2436,7 @@ def untriaged(conn: sqlite3.Connection, *, company_id: int | None = None,
     fewer than two failed and none dismissed (§2.1). Optionally only one
     company's or one posting. `started`, for work you started from the console,
     asks only that none is pending (§2.1, Dismissing). A posting you added by hand (source manual) is triaged only
-    when you ask (Robin, Nov 8): one with no triage job since it last became discovered (its state_changed_at, else
+    when you ask: one with no triage job since it last became discovered (its state_changed_at, else
     first_seen) is never returned, so no poll, discovery or add enqueues one, and a job from before it was archived
     never counts as your asking (the check of 156343a); once you have asked, its triage follows these rules. A posting
     the poller marked (poll_gate set: stored under policy.poll_triage false, issue 171) is read the same way, whatever
@@ -2475,7 +2475,7 @@ def triage_payloads(conn: sqlite3.Connection, *, per_company: bool = False, **sc
 
 
 def asked_triage(conn: sqlite3.Connection, posting_id: int) -> list[dict]:
-    """The triage payload a one-click Add under policy.add_triage now starts (issue 178, Robin, Nov 19): the add is your
+    """The triage payload a one-click Add under policy.add_triage now starts (issue 178): the add is your
     asking, so a posting you added is triaged too, whatever the Nov 8 rule says of other paths. One payload, its override
     kept, for a posting untriaged, not archived and with no triage pending; else none."""
     row = conn.execute("SELECT * FROM posting WHERE id = ?", (posting_id,)).fetchone()
@@ -2488,12 +2488,12 @@ TONIGHT_RETRIAGE = ("discovered", "triaged", "rejected")   # what a Tonight add 
 
 
 def tonight_triage(conn: sqlite3.Connection, posting_id: int) -> tuple[dict | None, str | None]:
-    """What a Tonight add of a known posting starts (issue 1017, Robin, Dec 6; §2.1, Overnight; §5), inside the caller's
-    transaction: (the triage payload, its override kept, None) or (None, why it starts nothing). The add is his asking,
-    so a posting he added is triaged as any other (the Nov 8 rule covers only the automatic paths), and one already
+    """What a Tonight add of a known posting starts (issue 1017; §2.1, Overnight; §5), inside the caller's
+    transaction: (the triage payload, its override kept, None) or (None, why it starts nothing). The add is the user's asking,
+    so a posting the user added is triaged as any other (the Nov 8 rule covers only the automatic paths), and one already
     triaged, triaged or rejected with no triage pending, is triaged again as cli retriage does: back to discovered, its
     verdict kept until the new one lands or the night's unsure cap holds it (§2.4). Nothing starts for a copy (`copy`), an archived posting (`archived`), a
-    triage already pending (`pending`), a posting he skipped by hand (`hand_skip`, which Undo skip restores) or one
+    triage already pending (`pending`), a posting the user skipped by hand (`hand_skip`, which Undo skip restores) or one
     past triage, selected, tailored, sent or expired (`past_triage`)."""
     row = get(conn, "posting", posting_id)
     if row["copy_of"] is not None:
@@ -2586,7 +2586,7 @@ def _asked_sql(scoring: str) -> str:
 
 
 def has_asked(p: dict) -> bool:
-    """The posting's triage_scoring holds a part the check would rule, as _asked_sql reads it (Robin, Nov 12, §2.4):
+    """The posting's triage_scoring holds a part the check would rule, as _asked_sql reads it (§2.4):
     without one no check is enqueued, since it would rule nothing."""
     return any(r.get("scored") and x.get("counted") and x.get("status") in ("met", "partial")
                and (x["read_credit"] if x.get("read_credit") is not None else x.get("credit") or 0) > 0
@@ -2596,7 +2596,7 @@ def has_asked(p: dict) -> bool:
 def unchecked(conn: sqlite3.Connection, *, posting_id: int | None = None) -> list[dict]:
     """A check_evidence payload {posting_id, triage_at} for every posting whose
     check is still to come (§2.1, §2.4): a model apply or consider with at
-    least one part to rule (has_asked; a consider with nothing scored has none, Robin, Nov 12),
+    least one part to rule (has_asked; a consider with nothing scored has none),
     in triaged, queued or tailored, no evidence_at, and among
     the checks of its current triage none pending, fewer than two failed and
     none dismissed. Optionally only one posting."""
@@ -2712,8 +2712,8 @@ def seed_companies(conn: sqlite3.Connection, path: str | Path = DEFAULT_SEED_PAT
 def follow(conn: sqlite3.Connection, name: str, *, by_him: bool = False) -> None:
     """Set a company that is dormant with no ats_slug, as a pasted posting
     creates one, to active, so polling and discovery take it up; a dormant
-    company with a slug was stopped by hand and stays dormant (§1, §5). One he let go on Notifications (drop_company),
-    which `review_at` marks, comes back only `by_him`, his adding it again, and with its board when it has one: the
+    company with a slug was stopped by hand and stays dormant (§1, §5). One the user let go on Notifications (drop_company),
+    which `review_at` marks, comes back only `by_him`, the user's adding it again, and with its board when it has one: the
     seed list, which still names it, never brings it back (issue 2073). Its silent nights go back to one, so its alarm
     waits, and a link given with it is still read as a silent board's."""
     conn.execute("UPDATE company SET status = 'active' WHERE user_id = 1 AND name = ? COLLATE NOCASE"
@@ -2739,7 +2739,7 @@ def set_review(conn: sqlite3.Connection, company_id: int, reason: str) -> None:
 
 def drop_company(conn: sqlite3.Connection, company_id: int) -> list[int]:
     """POST /api/companies/:id/drop (issue 2073, §5), inside the caller's transaction: the company `dormant`, so neither
-    polled nor searched, `review_at` marking that he let it go (follow), and its searches that haven't started
+    polled nor searched, `review_at` marking that the user let it go (follow), and its searches that haven't started
     dismissed; one that runs changes nothing once it ends (discover.discover_company). The job ids dismissed."""
     company = get(conn, "company", company_id)
     note_review(conn, company_id, plain.DROPPED_REASON, status="dormant")
@@ -2791,7 +2791,7 @@ def failed_order(conn: sqlite3.Connection, ids) -> list[int]:
 def failed_noticed(conn: sqlite3.Connection, ids) -> list[dict]:
     """What an opened notification shows of the failed jobs `ids`, newest first (issue 2074): each job's row, its
     company, its posting's short columns, its application's, what its model calls spent, and `later`, the state of its
-    newest later run that he didn't cancel, None with none. A job that isn't failed is left out."""
+    newest later run that the user didn't cancel, None with none. A job that isn't failed is left out."""
     among, given = _ids_sql(ids)
     rows = conn.execute(
         f"""SELECT job.id, job.kind, job.payload, job.error, job.attempts, job.finished_at AS at,
@@ -2818,7 +2818,7 @@ def failed_noticed(conn: sqlite3.Connection, ids) -> list[dict]:
 
 def _application_noticed(conn: sqlite3.Connection, application_id) -> dict | None:
     """{id, sent, gone, page, edited} of an application a failed job worked on: whether it was sent, its posting's form
-    closed, it has a page, and the questions whose answers he edited."""
+    closed, it has a page, and the questions whose answers the user edited."""
     row = conn.execute("""SELECT id, submitted_at IS NOT NULL AS sent, resume_path IS NOT NULL AS page,
                                  IFNULL(json_extract(form, '$.gone'), 0) AS gone, json_extract(answers, '$.edits') AS edits
                           FROM application WHERE id = ?""", (application_id,)).fetchone()
@@ -3096,7 +3096,7 @@ def pending_revise(conn: sqlite3.Connection, posting_id: int) -> dict | None:
 def waiting_page_rescored(conn: sqlite3.Connection, posting_id: int, score: float, review: dict | None = None) -> None:
     """A Review of the current page while a revised page waits: the job's `earlier_score`, and its
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     pending = pending_revise(conn, posting_id)
     job = get(conn, "job", pending["id"]) if pending else None
@@ -3401,7 +3401,7 @@ def unsure_triaged(conn: sqlite3.Connection, since: str) -> int:
     """How many postings whose title Jev's read left unsure have used the night's places for them (§2.4, Unsure titles;
     issue 1698), in the night's day that began at `since`: a triage_posting job of theirs made a Claude `triage` call
     since then, or holds a place it took and is still to finish (`title_read.run.placed`, triage.unsure_place), its call
-    not yet in llm_call: running in another slot, or waiting for a batch. A posting counts once; his own never do."""
+    not yet in llm_call: running in another slot, or waiting for a batch. A posting counts once; the user's own never do."""
     return conn.execute(
         f"""SELECT count(DISTINCT p.id) FROM job j
               JOIN posting p ON p.id = CAST(json_extract(j.payload, '$.posting_id') AS INTEGER)
@@ -3418,7 +3418,7 @@ UNSURE_ALARM_DAYS = 5                                # the oldest unsure posting
 def unsure_waiting(conn: sqlite3.Connection) -> dict:
     """The unsure postings waiting for a triage (§2.4, Unsure titles; issue 1716): {count, oldest_at, oldest_days} over
     the untriaged postings (UNTRIAGED_SQL: still discovered, not archived, no copy) whose title Jev's read left unsure,
-    `oldest_at` the earliest title read among them and `oldest_days` its age in whole days, both None with none. His own
+    `oldest_at` the earliest title read among them and `oldest_days` its age in whole days, both None with none. The user's own
     never count, as they never do toward the cap (unsure_triaged)."""
     count, oldest, days = conn.execute(
         f"""SELECT count(*), MIN(p.title_read ->> '$.at'),
@@ -3562,8 +3562,7 @@ def posting_company(conn: sqlite3.Connection, posting_id: int) -> str | None:
 # ------------------------------------------------------------- the by-hand companies (issue 362, §2.1, §2.5, §6)
 
 # The job a posting of a by-hand company never gets: the form's fill (§2.1, The chain; #370). Triage, the pick, the
-# tailor, the review and the form's read and drafts run for it as for any company (issue 549; Robin, Nov 23, 6:00 PM:
-# "bring back the form questions to the big tech(s) as well"). The claim dismisses a fill queued before its company
+# tailor, the review and the form's read and drafts run for it as for any company (issue 549). The claim dismisses a fill queued before its company
 # joined the list (jobs.run_job).
 BY_HAND_KINDS = ("fill_application",)
 BY_HAND_REFUSAL = ("This posting's company is on your by-hand list (by_hand_companies): you apply to it yourself, so "
@@ -3599,7 +3598,7 @@ def with_priority(rows: list[dict], pol: dict, company=lambda r: r.get("company"
     if not (listed := llm.by_hand_places(pol)):
         return rows
     for r in rows:
-        if (place := llm.by_hand_place(company(r), pol, listed)) is not None:   # his list read once (issue 1389)
+        if (place := llm.by_hand_place(company(r), pol, listed)) is not None:   # the user's list read once (issue 1389)
             r["by_hand_priority"] = place
     return rows
 
@@ -3611,7 +3610,7 @@ def job_company(job: dict) -> str | None:
 
 
 def by_hand(conn: sqlite3.Connection, pol: dict) -> list[dict]:
-    """GET /api/by-hand (issue 362, §5, §6): one group per name on policy.by_hand_companies, in the order he lists them,
+    """GET /api/by-hand (issue 362, §5, §6): one group per name on policy.by_hand_companies, in the order the user lists them,
     {name, postings}: every triaged posting of the companies the name matches, case and accents aside, live (not
     archived, no copy) and not expired, ranked by fit, no fit last, then the verdict, apply first, then newest first.
     Each posting is a list row with `missing` (missing_requirements), and its newest application's id and page, so a
@@ -3664,7 +3663,7 @@ JOB_NAMES = plain.JOB_NAMES
 STALL_SECONDS = 30                                   # claimable this long with nothing started looks stopped (§5)
 RECENT_JOBS = 5                                      # the finished jobs Activity lists (§5)
 
-# A verdict's rank, apply first (§2.4, Robin, Nov 12): the queue and the Postings view's Fit sort order by it,
+# A verdict's rank, apply first (§2.4): the queue and the Postings view's Fit sort order by it,
 # then by the fit, triage_score. Untriaged ranks after every verdict.
 def verdict_rank(column: str) -> str:
     return (f"CASE {column} " + " ".join(f"WHEN '{v}' THEN {i}" for i, v in enumerate(VERDICTS))
@@ -3818,7 +3817,7 @@ def shown_listed(conn: sqlite3.Connection, ids) -> dict[int, sqlite3.Row]:
 
 
 # posting_lane's rows (§1, issue 1825), said as its WHERE says it: every posting a lane of Tonight can show, one in the
-# queue's states or his own. It holds each column a lean row reads, so no such row pages through its posting's text.
+# queue's states or the user's own. It holds each column a lean row reads, so no such row pages through its posting's text.
 _QUEUED = ", ".join(f"'{s}'" for s in QUEUE_STATES)   # on its own line: Python 3.11 refuses the quotes nested
 _LANE = (f"{LIVE} AND (p.state IN ({_QUEUED}) OR p.source = '{roles.MANUAL}'"
          " OR p.kept_at IS NOT NULL)")
@@ -3850,7 +3849,7 @@ def _ago_seconds(conn: sqlite3.Connection, seconds: int) -> str:
 
 
 def untriaged_posting(p: dict) -> bool:
-    """Untriaged, whatever its source (Robin, Nov 12, #32; §5): discovered, no verdict, not archived and no copy, which
+    """Untriaged, whatever its source (#32; §5): discovered, no verdict, not archived and no copy, which
     is never triaged (issue 194)."""
     return (p.get("state") == "discovered" and p.get("triage_verdict") is None and not p.get("archived_at")
             and p.get("copy_of") is None)
@@ -3858,7 +3857,7 @@ def untriaged_posting(p: dict) -> bool:
 
 def awaits_triage(p: dict) -> bool:
     """An untriaged posting with no triage pending, whatever its source: it waits for you to click Triage or Tailor
-    (Robin, Nov 8; every source since Nov 12, #32). `triage_pending` from the row (_posting_sql)."""
+    (every source since Nov 12, #32). `triage_pending` from the row (_posting_sql)."""
     return untriaged_posting(p) and not p.get("triage_pending")
 
 
@@ -4066,8 +4065,7 @@ def has_rows(p: dict) -> bool:
 def unchecked_because(p: dict) -> str | None:
     """For an unchecked posting, the one reason that applies, first of:
     old_reply (a reply from before step 5d: no rows to check), no_rows (the
-    reply lists no requirements), nothing_to_check (no part to rule: the console says "Nothing to check",
-    Robin, Nov 12), dismissed (you dismissed its check), failed
+    reply lists no requirements), nothing_to_check (no part to rule: the console says "Nothing to check"), dismissed (you dismissed its check), failed
     (its check failed twice), off (its check ended with policy.evidence_check false: "Check off", issue 150), moved_on (it was in another state, the console
     names it, before a check landed: a consider is never in the queue). None
     for any other (§5)."""
@@ -4141,7 +4139,7 @@ _LEAN = _lean_over(_LISTED_POSTING)
 # postings and posting_listed_archived for the archived ones, about 200 bytes a posting: a triage's JSON is held there as
 # the values the list takes from it, each written here as the index writes it, or SQLite would open the posting's row.
 # What no index can hold is read by id, only for the postings that need it: an apply or consider no check has landed on
-# (whether one is still to come), an untriaged posting of his own (a link whose page isn't read) and gate 1's reason,
+# (whether one is still to come), an untriaged posting of the user's own (a link whose page isn't read) and gate 1's reason,
 # which the list never asks. The last job and the last sent application are grouped once, for the Updated sort alone.
 _LIST_FIT = "CASE WHEN json_type(p.triage_fields, '$.requirements') IS NULL THEN NULL ELSE p.triage_score END"
 _LIST_LOCATION = (f"CASE WHEN p.triage_model IS NOT NULL THEN p.triage_fields ->> '$.location_fit' WHEN p.triage_verdict IS NOT NULL"
@@ -4157,7 +4155,7 @@ def _by_id(value: str) -> str:
     return f"(SELECT {value} FROM posting p WHERE p.id = l.id)"
 
 
-# A link whose page isn't read yet (UNFILLED_SQL), its fetch found through job_posting: asked for an untriaged one of his
+# A link whose page isn't read yet (UNFILLED_SQL), its fetch found through job_posting: asked for an untriaged one of the user's
 _LIST_UNFILLED = _by_id("typeof(p.jd_fetched_at) = 'null' AND EXISTS (SELECT 1 FROM job uj INDEXED BY job_posting"
                         " WHERE uj.kind = 'ingest_url' AND json_extract(uj.payload, '$.posting_id') = +p.id)")
 
@@ -4221,7 +4219,7 @@ GROUP_VALUES = {"decided_by": ("model", "gate_1", NONE), "location_read": ("us",
 # Each header's sort, ascending (§6): text A to Z folding ASCII case as SQLite does, the verdict and
 # the state in their orders, untriaged last; ties go to the newest id. A posting MISSING the sorted
 # value (no company or title, no verdict for the fit) sorts last in both directions. Fit is the verdict first, apply
-# first highest first (§5, Robin, Nov 12): _order builds it, the verdict's rank against the direction and the fit with it.
+# first highest first (§5): _order builds it, the verdict's rank against the direction and the fit with it.
 SORTS = {
     "company": "NULLIF(f.company, '') COLLATE NOCASE",   # empty and NULL alike: missing, tied, newest id first
     "title": "NULLIF(f.title, '') COLLATE NOCASE",
@@ -4270,7 +4268,7 @@ def _filter_terms(given: dict) -> list[tuple[str, str, list]]:
             terms.append((name, f"NOT {GATE_1_SKIP}", []))
         elif name == "hide_skip_blocked":            # the console's lists: no skip or blocked, whoever decided (issue 396, §6)
             terms.append((name, f"NOT {SKIP_OR_BLOCKED}", []))
-        elif name == "dropped":                      # Dropped by you: what a Skip of his rejected (issue 1686, §6)
+        elif name == "dropped":                      # Dropped by you: what a Skip of the user's rejected (issue 1686, §6)
             terms.append((name, DROPPED, []))
         elif name == "has_note":                     # Has a note: a live note on the posting (issue 835, §6)
             terms.append((name, HAS_NOTE, []))
@@ -4291,7 +4289,7 @@ def _filters(given: dict, *, leave_out: str | None = None) -> tuple[list[str], l
 
 GATE_1_SKIP = "IFNULL(f.decided_by = 'gate_1' AND f.triage_verdict = 'skip', 0)"   # a skip no model made (issue 171, §5)
 SKIP_OR_BLOCKED = "IFNULL(f.triage_verdict IN ('skip', 'blocked'), 0)"   # a verdict the console lists nowhere (issue 396, §5)
-# A posting he dropped, which Restore brings back whatever its verdict (issue 1686, §5): rejected with the state its Skip
+# A posting the user dropped, which Restore brings back whatever its verdict (issue 1686, §5): rejected with the state its Skip
 # found kept (`skipped_from`), or a hand skip from before it was kept (hand_skip). skipped_from is in no index, so it is
 # read by id, and only for a rejected posting while the filter is on.
 DROPPED = f"""(f.state = 'rejected' AND (IFNULL(f.triage_verdict IN ({', '.join(f"'{v}'" for v in HAND_SKIP_VERDICTS)}), 0)
@@ -4406,7 +4404,7 @@ def postings(conn: sqlite3.Connection, *, state: str | None = None, verdict: str
     passing every other filter (§6). archived reads the archived postings, and only them. open_id
     returns the page holding that posting, `opened` false when the filters hide it. A page past
     the last is the last. has_note keeps only the postings with a live note, and `counts.has_note` counts them over
-    every other filter (issue 835). dropped keeps only the postings he dropped, whatever their verdict (DROPPED, issue 1686).
+    every other filter (issue 835). dropped keeps only the postings the user dropped, whatever their verdict (DROPPED, issue 1686).
 
     The set is read once for the counts (issue 659): one grouped pass gives each combination of the groups' values,
     the flags, the three counted marks and every filter's match, with how many postings hold it, and the counts are
@@ -4504,7 +4502,7 @@ def last_poll(conn: sqlite3.Connection) -> dict | None:
 def ready_to_triage(conn: sqlite3.Connection, **filters) -> list[dict]:
     """Triage all's postings (#32, §5): every posting the Postings filters show (`postings`' own filters, archived ones
     never) that is untriaged with no triage pending, newest id first, each {id, title, location, jd_text, company}, the fields
-    gate 1 reads, with source and kept_at, which say whether it is his own (issue 1696), and role_group and role_kind,
+    gate 1 reads, with source and kept_at, which say whether it is the user's own (issue 1696), and role_group and role_kind,
     which the triage order and a Stats pile read (issue 193). The count is the list's `triage_all`."""
     given = {k: filters.get(k) for k in ("state", "verdict", "company", "q", "decided_by", "location_read",
                                          "score_check", "evidence_read", "added_by")}
@@ -4532,7 +4530,7 @@ def night_ready(conn: sqlite3.Connection, night: str) -> list[int]:
     roles.in_order): yours first, then each company's postings together, the companies with one posting first, a
     company's postings other, research, testing and QA, senior, oldest id first within each. One pass over the triage jobs, never one per posting, since the worker asks on every
     loop while the window is open. A posting the poller marked (poll_gate set, issue 171) is left out: it is triaged
-    only when you ask (Robin, Nov 18: "Skip them"), or by the night once yours are done under policy.night_poller
+    only when you ask, or by the night once yours are done under policy.night_poller
     (night_poller_ready, issue 290). A posting of a full company is left out unless it is yours or brought back
     (not_full_sql, issue 983). Each company's postings are held to its room for the night's day (_night_split, issue
     1028), its best first."""
@@ -4894,7 +4892,7 @@ _APPLICATION_OF = ("COALESCE(CASE WHEN json_valid(j.payload) THEN json_extract(j
 _STEP_KINDS = ", ".join(f"'{kind}'" for kind, _ in COST_STEPS)
 
 
-# A paid job's quote (issue 410, §5): the range he was shown when he asked for it, {low, high}, kept in its payload as
+# A paid job's quote (issue 410, §5): the range the user was shown when the user asked for it, {low, high}, kept in its payload as
 # `quoted` by the route that enqueued it (api.keep_quote); a job with none, or a payload that isn't JSON, reads null.
 _QUOTED = "(CASE WHEN json_valid(j.payload) THEN json_extract(j.payload, '$.quoted') END)"
 
@@ -5129,7 +5127,7 @@ def results_picked(conn: sqlite3.Connection, rows, reader: str) -> dict[int, dic
 
 def notification_jobs(conn: sqlite3.Connection, since: str) -> list[dict]:
     """The job rows notifications are made from (issue 456, §5), since `since`: each parked job, by when its run started,
-    and each form fill done (issue 1084: nothing else a job does needs him). Each row's own columns with `payload`,
+    and each form fill done (issue 1084: nothing else a job does needs the user). Each row's own columns with `payload`,
     NOTIFICATION_PAYLOAD's keys, and `result`, RESULT_KEYS' (results_picked); its posting's `posting_id`, `title`
     and `company` (the posting its payload names, else the one its result names, as a link fetch's); and its
     application's `application_id` (its payload's, else its result's) and `submitted_at`. The rows are found through
@@ -5181,7 +5179,7 @@ def polled_at(conn: sqlite3.Connection) -> str | None:
 
 
 def notifications_read(conn: sqlite3.Connection) -> set[str]:
-    """The ids of every notification he has read (issue 456, §1)."""
+    """The ids of every notification the user has read (issue 456, §1)."""
     return {r[0] for r in conn.execute("SELECT notification FROM notification_read WHERE user_id = 1")}
 
 
@@ -5282,7 +5280,7 @@ def gate_1_decided(row: dict) -> bool:
     return row["triage_verdict"] is not None and row["triage_model"] is None
 
 
-SENIOR_TITLE = re.compile(r"(?<!\w)(?:senior|sr|lead)(?!\w)", re.I)   # §2.5: the queue's senior group (Robin, Nov 8)
+SENIOR_TITLE = re.compile(r"(?<!\w)(?:senior|sr|lead)(?!\w)", re.I)   # §2.5: the queue's senior group
 
 
 def senior_title(title: str | None) -> bool:
@@ -5293,14 +5291,14 @@ def senior_title(title: str | None) -> bool:
 def queue(conn: sqlite3.Connection, pol: dict, *, detail: bool = True, own: bool = True) -> list[dict]:
     """The §2.5 queue: apply postings the queue can show and every posting you
     selected, by wave (none last), then titles without Senior, Sr or Lead before titles
-    with one (senior_title, Robin, Nov 8), then the verdict, apply first, then the fit, no fit
-    last (Robin, Nov 12), ties newest first, at
+    with one (senior_title), then the verdict, apply first, then the fit, no fit
+    last, ties newest first, at
     most max_applications_per_company places per company, which open applications
     take first, and the variant rule over every place. A selected posting a rule
     refuses a place still shows, takes none and names the rule (place_refused). A posting of a company on
     policy.by_hand_companies carries `by_hand_priority`, its company's place on that list from 1; no other row has the
     key, so every other reply is as it was (issue 362). detail=False builds the same places
-    with none of each row's application and job lookups, for a count (stats, issue 309). After them come his own
+    with none of each row's application and job lookups, for a count (stats, issue 309). After them come the user's own
     postings the places left out (OWN_QUEUED, issue 1678); own=False leaves those out, for a command that pays for or
     archives what the queue holds."""
     return queue_and(conn, pol, (), detail=detail, own=own)[0]
@@ -5309,7 +5307,7 @@ def queue(conn: sqlite3.Connection, pol: dict, *, detail: bool = True, own: bool
 def queue_and(conn: sqlite3.Connection, pol: dict, also, *, detail: bool = True, lean: bool = False,
               own: bool = True) -> tuple[list[dict], dict[int, dict]]:
     """The queue (queue()), and beside it the postings `also`, none of which the queue holds (GET /api/tonight's close
-    calls and his own adds, issue 409): read in the queue's one statement, each shaped as a queue row with no place
+    calls and the user's own adds, issue 409): read in the queue's one statement, each shaped as a queue row with no place
     refused and by_hand_priority for a listed company's, and given the queue's lookups in the same pass; by id. `lean`,
     every row a lean row (_listed), as GET /api/tonight's lanes carry them."""
     kept, extra = queue_places(conn, pol, also, own=own)
@@ -5320,8 +5318,7 @@ def queue_and(conn: sqlite3.Connection, pol: dict, also, *, detail: bool = True,
     return shown[:len(kept)], {r["id"]: r for r in shown[len(kept):]}
 
 
-# His own postings the queue holds whatever their verdict or fit (issue 1678, §2.5; Robin, Dec 24: "A job I add or tailor
-# by hand is never hidden."): one he added or brought back, live and not expired, never applied to, and not one he
+# The user's own postings the queue holds whatever their verdict or fit (issue 1678, §2.5): one the user added or brought back, live and not expired, never applied to, and not one the user
 # dropped, whose Skip wrote `skipped_from` (one from before it left an apply or consider, hand_skip).
 _OWN = f"{LIVE} AND (p.source = '{roles.MANUAL}' OR p.kept_at IS NOT NULL)"   # posting_own's rows (§1)
 OWN_QUEUED = f"""{_OWN}
@@ -5331,17 +5328,17 @@ OWN_QUEUED = f"""{_OWN}
 
 
 def own_queued(conn: sqlite3.Connection) -> list[int]:
-    """The ids of OWN_QUEUED's postings, kept while the database is unchanged (read_kept): posting_own holds his alone."""
+    """The ids of OWN_QUEUED's postings, kept while the database is unchanged (read_kept): posting_own holds the user's alone."""
     return [r[0] for r in read_kept(conn, f"SELECT p.id FROM posting p INDEXED BY posting_own WHERE {OWN_QUEUED} ORDER BY p.id")]
 
 
 def in_queue_by_hand(conn: sqlite3.Connection, posting_id: int) -> bool:
-    """Is this posting one the queue holds because it is his own (OWN_QUEUED)?"""
+    """Is this posting one the queue holds because it is the user's own (OWN_QUEUED)?"""
     return conn.execute(f"SELECT 1 FROM posting p WHERE p.id = ? AND {OWN_QUEUED}", (posting_id,)).fetchone() is not None
 
 
 # What the queue places by its own rules (§2.5): an apply it can show (SHOWN, cast as posting_places holds it: SQLite 3.45
-# never takes a bare json_extract from an index, issue 1827), and every posting he selected.
+# never takes a bare json_extract from an index, issue 1827), and every posting the user selected.
 _FIT_PLACE = "json_extract(p.triage_fields, '$.location_fit')"
 _PLACEABLE = f"""({LIVE} AND p.state IN ({', '.join(f"'{s}'" for s in QUEUE_STATES)})
                   AND ((p.triage_verdict = 'apply' AND {SHOWN.replace(_FIT_PLACE, f'CAST({_FIT_PLACE} AS TEXT)')})
@@ -5388,7 +5385,7 @@ def queue_places(conn: sqlite3.Connection, pol: dict, also=(), *, own: bool = Tr
     """The queue's places (queue_and, §2.5) and the postings `also` beside it, each a placed row: PLACE_KEYS,
     by_hand_priority for a listed company's and place_refused. No row is shaped and no helper
     joined, so the tiles' count and a page's filters, sorts and page read no more than the places (issue 1389). With
-    `own`, his own postings the places left out follow them, newest added first, none taking a place, each `own` true and
+    `own`, the user's own postings the places left out follow them, newest added first, none taking a place, each `own` true and
     naming the rule that refused it one, if any (OWN_QUEUED, issue 1678)."""
     also = set(also)
     limit, differ = pol["max_applications_per_company"], pol["second_must_differ_by_variant"]
@@ -5402,15 +5399,15 @@ def queue_places(conn: sqlite3.Connection, pol: dict, also=(), *, own: bool = Tr
         placed.add(r["id"])
     kept, extra = [], []
     his = set(own_queued(conn)) if own else set()
-    tail = []                                        # his own the places left out: (first_seen, id, row)
+    tail = []                                        # the user's own the places left out: (first_seen, id, row)
     beyond = also | his
     among, given = _ids_sql(sorted(beyond))
     rows = list(conn.execute(_queue_places_sql(among if beyond else None), (given,) if beyond else ()))
-    # Within a wave, titles without Senior, Sr or Lead first (Robin, Nov 8); a stable sort keeps the verdict, fit and date order
+    # Within a wave, titles without Senior, Sr or Lead first; a stable sort keeps the verdict, fit and date order
     rows.sort(key=lambda r: (r["wave"] is None, r["wave"] if r["wave"] is not None else 0, senior_title(r["title"])))
     from jobagent import llm                          # llm imports this module: on use
-    listed = llm.by_hand_places(pol)                 # his list's places by name, worked out once (issue 1389)
-    places_by = {}                                   # a company's place on his list, worked out once a company
+    listed = llm.by_hand_places(pol)                 # the user's list's places by name, worked out once (issue 1389)
+    places_by = {}                                   # a company's place on the user's list, worked out once a company
     for r in rows:
         beside = r["id"] in also                     # never placed in the queue
         if r["id"] in placed and not beside:         # its place is already held: no posting takes two (§2.5)
@@ -5418,7 +5415,7 @@ def queue_places(conn: sqlite3.Connection, pol: dict, also=(), *, own: bool = Tr
         item = {key: r[key] for key in PLACE_KEYS}
         if r["company"] not in places_by:
             places_by[r["company"]] = llm.by_hand_place(r["company"], pol, listed)
-        if (place := places_by[r["company"]]) is not None:   # his priority order: the row's color (issue 362)
+        if (place := places_by[r["company"]]) is not None:   # the user's priority order: the row's color (issue 362)
             item["by_hand_priority"] = place
         if beside:                                   # beside the queue, never placed in it
             extra.append({**item, "place_refused": None})
@@ -5607,13 +5604,13 @@ def page_jobs(conn: sqlite3.Connection) -> dict[int, list[dict]]:
 
 
 _CLOSE_CALL = (f"FROM posting p INDEXED BY posting_close WHERE {LIVE} AND p.state = 'triaged' AND p.triage_verdict = 'consider'"
-               f" AND p.source IS NOT '{roles.MANUAL}' AND p.kept_at IS NULL"   # his own are the queue's (issue 1678)
+               f" AND p.source IS NOT '{roles.MANUAL}' AND p.kept_at IS NULL"   # the user's own are the queue's (issue 1678)
                f" AND NOT EXISTS (SELECT 1 FROM application a WHERE a.posting_id = p.id AND a.id NOT IN {HOLLOW})")
 
 
 def close_calls(conn: sqlite3.Connection, limit: int = TO_LOOK, words: str | None = None) -> tuple[list[int], int]:
     """Worth a look (§5, GET /api/tonight's `to_look`): the ids of the triaged postings whose verdict is consider, live
-    (not archived, no copy), still triaged (so not expired, skipped or selected, which the queue lists), not one he added
+    (not archived, no copy), still triaged (so not expired, skipped or selected, which the queue lists), not one the user added
     or brought back, which the queue lists too (issue 1678), with no application, by fit, no fit last, then newest; at most `limit`, and how many there are in all. `words`, GET
     /api/tonight's `q` (issue 1081): only the close calls whose company or title holds them, before the limit and in
     the count, as GET /api/queue's `q` reads them: lowered in Python, since SQLite's lower() leaves a capital outside
@@ -5631,8 +5628,8 @@ def close_calls(conn: sqlite3.Connection, limit: int = TO_LOOK, words: str | Non
 
 
 def hand_added_untriaged(conn: sqlite3.Connection) -> list[int]:
-    """The postings he added himself that wait for their first triage, oldest first (§5, GET /api/tonight's `moving`):
-    untriaged (UNTRIAGED_SQL), source manual, whatever their triage's state (issue 409). posting_own finds his alone and
+    """The postings the user added themselves that wait for their first triage, oldest first (§5, GET /api/tonight's `moving`):
+    untriaged (UNTRIAGED_SQL), source manual, whatever their triage's state (issue 409). posting_own finds the user's alone and
     posting_lane holds the rest it reads, so it opens no posting's row (issues 1491 and 1825)."""
     his = f"SELECT p.id FROM posting p INDEXED BY posting_own WHERE {_OWN} AND {UNTRIAGED_SQL}"
     return [r[0] for r in conn.execute(f"SELECT p.id FROM posting p INDEXED BY posting_lane WHERE p.id IN ({his}) AND {_LANE}"
@@ -5721,8 +5718,8 @@ def queue_page(conn: sqlite3.Connection, pol: dict, *, q: str | None = None, var
     filters, the sort and the page over the placed rows, and the lookups for the page's rows alone. q: words in the
     company or the title, as the Postings search reads them. review: the latest application's review verdict, or
     none. tailored: its latest application has a page. by_hand: its company is on policy.by_hand_companies.
-    hide_skip_blocked: no skip or blocked verdict (issue 396), but a posting he selected, in SELECTED_STATES, always
-    stays: choosing it overrides the verdict (issue 1657), and so does one he added or brought back (issue 1678). The sort: place, the queue's own order, or a column, a missing value last either way and ties in the queue's own order. A page past the last is
+    hide_skip_blocked: no skip or blocked verdict (issue 396), but a posting the user selected, in SELECTED_STATES, always
+    stays: choosing it overrides the verdict (issue 1657), and so does one the user added or brought back (issue 1678). The sort: place, the queue's own order, or a column, a missing value last either way and ties in the queue's own order. A page past the last is
     the last. {rows, total, all, page, size}: total the rows passing the filters, all the whole queue."""
     placed = queue_places(conn, pol)[0]              # placed, never shaped: only the page's rows are (issue 1389)
     ids = [r["id"] for r in placed]
@@ -5829,7 +5826,7 @@ def open_unknown_alarms(conn: sqlite3.Connection) -> list[dict]:
 def alarms(conn: sqlite3.Connection, pol: dict) -> list[dict]:
     """Every alarm of §5, in its order: empty boards, a stale poll, seed errors,
     companies in needs_review, companies whose careers site refuses to be read, jobs failed in the last day, jobs deferred at
-    the day's token ceiling, jobs deferred on a connection error, his "This is wrong" notes."""
+    the day's token ceiling, jobs deferred on a connection error, the user's "This is wrong" notes."""
     out = []
     latest = conn.execute("SELECT * FROM job INDEXED BY job_poll"
                           f" WHERE kind = 'poll_all' AND state = 'done' AND {TOP_POLL}"
@@ -5962,7 +5959,7 @@ def note_place(item: str) -> str:
 
 
 def wrong_note_alarms(conn: sqlite3.Connection) -> list[dict]:
-    """`wrong_note` (`warn`): one per note he hasn't cleared, oldest first, with its `next` (§5, issue 454)."""
+    """`wrong_note` (`warn`): one per note the user hasn't cleared, oldest first, with its `next` (§5, issue 454)."""
     out = []
     for n in conn.execute("SELECT id, item, note, created_at FROM wrong_note WHERE cleared_at IS NULL AND user_id = 1"
                           " ORDER BY created_at, id"):
@@ -6057,7 +6054,7 @@ def batch_wait(conn: sqlite3.Connection, job: dict) -> dict | None:
     """What a waiting job waits for (§2.1, Batches, day and night; §5; issue 2077): {since, sent, night, can_go, said, line,
     short}, `night` whether the batch is the night's, `line` and `short` the work in words (batch_lines), `since`
     when its request was stored, `sent` whether a batch already holds it, `can_go` whether Now (POST /api/jobs/:id/now)
-    would change anything, false once he pressed it; None with no request out. `said` says when the request is held for
+    would change anything, false once the user pressed it; None with no request out. `said` says when the request is held for
     the first page's batch (llm.held; issue 2175)."""
     from jobagent import llm                         # llm imports this module: on use
     found = conn.execute(f"""SELECT stored_at, state = 'sent' AS sent, night_of IS NOT NULL AS night, {llm.held()} AS held FROM batch_request r
@@ -6328,7 +6325,7 @@ def night_counts(conn: sqlite3.Connection, start: str, ends: str) -> dict:
             parked.append({"job_id": item["id"], "kind": item["kind"], **plain.kind_said(item["kind"]),
                            "posting": item["posting"], "company": item["company"],
                            "reason": (reason := r["result"].get("reason") if isinstance(r["result"], dict) else None),
-                           "reason_said": plain.reason_said(reason)})   # its sentence, never the code (Robin, Nov 12)
+                           "reason_said": plain.reason_said(reason)})   # its sentence, never the code
     waiting = night_waiting(conn)
     return {"triaged": triaged,
             "tailored": sum(r["kind"] == "tailor_resume" and r["result"].get("application_id") is not None for r in done),
@@ -6447,7 +6444,7 @@ def batch_held(conn: sqlite3.Connection, job_id: int) -> bool:
 
 def batch_asked(conn: sqlite3.Connection, job_id: int) -> bool:
     """Has the job a batch request already asked, `sent` in a batch or `done` with its reply in hand (§2.1, Overnight
-    batches)? A change to what its run asks would throw that paid reply away, so his added questions wait for it and are
+    batches)? A change to what its run asks would throw that paid reply away, so the user's added questions wait for it and are
     drafted on their own after it (issue 936)."""
     return conn.execute("SELECT 1 FROM batch_request WHERE job_id = ? AND state IN ('sent', 'done') LIMIT 1",
                         (job_id,)).fetchone() is not None
@@ -6480,7 +6477,7 @@ def outcome_undated(outcome: str, changes: list[dict]) -> bool:
 
 
 def latest_fill_jobs(conn: sqlite3.Connection) -> dict[int, int]:
-    """posting id -> its newest fill_application job's id: where a row's "See the form" points (§5, §6; Robin, Nov 10).
+    """posting id -> its newest fill_application job's id: where a row's "See the form" points (§5, §6).
     Inside read_once, read once (issue 409)."""
     if getattr(_ONCE, "nights", None) is not None and _ONCE.fills is not None:
         return _ONCE.fills
@@ -6546,7 +6543,7 @@ def posting_notes(conn: sqlite3.Connection, ids) -> dict[int, list[dict]]:
 def applications(conn: sqlite3.Connection, *, listed: bool = False, only=None) -> list[dict]:
     """Applications with their posting's company, title and variant, newest first (§5). listed, for
     GET /api/applications, leaves out an unsent application whose posting is archived, unless its form was filled in
-    his browser (issue 1011: he may have sent it); a sent one always shows.
+    the user's browser (issue 1011: the user may have sent it); a sent one always shows.
     Each carries its notes, newest first and deleted ones left out, its status changes, newest first and undone ones left
     out, outside_said, the words for its page when it was sent with none (issue 2516), and
     outcome_since, the latest change's day when it is the current outcome, and outcome_undated (§5, build 6c); and its
@@ -6683,7 +6680,7 @@ def search(conn: sqlite3.Connection, q: str) -> dict:
     search index (search_index.groups); `indexing`, the sentence while the index's first fill has more to do; and the
     fields it has had since issue 999, the companies, applications and postings. In those every word of `q`, case folded
     as LIKE folds ASCII, is found in a company's name, an application's company, title, posting's texts, own texts or
-    notes (his on the application and on its posting), one word in one of these and the next in another, or a posting's
+    notes (the user's on the application and on its posting), one word in one of these and the next in another, or a posting's
     company, title or texts, all in its names or all in its texts. A name holds a word
     anywhere in it, a text as the index finds it (search_index.words). Every posting is searched, archived, skipped and
     blocked ones too; an application as the Applications list holds them (an unsent page of an archived posting left
@@ -6789,7 +6786,7 @@ def _local(stamp: str | None) -> dt.date | None:
 
 
 def pacific_day(stamp: str | None) -> dt.date | None:
-    """A §1 UTC timestamp's day on his clock, Pacific, as the consoles show it, or None: what the sent and outcome date
+    """A §1 UTC timestamp's day on the user's clock, Pacific, as the consoles show it, or None: what the sent and outcome date
     rules compare (issue 2516, §5)."""
     if not stamp:
         return None

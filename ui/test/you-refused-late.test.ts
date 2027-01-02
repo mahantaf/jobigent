@@ -1,6 +1,6 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: You; docs/console/you.md), in jsdom on the page harness
 // (ui/test/harness.ts), issue 2395: a refusal of This is wrong's note that lands once the dialog that sent it is closed,
-// opened again or gone with the page is still told to him.
+// opened again or gone with the page is still told to the user.
 
 import { act, fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
@@ -15,7 +15,7 @@ const REFUSED = "This note can't be kept now.";
 let p: Page | null = null;
 afterEach(() => { p?.close(); p = null; window.localStorage.clear(); });
 
-/** His note sent and its dialog closed while it is on its way; what it gives lets the refusal land. */
+/** The user's note sent and its dialog closed while it is on its way; what it gives lets the refusal land. */
 async function sentThenClosed(): Promise<[Page, () => void]> {
   p = await open("/you", () => {}, WRONG);
   const page = p;

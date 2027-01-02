@@ -560,13 +560,13 @@ EXTRACT_PROMPTS = ("requirement_lines", "requirement_lines_check", "requirement_
                    "requirement_split")
 # The typed review's own prompts (build 7.6): their entries are required only with engine typed (typed_entry_errors).
 TYPED_PROMPTS = ("review_soft",)
-# The tailor's facts mode (Robin, Nov 9): its prompt's entries are required only with policy.tailor_mode facts, or when a
+# The tailor's facts mode: its prompt's entries are required only with policy.tailor_mode facts, or when a
 # bench run asks for that mode (facts_entry_errors), so a profile that never runs it needs no line for it (§2.6, §7).
 FACTS_PROMPTS = ("tailor_facts",)
-# The bank mode's plan (Robin, Nov 10): its prompt's entries are required only with policy.tailor_select plan, or when a bench
+# The bank mode's plan: its prompt's entries are required only with policy.tailor_select plan, or when a bench
 # run asks for it (plan_entry_errors); tailor_resume.md stays byte for byte as live runs it (the check of c680a21).
 PLAN_PROMPTS = ("tailor_plan",)
-# The form questions' writer (Robin, Nov 12): its entries are required only where it drafts; the tailor_answer job checks
+# The form questions' writer: its entries are required only where it drafts; the tailor_answer job checks
 # them right before its call (answer_entry_errors), so a profile without them still starts and its forms are still read.
 # voice_edit, the edit pass on its drafts (issue 351), likewise: checked right before the second reading (voice_entry_errors).
 ANSWER_PROMPTS = ("tailor_answer", "voice_edit")
@@ -583,7 +583,7 @@ RESEARCH_PROMPTS = ("company_notes",)
 # required only where they run, `cli bench-mindset` before it asks (mindset_entry_errors), never at the worker's start.
 MINDSET_PROMPTS = ("letter_mindset", "letter_judgment", "letter_mindset_judgment")
 # The form read (issue 971, Fable's CHANGES of Dec 6, 2.1): one call a form before wording m, under policy.answer_writer
-# mindset. It runs on letter_mindset's model and effort (Robin's choice 5 of Dec 6, reversible): RUNS_AS names the prompt
+# mindset. It runs on letter_mindset's model and effort (reversible): RUNS_AS names the prompt
 # whose lines under models, max_tokens, effort, cache_ttl and thinking a call of it reads, so it has none of its own, and
 # letter_mindset's are required where it runs (answer_entry_errors), never at the worker's start.
 FORM_READ_PROMPTS = ("form_read",)
@@ -606,7 +606,7 @@ LETTER_WRITE_PROMPTS = ("letter_write",)
 # max_tokens.read_outside (REVIEW_LINE), and it takes no effort line.
 WRITER_PROMPTS = ("read_text", "write_text", "mend_text")
 # policy.answer_writer and policy.letter_writer's value for the whole-text writer (issue 1167, DESIGN.md §18): letter_writer
-# whole is refused at start unless answer_writer is whole too, since the first call of a form divides his material
+# whole is refused at start unless answer_writer is whole too, since the first call of a form divides the user's material
 # between the letter and the answers. tailor.letter_writer_errors refuses it in the same words where it runs.
 WHOLE = "whole"
 LETTER_READS = ("two", "one")                        # policy.letter_reads: absent is two; one is the one-call reading (§7)
@@ -623,12 +623,12 @@ RESEARCH_DAYS = 30                                   # policy.research_days abse
 SUPPORTED_THRESHOLD = 0.8                            # policy.supported_threshold absent: jev_supported's "supported" that keeps (§7)
 JEV_MODEL = "typesafe-ai/jev-1.14.0"                 # the pinned Jev the second reader asks (§3, Decisions; §12; issue 351)
 TAILOR_MODES = ("bank", "facts")                     # policy.tailor_mode: absent is bank (§2.6, §7)
-TAILOR_SELECTS = ("variant", "plan", "version")      # policy.tailor_select: absent is variant, today's (§2.6, §7; Robin, Nov 10;
+TAILOR_SELECTS = ("variant", "plan", "version")      # policy.tailor_select: absent is variant, today's (§2.6, §7;
                                                      # version, the posting's version as it stands, issue 383)
 # What the typed engine calls (§2.6, The review, typed): its own prompt, four of v2's, and requirement extraction's,
 # since it reads each item's type; every one's models and max_tokens entries are required with engine typed.
 TYPED_CALLS = ("review_requirements", "review_soft", "review_consistency", "item_clear", "review_fixes")
-# Prompts dropped from §3 whose lines a profile may still hold until Robin deletes them: nothing reads requirement_list's
+# Prompts dropped from §3 whose lines a profile may still hold until the user deletes them: nothing reads requirement_list's
 # (§7, build 7.6); read_outside's are read as the reviewer's model and max_tokens, REVIEW_LINE (issue 1273).
 RETIRED_PROMPTS = ("requirement_list", "read_outside")
 # The prompts with a brief wording (#133, §3): their replies leave out every explanation written after its answer that code
@@ -751,7 +751,7 @@ def knob_errors(pol: dict) -> list[str]:
     on_land = pol.get("draft_on_land", _ABSENT)     # a landed page reads its form, or drafts it too (issue 1125)
     if on_land is not _ABSENT and _typed(on_land, str) and on_land not in DRAFT_ON_LAND:
         errors.append(f"draft_on_land ({on_land!r}, not one of {', '.join(DRAFT_ON_LAND)})")
-    reviewing = pol.get("review_on_land", _ABSENT)  # a landed page is reviewed, or waits for his Review (issue 2019)
+    reviewing = pol.get("review_on_land", _ABSENT)  # a landed page is reviewed, or waits for the user's Review (issue 2019)
     if reviewing is not _ABSENT and _typed(reviewing, str) and reviewing not in REVIEW_ON_LAND:
         errors.append(f"review_on_land ({reviewing!r}, not one of {', '.join(REVIEW_ON_LAND)})")
     reads = pol.get("letter_reads", _ABSENT)
@@ -761,7 +761,7 @@ def knob_errors(pol: dict) -> list[str]:
     if plan_check is not _ABSENT and _typed(plan_check, str) and plan_check not in PLAN_CHECKS:
         errors.append(f"letter_plan_check ({plan_check!r}, not one of {', '.join(PLAN_CHECKS)})")
     if pol.get("letter_writer") == WHOLE and pol.get("answer_writer") != WHOLE:   # the first call of a form divides
-        errors.append(f"letter_writer ({WHOLE!r}, only while answer_writer is {WHOLE})")   # his material (issue 1167)
+        errors.append(f"letter_writer ({WHOLE!r}, only while answer_writer is {WHOLE})")   # the user's material (issue 1167)
     add = pol.get("add_triage", _ABSENT)
     if add is not _ABSENT and _typed(add, str) and add not in ADD_TRIAGES:
         errors.append(f"add_triage ({add!r}, not one of {', '.join(ADD_TRIAGES)})")
@@ -855,7 +855,7 @@ def knob_errors(pol: dict) -> list[str]:
         errors.append(f"voice_threshold ({voice_at}, not 0 or more)")
     if _typed(reader_at, NUMBER) and not 0 <= reader_at <= 1:
         errors.append(f"voice_reader_threshold ({reader_at}, not from 0 to 1)")
-    rules_at = pol.get("voice_rules_threshold")      # jev_rules.md's yes that fails a sentence (§4, His voice rules; issue 707)
+    rules_at = pol.get("voice_rules_threshold")      # jev_rules.md's yes that fails a sentence (§4, The user's voice rules; issue 707)
     if _typed(rules_at, NUMBER) and not 0 <= rules_at <= 1:
         errors.append(f"voice_rules_threshold ({rules_at}, not from 0 to 1)")
     draft_at = pol.get("draft_reader_threshold")     # jev_draft.md's yes that flags a section (§2.6, The readers; issue 712)
@@ -915,7 +915,7 @@ def typed_entry_errors(pol: dict) -> list[str]:
 
 def facts_entry_errors(pol: dict) -> list[str]:
     """Each line the tailor's facts mode needs and lacks, named as written under `policy:`: its prompt's model and
-    max_tokens (Robin, Nov 9; §2.6, §7)."""
+    max_tokens (§2.6, §7)."""
     out = []
     for key in ("models", "max_tokens"):
         entries = pol.get(key) if isinstance(pol.get(key), dict) else {}
@@ -925,7 +925,7 @@ def facts_entry_errors(pol: dict) -> list[str]:
 
 def answer_entry_errors(pol: dict) -> list[str]:
     """Each line the form questions' writer needs and lacks, named as written under `policy:`: tailor_answer's model and
-    max_tokens (Robin, Nov 12; §7). The job checks them right before its call; the worker's start never asks for them."""
+    max_tokens (§7). The job checks them right before its call; the worker's start never asks for them."""
     out = []
     for key in ("models", "max_tokens"):
         entries = pol.get(key) if isinstance(pol.get(key), dict) else {}
@@ -1030,8 +1030,8 @@ def voice_reader_threshold(pol: dict | None = None) -> float:
 
 
 def voice_rules_threshold(pol: dict | None = None) -> float:
-    """policy.voice_rules_threshold: a sentence whose answer to a block of jev_rules.md, his voice rules, is a yes at
-    this probability or above fails that rule; absent is 0.80, until his labels move it (§4, His voice rules; issue 707)."""
+    """policy.voice_rules_threshold: a sentence whose answer to a block of jev_rules.md, the user's voice rules, is a yes at
+    this probability or above fails that rule; absent is 0.80, until the user's labels move it (§4, The user's voice rules; issue 707)."""
     pol = policy() if pol is None else pol
     return pol.get("voice_rules_threshold", VOICE_RULES_THRESHOLD)
 
@@ -1088,7 +1088,7 @@ def company_key(name) -> str:
 
 
 def by_hand_names(pol: dict | None = None) -> list[str]:
-    """policy.by_hand_companies, the companies Robin applies to by hand, in the order he lists them; absent is an empty
+    """policy.by_hand_companies, the companies the user applies to by hand, in the order the user lists them; absent is an empty
     list (issue 362, §2.1, §7)."""
     pol = policy() if pol is None else pol
     names = pol.get("by_hand_companies")
@@ -1105,8 +1105,8 @@ def by_hand_places(pol: dict | None = None) -> dict[str, int]:
 
 
 def by_hand_place(company: str | None, pol: dict | None = None, places: dict[str, int] | None = None) -> int | None:
-    """The company's place on policy.by_hand_companies, his priority order, from 1, case and accents aside; None when it
-    isn't listed (issue 362; Robin, Nov 22, 3:53 PM). `places`, by_hand_places(pol) once for many rows (issue 1389)."""
+    """The company's place on policy.by_hand_companies, the user's priority order, from 1, case and accents aside; None when it
+    isn't listed (issue 362). `places`, by_hand_places(pol) once for many rows (issue 1389)."""
     if not company:
         return None
     return (by_hand_places(pol) if places is None else places).get(company_key(company))
@@ -1121,7 +1121,7 @@ def by_hand(company: str | None, pol: dict | None = None) -> bool:
 
 def tailor_mode(pol: dict | None = None) -> str:
     """policy.tailor_mode, absent being bank: today's tailor, which chooses bank bullets on a variant; facts writes
-    bullets from the ledger's facts and orders the sections (Robin, Nov 9; §2.6, §7)."""
+    bullets from the ledger's facts and orders the sections (§2.6, §7)."""
     pol = policy() if pol is None else pol
     return pol.get("tailor_mode") or "bank"
 
@@ -1137,7 +1137,7 @@ def plan_entry_errors(pol: dict) -> list[str]:
 
 def tailor_select(pol: dict | None = None) -> str:
     """policy.tailor_select, absent being variant: the bank mode's page from the variant's starting list; plan builds it
-    requirement by requirement and orders the sections (Robin, Nov 10); version lands the posting's version as it
+    requirement by requirement and orders the sections; version lands the posting's version as it
     stands, with no model call, its review asking for fixes and a revise in code following (issue 383) (§2.6, §7)."""
     pol = policy() if pol is None else pol
     return pol.get("tailor_select") or "variant"
@@ -1199,7 +1199,7 @@ def review_votes(pol: dict | None = None) -> str | int:
 
 
 def fixes_mode(pol: dict | None = None) -> str:
-    """policy.fixes_mode, ask or auto: when the typed review's own job writes its fixes. ask, only when Robin clicks Ask
+    """policy.fixes_mode, ask or auto: when the typed review's own job writes its fixes. ask, only when the user clicks Ask
     for fixes; auto, on every page they could move (issue #153's fixes_matter). Absent, or a value that isn't one, is
     ask (§2.6, §7; issue 300). The in-loop review under review_in_tailor asks them as before, whatever this says."""
     pol = policy() if pol is None else pol
@@ -1208,8 +1208,7 @@ def fixes_mode(pol: dict | None = None) -> str:
 
 
 def draft_on_land(pol: dict | None = None) -> str:
-    """policy.draft_on_land, read or draft: what a landed page's form job does (§2.6, The form questions; §7; issue 1125,
-    Robin, Dec 9). read, the form is read and stored and nothing is drafted until he asks; draft, it is drafted too, as
+    """policy.draft_on_land, read or draft: what a landed page's form job does (§2.6, The form questions; §7; issue 1125). read, the form is read and stored and nothing is drafted until the user asks; draft, it is drafted too, as
     before. Absent, or a value that isn't one, is read."""
     pol = policy() if pol is None else pol
     mode = pol.get("draft_on_land") or "read"
@@ -1217,8 +1216,7 @@ def draft_on_land(pol: dict | None = None) -> str:
 
 
 def review_on_land(pol: dict | None = None) -> str:
-    """policy.review_on_land, ask or always: when a landed page is reviewed (§2.1, The chain; §2.6; §7; issue 2019, Robin,
-    Dec 28). ask, only when he clicks Review; always, as it lands. A page the version route built is reviewed either way
+    """policy.review_on_land, ask or always: when a landed page is reviewed (§2.1, The chain; §2.6; §7; issue 2019). ask, only when the user clicks Review; always, as it lands. A page the version route built is reviewed either way
     (tailor.review_follows). Absent, or a value that isn't one, is ask."""
     pol = policy() if pol is None else pol
     mode = pol.get("review_on_land") or "ask"
@@ -1233,7 +1231,7 @@ def review_engine(pol: dict | None = None) -> str:
 
 def review_reading(pol: dict | None = None) -> str:
     """policy.review_reading, the v2 score a verdict reads: plain (the majority's), cautious (every split item at its worst
-    vote) or hopeful (at its best); absent is plain (Robin, Nov 7; §2.6, §7). A policy that can't be read is plain."""
+    vote) or hopeful (at its best); absent is plain (§2.6, §7). A policy that can't be read is plain."""
     try:
         pol = policy() if pol is None else pol
     except Exception:
@@ -1443,8 +1441,8 @@ DECISION_PROMPTS = ("jev_requirements", "jev_voice", "jev_select", "jev_gate", "
 # description read, which must never park the triage it comes before (issue 1695); every decision call, whatever its
 # prompt, a fraction of a cent a form (§2.1 Budget; issues 528, 554, 734); and the
 # outside reader's one call a text, counted in the day's dollars (§3, The outside reader; issue 1197).
-# Since issue 1273 the outside prompt is read_text, the whole-text writer's reviewer (Robin, Dec 15: "I do not want Claude
-# as a reviewer anymore"); read_outside.md, the outside reader of issue 1197, became part of it and is kept unchanged in
+# Since issue 1273 the outside prompt is read_text, the whole-text writer's reviewer;
+# read_outside.md, the outside reader of issue 1197, became part of it and is kept unchanged in
 # PREVIOUS for `cli bench-outside` alone (OUTSIDE_KEPT), laid under its name by prompt_files. Both read their model and
 # max_tokens from the policy lines of REVIEW_LINE, read_outside's, as before.
 OUTSIDE_PROMPTS = ("read_text", "read_letter", "read_facts", "read_style")   # §3's outside: prompts, sent by outside,
@@ -3300,8 +3298,8 @@ def _record_decision(prompt_name: str, model: str, filled: str, got: dict) -> No
 # OpenAI-compatible chat completions endpoint, with the gateway's key, the reply asked as JSON under the schema of the
 # caller's pydantic model, and zero data retention asked on every request (`providerOptions.gateway.zeroDataRetention`,
 # the field the gateway's documentation gives for this endpoint). A request that does not ask it is never sent, unless
-# policy.outside_reader_zdr is false (issue 1207; Robin, Dec 13): then none asks it, since with it the gateway skips
-# the OpenAI key he brought (Bring Your Own Key), and the gateway serves the call on that key.
+# policy.outside_reader_zdr is false (issue 1207): then none asks it, since with it the gateway skips
+# the OpenAI key the user brought (Bring Your Own Key), and the gateway serves the call on that key.
 
 OUTSIDE_URL = "https://ai-gateway.vercel.sh/v1/chat/completions"   # the gateway's OpenAI-compatible endpoint (§3, §12)
 OUTSIDE_READERS = ("report",)                        # policy.outside_reader: absent is off, report the one value (§7)
@@ -3467,7 +3465,7 @@ def outside(prompt_name: str, *, conn: sqlite3.Connection, job_id: int | None, m
     if not isinstance(zdr, bool):
         raise OutsideRefused(f"outside_reader_zdr ({zdr!r}, not true or false; absent is true): not sent (§3, §7)")
     phash, body = outside_request(prompt_name, model, fields, reply, max_tokens, zdr=zdr)
-    if zdr and not zero_retention_asked(body):       # never sent without it while the knob asks it (Robin, Dec 12)
+    if zdr and not zero_retention_asked(body):       # never sent without it while the knob asks it
         raise OutsideRefused("the request does not ask zero data retention: not sent (§3)")
     filled = json.dumps(body, ensure_ascii=False, sort_keys=True)
     rates = price(pol, model)

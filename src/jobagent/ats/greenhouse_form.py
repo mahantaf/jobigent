@@ -59,7 +59,7 @@ def fetch(slug: str, job_id: str, client=None) -> dict:
 def fields(job: dict) -> list[dict]:
     """Every field the API names, canonical: {name, dom, label, kind, required, options, group}. `dom` is the element
     id (the name, or its alias), `kind` text, textarea, choice, multi, file, hidden, consent, or suggest, a box whose
-    suggestions load as he types: the location (issue 1806)."""
+    suggestions load as the user types: the location (issue 1806)."""
     out = []
 
     def add(group, name, label, kind, required, options):

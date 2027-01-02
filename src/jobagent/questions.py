@@ -1,5 +1,5 @@
 """The form questions before the writer (issue 709, the answer writer's fifth build): the question classifier, the
-can-he-answer gate, the level read, and the choice of topic and interest by his order of precedence. Implements
+can-he-answer gate, the level read, and the choice of topic and interest by the user's order of precedence. Implements
 docs/architecture.md §2.6 (The form questions: the classifier, the gate and the choices) and §3 (Decisions:
 `jev_question.md`, `jev_answerable.md` and `jev_level.md`, prompts of blocks; `jev_topic.md` and `jev_interest.md`,
 prompts of choices; `answer_lacks.md`, the one extraction call).
@@ -11,14 +11,14 @@ extraction call, `answer_lacks`, through `llm.call`, and it decides nothing.
 
 This build decides and reports; nothing drafts from it yet: the writer's own build reads what `classify`, `gate`,
 `level` and `choose` return. `material` reads config/topics.yaml as its grammar gives it; its loader, refusals and all,
-is the topics build's (issue 706). `cli questions` runs the classifier, and the gate where his material is there, over
+is the topics build's (issue 706). `cli questions` runs the classifier, and the gate where the user's material is there, over
 the stored forms on report, or the regression sets, the estimate first and nothing sent without --yes.
 
 The role's work (issue 742, the cover letters' first build; Fable's design of Nov 29, sections 4.1, 4.2, 4.10 and 6.1,
 used as given) implements §2.6 (The form questions: the role's work, and evidence for each line) and §3 (`jev_work.md`,
 `jev_evidence.md` and `jev_domain.md`, prompts of choices) too: `work_lines` cuts the posting's Responsibilities into
-lines with no call, `read_work` asks Jev which lines are the work the job exists for, `read_evidence` which of his topics
-shows each of the eight highest-ranked lines, and `domain` which of his fields the company's product is in, each kept on
+lines with no call, `read_work` asks Jev which lines are the work the job exists for, `read_evidence` which of the user's topics
+shows each of the eight highest-ranked lines, and `domain` which of the user's fields the company's product is in, each kept on
 `posting.work` and reused while its prompt is today's. Nothing drafts from them yet: the letter's plan is the next
 build's; `cli questions --work` prints them, and `--regression work` sends their regression set.
 
@@ -49,11 +49,11 @@ LACKS = "answer_lacks"                                                        # 
 WORK, EVIDENCE, DOMAIN = "jev_work", "jev_evidence", "jev_domain"            # the role's work, prompts of choices
 PROMPTS = (QUESTION, ANSWERABLE, TOPIC, INTEREST, LEVEL, WORK, EVIDENCE, DOMAIN)
 
-ANSWERS_OPTIONAL = ("answer", "skip")                # policy.answers_optional: absent is answer (Fable 3.7; Robin, Nov 28)
+ANSWERS_OPTIONAL = ("answer", "skip")                # policy.answers_optional: absent is answer (Fable 3.7)
 ANSWERS_EXTRA = ("left", "starting_point")           # policy.answers_extra: absent is left (Fable 3.1, rule 1)
 
-OPEN_EXTRA_LEFT = 0.90                               # rule 1: open_extra at or above, with no kind, is left to him
-LINKS_LEFT = 0.90                                    # rule 2: asks_links at or above, with no kind, is his
+OPEN_EXTRA_LEFT = 0.90                               # rule 1: open_extra at or above, with no kind, is left to the user
+LINKS_LEFT = 0.90                                    # rule 2: asks_links at or above, with no kind, is the user's
 LINK_FROM = 0.50                                     # rule 5: asks_links at or above on a drafted question, the link line
 PERSONAL_FROM = 0.50                                 # rule 3: open_extra from here to under 0.90 reads as personal
 KINDS_MOST = 2                                       # rule 4: at most two kinds, company_interest and working_there one
@@ -61,7 +61,7 @@ SIDES = ("company_interest", "working_there")        # rule 7: the two reasons f
 SPEAKS = {"company_interest": "company", "working_there": "working_there"}   # an interest's speaks_to word for a side
 WORK_KINDS = ("fit", "proud_work", "hard_problem", "experience_summary", "asks_ai")   # what work_holds_it answers
 
-# Fable's precedence (section 3.3): the posting's sections in his order, each read as the state names it.
+# Fable's precedence (section 3.3): the posting's sections in the user's order, each read as the state names it.
 ORDER = (("responsibilities", "responsibilities"), ("about_role", "about_role"), ("requirements", "qualifications"))
 SECTION_LEAST = 200                                  # a section under it is skipped
 WHOLE_READ = 3000                                    # a posting with no readable section: one read of its first characters
@@ -133,13 +133,13 @@ def option(entry_id: str) -> str:
     return entry_id.replace("-", "_")
 
 
-# ------------------------------------------------------------------------- his material (config/topics.yaml)
+# ------------------------------------------------------------------------- the user's material (config/topics.yaml)
 
 TOPICS_PATH = db.ROOT / "config" / "topics.yaml"
 
 
 class NoMaterial(Exception):
-    """His topics file is missing or holds no topics and interests: missing data fails loudly (rule 6)."""
+    """The user's topics file is missing or holds no topics and interests: missing data fails loudly (rule 6)."""
 
 
 def material(path=None) -> dict:
@@ -167,13 +167,13 @@ def topic_on(topic: dict, early_career: bool) -> bool:
 
 
 def his_order(topics: list[dict]) -> list[str]:
-    """His own order, the tie-break of the precedence rule: the `proud` topics by their number, then the file's order."""
+    """The user's own order, the tie-break of the precedence rule: the `proud` topics by their number, then the file's order."""
     proud = sorted((t for t in topics if isinstance(t.get("proud"), int)), key=lambda t: t["proud"])
     return [t["id"] for t in proud] + [t["id"] for t in topics if not isinstance(t.get("proud"), int)]
 
 
 def topic_candidates(kind: str, topics: list[dict], *, asks_ai: bool = False, early_career: bool = False) -> list[str]:
-    """The topics a question's kind may tell, in his order (Fable 3.3 and 10.5; jev-additions 2): proud work the `proud`
+    """The topics a question's kind may tell, in the user's order (Fable 3.3 and 10.5; jev-additions 2): proud work the `proud`
     topics; a hard problem the `hard: true` ones; fit, why this role and the cover letter every topic, `ai-tools` only
     when the question asks about AI; company_interest and working_there every topic but `ai-tools`; an experience
     summary none. Only topics that are on, and the early career ones only for an early career posting."""
@@ -219,7 +219,7 @@ def question_state(question: dict, company: str | None, title: str | None) -> di
 def combine(probs: dict, *, required: bool = True, pol: dict | None = None) -> dict:
     """jev_question.md's combination rule (Fable 3.1 and 10.3), in Python and in its order, over each block's
     probability of yes: {state, route, kinds, reason, mark, link_line, names, who_did_what}. `state` is `ask` (the gate
-    reads it next), `left` (not drafted, left to him) or `manual` (his, with `reason`)."""
+    reads it next), `left` (not drafted, left to the user) or `manual` (the user's, with `reason`)."""
     pol = llm.policy() if pol is None else pol
     p = lambda b: probs.get(b, 0.0)
     kinds = [k for k in kinds_of() if p(k) >= at(QUESTION, k)]
@@ -270,7 +270,7 @@ def classify(conn: sqlite3.Connection, job_id: int | None, question: dict, *, co
 
 def answers_optional(pol: dict | None = None) -> str:
     """policy.answers_optional: answer, an optional question that asks something specific is answered when the gate
-    passes it, or skip, every optional one is left to him; absent is answer (Fable 3.7; Robin, Nov 28)."""
+    passes it, or skip, every optional one is left to the user; absent is answer (Fable 3.7)."""
     pol = llm.policy() if pol is None else pol
     return pol.get("answers_optional", "answer")
 
@@ -300,8 +300,8 @@ def _lines(items) -> str:
 
 
 def work_topics(kinds: list[str], topics: list[dict], early_career: bool = False) -> list[dict]:
-    """The topics the gate's `work` lists (Fable 3.5): a hard-problem question only his hard list, a proud-work question
-    only his proud topics, both for a question of both, any other question every topic that is on; never an early
+    """The topics the gate's `work` lists (Fable 3.5): a hard-problem question only the user's hard list, a proud-work question
+    only the user's proud topics, both for a question of both, any other question every topic that is on; never an early
     career topic for a posting that is not one (jev-additions 1)."""
     hard, proud = "hard_problem" in kinds, "proud_work" in kinds
     return [t for t in topics if topic_on(t, early_career)
@@ -486,12 +486,12 @@ def _job(a: _Asker, question: dict, ctx: dict, kinds: list[str], mat: dict) -> d
 
 def gate(conn: sqlite3.Connection, job_id: int | None, question: dict, classified: dict, ctx: dict, mat: dict,
          pol: dict | None = None) -> dict:
-    """Can what he has given answer one classified question (Fable 3.5, 10.4; jev-additions 4 and 5). `ctx` is
+    """Can what the user has given answer one classified question (Fable 3.5, 10.4; jev-additions 4 and 5). `ctx` is
     {company, title, sections, notes, yc, level}: the posting's sections as posting_sections read them, the company's
-    notes (the research build's `{kind, says, quote, page}`), YC's description, the level read. `mat` is his
+    notes (the research build's `{kind, says, quote, page}`), YC's description, the level read. `mat` is the user's
     {topics, interests}. Returns {state, reason, sentence, mark, kinds, interests, quote, part, parks, answers,
     per_interest, llm_call_ids, prompt_hash, model}: `state` draft, starting_point, partial, manual or left; `parks`
-    true for a required question left to him or in part his (rule 2). A failed call decides nothing: drafted, marked
+    true for a required question left to the user or in part the user's (rule 2). A failed call decides nothing: drafted, marked
     "Not checked"."""
     if classified["state"] != "ask":
         out = {"state": classified["state"], "reason": classified.get("reason"), "mark": classified.get("mark")}
@@ -529,10 +529,10 @@ def _finish(out: dict, question: dict, a: _Asker | None) -> dict:
     return out
 
 
-# ------------------------------------------------------------------------- a question with a part that is his
+# ------------------------------------------------------------------------- a question with a part that is the user's
 
 class LacksReply(BaseModel):
-    """answer_lacks.md's reply: the exact words of the question that ask for what his material lacks."""
+    """answer_lacks.md's reply: the exact words of the question that ask for what the user's material lacks."""
     quote: str
 
 
@@ -565,7 +565,7 @@ def remainder(quote: str, question: dict) -> dict | None:
 
 
 def lacks(conn: sqlite3.Connection, job_id: int | None, question: dict, index: dict, pol: dict | None = None) -> str | None:
-    """The one Haiku call (Fable 3.5): the words of the question his material does not hold, checked by quote_ok, or
+    """The one Haiku call (Fable 3.5): the words of the question the user's material does not hold, checked by quote_ok, or
     None. It changes no decision: with no models.answer_lacks or max_tokens.answer_lacks line it is not made, and a
     failed or unchecked reply is dropped."""
     pol = llm.policy() if pol is None else pol
@@ -592,7 +592,7 @@ def lacks_entry_errors(pol: dict) -> list[str]:
 
 
 def _part(a: _Asker, conn, job_id, question: dict, ctx: dict, classified: dict, mat: dict, out: dict, pol) -> dict:
-    """jev-additions 5: a question his material cannot answer in full. With the words Haiku named and other words left,
+    """jev-additions 5: a question the user's material cannot answer in full. With the words Haiku named and other words left,
     the rest goes through the gate as its own question, once; drafted, it is marked "Part of this is yours"."""
     quote = lacks(conn, job_id, question, out["index"], pol)
     if quote is None:
@@ -610,7 +610,7 @@ def _part(a: _Asker, conn, job_id, question: dict, ctx: dict, classified: dict, 
 # ------------------------------------------------------------------------- the level (jev-additions 1)
 
 def level(conn: sqlite3.Connection, job_id: int | None, posting: dict, sections: dict | None = None) -> dict:
-    """Is the posting for an engineer early in his career: {early_career, by, p}. Triage's seniority_read decides above
+    """Is the posting for an engineer early in the user's career: {early_career, by, p}. Triage's seniority_read decides above
     or below target with no call; at target or unread, Jev is asked once, a yes at 0.60 or above; a failed call
     decides nothing, not early career. A read the posting already holds (`level_read`) is reused."""
     stored = posting.get("level_read")
@@ -647,7 +647,7 @@ class Reader:
         self.sections, self.text, self.cache, self.calls = sections or {}, text or "", {}, []
 
     def reads(self) -> list[tuple[str, str, str]]:
-        """(key, the state's name, text) of each section read, in his order; a section the posting lacks or under 200
+        """(key, the state's name, text) of each section read, in the user's order; a section the posting lacks or under 200
         characters is skipped; with none, one read of the posting's first 3,000 characters."""
         out = []
         for key, name in ORDER:
@@ -674,10 +674,10 @@ class Reader:
 
 
 def pick(reader: Reader, prompt: str, candidates: list[str], order: list[str]) -> dict | None:
-    """One choice by his precedence (Fable 3.3, rules 2 to 6): {id, section, close, runner_up, p, scaled}. A section
+    """One choice by the user's precedence (Fable 3.3, rules 2 to 6): {id, section, close, runner_up, p, scaled}. A section
     decides when its first standing candidate, scaled among those standing, is at 0.50 or above and leads by 0.15;
     otherwise those within 0.15 of the first go on to the next section; after the last, the first of the last read
-    wins, `close` with its runner-up. Ties go to his order. One candidate is chosen with no call; none gives None."""
+    wins, `close` with its runner-up. Ties go to the user's order. One candidate is chosen with no call; none gives None."""
     rank = {c: (order.index(c) if c in order else len(order)) for c in candidates}
     standing = list(candidates)
     if not standing:
@@ -737,7 +737,7 @@ COMPANY_TOPIC_BEFORE = 2                             # otherwise: the winner and
 def company_topic_order(reader: Reader, choice: dict, cands: list[str], order: list[str]) -> list[str]:
     """The candidates in the order work_meets_company tries them (Fable 4.5, step 1): the winner and the runner-up, then
     the rest by their probability in the section that decided the winner, read again from the reader's cache with no
-    call, ties in his order; one candidate alone, itself."""
+    call, ties in the user's order; one candidate alone, itself."""
     head = [t for t in (choice.get("winner"), choice.get("runner_up")) if t and t in cands]   # not a removed topic
     read = next((r for r in reader.reads() if r[0] == choice.get("section")), None)
     probs = reader.cache.get((TOPIC, read[0]), {}) if read else {}
@@ -788,7 +788,7 @@ def load_regression(name: str, path=None) -> list[dict]:
 
 
 def route_of(found: dict) -> str:
-    """A classified question's route as a row names it: job, personal, left (left to him) or his."""
+    """A classified question's route as a row names it: job, personal, left (left to the user) or the user's."""
     if found["state"] == "left" and found["route"] is None:
         return "left"
     if found["state"] == "manual":
@@ -835,16 +835,16 @@ def question_problems(rows: list[dict]) -> list[str]:
 WORK_LINES_MOST = 14                                 # lines a posting at most, kept in the posting's order
 WORK_LINE_CUT = 300                                  # each line's characters, in the state and as kept
 WORK_ABOUT_ROLE = 1000                               # jev_work's `about_role`
-EVIDENCE_LINES = 8                                   # the highest-ranked core or supporting lines matched to his topics
+EVIDENCE_LINES = 8                                   # the highest-ranked core or supporting lines matched to the user's topics
 EVIDENCE_AT = 0.45                                   # a line is answered: its strength, scaled with none, at or above it
                                                      # (fixed on the regression rows of Nov 30, Fable 3)
 PART_AT = 0.20                                       # a whole project's line takes its highest part at or above it (Fable 2.2)
 PEOPLE = "people"                                    # the topic that leads only when no other line is answered (Fable 2.2)
 DOMAIN_AT = 0.70                                     # a field of jev_domain.md at or above it is the company's
 DOMAIN_ABOUT_COMPANY = 1500                          # jev_domain's `about_company`, before the product notes' lines
-CLOSING_ORDER = ("bridge", "bring", "both-sides")    # the order his closings are tried in (4.3, step 8; the next build)
+CLOSING_ORDER = ("bridge", "bring", "both-sides")    # the order the user's closings are tried in (4.3, step 8; the next build)
 DOMAIN_TOPIC = {"payments_finance": "payments", "hotels_travel": "northwind", "bookings_appointments": "northwind",
-                "autonomous_vehicles": "thesis", "accessibility": "research"}   # a field of jev_domain.md, his topic
+                "autonomous_vehicles": "thesis", "accessibility": "research"}   # a field of jev_domain.md, the user's topic
 CORE, SUPPORTING, GENERAL = "core", "supporting", "general"
 WORK_SECTIONS = ("responsibilities", "about_role")   # where the lines come from: Responsibilities, else About the role
 NO_MATCH = "No part of the job matched his work"     # the draft's mark with no plan (4.3, step 1; 4.10, failure rules)
@@ -988,7 +988,7 @@ def read_work(conn: sqlite3.Connection, job_id: int | None, posting: dict, *, st
 
 def evidence_candidates(topics: list[dict], early_career: bool = False) -> list[str]:
     """The topics a line may be answered by: every topic that is on, an early career one only for an early career
-    posting, in his order."""
+    posting, in the user's order."""
     on_ids = {t["id"] for t in topics if topic_on(t, early_career)}
     return [i for i in his_order(topics) if i in on_ids]
 
@@ -1009,8 +1009,8 @@ def evidence_state(title: str | None, line: dict) -> dict:
 
 
 def project_parts(topics: list[dict]) -> dict:
-    """Each whole project among his topics and its parts (Fable, Nov 30, 2.2 rule 2): a topic is a whole project when
-    other topics' ids begin with its id and a hyphen and hold the same projects. {whole id: [part ids, his order]}."""
+    """Each whole project among the user's topics and its parts (Fable, Nov 30, 2.2 rule 2): a topic is a whole project when
+    other topics' ids begin with its id and a hyphen and hold the same projects. {whole id: [part ids, the user's order]}."""
     order = his_order(topics)
     out = {}
     for t in topics:
@@ -1024,7 +1024,7 @@ def project_parts(topics: list[dict]) -> dict:
 
 def weigh(probs: dict, candidates: list[str], parts: dict | None = None) -> dict:
     """One line's evidence from Jev's probabilities (Fable 4.2; Nov 30, 2.2 rule 2): the candidates' probabilities and
-    none's, scaled to sum to 1; the first candidate, ties in his order (`candidates` is in it). Its strength is its own
+    none's, scaled to sum to 1; the first candidate, ties in the user's order (`candidates` is in it). Its strength is its own
     probability, except when it is a whole project (`parts`, from project_parts): then its own and its parts' together,
     and its topic is its highest part when that part is at PART_AT or above, else the whole. The line is answered when
     the strength is at 0.45 or above and above none. {topic (None when unanswered), best, p (the first candidate's
@@ -1049,7 +1049,7 @@ def weigh(probs: dict, candidates: list[str], parts: dict | None = None) -> dict
 
 
 def evidence(reader: "Reader", line: dict, topics: list[dict], *, early_career: bool = False) -> dict:
-    """Which of his topics shows that he has done one line of the role's work (Fable 4.2): one llm.decide call of
+    """Which of the user's topics shows that the user has done one line of the role's work (Fable 4.2): one llm.decide call of
     jev_evidence.md, then `weigh`. {topic, best, p, none, answered, ranked, probabilities, llm_call_id, prompt_hash}.
     The call's own errors are raised: the caller decides what a line it could not match means."""
     got = llm.decide(EVIDENCE, conn=reader.conn, job_id=reader.job_id, model=llm.JEV_MODEL,
@@ -1061,7 +1061,7 @@ def evidence(reader: "Reader", line: dict, topics: list[dict], *, early_career: 
 
 
 def evidence_lines(work: dict) -> list[dict]:
-    """The lines matched to his topics: the eight highest-ranked that are core or supporting. A general line is never
+    """The lines matched to the user's topics: the eight highest-ranked that are core or supporting. A general line is never
     matched, so it can never lead a letter."""
     return [line for line in sorted(work.get("lines") or [], key=lambda line: line.get("rank") or 0)
             if line.get("label") in (CORE, SUPPORTING)][:EVIDENCE_LINES]
@@ -1069,7 +1069,7 @@ def evidence_lines(work: dict) -> list[dict]:
 
 def read_evidence(conn: sqlite3.Connection, job_id: int | None, posting: dict, work: dict, topics: list[dict], *,
                   early_career: bool = False, store: bool = True) -> dict:
-    """Each of the eight highest-ranked core or supporting lines matched to his topics (Fable 4.2), one call a line,
+    """Each of the eight highest-ranked core or supporting lines matched to the user's topics (Fable 4.2), one call a line,
     each kept under `evidence` on the posting's work and reused while `evidence_hash` is today's. A failed call leaves
     its line unanswered (under `failed`, kept nowhere) and asks the rest. Returns the work with `evidence` and
     `evidence_hash`, kept on the posting when anything new was read."""
@@ -1142,9 +1142,9 @@ def domain_current(stored: dict | None) -> bool:
 
 def domain(conn: sqlite3.Connection, job_id: int | None, posting: dict, notes: list[dict] | None, *,
            company: str | None = None, store: bool = True) -> dict:
-    """Whether the company works in a field he has worked in (Fable 4.2): one llm.decide call of jev_domain.md over its
+    """Whether the company works in a field the user has worked in (Fable 4.2): one llm.decide call of jev_domain.md over its
     About the company section and its product notes, kept on the posting's work while the prompt is today's. A field at
-    0.70 or above is the company's, mapped to his topic by DOMAIN_TOPIC; under it, `none`. {option, topic, p,
+    0.70 or above is the company's, mapped to the user's topic by DOMAIN_TOPIC; under it, `none`. {option, topic, p,
     probabilities, llm_call_id, prompt_hash}. With nothing to read, no call: `none`, by "no source". A failed call
     decides nothing: `none`, with its error, kept nowhere."""
     work = posting.get("work") or {}
@@ -1199,14 +1199,14 @@ def row_line(lines: list[dict], begins: str) -> dict | None:
 
 
 def removed(prompt: str, ids: set[str], name) -> bool:
-    """Whether a regression row's topic or interest is one he removed from his file that the Jev prompt still names as
-    an option: it counts as his until Fable rewrites the set and the prompt (his review of Dec 14)."""
+    """Whether a regression row's topic or interest is one the user removed from the user's file that the Jev prompt still names as
+    an option: it counts as the user's until Fable rewrites the set and the prompt (the user's review of Dec 14)."""
     return isinstance(name, str) and name not in ids and option(name) in options(prompt)
 
 
 def expected_topics(row: dict, on_ids: set[str]) -> list[str]:
     """A row's topics, any of which meets it: `topic`'s, each that is off replaced by its `when_off` topic (the table's
-    brackets: a topic expected only once his file has it on)."""
+    brackets: a topic expected only once the user's file has it on)."""
     when_off = row.get("when_off") or {}
     return [t if t in on_ids or t not in when_off else when_off[t] for t in row.get("topic") or []]
 
@@ -1214,11 +1214,11 @@ def expected_topics(row: dict, on_ids: set[str]) -> list[str]:
 def work_regression_problems(data: dict, topics: list[dict]) -> list[str]:
     """Every way the set breaks its shape, one line each; [] when sound: each posting an id (unique), its sections and
     only its keys; each row a posting of the file; a work row a `lead` that begins one of the posting's lines, or
-    `company: true`, and its lead topic; an evidence row a `topic` list of his topics, and a `line` the posting's lines
+    `company: true`, and its lead topic; an evidence row a `topic` list of the user's topics, and a `line` the posting's lines
     hold or `second: true`; a topic in `when_off` stands for one that is off; a domain row an option of jev_domain.md.
     A work row's `also` is a list of {lead, topic}, each lead beginning one of the posting's lines; an evidence row may
-    hold `none: true` in place of `topic` (Fable, Nov 30, 2.2 rule 6). A topic he removed from his file that
-    jev_topic.md still names counts as his until Fable rewrites the set and the prompt, and is read as off (his review
+    hold `none: true` in place of `topic` (Fable, Nov 30, 2.2 rule 6). A topic the user removed from the user's file that
+    jev_topic.md still names counts as the user's until Fable rewrites the set and the prompt, and is read as off (the user's review
     of Dec 14): its `when_off` topic is the one expected."""
     out, postings = [], {}
     ids = {t["id"] for t in topics}
@@ -1377,7 +1377,7 @@ def letter_plan_mode(pol: dict | None = None) -> str:
 
 
 def claim_place(pol: dict | None = None) -> str:
-    """policy.letter_claim_place: second, the claim after the opening, or last, as in his own letters; absent is
+    """policy.letter_claim_place: second, the claim after the opening, or last, as in the user's own letters; absent is
     second (Fable 4.3, step 9)."""
     pol = llm.policy() if pol is None else pol
     return pol.get("letter_claim_place", "second")
@@ -1413,7 +1413,7 @@ def research_employers(path=None) -> frozenset[str]:
 
 def family(topic: dict, employers: dict, research: frozenset[str]) -> str:
     """A topic's family (Fable 4.3), from its projects: Jobigent when they hold job-agent, research when every one is a
-    paper or his thesis (an employer of `research`, research_employers'), Northwind otherwise."""
+    paper or the user's thesis (an employer of `research`, research_employers'), Northwind otherwise."""
     projects = list(topic.get("projects") or [])
     if JOBIGENT_PROJECT in projects:
         return JOBIGENT
@@ -1479,7 +1479,7 @@ def letter_plan(work: dict, topics: list[dict], *, domain_read: dict | None = No
 
 def interest_for(a: _Asker, reader: Reader, line: dict, interests: list[dict]) -> dict:
     """The letter's interest (Fable 4.2 and 4.3, step 7): jev_interest.md asked once with `text` the lead line alone,
-    every interest that is on its candidate; the first three it ranks (ties in his file's order) asked
+    every interest that is on its candidate; the first three it ranks (ties in the user's file's order) asked
     interest_meets_work one at a time, the lead line beside each, and the first that passes at the block's 0.70 is the
     interest. {interest (None for none), ranked, tried: [[id, p]], error}. A failed call decides nothing: none."""
     cands = interest_candidates(None, interests)
@@ -1514,7 +1514,7 @@ def topic_option_text(topic_id: str) -> str:
 
 
 def closing_for(a: _Asker, plan: dict, closings: list[dict]) -> dict:
-    """The letter's closing (Fable 4.2 and 4.3, step 8): each of his closings in CLOSING_ORDER asked
+    """The letter's closing (Fable 4.2 and 4.3, step 8): each of the user's closings in CLOSING_ORDER asked
     closing_meets_work with {closing, work, line}, the closing's text, the lead topic's option of jev_topic.md and
     the lead line; the first that passes at the block's 0.70 is the closing. {closing (None for none), read: {id: p},
     error}. A failed call decides nothing: none."""
@@ -1542,7 +1542,7 @@ def plan_for_letter(conn: sqlite3.Connection, job_id: int | None, posting: dict,
                     employers: dict | None = None, research: frozenset[str] | None = None) -> dict:
     """A cover letter's whole plan (Fable 4.3): the role's work read or reused (read_work, read_evidence, domain, each
     kept on posting.work), then letter_plan, then the interest and the closing for the lead. `posting` holds id, title,
-    sections and work; `mat` his {topics, interests, closings}. Returns the plan with `interest_read`,
+    sections and work; `mat` the user's {topics, interests, closings}. Returns the plan with `interest_read`,
     `closing_read` and `llm_call_ids`; a plan of state none makes no interest, closing or domain call. A refused budget
     is the job's."""
     work = read_work(conn, job_id, posting)
@@ -1603,9 +1603,9 @@ def load_plan_regression() -> dict:
 def plan_regression_problems(data: dict, postings: dict, mat: dict) -> list[str]:
     """Every way the two sets break their shape, one line each; [] when sound: each row a posting of
     work_regression.yaml (`postings`, by id) whose lines hold one that begins the row's `line`; an interest row an
-    interest of his file or none; a closing row a topic of his file (its `when_off` one too) and a closing of
-    CLOSING_ORDER or none. An interest or a topic he removed that the Jev prompt still names counts as his file's
-    until Fable rewrites the set (his review of Dec 14)."""
+    interest of the user's file or none; a closing row a topic of the user's file (its `when_off` one too) and a closing of
+    CLOSING_ORDER or none. An interest or a topic the user removed that the Jev prompt still names counts as the user's file's
+    until Fable rewrites the set (the user's review of Dec 14)."""
     out = []
     interests = {i["id"] for i in mat["interests"]}
     topic_ids = {t["id"] for t in mat["topics"]}
@@ -1639,12 +1639,12 @@ def plan_regression_problems(data: dict, postings: dict, mat: dict) -> list[str]
 # ------------------------------------------------------------------------- the form read (issue 971)
 #
 # §2.6, The form questions: the form read and wording m (issue 971; Fable's CHANGES of Dec 6, sections 1 and 2.1, and
-# form_read.md, used as given; Robin's five choices of Dec 6, each reversible). Under policy.answer_writer
+# form_read.md, used as given). Under policy.answer_writer
 # mindset, one llm.call a form reads the job once and plans every written question routed job that is not
 # company_interest alone; the reply states findings, and Python checks it, ranking and picking nothing. A reply that fails
 # a check, or does not parse, is asked once more through llm.call's `followup`, told what failed: two calls at most
 # (rule 8), both on the tailor_answer job, so both count toward token_ceiling.tailor_answer. After the second, a failure of
-# the reply as a whole leaves every planned question his (choice 2); a failure of some plans leaves only those his and keeps
+# the reply as a whole leaves every planned question the user's (choice 2); a failure of some plans leaves only those the user's and keeps
 # the rest (Fable's open question 9, taken at its recommended answer). The form read runs on letter_mindset's model and
 # effort (choice 5: llm.RUNS_AS).
 
@@ -1654,7 +1654,7 @@ PLACES = ("center", "regular", "side")
 ABOUTS = ("work", "team")
 CLOSINGS = ("closing", "wants_next", "none")         # choice 3: an interest never closes, so the schema has no place for one
 STORY_KINDS = ("topic", "hard", "form", "jobigent", "text")
-OWN_STORY_KINDS = ("form", "hard", "jobigent", "text")   # his own texts: all a question the gate did not pass may tell
+OWN_STORY_KINDS = ("form", "hard", "jobigent", "text")   # the user's own texts: all a question the gate did not pass may tell
 GATE_PASSED, GATE_NOT = "passed", "not in his topics"
 EARLY, NOT_EARLY = "early career", "not early career"
 DOMAIN_WORDS = 4                                     # domain.words: one to four plain words
@@ -1719,7 +1719,7 @@ class ReadPlan(_Read):
 
 
 class FormReadReply(_Read):
-    """form_read.md's reply (§3; Fable's CHANGES of Dec 6, 2.1): findings about the posting, the questions and his
+    """form_read.md's reply (§3; Fable's CHANGES of Dec 6, 2.1): findings about the posting, the questions and the user's
     material, each with its grounds; no field asks for the model's own train of thought, and none is a score."""
     job: str
     kinds: list[str]
@@ -1750,8 +1750,8 @@ def opening_id(value: str) -> str:
 
 def form_read_fields(material: dict, texts: dict, *, company: str, title: str, level: str, posting: str, bullets: str,
                      letter: str, questions: str) -> dict:
-    """form_read.md's fields, and nothing else (Fable 2.1): above the mark his openings, his two closings, his interests,
-    his topics, his own texts and the ordinary list; below it the job, the printed bullets, the letter and the questions.
+    """form_read.md's fields, and nothing else (Fable 2.1): above the mark the user's openings, the user's two closings, the user's interests,
+    the user's topics, the user's own texts and the ordinary list; below it the job, the printed bullets, the letter and the questions.
     Never the ledger, a topic that is off, a his_words line, candidate.md or a profile value."""
     from jobagent import mindset
     openings = "\n".join(f"- {k} (for: {e['for']}): {_q(e['text'])}" for k, e in texts.items() if e["kind"] == "opening")
@@ -1886,7 +1886,7 @@ def form_read_problems(reply: dict, *, questions: list[dict], material: dict, te
             continue
         story, opening = plan.get("story") or {}, plan.get("opening") or {}
         sid, oid = story.get("id") or NONE, opening_id(opening.get("id") or NONE)
-        if plan.get("his"):                          # 7. a plan that is his plans nothing
+        if plan.get("his"):                          # 7. a plan that is the user's plans nothing
             if not all(_none(x) for x in (plan.get("job_part"), oid, opening.get("say"), plan.get("interest"), sid,
                                           story.get("point"), story.get("why_this"), story.get("adds"),
                                           story.get("figure"))) or story.get("near") or plan.get("mention") \
@@ -1965,7 +1965,7 @@ def read_form(conn: sqlite3.Connection, job_id: int | None, fields: dict, check)
     """The form read (Fable 2.1): one call, and once more told what failed, through llm.call's `followup` (rule 8: two
     calls at most). `check(reply)` is form_read_problems bound to this form. Returns {reply, model, prompt_hash,
     llm_call_ids, tries, problems, by_plan, first_problems, his_all}: `his_all` true when after the second call the reply
-    as a whole failed or did not parse (choice 2); `by_plan` each failing plan's failures, those questions his. A failed
+    as a whole failed or did not parse (choice 2); `by_plan` each failing plan's failures, those questions the user's. A failed
     call (network, refusal, budget) is raised: it is the job's failure, as today."""
     out = {"reply": None, "model": None, "prompt_hash": None, "llm_call_ids": [], "tries": 0, "problems": [],
            "by_plan": {}, "first_problems": [], "his_all": False}

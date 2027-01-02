@@ -265,7 +265,7 @@ export interface paths {
   "/api/jobs/{job_id}/screenshot": {
     /**
      * Job Screenshot
-     * @description A fill job's last screenshot (§5; Robin, Nov 10): 404 for a job that isn't a fill or a fill with none.
+     * @description A fill job's last screenshot (§5): 404 for a job that isn't a fill or a fill with none.
      */
     get: operations["job_screenshot_api_jobs__job_id__screenshot_get"];
   };
@@ -464,8 +464,8 @@ export interface paths {
   "/api/applications/{application_id}/live/input": {
     /**
      * Live Input Route
-     * @description One event of his for the live view (§5): 409 unless it is live, 422 for one outside its bounds. The body is
-     * checked by apply.live_refusal, never by a model whose 422 would echo the event, his text with it.
+     * @description One event of the user's for the live view (§5): 409 unless it is live, 422 for one outside its bounds. The body is
+     * checked by apply.live_refusal, never by a model whose 422 would echo the event, the user's text with it.
      */
     post: operations["live_input_route_api_applications__application_id__live_input_post"];
   };
@@ -484,7 +484,7 @@ export interface paths {
   "/api/applications/match": {
     /**
      * Form Match
-     * @description Which application a form open in his browser belongs to (§2.7, Fill this form; §5; #163).
+     * @description Which application a form open in the user's browser belongs to (§2.7, Fill this form; §5; #163).
      */
     post: operations["form_match_api_applications_match_post"];
   };
@@ -528,7 +528,7 @@ export interface paths {
   "/api/companies/{company_id}/research/paste": {
     /**
      * Company Research Paste
-     * @description The paste box (issue 710, §2.6, §5): his copy of a site that can't be read, kept as a page with source
+     * @description The paste box (issue 710, §2.6, §5): the user's copy of a site that can't be read, kept as a page with source
      * pasted in place of the research; its notes are made as any read's are. No model call.
      */
     post: operations["company_research_paste_api_companies__company_id__research_paste_post"];
@@ -607,7 +607,7 @@ export interface components {
     Alarms: components["schemas"]["Alarm"][];
     /**
      * AnswerIn
-     * @description One answer, {field, value}; several at once, {answers: {field: value, …}} (§5; Robin's first fills, Nov 9); or none,
+     * @description One answer, {field, value}; several at once, {answers: {field: value, …}} (§5); or none,
      * which only requeues. `untriaged`, the ops runner's: a link parked on its company's name, its page read and no triage
      * started, whatever its add asked (issue 1708).
      */
@@ -679,7 +679,7 @@ export interface components {
     };
     /**
      * ApplicationNote
-     * @description One of his notes on an application, or on its posting, newest first; a deleted one is never sent (§5, build 6c),
+     * @description One of the user's notes on an application, or on its posting, newest first; a deleted one is never sent (§5, build 6c),
      * marked where it was written (issue 699).
      */
     ApplicationNote: {
@@ -843,7 +843,7 @@ export interface components {
     /**
      * AppliedIn
      * @description {date, via?}: a send recorded on a posting, the day as Record as sent takes it, and how it went, direct or by a
-     * referral, when he says (issue 2516, §5).
+     * referral, when the user says (issue 2516, §5).
      */
     AppliedIn: {
       /** Date */
@@ -868,7 +868,7 @@ export interface components {
     };
     /**
      * Asked
-     * @description A fix he ticked, or his own words, done or not done with why, from the revise job's record and the two pages.
+     * @description A fix the user ticked, or the user's own words, done or not done with why, from the revise job's record and the two pages.
      */
     Asked: {
       /**
@@ -1085,7 +1085,7 @@ export interface components {
     };
     /**
      * Calls
-     * @description How many pages went out each way, his morning call (db.MORNING_CALLS), and `none`, no call yet.
+     * @description How many pages went out each way, the user's morning call (db.MORNING_CALLS), and `none`, no call yet.
      */
     Calls: {
       /** As Is */
@@ -1287,7 +1287,7 @@ export interface components {
     };
     /**
      * Credit
-     * @description What remains of the API credit Robin entered (issue 459): the amount, the day it was entered, every Anthropic
+     * @description What remains of the API credit the user entered (issue 459): the amount, the day it was entered, every Anthropic
      * call's dollars since, and the amount less them.
      */
     Credit: {
@@ -1435,7 +1435,7 @@ export interface components {
     };
     /**
      * DescriptionIn
-     * @description {jd_text, title?, company_name?, location?}: a saved link's description, pasted by him (issue 1705, §5).
+     * @description {jd_text, title?, company_name?, location?}: a saved link's description, pasted by the user (issue 1705, §5).
      */
     DescriptionIn: {
       /** Jd Text */
@@ -1597,7 +1597,7 @@ export interface components {
     };
     /**
      * FormAddIn
-     * @description POST /api/applications/:id/form/add: his own questions, one per line, added to the form whatever its source, and
+     * @description POST /api/applications/:id/form/add: the user's own questions, one per line, added to the form whatever its source, and
      * whether they are required (§5; issue 741).
      */
     FormAddIn: {
@@ -1613,7 +1613,7 @@ export interface components {
     };
     /**
      * FormAdded
-     * @description POST /api/applications/:id/form/add: his own questions added to the form (issue 741), the job drafting the ones a
+     * @description POST /api/applications/:id/form/add: the user's own questions added to the form (issue 741), the job drafting the ones a
      * draft is written for (null when none is), the form's view, and the questions already on the form and so not added,
      * with the line that says so (null with none). A refusal is a 422 or a 409 whose detail is the sentence (§5).
      */
@@ -1628,7 +1628,7 @@ export interface components {
     };
     /**
      * FormAnswerIn
-     * @description POST /api/applications/:id/form/answer: a drafted question's key and his edit of its answer (issue 452). Any
+     * @description POST /api/applications/:id/form/answer: a drafted question's key and the user's edit of its answer (issue 452). Any
      * string: a blank or overlong one is refused in the route, in a sentence.
      */
     FormAnswerIn: {
@@ -1639,7 +1639,7 @@ export interface components {
     };
     /**
      * FormAnswerSaved
-     * @description POST /api/applications/:id/form/answer: his edit saved, and "Your edit is saved" (issue 452). A refusal is a
+     * @description POST /api/applications/:id/form/answer: the user's edit saved, and "Your edit is saved" (issue 452). A refusal is a
      * 422 or a 409 whose detail is the sentence (§5).
      */
     FormAnswerSaved: {
@@ -1651,7 +1651,7 @@ export interface components {
     };
     /**
      * FormEdit
-     * @description His edit of a drafted answer: its text as he typed it, when he saved it, its words and characters.
+     * @description The user's edit of a drafted answer: its text as the user typed it, when the user saved it, its words and characters.
      */
     FormEdit: {
       /** Text */
@@ -1673,7 +1673,7 @@ export interface components {
     };
     /**
      * FormLink
-     * @description The link he chose as the application's form, and when.
+     * @description The link the user chose as the application's form, and when.
      */
     FormLink: {
       /** Url */
@@ -1683,7 +1683,7 @@ export interface components {
     };
     /**
      * FormLinkIn
-     * @description PUT /api/applications/:id/form-link: the link he chose as the application's form (issue 452). Any string: what
+     * @description PUT /api/applications/:id/form-link: the link the user chose as the application's form (issue 452). Any string: what
      * isn't a web link is refused in the route, in a sentence.
      */
     FormLinkIn: {
@@ -1701,7 +1701,7 @@ export interface components {
     };
     /**
      * FormMatchIn
-     * @description POST /api/applications/match: the addresses of the tab he is on and of its frames (§5, Fill this form, #163).
+     * @description POST /api/applications/match: the addresses of the tab the user is on and of its frames (§5, Fill this form, #163).
      */
     FormMatchIn: {
       /** Urls */
@@ -1709,7 +1709,7 @@ export interface components {
     };
     /**
      * FormPage
-     * @description The page Fill the form opens in his browser (apply.form_page): null with no web link to open.
+     * @description The page Fill the form opens in the user's browser (apply.form_page): null with no web link to open.
      */
     FormPage: {
       /** Url */
@@ -1734,7 +1734,7 @@ export interface components {
     /**
      * FormPasteIn
      * @description POST /api/applications/:id/form/paste: the questions of a form that wasn't read, one per line, and whether it has
-     * a cover letter field (§5; Robin, Nov 12).
+     * a cover letter field (§5).
      */
     FormPasteIn: {
       /** Questions */
@@ -1749,7 +1749,7 @@ export interface components {
     };
     /**
      * FormPending
-     * @description The form's job still to finish (tailor.form_view): its id and state, whether his added questions join it, one
+     * @description The form's job still to finish (tailor.form_view): its id and state, whether the user's added questions join it, one
      * that hasn't started (tailor.FORM_JOINS), and its line in words, as "Waiting for tonight's batch." (issue 893);
      * `asked`, a job they join whose batch request was already sent or answered, so they are drafted on their own after
      * it, one call (issue 936).
@@ -1771,8 +1771,8 @@ export interface components {
     };
     /**
      * FormRedraftIn
-     * @description POST /api/applications/:id/form/redraft: the question's key, and his note for its answer, optional, trimmed, at most
-     * REDRAFT_NOTE characters (§5, #142); `replace_edit` true when he was asked and said the redraft replaces his edit of
+     * @description POST /api/applications/:id/form/redraft: the question's key, and the user's note for its answer, optional, trimmed, at most
+     * REDRAFT_NOTE characters (§5, #142); `replace_edit` true when the user was asked and said the redraft replaces the user's edit of
      * that answer (issue 452).
      */
     FormRedraftIn: {
@@ -2164,7 +2164,7 @@ export interface components {
      * @description POST /api/ingest, every shape in one model (§5): a link saved, `posting_id` and `created`, `job_id` its page's
      * read, false for one saved or known before (issue 1705); a pasted posting written,
      * `posting_id`, `created: true` and `blocked`; a known posting, `created: false` with `pending` and `pending_said`;
-     * one brought back from the archive, `unarchived: true` and, for his own or a held auto add's, `untriaged` and
+     * one brought back from the archive, `unarchived: true` and, for the user's own or a held auto add's, `untriaged` and
      * `blocked`. Each with `when` (api.add_outcome), `tonight` with `when: tonight`, and an auto add's `nightly` and
      * `untriaged` (api.auto_said); `link_read` while the posting's page isn't read (api.unread_said, issue 1747), no
      * other reply having it; a Tonight add's `queued` and `not_started` (api.tonight_add, issue 1017); and
@@ -2208,7 +2208,7 @@ export interface components {
     };
     /**
      * ItemNote
-     * @description A "This is wrong" note he hasn't cleared, beside its item.
+     * @description A "This is wrong" note the user hasn't cleared, beside its item.
      */
     ItemNote: {
       /** Id */
@@ -2446,7 +2446,7 @@ export interface components {
     };
     /**
      * LineEvidence
-     * @description Which of his topics answers one line (questions.evidence); `topic` null when none does.
+     * @description Which of the user's topics answers one line (questions.evidence); `topic` null when none does.
      */
     LineEvidence: {
       /** Topic */
@@ -2479,8 +2479,8 @@ export interface components {
     };
     /**
      * LinkRead
-     * @description How a link he added stands while its page isn't read (db.link_reads, issue 1705): reading, or failed with why, in
-     * code and in words, what a parked read asks him for, the job that reads it and the link itself.
+     * @description How a link the user added stands while its page isn't read (db.link_reads, issue 1705): reading, or failed with why, in
+     * code and in words, what a parked read asks the user for, the job that reads it and the link itself.
      */
     LinkRead: {
       /**
@@ -2592,7 +2592,7 @@ export interface components {
     };
     /**
      * Need
-     * @description One thing that stopped and waits for him: a parked job, or an application asking "Did it go through?".
+     * @description One thing that stopped and waits for the user: a parked job, or an application asking "Did it go through?".
      */
     Need: {
       /**
@@ -2953,9 +2953,9 @@ export interface components {
     /**
      * Notification
      * @description One notification, derived on read (issue 456): its id, the source row's kind and id; its kind; its two sentences;
-     * when it happened; whether he read it; where it opens, a workspace tab or a page of the new console; and, since issue
+     * when it happened; whether the user read it; where it opens, a workspace tab or a page of the new console; and, since issue
      * 2073, `count`, how many things it is about, null for one that is always about one, and `acts`, false for one with
-     * nothing for him to do, which the bell doesn't count.
+     * nothing for the user to do, which the bell doesn't count.
      */
     Notification: {
       /** Id */
@@ -2982,7 +2982,7 @@ export interface components {
     };
     /**
      * NotificationOpened
-     * @description GET /api/notifications/:id (issue 2073): one notification opened: what happened; what happens if he does nothing,
+     * @description GET /api/notifications/:id (issue 2073): one notification opened: what happened; what happens if the user does nothing,
      * null once it no longer stands, when `what_said` is what became of it; its items, at most 20, and how many `more`; and
      * the buttons for the whole of it.
      */
@@ -3002,9 +3002,9 @@ export interface components {
     };
     /**
      * Notifications
-     * @description GET /api/notifications: the last 30 days' that need him, newest first, before a time or not, at most `limit` of
-     * them; `total`, how many there are past the limit too, and `unread`, how many of every one he hasn't read with
-     * something for him to do (issues 456, 1084 and 2073).
+     * @description GET /api/notifications: the last 30 days' that need the user, newest first, before a time or not, at most `limit` of
+     * them; `total`, how many there are past the limit too, and `unread`, how many of every one the user hasn't read with
+     * something for the user to do (issues 456, 1084 and 2073).
      */
     Notifications: {
       /** Notifications */
@@ -3119,7 +3119,7 @@ export interface components {
     };
     /**
      * PageFieldIn
-     * @description One field of a form read in his browser, in the form reader's shape; `key` is the page's own handle for it, used
+     * @description One field of a form read in the user's browser, in the form reader's shape; `key` is the page's own handle for it, used
      * only to match its answer back (§2.7, Fill this form; §5).
      */
     PageFieldIn: {
@@ -3259,7 +3259,7 @@ export interface components {
     };
     /**
      * PasteIn
-     * @description POST /api/companies/:id/research/paste (issue 710, §5): the site's text as he copied it, and its address.
+     * @description POST /api/companies/:id/research/paste (issue 710, §5): the site's text as the user copied it, and its address.
      */
     PasteIn: {
       /** Text */
@@ -3378,7 +3378,7 @@ export interface components {
      * function that builds a Postings row (api.with_row_items, api.with_pages), with what only the posting's own
      * detail carries (db.POSTING_LARGE): its stored text and HTML; the model reads kept on it, the posting's sections,
      * the role's work and the deadline read typed (issue 1496), the extractor's view and the list it replaced open (§6),
-     * each `{}` or `[]` before any read; and his notes on it, newest first (issue 699).
+     * each `{}` or `[]` before any read; and the user's notes on it, newest first (issue 699).
      */
     PostingDetail: {
       /** Id */
@@ -3606,7 +3606,7 @@ export interface components {
     };
     /**
      * PostingNote
-     * @description One of his notes on a posting, in his own words.
+     * @description One of the user's notes on a posting, in the user's own words.
      */
     PostingNote: {
       /** Id */
@@ -4041,7 +4041,7 @@ export interface components {
     };
     /**
      * Quoted
-     * @description A paid route's body, or its only part: `quoted`, optional, the range he was shown (issue 410, §5).
+     * @description A paid route's body, or its only part: `quoted`, optional, the range the user was shown (issue 410, §5).
      */
     Quoted: {
       quoted?: components["schemas"]["QuoteIn"] | null;
@@ -4536,7 +4536,7 @@ export interface components {
     };
     /**
      * SearchApplication
-     * @description An application found: by name (company and title) or by text (the posting's description, his notes).
+     * @description An application found: by name (company and title) or by text (the posting's description, the user's notes).
      */
     SearchApplication: {
       /** Id */
@@ -5053,7 +5053,7 @@ export interface components {
     };
     /**
      * Tonight
-     * @description GET /api/tonight: the evening's page in one read (issue 409): what needs him, the page lanes, the workers, the
+     * @description GET /api/tonight: the evening's page in one read (issue 409): what needs the user, the page lanes, the workers, the
      * backlog, the switch and the alarms.
      */
     Tonight: {
@@ -5133,7 +5133,7 @@ export interface components {
     /**
      * Unarchived
      * @description POST /api/postings/:id/unarchive: its triage as it stands, null for one that comes back untriaged, expired or a
-     * copy; the posting as db.posting gives it, open, since no model holds that shape yet; and, for his own, `untriaged`
+     * copy; the posting as db.posting gives it, open, since no model holds that shape yet; and, for the user's own, `untriaged`
      * and `blocked` (api.back_untriaged).
      */
     Unarchived: {
@@ -5248,8 +5248,8 @@ export interface components {
     };
     /**
      * WaitedIn
-     * @description One wait of his over a second, as Proof timed it (issue 1923): names from two lists and numbers alone, so it can
-     * hold no word he typed, no address and no id.
+     * @description One wait of the user's over a second, as Proof timed it (issue 1923): names from two lists and numbers alone, so it can
+     * hold no word the user typed, no address and no id.
      */
     WaitedIn: {
       /**
@@ -5288,7 +5288,7 @@ export interface components {
     /**
      * WatchAlarm
      * @description An alarm in Tonight's Watch (issue 2076): with its notification's id, which opens it, its title and its line, and
-     * `acts`, false for one with nothing for him to do.
+     * `acts`, false for one with nothing for the user to do.
      */
     WatchAlarm: {
       /**
@@ -5321,7 +5321,7 @@ export interface components {
     };
     /**
      * WentThroughIn
-     * @description POST /api/applications/:id/submitted: whether his submit went through (§5).
+     * @description POST /api/applications/:id/submitted: whether the user's submit went through (§5).
      */
     WentThroughIn: {
       /** Sent */
@@ -5342,7 +5342,7 @@ export interface components {
     };
     /**
      * Wording
-     * @description Another wording he confirmed a saved answer answers, as the form asked it, and when.
+     * @description Another wording the user confirmed a saved answer answers, as the form asked it, and when.
      */
     Wording: {
       /** Id */
@@ -5354,7 +5354,7 @@ export interface components {
     };
     /**
      * WordingIn
-     * @description POST /api/answers/:id/wordings: the wording a form asked, which he confirms that saved answer answers (issue
+     * @description POST /api/answers/:id/wordings: the wording a form asked, which the user confirms that saved answer answers (issue
      * 454). Any string: a blank or overlong one is refused in the route, in a sentence.
      */
     WordingIn: {
@@ -5377,7 +5377,7 @@ export interface components {
     };
     /**
      * WorkDomain
-     * @description The company's field (questions.domain); `topic` null for a field that is none of his.
+     * @description The company's field (questions.domain); `topic` null for a field that is none of the user's.
      */
     WorkDomain: {
       /** Option */
@@ -5634,7 +5634,7 @@ export interface components {
     };
     /**
      * WrongNoteIn
-     * @description POST /api/you/notes: the You page's item and his "This is wrong" note on it (issue 454). Any strings: an item
+     * @description POST /api/you/notes: the You page's item and the user's "This is wrong" note on it (issue 454). Any strings: an item
      * the page doesn't show, or a blank or overlong note, is refused in the route, in a sentence.
      */
     WrongNoteIn: {
@@ -6986,7 +6986,7 @@ export interface operations {
   };
   /**
    * Job Screenshot
-   * @description A fill job's last screenshot (§5; Robin, Nov 10): 404 for a job that isn't a fill or a fill with none.
+   * @description A fill job's last screenshot (§5): 404 for a job that isn't a fill or a fill with none.
    */
   job_screenshot_api_jobs__job_id__screenshot_get: {
     parameters: {
@@ -8064,8 +8064,8 @@ export interface operations {
   };
   /**
    * Live Input Route
-   * @description One event of his for the live view (§5): 409 unless it is live, 422 for one outside its bounds. The body is
-   * checked by apply.live_refusal, never by a model whose 422 would echo the event, his text with it.
+   * @description One event of the user's for the live view (§5): 409 unless it is live, 422 for one outside its bounds. The body is
+   * checked by apply.live_refusal, never by a model whose 422 would echo the event, the user's text with it.
    */
   live_input_route_api_applications__application_id__live_input_post: {
     parameters: {
@@ -8143,7 +8143,7 @@ export interface operations {
   };
   /**
    * Form Match
-   * @description Which application a form open in his browser belongs to (§2.7, Fill this form; §5; #163).
+   * @description Which application a form open in the user's browser belongs to (§2.7, Fill this form; §5; #163).
    */
   form_match_api_applications_match_post: {
     requestBody: {
@@ -8360,7 +8360,7 @@ export interface operations {
   };
   /**
    * Company Research Paste
-   * @description The paste box (issue 710, §2.6, §5): his copy of a site that can't be read, kept as a page with source
+   * @description The paste box (issue 710, §2.6, §5): the user's copy of a site that can't be read, kept as a page with source
    * pasted in place of the research; its notes are made as any read's are. No model call.
    */
   company_research_paste_api_companies__company_id__research_paste_post: {

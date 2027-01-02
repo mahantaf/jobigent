@@ -1,9 +1,9 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: You; docs/console/you.md). The You page, at #/you: the
-// plan's R8 (§4.13), decisions 11 (read only) and 12. What the pipeline believes about him, in three parts, each its own
+// plan's R8 (§4.13), decisions 11 (read only) and 12. What the pipeline believes about the user, in three parts, each its own
 // read, a query of queries.ts: Profile (GET /api/you/profile), Saved answers (GET /api/answers) and Facts (GET
 // /api/you/facts), on open, on focus when older than 30 s and after an action, never on a timer. The note at the top is
 // the replies' `read_only_said`. Each item has This is wrong, the one control that writes: a note, through POST
-// /api/you/notes, kept beside the item and shown in Watch until he clears it; nothing else is sent and nothing in config/
+// /api/you/notes, kept beside the item and shown in Watch until the user clears it; nothing else is sent and nothing in config/
 // changes. Each part draws grey rows while its first read is out, says the client's sentence with Try again when that
 // read fails (never a fixture), and keeps what was drawn when a later one fails. Everything is keyed by its id and the
 // one dialog is the page's own, so a refresh keeps scroll, focus, an open fold and the note being typed.
@@ -32,7 +32,7 @@ import "./you.css";
 type Kept = Readonly<Record<string, readonly KeptNote[]>>;
 
 interface Ctx {
-  /** The notes he kept on this visit, by item, and when this part's read landed: one older than it isn't shown. */
+  /** The notes the user kept on this visit, by item, and when this part's read landed: one older than it isn't shown. */
   readonly kept: Kept;
   readonly readAt: number;
   readonly onWrong: (item: Item) => void;
@@ -223,8 +223,8 @@ function Project({ project: p, ctx }: { readonly project: LedgerProject; readonl
   );
 }
 
-/** This is wrong's one dialog: his note, sent to POST /api/you/notes and kept beside the item on success. Drawn anew at
- * each opening, so it starts with no refusal (issue 1463) and with the text he left on the item, "Not added yet."
+/** This is wrong's one dialog: the user's note, sent to POST /api/you/notes and kept beside the item on success. Drawn anew at
+ * each opening, so it starts with no refusal (issue 1463) and with the text the user left on the item, "Not added yet."
  * (kit/unsent.ts, issue 2369); Cancel drops that text, closing any other way keeps it. A refusal shows in the opening
  * that sent the note, or as a toast once that one is closed or gone (issue 2395). */
 function WrongDialog({ item, open, onClose, onKept }: {

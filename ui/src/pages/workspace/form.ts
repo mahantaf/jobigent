@@ -1,10 +1,10 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: The workspace, Form; docs/console/workspace.md) and
-// §2.7 (rule 2: an answer comes from his profile, his saved answers or his own words). The Form tab's rules as plain
+// §2.7 (rule 2: an answer comes from the user's profile, the user's saved answers or the user's own words). The Form tab's rules as plain
 // functions, no React (the plan's E9, §4.3, §4.1, §4.13 and §17.3; issue 473): the form's head line, where it was read
 // from and when; which question goes in Yours to do and which in Written answers to read; a draft's live count against
 // its limit, in words, characters and sentences; whether Redraft and Use the earlier draft are offered and whether
 // they wait; the parked fill's questions from its job; a question's close wording and its saved answer, offered and
-// never applied; what the folded parts list; and what he typed and didn't save, kept in this browser (issue 2368). Every word is the API's or this file's.
+// never applied; what the folded parts list; and what the user typed and didn't save, kept in this browser (issue 2368). Every word is the API's or this file's.
 
 import type { ParkedField, WrittenQuestion } from "../../api/planned";
 import type { components } from "../../api/schema";
@@ -34,7 +34,7 @@ export const NO_WRITTEN = "No written answers yet.";
 export const EARLIER = "The earlier draft";
 export const USE_EARLIER = "Use the earlier draft";
 export const EARLIER_BACK = "The earlier draft is back.";
-export const REDRAFT_NOTE_MAX = 500;                  // his note, at most (tailor.NOTE_CHARS)
+export const REDRAFT_NOTE_MAX = 500;                  // the user's note, at most (tailor.NOTE_CHARS)
 export const NOTE_LONG = `Your note is at most ${REDRAFT_NOTE_MAX} characters.`;
 export const NOTE_LABEL = "Your note for this answer (optional)";
 export const DRAFT_CONFIRM = "This makes one model call, on Opus, and replaces the drafts.";
@@ -46,7 +46,7 @@ export const ADD_HELP = "A question the form asks that isn't listed here, or one
   "Only these are drafted; every other draft stays.";
 export const ADD_CONFIRM =
   "This makes one model call, on Opus, and drafts only the questions you add; every other draft stays as it is.";
-// While the form's draft hasn't started, his questions join it (issue 893): no call of their own.
+// While the form's draft hasn't started, the user's questions join it (issue 893): no call of their own.
 export const ADD_JOINS = "The form's draft hasn't been sent yet: your questions join it and are drafted with the rest " +
   "when it runs, at no extra call. Every other draft stays as it is.";
 export const ADD_JOINS_FREE = "No call of their own: the waiting draft drafts them.";
@@ -86,11 +86,11 @@ export function answeredWords(n: number): string {
 
 // --------------------------------------------------------------- the form's questions as the view gives them
 
-/** A drafted question as the Form tab reads it: `WrittenQuestion`, and `his`, a question he added (issue 741). */
+/** A drafted question as the Form tab reads it: `WrittenQuestion`, and `his`, a question the user added (issue 741). */
 export type Draft = WrittenQuestion & { his?: boolean };
 
 /** A question of `flags`, `yours` or `at_submit`: its label, options, whether required, the line under a question aimed
- * at AI tools, and `name` with `his` for one he added. */
+ * at AI tools, and `name` with `his` for one the user added. */
 export interface Asked {
   readonly label: string;
   readonly options?: readonly string[];
@@ -184,7 +184,7 @@ export function pendingLine(read: Pick<Read, "form">): string | null {
   return p === null || p === undefined ? null : p.said || PENDING_LINE;
 }
 
-/** A joined draft whose batch request already went out (issue 936): his questions are drafted after it, one call. */
+/** A joined draft whose batch request already went out (issue 936): the user's questions are drafted after it, one call. */
 export function joinsAfter(read: Pick<Read, "form">): boolean {
   return joins(read) && Boolean(read.form.pending?.asked);
 }
@@ -196,8 +196,8 @@ export function addLines(read: Pick<Read, "form">): string[] {
   return [joinsAfter(read) ? ADD_AFTER_BATCH : ADD_JOINS];
 }
 
-/** Which section a drafted question is drawn in: YC's card above the line, Yours to do (left to him by the writer, or
- * not drafted and not answered by him), or Written answers to read (a draft, or his own text). */
+/** Which section a drafted question is drawn in: YC's card above the line, Yours to do (left to the user by the writer, or
+ * not drafted and not answered by the user), or Written answers to read (a draft, or the user's own text). */
 export function sectionOf(q: Draft): "yc" | "yours" | "written" {
   if (q.standard === "ycombinator") return "yc";
   if (q.state === "manual") return "yours";
@@ -289,7 +289,7 @@ export function liveCount(text: string, limit: string | null | undefined): { sai
   return { said: parts.join(", "), over };
 }
 
-/** A draft's text as its box starts: his edit where he made one, else the draft. */
+/** A draft's text as its box starts: the user's edit where the user made one, else the draft. */
 export function boxText(q: Draft): string {
   return q.edit?.text ?? q.text ?? "";
 }
@@ -298,7 +298,7 @@ export function boxText(q: Draft): string {
 
 export type { ParkedField };
 
-/** The parked fill job on the page, or null: the one form job that waits in Needs you for his answers. */
+/** The parked fill job on the page, or null: the one form job that waits in Needs you for the user's answers. */
 export function parkedFill(read: Pick<Read, "jobs">): number | null {
   return read.jobs.find((j) => j.kind === "fill_application" && j.state === "needs_input")?.id ?? null;
 }
@@ -347,7 +347,7 @@ export function withoutParked<T extends { readonly name?: string | null; readonl
   return list.filter((q) => !(q.name && names.has(q.name)) && !labels.has(q.label));
 }
 
-/** The answers Save answers sends: each box he filled, trimmed, by its field's name; a blank one is left out. */
+/** The answers Save answers sends: each box the user filled, trimmed, by its field's name; a blank one is left out. */
 export function answersOf(values: Readonly<Record<string, string>>): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [name, value] of Object.entries(values)) if (value.trim()) out[name] = value.trim();
@@ -356,7 +356,7 @@ export function answersOf(values: Readonly<Record<string, string>>): Record<stri
 
 // --------------------------------------------------------------- the folded parts
 
-/** What was answered from what he already said: each question his saved answer answers, with its words. */
+/** What was answered from what the user already said: each question the user's saved answer answers, with its words. */
 export function fromSaid(read: Pick<Read, "form">): { label: string; answer: string | null; said: string }[] {
   return suggestions(read).filter((s) => s.saved_answer)
     .map((s) => ({ label: s.label, answer: s.saved_answer!.answer, said: s.saved_answer!.said }));
@@ -373,12 +373,12 @@ export function filledList(read: Read): { usual: string | null; rows: { label: s
   return { usual, rows };
 }
 
-// --------------------------------------------------------------- what he typed and didn't save (issue 2368)
+// --------------------------------------------------------------- what the user typed and didn't save (issue 2368)
 
 /** Every key of it in this browser: `proof-form.<application>.<box>`. */
 export const KEPT_KEY = "proof-form";
 
-/** A box's unsaved text, and what the box held when he began it, so a saved answer that changed since is seen. */
+/** A box's unsaved text, and what the box held when the user began it, so a saved answer that changed since is seen. */
 export interface KeptText {
   readonly text: string;
   readonly base: string;
@@ -485,13 +485,13 @@ export function dropKept(scope: KeptScope, box: string): void {
   forget([keyOf(scope, box)]);
 }
 
-/** He typed `text` in a box that holds `now` when nothing is unsaved: kept, or dropped once it is `now` again. */
+/** The user typed `text` in a box that holds `now` when nothing is unsaved: kept, or dropped once it is `now` again. */
 export function typeKept(scope: KeptScope, box: string, text: string, now: string): void {
   if (text === now) dropKept(scope, box);
   else keep(scope, box, { text, base: keptOf(scope, box)?.base ?? now });
 }
 
-/** The API took `text` from a box: dropped, unless he typed on meanwhile, whose text then starts from what was saved. */
+/** The API took `text` from a box: dropped, unless the user typed on meanwhile, whose text then starts from what was saved. */
 export function savedKept(scope: KeptScope, box: string, text: string): void {
   const kept = keptOf(scope, box);
   if (kept === null) return;

@@ -3,7 +3,7 @@
 // read, is drawn there a while longer as a ghost that fades, moves 16 px right and collapses (Cards.leave); a row that
 // lands in another lane, or comes back with Restore, expands where it lands in 220 ms and then flashes once, 420 ms; a
 // row whose review lands shows its score once, as itself, and flashes once. Nothing counts up. Focus a read took away
-// with a row's control follows the row to where it is; focus he put anywhere else, or nowhere, a read never moves.
+// with a row's control follows the row to where it is; focus the user put anywhere else, or nowhere, a read never moves.
 
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flash } from "../../frame/PageView";
@@ -42,7 +42,7 @@ function placed(lanes: Record<Lane, readonly Row[]>): Where {
 
 // --------------------------------------------------------------- focus that follows a row
 
-/** The control in a row that last held focus, and its row. Kept only while focus is his on that row: a click on
+/** The control in a row that last held focus, and its row. Kept only while focus is the user's on that row: a click on
  * blank space, a control outside the rows, or leaving the page forgets it. A dialog a row opened keeps it. */
 interface Held {
   readonly el: Element;
@@ -92,7 +92,7 @@ export function useFocusMemory(): void {
     const on = (event: FocusEvent) => {
       const target = event.target;
       if (!(target instanceof Element)) return;
-      if (target.closest("[data-layer]")) return;                   // a dialog or menu a row opened: still his row
+      if (target.closest("[data-layer]")) return;                   // a dialog or menu a row opened: still the user's row
       if (target === heading() && followed !== null && event.relatedTarget === followed && followed.isConnected) {
         const back = followed;                                     // the dialog's opener had gone: the row keeps focus
         queueMicrotask(() => back.focus({ preventScroll: true }));
@@ -131,7 +131,7 @@ export function useFocusMemory(): void {
 
 let made = 0;
 
-/** The lanes of a read less the rows he skipped, each with its ghosts and its rows arriving. `read` is the read with
+/** The lanes of a read less the rows the user skipped, each with its ghosts and its rows arriving. `read` is the read with
  * the skipped rows taken out, for the count and the one filled button. */
 export function useMoves(read: TonightRead, hidden: ReadonlySet<number>) {
   const lanes = useMemo(() => {
@@ -164,7 +164,7 @@ export function useMoves(read: TonightRead, hidden: ReadonlySet<number>) {
     for (const [id, then] of was) {
       if (!now.has(id)) gone.push({ lane: then.lane, at: then.at, row: then.row, key: `ghost-${id}-${++made}` });
     }
-    followRow();                                          // a row this read moved took his focus with it
+    followRow();                                          // a row this read moved took the user's focus with it
     if (gone.length) setGhosts((g) => [...g, ...gone]);
     if (come.size) setArriving((a) => new Set([...a, ...come]));
     if (scored.size) setLanded((l) => new Set([...l, ...scored]));

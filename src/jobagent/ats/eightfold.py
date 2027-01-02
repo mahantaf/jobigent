@@ -3,7 +3,7 @@ The Eightfold career sites: a company's own search on its career site, read thro
 itself calls, and each job's details call for its description. Implements docs/architecture.md §2.3 (Search boards
 and the Eightfold reader), with the search links of §2.2 and the link shapes of §5 (issue 373).
 
-A search link is the page Robin filtered, `https://{host}/careers?{query}`, kept as he gave it (company.searches, §1).
+A search link is the page the user filtered, `https://{host}/careers?{query}`, kept as the user gave it (company.searches, §1).
 Its filters become the API's query: every parameter but `pid` (the job the page had open), `start`, `num` and
 `domain`, each `filter_*` value split at its commas into one parameter per value, as the page sends them. Two APIs
 answer on these sites: PCSX (`/api/pcsx/search`, `/api/pcsx/position_details`) on most, and the older apply API
@@ -119,7 +119,7 @@ def search_key(link: str) -> tuple:
 
 
 def filters(link: str) -> list[tuple[str, str]]:
-    """The search request's parameters from his link (§2.3): each as given but `pid`, `start`, `num` and `domain`, and
+    """The search request's parameters from the user's link (§2.3): each as given but `pid`, `start`, `num` and `domain`, and
     each `filter_*` value split at its commas, one parameter per value, as the search page sends them."""
     out = []
     for key, value in parse_qsl(_parts(link)[0].query, keep_blank_values=True):

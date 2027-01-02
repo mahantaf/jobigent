@@ -26,7 +26,7 @@ location_fit; verdict "skip" only for a different discipline or most required
 items missing, never for location, export or sponsorship language, seniority,
 years or stack alone (rule 1).
 
-2026-10-26 (step 5d, from Robin's review of the first 39 triaged postings):
+2026-10-26 (step 5d):
 required_missing and evidence_match replaced by one row per requirement with
 section, kind, weight, status, fact-id evidence and why, because the missing
 list held only skills, never role experience, and the evidence never said
@@ -35,19 +35,19 @@ is defined so weights don't bunch at 3 and 4; US work authorization and
 sponsorship requirements are met; seniority is read from the whole posting;
 discipline added; a role whose core is a function the candidate hasn't done
 is a skip, a fellowship is judged like a job, a talent community is not a role.
-After the first recording (Robin, 2026-10-26): the function rule is about what
+After the first recording: the function rule is about what
 the person does all day, so building demos, prototypes, agents or
 integrations for sales teams or customers is in the field (the Demo Engineer
 came back consider); work authorization and sponsorship never move a verdict
 or reach the rationale (a fellowship's rationale cited "no visa
 sponsorship"); a posting aimed at a profile the candidate doesn't have is a
-skip, and an item asking for experience in a role he hasn't held is missing,
+skip, and an item asking for experience in a role the user hasn't held is missing,
 never partial (the STEM Fellow came back consider, and "8+ years as SA or
 Field CTO" partial); an item listing alternatives is met by any one of them;
 rows come from the qualifications only, responsibilities only when there are
 none (one case turned six responsibilities into required rows); discipline
 and verdict are defined; the facts are searched before anything is partial
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 describe the candidate's stack, inventory or gaps, never what the posting
 doesn't state, and a misleading title gets one flag saying why. After the
 second recording: evidence is always present, [] for a missing row (a reply
@@ -57,7 +57,7 @@ project's Tech list before it is missing; a title is misleading only when
 it names a different kind of job (a generic title over a Go stack was
 marked misleading).
 
-2026-10-29 (step 5f, from Robin's hand review of the 39-posting comparison):
+2026-10-29 (step 5f):
 one row per qualification item, quoted whole, with its parts joined by and or
 or, each part with its own kind, optional, status, evidence and why, since
 rows were cut from items at the model's choice, and items split or merged
@@ -81,8 +81,7 @@ not only where they live (5f's D6 follow-up).
 location and travel, in the same words here, in posting_requirements.md and
 in 2.6. A travel row used to reach the requirement list as another kind.
 
-2026-11-12 (issue 38, Robin: "evals and guardrails are not soft, they are LLM
-jobs"): the kind rule. A part is soft only when it names no skill,
+2026-11-12 (issue 38): the kind rule. A part is soft only when it names no skill,
 technology, kind of work or output; work wrapped in an attitude is technical
 or experience. One posting's every item read soft, so nothing was scored. The
 same rule, in the same terms, is in posting_requirements.md and
@@ -91,7 +90,7 @@ requirement_items.md (§2.4, §3).
 You are screening a job posting for one specific candidate. Be strict and
 concrete. Judge the responsibilities, not the title.
 
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 Return ONLY this JSON:
 
 {{
@@ -190,7 +189,7 @@ Return ONLY this JSON:
   "such as", "e.g.", "like" or "for example", or set off in dashes or
   parentheses after a general term. In "Experience with a mapping library
   (e.g. Leaflet, OpenLayers)" the libraries are one part.
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
   Go or Rust" is one part, met by either.
 - A list joined by "and" after "including" or a colon names what the item
   asks for, and each entry is a part. "Mobile experience, including offline

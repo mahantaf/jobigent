@@ -1,8 +1,8 @@
 """
 Requirement extraction's bookkeeping. Implements docs/architecture.md §2.6 ("Requirement extraction", build 7.5).
 
-Code does bookkeeping only (Robin, Nov 7: "we are relying too much on code on things that are not deterministic or have
-no finite space"): it splits a posting into numbered lines, builds items from the roles the model gave each line, checks
+Code does bookkeeping only:
+it splits a posting into numbered lines, builds items from the roles the model gave each line, checks
 a quote word for word, accounts for every line and keeps item IDs. It never reads what a line means: which line is a
 heading, an item or a lead-in, and whether an item is required or preferred, are the model's answers.
 
@@ -161,7 +161,7 @@ def id_number(item_id: str | None) -> int | None:
 
 
 def assign_ids(items: list[dict], previous: list[dict], used: set = frozenset()) -> list[dict]:
-    """left out of the public code: the working candidate's own material"""
+    """your own text goes here"""
     key = lambda it: (review_score.strict(it.get("text") or ""), review_score.strict(it.get("lead_in") or ""))
     old = {}
     for it in previous:

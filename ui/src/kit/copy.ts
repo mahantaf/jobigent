@@ -1,4 +1,4 @@
-// Implements docs/architecture.md §6 (Proof, the new interface: The kit; docs/console/kit.md). Copying a text he asked for:
+// Implements docs/architecture.md §6 (Proof, the new interface: The kit; docs/console/kit.md). Copying a text the user asked for:
 // the Form tab's answers and an opened notification's technical detail.
 
 /** The text on the clipboard: the Clipboard API where the page is a secure context, else a selected box and the

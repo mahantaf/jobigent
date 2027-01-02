@@ -1,6 +1,5 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Tonight's actions; docs/console/tonight.md, The
-// review's comments). The row menu's The review's comments (issue 998, Robin, Dec 6, item 24: "keep them here but I
-// may need a model for it in the tonight page"): a dialog over Tonight with the review's comments of the row's page
+// review's comments). The row menu's The review's comments (issue 998): a dialog over Tonight with the review's comments of the row's page
 // (workspace/ReviewComments.tsx), read from GET /api/applications/{id} as it opens, with Open full page, to the
 // workspace's Review tab whose Back returns to Tonight, and Close. Tonight stays as it was behind it.
 

@@ -1,6 +1,6 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: The kit; docs/console/kit.md). Track, an application's
 // stations from Found to Sent (the prototype's js/core.js): done stations filled, the current one in the accent, or in
-// the waiting color while it waits for him (`hold`). On a row it is the dots with the current step in words under it;
+// the waiting color while it waits for the user (`hold`). On a row it is the dots with the current step in words under it;
 // `full`, every step named. Moment 7 (§7.1): when it advances, the line to the new station fills left to right in
 // 280 ms, then that station's dot grows from 60% to 115% to 100% in 180 ms; under reduced motion it changes at once.
 
@@ -13,7 +13,7 @@ export interface TrackProps {
   /** The current station's index in `steps`; the last one means every station is done. */
   readonly at: number;
   readonly steps?: readonly string[];
-  /** The current station waits for him. */
+  /** The current station waits for the user. */
   readonly hold?: boolean;
   /** Every step named under its dot, for a page's header; on rows only the current one is. */
   readonly full?: boolean;

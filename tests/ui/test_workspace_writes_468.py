@@ -95,7 +95,7 @@ def test_record_as_sent_and_the_went_through_answer_redraw_the_header(harness):
     page.click("[data-head] .btn.filled")
     page.wait_for_selector("dialog[data-k=record-ask]")
     page.wait_for_function(STILL_ANIMATIONS)                                 # it has come in
-    page.click("dialog[data-k=record-ask] [data-go]")                       # the form open in his browser: asked first (#1011)
+    page.click("dialog[data-k=record-ask] [data-go]")                       # the form open in the user's browser: asked first (#1011)
     toasted(page, "Recorded as sent.")
     asked_again(h, page, asked[0])
     page.wait_for_selector("[data-head] .btn.filled:has-text('Next: Meridian Rail')")

@@ -49,7 +49,7 @@ def test_pointing_while_the_pdf_loads_never_scrolls_the_page_later(harness):
         drawn(page, 1)
     held[0].fulfill(status=200, body=pdf(lines_of(h.data["page"], None)), headers={"Content-Type": "application/pdf"})
     page.wait_for_selector(FOUND)
-    page.wait_for_function(SETTLED, arg=[ROWS, ["A5"], [two]])                   # marked, as he still points at it
+    page.wait_for_function(SETTLED, arg=[ROWS, ["A5"], [two]])                   # marked, as the user still points at it
     still(page)
     assert page.evaluate("window.scrollY") == 0
     page.evaluate("document.activeElement.blur()")

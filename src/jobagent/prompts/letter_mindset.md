@@ -1,12 +1,10 @@
 <!--
-letter_mindset.md: the mindset, the first read for a cover letter (architecture.md 2.6, The mindset writer. Robin,
-Dec 1: "It's literally a mapping between the ledger and the posting", and the meeting of that evening; Dec 2,
-10:27 AM: "how python can determine the correct section ... each postings can have different words for their
-section", and "it reads Company, About the role, and responsibilities section"; 10:52 AM: each note also says which
+letter_mindset.md: the mindset, the first read for a cover letter (architecture.md 2.6, The mindset writer;
+each note also says which
 project suits its stretch best, as Northwind against Marlpit or Jobigent for one bullet point). Sent by
 llm.call, one call a posting. Fable's design of Dec 2 as revised, section 3.1.
 
-Revision 1 (Dec 3): the reply states findings about the posting and his record, with their evidence. No field asks
+Revision 1 (Dec 3): the reply states findings about the posting and the user's record, with their evidence. No field asks
 for the model's own train of thought: 13 of 15 calls of the first paid test were refused as reasoning_extraction.
 `thought` is gone, `job_so_far` stands in its place, and `because` holds evidence (CHANGES.md).
 
@@ -16,13 +14,13 @@ Fields below it: {company} {title} {posting}
 The text above the mark is the same, byte for byte, as letter_judgment.md's and letter_mindset_judgment.md's, so one
 cached block serves them.
 
-Its inputs and nothing else: the ledger view (mindset.ledger_view: his roles, and every project with its role, tech
+Its inputs and nothing else: the ledger view (mindset.ledger_view: the user's roles, and every project with its role, tech
 and the facts an application may use, never a held, interview or founding fact), and the posting's whole text
 (mindset.posting_text), cut only past 16,000 characters. Python labels no section and selects none: the model finds
 the parts and says in `read` which it read. Never the topics, the stories, the page, candidate.md or a value from
 profile.yaml.
 
-The reply compares his work for each stretch and decides nothing about the letter. Python checks that every `from` and `to`
+The reply compares the user's work for each stretch and decides nothing about the letter. Python checks that every `from` and `to`
 stands in the text, that the notes are in order and inside the parts `read` names, that every project and fact id
 is the ledger's, that each `best_here` is one of its note's candidates, and stores it. The judgment
 (letter_judgment.md) reads it next.

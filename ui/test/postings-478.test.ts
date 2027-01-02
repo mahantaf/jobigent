@@ -111,7 +111,7 @@ describe("a row", () => {
     const skip = { state: "rejected", triage_verdict: "skip", archived_at: null, copy_of: null, knockout: {} } as const;
     expect(offersAnyway(skip)).toBe(true);
     expect(offersAnyway({ ...skip, triage_verdict: "blocked" })).toBe(false);
-    expect(offersAnyway({ ...skip, triage_verdict: "consider" })).toBe(false);     // one he dropped: Restore's
+    expect(offersAnyway({ ...skip, triage_verdict: "consider" })).toBe(false);     // one the user dropped: Restore's
     expect(offersAnyway({ ...skip, state: "triaged" })).toBe(false);
     expect(offersAnyway({ ...skip, archived_at: "2026-12-01T00:00:00Z" })).toBe(false);
     expect(offersAnyway({ ...skip, copy_of: 7 })).toBe(false);

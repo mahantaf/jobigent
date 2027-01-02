@@ -43,7 +43,7 @@
   .tbl.cards.pd-req-tbl .r { text-align: left; }
 }
 
-/* Issue 1091 (Robin's review of Dec 6, item 10): the foot's Archive a rounded red button, filled with each theme's stop
+/* Issue 1091: the foot's Archive a rounded red button, filled with each theme's stop
    color, its words in accent-ink, each theme's text on a strong fill. */
 .btn.danger.pd-archive { border-radius: 999px; background: var(--stop); border-color: var(--stop); color: var(--accent-ink); }
 .btn.danger.pd-archive:hover:not(:disabled) { background: color-mix(in srgb, var(--stop) 88%, var(--ink)); border-color: var(--stop); }

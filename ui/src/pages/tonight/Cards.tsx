@@ -10,7 +10,7 @@
 // once, focus goes to the next card's first button, or the section's heading, and only then is the page asked for again
 // (so the read lands after the collapse, not in it). The list shows 8 and "Show all 14". The section starts closed, its
 // count in its heading, and Show opens it (issue 1085); Show is the page's filled button when nothing else holds it, and a
-// card still leaving when he presses Hide is gone at once (issue 1458).
+// card still leaving when the user presses Hide is gone at once (issue 1458).
 // No code, id or job kind is ever drawn.
 
 import { PRIORITY_HOVER } from "../../kit/Marks";
@@ -209,8 +209,8 @@ export function leave(el: HTMLElement, done: () => void): void {
 /** Where focus goes once a card or a row has left: the next one's first button, else the section's heading. */
 export function focusAfter(el: HTMLElement, heading = "tn-h-needs"): void {
   const holding = document.activeElement;
-  // A dialog that closed onto the leaving card found it inert and gave focus to the page's heading: that counts as his
-  // place still being the card. Anywhere else, he has moved on and focus stays where he put it.
+  // A dialog that closed onto the leaving card found it inert and gave focus to the page's heading: that counts as the user's
+  // place still being the card. Anywhere else, the user has moved on and focus stays where the user put it.
   const lost = holding === null || holding === document.body || el.contains(holding) ||
     holding === document.querySelector("#view h1");
   if (!lost) return;
@@ -294,12 +294,12 @@ function Card({ shown, filled, fading, onCleared, onGone }: CardProps) {
 export interface NeedsProps {
   /** The needs drawn, those leaving among them. */
   readonly shown: readonly Shown[];
-  /** How many still need him: the section's count. */
+  /** How many still need the user: the section's count. */
   readonly count: number;
   readonly filled: Filled;
   readonly all: boolean;
   readonly onAll: (all: boolean) => void;
-  /** Whether its cards show: closed until he opens it, its count in its heading (issue 1085). */
+  /** Whether its cards show: closed until the user opens it, its count in its heading (issue 1085). */
   readonly open: boolean;
   readonly onOpen: (open: boolean) => void;
   readonly onCleared: (key: string) => void;
@@ -313,7 +313,7 @@ export function Needs({ shown, count, filled, all, onAll, open, onOpen, onCleare
   let staying = 0;
   const drawn = all ? shown : shown.filter((s) => s.leaving || ++staying <= NEEDS_SHOWN);
   useLayoutEffect(() => () => {
-    // The section goes once a read holds nothing for him: focus left on its heading moves to the page's next heading.
+    // The section goes once a read holds nothing for the user: focus left on its heading moves to the page's next heading.
     queueMicrotask(() => {
       if (document.activeElement !== null && document.activeElement !== document.body) return;
       const next = document.querySelector<HTMLElement>("#view .tn-sec h2[tabindex]");
@@ -325,7 +325,7 @@ export function Needs({ shown, count, filled, all, onAll, open, onOpen, onCleare
   const fading = useRef(new Set<string>());
   useEffect(() => {
     // Closed, no card is drawn to finish leaving: those on their way out are gone now, and the page is asked for again
-    // (issue 1458), whether he pressed Hide during the fade or before the API answered.
+    // (issue 1458), whether the user pressed Hide during the fade or before the API answered.
     const left = open ? [] : shown.filter((s) => s.leaving);
     if (left.length === 0) return;
     for (const s of left) {

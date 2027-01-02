@@ -6,9 +6,9 @@ extracted list's item marks itself a hard minimum (`hard_minimum`, its quote ver
 and the record misses it with no doubt. Never a rejection (rule 1): the posting goes back to triaged with its reasons
 on `posting.knockout`, flagged in the console, and "Tailor anyway" tailors it with the check skipped (`skip_knockout`).
 
-  education  a degree floor above his highest degree (one in progress counted only where the item allows it)
-  clearance  a clearance asked for while his record holds none
-  years      overall years short by 3 years or more of a hard minimum (Robin's rule); never a skill's years, which the ledger's
+  education  a degree floor above the user's highest degree (one in progress counted only where the item allows it)
+  clearance  a clearance asked for while the user's record holds none
+  years      overall years short by 3 years or more of a hard minimum; never a skill's years, which the ledger's
              tech lists undercount
 
 Work authorization stays triage's (rule 1's two hard stops and its flags): no knockout repeats it.
@@ -18,7 +18,7 @@ import datetime
 
 from jobagent.verify import record, review_checks
 
-YEARS_SHORT = 36                                     # months short of a hard minimum that knock out: 3 years (Robin, Nov 8)
+YEARS_SHORT = 36                                     # months short of a hard minimum that knock out: 3 years
 NO_CLEARANCE = ("", "none", "no")                     # a record clearance that holds none
 
 

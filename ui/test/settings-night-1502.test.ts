@@ -1,6 +1,6 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Settings; docs/console/settings.md; issue 1502), in
 // jsdom: Settings holds the Nightly switch's budget and window, saved with PUT /api/nightly and never as
-// policy.nightly_budget; the three fields he didn't change are the switch's own at that moment; a raised budget asks
+// policy.nightly_budget; the three fields the user didn't change are the switch's own at that moment; a raised budget asks
 // first; a refusal shows under the row; and a switch never saved says its budget is the profile's.
 
 import { act, fireEvent } from "@testing-library/react";

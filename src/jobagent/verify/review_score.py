@@ -103,7 +103,7 @@ CORRECTED_ENGINES = ("v2", "typed")                 # engines whose `reply` hold
 def model_reply(review: dict | None) -> dict:
     """The reply a stored review's fixes and bullets are read from: a v1 review's own `reply`; a v2 or typed review's
     `corrected`, which holds them in v1's shape already (a typed one's from `review_typed.as_v1`), its `reply` holding
-    the votes (build 7.3; a typed review's, Robin, Nov 12)."""
+    the votes (build 7.3; a typed review's)."""
     review = review or {}
     return (review.get("corrected") if review.get("engine") in CORRECTED_ENGINES else review.get("reply")) or {}
 
@@ -180,7 +180,7 @@ def score(r):
 
 QUOTE_GAP = re.compile(r"\.{3,}|…")                  # where a quote skips words, within one place
 QUOTE_PLACES = ";"                                   # where a quote joins words from different places on the page
-# left out of the public code: the working candidate's own material
+# your own text goes here
 WORD = re.compile(r"[^\W_](?:[^\W_]|[#+])*")
 THOUSANDS = re.compile(r"(?<=\d),(?=\d{3}(?!\d))")    # 4,000 reads as 4000
 PAGE_MARK = re.compile(r"^--- page \d+ ---$")         # review_inputs' page break: added text, never the page
@@ -205,7 +205,7 @@ TYPOGRAPHIC = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"', "�
 def strict(text: str) -> str:
     """Text as two copies of one bullet must agree (build 7.4): spacing and case aside, typographic quotes, dashes and ×
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     return " ".join(text.translate(TYPOGRAPHIC).casefold().split())
 
@@ -279,7 +279,7 @@ def place_found(place: str, blocks: list[str]) -> bool:
 def quote_verified(quote: str | None, blocks: list[str]) -> int | None:
     """1 when the quote is on the page as printed, 0 when it isn't, None with no words to check (§1, §2.6).
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     places = [place for place in (quote or "").split(QUOTE_PLACES) if words(place)]
     if not places:
@@ -299,8 +299,8 @@ def page_hash(page_text: str) -> str:
 
 # ---------------------------------------------------------------- the v2 engine's score (§2.6, The review, v2; build 7.3)
 
-# Robin's reweighting (Nov 5 and 6): the title a screen at 0, so the most a page scores is 90 and the lines are 65 and
-# 50; the other weights are v1's until 7.4 chooses them from candidate sets by agreement with his labels.
+# The user's reweighting (Nov 5 and 6): the title a screen at 0, so the most a page scores is 90 and the lines are 65 and
+# 50; the other weights are v1's until 7.4 chooses them from candidate sets by agreement with the user's labels.
 WEIGHTS_V2 = {"coverage": 30, "impact": 15, "title": 0, "level": 10, "clarity": 10, "ownership": 10, "traits": 10, "context": 5}
 SEND_V2, PARK_V2 = 65, 50                            # send from 65 with no gate; park under 50
 ELSEWHERE_CREDIT = 0.5                               # met elsewhere on the page: provisional until 7.4 sets it from the labels
@@ -308,15 +308,15 @@ CREDIT_V2 = {"shown": 1.0, "named": 0.5, "elsewhere": ELSEWHERE_CREDIT, "missing
 YEARS_PENALTY, YEARS_CAP = 2, 6                      # per whole year short of the posting's years, from a year; provisional until 7.4
 YES_GOOD = {"yes": 1.0, "no": 0.0}                   # outcome, clear, ownership, a trait: yes earns the item
 YES_BAD = {"yes": 0.0, "no": 1.0}                    # a doubt, a listed pair: yes costs the page
-# A missing required item is no gate (Robin, Nov 6: "It should say that you miss it and decrease the score that's it,
-# there will be no block label on that"): the review names it and coverage lowers the score. ALL_GATES keeps it for a
+# A missing required item is no gate:
+# the review names it and coverage lowers the score. ALL_GATES keeps it for a
 # calibration that weighs the old rule (build 7.4).
 GATES = ("inflated_number", "date_conflict", "duplicate", "spelling", "core_doubt")
 ALL_GATES = ("missing_requirement", *GATES)
 GATE_OF = {"number": "inflated_number", "metric_values": "inflated_number", "date_conflict": "date_conflict",
            "duration": "date_conflict", "duplicate_result": "duplicate", "duplicate_metric": "duplicate", "spelling": "spelling"}
 READINGS = ("point", "low", "high")                  # the score, the pessimistic and the optimistic reading of every tally
-# The words for them, the reading a v2 verdict reads (Robin, Nov 7: plain unless chosen).
+# The words for them, the reading a v2 verdict reads (plain unless chosen).
 VERDICT_READINGS = {"plain": "score", "cautious": "pessimistic", "hopeful": "optimistic"}
 
 
@@ -368,7 +368,7 @@ def _share(values: list[float]) -> float:
 
 def years_penalty(checks: dict) -> float:
     """Points off for a page short of the posting's years: nothing under a year short, else YEARS_PENALTY per whole year,
-    at most YEARS_CAP (§2.6, Robin's years rule)."""
+    at most YEARS_CAP (§2.6)."""
     short = (checks.get("years") or {}).get("short_months") or 0
     return 0.0 if short < 12 else float(min(YEARS_PENALTY * (short // 12), YEARS_CAP))
 
@@ -381,7 +381,7 @@ def seniority(checks: dict) -> tuple[float, float]:
 def seniority_rule(checks: dict) -> tuple[float, float]:
     """(the level part, the years penalty) for v2, one seniority gap charged once (§2.6, The review, v2): a posting one level
     above the page keeps half the level points, two or more none, at or below it all, a posting below the page flagged
-    and never charged (Robin's B, as amended); a page short of the posting's years pays the years penalty; when the
+    and never charged (as amended); a page short of the posting's years pays the years penalty; when the
     posting's level is above the page's, only the larger of the level's loss and the years penalty is charged. A page
     whose level can't be read, its work roles unread, keeps its level points and pays no years penalty, and is flagged
     (build 7.4: its years can't be read either)."""
@@ -459,7 +459,7 @@ def unscored_questions(judged: dict) -> list[str]:
     """The questions that had items to judge and answered none of them, for this page: coverage (the scored
     requirements), impact (bullets that aren't credential lines), clarity (bullets and summary sentences), ownership
     (bullets), traits, and doubt (bullets and summary sentences). A question with no items to judge is not among them:
-    a posting with no list costs nothing (Claude's rule under Robin's Nov 7 delegation of the verdict design)."""
+    a posting with no list costs nothing."""
     bullets = judged["bullets"]
     clear_items = bullets + judged.get("summary", [])
     asked = {
@@ -512,9 +512,9 @@ def score_v2(judged: dict, *, weights: dict | None = None, credits: dict | None 
     majority, the pessimistic and optimistic readings from each uncertain item's worst and best vote. Gates, read
     pessimistically: an error of the number, date, duplicate or spelling checks, a doubt on a summary sentence or on a
     bullet that is some required item's only proof, two bullets every vote lists as repeating each other (`duplicate`);
-    a missing required item is named and lowers coverage, never a gate (Robin, Nov 6). send needs no gate and a score of
+    a missing required item is named and lowers coverage, never a gate. send needs no gate and a score of
     SEND_V2 on the verdict's reading, park a score under PARK_V2 on it, else revise; the reading is plain unless
-    `reading` names the cautious or hopeful one, all three computed and kept either way (Robin, Nov 7).
+    `reading` names the cautious or hopeful one, all three computed and kept either way.
     `borderline` tags a page whose cautious and hopeful scores fall on opposite sides of a line; it never changes the
     verdict. Each argument, given, replaces the last one in force (`scoring_v2`)."""
     from jobagent.verify import review_checks
@@ -586,10 +586,9 @@ def score_v2(judged: dict, *, weights: dict | None = None, credits: dict | None 
 def verdict_v2(score: float, gates: list, lines: tuple = (SEND_V2, PARK_V2), *, at_full: float | None = None,
                sendable: bool = True) -> str:
     """send with no gate and a score of the send line or more; park with a score under the park line; else revise, the
-    score the reading in force's, plain by default (§2.6, The review, v2; Robin, Nov 7). With unscored
+    score the reading in force's, plain by default (§2.6, The review, v2). With unscored
     factors, `score` reads each at 0 and `at_full` each at full credit: send needs the first to send, park the second
-    to park; `sendable` False (the doubt question answered nothing) never sends (Claude's rule under Robin's Nov 7
-    delegation of the verdict design)."""
+    to park; `sendable` False (the doubt question answered nothing) never sends."""
     send, park = lines
     at_full = score if at_full is None else at_full  # with nothing unscored, both bounds are the score
     if sendable and not gates and score >= send:
@@ -599,5 +598,5 @@ def verdict_v2(score: float, gates: list, lines: tuple = (SEND_V2, PARK_V2), *, 
 
 def straddles(pessimistic: float, optimistic: float, lines: tuple = (SEND_V2, PARK_V2)) -> list[dict]:
     """The lines a page's cautious and hopeful scores fall on opposite sides of, each {line: send or park, at}: the
-    borderline tag, a warning shown wherever the verdict shows, never a rule (Robin, Nov 7)."""
+    borderline tag, a warning shown wherever the verdict shows, never a rule."""
     return [{"line": name, "at": line} for name, line in zip(("send", "park"), lines) if pessimistic < line <= optimistic]

@@ -3,7 +3,7 @@ Is every résumé bullet still backed by claims.yaml? The deterministic layer
 of the tailor's verifier, and the candidate block's checks. Implements
 docs/architecture.md §2.6 (layer 1) and §2.4.
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
 
 import os
@@ -74,7 +74,7 @@ def working_familiarity(path):
     return [t.strip() for t in " ".join(m.group(1).split()).rstrip(".").split(",") if t.strip()]
 
 
-# left out of the public code: the working candidate's own material
+# your own text goes here
 NUM = re.compile(r"(?:(?<![A-Za-z\d])|(?<=\bx))\d+(?:,\d{3})*(?:\.\d+)?(?:[KMBkmb]\b)?")
 
 
@@ -82,8 +82,8 @@ def _numbers(text):
     return {n.upper() for n in NUM.findall(text)}
 
 
-# A full date in a fact's text is when Robin said it ("Robin's wording, 2026-11-12, for L3"), never a number the fact
-# states: read as no number, so "twelve engineers" is never backed by a stamp's 12 (Robin's bullet review, Nov 12).
+# A full date in a fact's text is when the user said it, never a number the fact
+# states: read as no number, so "twelve engineers" is never backed by a stamp's 12.
 STAMP = re.compile(r"\b(?:19|20)\d\d-\d\d-\d\d\b")
 
 
@@ -93,7 +93,7 @@ def unstamped(text):
 
 
 def names(term, text):
-    """left out of the public code: the working candidate's own material"""
+    """your own text goes here"""
     return re.search(rf"(?<![\w.]){re.escape(term)}(?![\w+#])", text, re.I) is not None
 
 
@@ -183,12 +183,12 @@ def check_audience(fact):
 
 
 def founding_bullets(ledger):
-    """left out of the public code: the working candidate's own material"""
+    """your own text goes here"""
     return set((ledger.get("meta") or {}).get("founding_bullets") or [])
 
 
 def founding_excluded(ledger):
-    """left out of the public code: the working candidate's own material"""
+    """your own text goes here"""
     return set((ledger.get("meta") or {}).get("founding_excludes") or [])
 
 
@@ -203,8 +203,8 @@ def credential_lines(ledger, bank=None):
 
 
 def two_achievements(ledger, bank=None):
-    """meta.two_achievements: the bullet pairs Robin ruled two achievements, each widened to every version of each bullet
-    (a bullet sharing a `versions` group with it), so [L1b, L10] covers L1 with L10 too (issue 221, Robin, 2026-11-19).
+    """meta.two_achievements: the bullet pairs the user ruled two achievements, each widened to every version of each bullet
+    (a bullet sharing a `versions` group with it), so [L1b, L10] covers L1 with L10 too (issue 221).
     A set of frozensets of two bank IDs; the typed review never counts a repeat on one (§2.6, The review, typed). Given
     the bank, a pair naming a bullet it doesn't hold, or a pair of other than two bullets, raises ValueError."""
     listed = [list(pair) for pair in (ledger.get("meta") or {}).get("two_achievements") or []]
@@ -218,9 +218,9 @@ def two_achievements(ledger, bank=None):
 
 
 def entry_asked(items, phrases):
-    """Rule R2 (Robin, Nov 12): the first of a posting's requirement items (each {text, ...}, the one list triage stored
+    """Rule R2: the first of a posting's requirement items (each {text, ...}, the one list triage stored
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     patterns = [re.compile(str(p), re.I) for p in phrases or [] if str(p).strip()]
     for item in items or []:
@@ -359,7 +359,7 @@ def check_bullet(bid, text, backers, *, all_tech, held_bullet, waived=(), genera
         if num.upper() not in known:
             fails.append(f"{bid}: number {num} not found in {[p['id'] for p in backers]} facts")
     # Blank out this project's own terms first, longest first, so an
-    # left out of the public code: the working candidate's own material
+    # your own text goes here
     masked = text
     for t in sorted(tech, key=len, reverse=True):
         masked = tech_pattern(t).sub(" ", masked) if generated else re.sub(rf"(?<![\w.]){re.escape(t)}(?![\w])", " ", masked)
@@ -447,7 +447,7 @@ def digits(text):
 def multiples(text):
     """`text` with "N times" before a comparison as Nx: "fifteen times faster" is
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     return _TIMES.sub(lambda m: digits(m[1]) + "x", text)
 
@@ -500,7 +500,7 @@ INDUSTRY_YEARS = re.compile(r"\s+of\s+(industry|professional)\s+experience\b", r
 
 
 def industry_years(ledger) -> int | None:
-    """His whole years of industry experience over every `kind: work` role, each month once (verify/record.py)."""
+    """The user's whole years of industry experience over every `kind: work` role, each month once (verify/record.py)."""
     try:
         from jobagent.verify import record            # record reads the same ledger; imported on use, None without it
     except ImportError:
@@ -519,8 +519,8 @@ def _durations(bid, text, backers, ledger, *, summary, answer=False):
     """(`text` with every number before "years" or "months" blanked, the failures).
     Each must equal the floor of a tagged project's period or a duration that
     period's text or one of its page facts states ("six months", "two to three
-    months"); a summary sentence may also use the employer's role period, and state his whole years of industry
-    experience ("six years of industry experience"), counted over every work role, Saltmarsh's included (Robin, Nov 9).
+    months"); a summary sentence may also use the employer's role period, and state the user's whole years of industry
+    experience ("six years of industry experience"), counted over every work role, Saltmarsh's included.
     One that doesn't fails here and never reaches the plain number check. Whether it is attributed right is the
     judge's (§2.6)."""
     periods = [p.get("period") for p in backers] + (_role_periods(backers, ledger) if summary else [])
@@ -530,7 +530,7 @@ def _durations(bid, text, backers, ledger, *, summary, answer=False):
     def blank(m):
         unit = "year" if m[2].lower().startswith("year") else "month"
         if summary and unit == "year" and INDUSTRY_YEARS.match(text, m.end()) and _count(m[1]) == industry_years(ledger):
-            return " " + m[2]                         # his whole industry years, from the ledger's work roles
+            return " " + m[2]                         # the user's whole industry years, from the ledger's work roles
         if not (_backed_duration(_count(m[1]), unit, periods) or _stated_duration(_count(m[1]), unit, stated)):
             fails.append(f"{bid}: duration '{m[0]}' is not a period of {[p['id'] for p in backers]}")
         return " " + m[2]
@@ -563,13 +563,13 @@ def _holds_word(word, known):
 
 
 SUMMARY_GENERIC = {"ai"}                             # in a summary, a field, never a tool, company or product (the first A/B run)
-SYMBOLS = ".+#/-"                                    # left out of the public code: the working candidate's own material
+SYMBOLS = ".+#/-"                                    # your own text goes here
 
 
 def name_tokens(sentence):
     """Every token of one written sentence with a capital letter, a digit or a symbol inside it, at any position
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     out = []
     for m in NAME.finditer(sentence):
@@ -623,7 +623,7 @@ class Reading:
 
 class Deferred(Reading):
     """A Reading that reads nothing and finds no name, for a caller that leaves the names to a job: the console's Revise
-    route, which makes no model call (#72, fix round 5; Robin, Nov 15). The job reads them and decides."""
+    route, which makes no model call (#72, fix round 5). The job reads them and decides."""
 
     def collect(self):
         return self
@@ -741,7 +741,7 @@ DERIVED_HOW = ("ratio", "percent_change", "point_change", "share", "remaining")
 DERIVED_SAY = re.compile(r"(?:(about|over|nearly)\s+)?(\d+(?:\.\d+)?)\s*(x|×|%|percentage points?|points?)", re.I)
 DERIVED_UNITS = {"ratio": ("x", "×"), "percent_change": ("%",), "share": ("%",), "remaining": ("%",),
                  "point_change": ("point", "points", "percentage point", "percentage points")}
-# left out of the public code: the working candidate's own material
+# your own text goes here
 DERIVED_FRACTION = re.compile(r"(?:(about|over|nearly)\s+)?a\s+(half|third|quarter|fifth)", re.I)
 FRACTION_PERCENT = {"half": 50, "third": 100 / 3, "quarter": 25, "fifth": 20}
 FIGURE_VALUE = re.compile(r"(\d+(?:,\d{3})*(?:\.\d+)?)\s*([KMB])?", re.I)
@@ -754,7 +754,7 @@ def said_derived(fact):
 
 
 def figure_value(text):
-    """left out of the public code: the working candidate's own material"""
+    """your own text goes here"""
     m = FIGURE_VALUE.search(str(text))
     if not m:
         return None
@@ -764,7 +764,7 @@ def figure_value(text):
 def derive(how, a, b):
     """The figure `how` makes of the two values, from a to b: b/a, the change in percent of a, the change in
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     return {"ratio": lambda: b / a, "percent_change": lambda: (b - a) / a * 100,
             "point_change": lambda: b - a, "share": lambda: a / b * 100,
@@ -865,14 +865,14 @@ def figures(text):
 
 
 def no_figures_projects(ledger):
-    """The projects marked `no_figures: true` (job-agent, Robin, Nov 27)."""
+    """The projects marked `no_figures: true` (job-agent)."""
     return [p for p in ledger.get("projects") or [] if p.get("no_figures") is True]
 
 
 def allowed_figures(bid, project):
     """The derived figures bullet `bid` may say though `project` is `no_figures`: the `say` of every derived figure of
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     facts = set(((project.get("figures_in") or {}).get(bid)) or [])
     return [str(d["say"]) for f in project.get("facts") or [] if f.get("id") in facts
@@ -889,7 +889,7 @@ def without_allowed(bid, text, projects):
 def figure_failures(bid, text, backers, ledger):
     """The Jobigent ban (§2.6, issue 705): text citing a `no_figures` project holds no figure, and neither does any
 
-left out of the public code: the working candidate's own material
+your own text goes here
 """
     banned = no_figures_projects(ledger)
     if not banned:

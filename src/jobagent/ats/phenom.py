@@ -1,5 +1,5 @@
 """
-Phenom career sites (Phenom People): Robin's searches on a company's own career site read through the JSON its search
+Phenom career sites (Phenom People): the user's searches on a company's own career site read through the JSON its search
 page calls, `POST /widgets` with `ddoKey` `refineSearch`, page by page to its total, and a job's description from the
 job's own page. Implements docs/architecture.md §2.3 (Search boards, The Phenom reader), with the search links of §2.2
 and the link shapes of §5 (issue 395).
@@ -7,10 +7,10 @@ and the link shapes of §5 (issue 395).
 A Phenom site is a company's own host (careers.adobe.com, careers.snowflake.com, jobs.ebayinc.com, careers.wbd.com,
 careers.mastercard.com) under a locale prefix, `/{country}/{language}/` (`/us/en/`, `/global/en/` on careers.wbd.com):
 the site answers a job page under any other prefix with a redirect to its home, so the prefix is part of the site, and
-its `ats_slug` is `{host}/{country}/{language}`. A search link is the page Robin filtered, kept as he gave it
-(company.searches, §1): `/search-results` with his query, a category page `/c/{name}` or a landing page `/{name}-jobs`.
-Recorded in Playwright from his five links on Nov 23, the page renders its first ten results on the server, with the
-search it made of his link in its `phApp.ddo.eagerLoadRefineSearch` (its keywords, its `ui_selections`, its total), and
+its `ats_slug` is `{host}/{country}/{language}`. A search link is the page the user filtered, kept as the user gave it
+(company.searches, §1): `/search-results` with the user's query, a category page `/c/{name}` or a landing page `/{name}-jobs`.
+Recorded in Playwright from the user's five links on Nov 23, the page renders its first ten results on the server, with the
+search it made of the user's link in its `phApp.ddo.eagerLoadRefineSearch` (its keywords, its `ui_selections`, its total), and
 asks `/widgets` for every page after. The reader reads the page once for that search, then asks `/widgets` from offset
 0 with the same keywords and selections, sorted newest, the site's ten a page. The JSON never leaves this module; the
 pace is ats/sites.py's.
@@ -31,7 +31,7 @@ from jobagent.ats import sites
 NAME = "phenom"
 PAGE = 10                                            # results a page, as the site's own page asks (§2.3)
 SORT = {"sortBy": "Most recent", "sort": {"order": "desc", "field": "postedDate"}}   # the site's "Most recent" (§2.3)
-SET = {"from", "s"}                                  # his link's parameters that only page it (§2.2, §2.3)
+SET = {"from", "s"}                                  # the user's link's parameters that only page it (§2.2, §2.3)
 GAP = sites.GAP
 RETRY_AFTER = sites.RETRY_AFTER
 MAX_WAIT = sites.MAX_WAIT
@@ -140,7 +140,7 @@ def ddo(page: str, what: str) -> dict:
 
 
 def asked(client: httpx.Client, link: str) -> dict:
-    """The search the site made of his link (§2.3), from its own page: {keywords, selected_fields, locationData,
+    """The search the site made of the user's link (§2.3), from its own page: {keywords, selected_fields, locationData,
     pageId, total}. A page that isn't a 200 or carries no search raises BoardError."""
     status, body = fetch(client, link.strip())
     if status != 200:
@@ -258,9 +258,9 @@ def _one(job: dict, site: str) -> dict:
 
 def search(client: httpx.Client, link: str, where: Site | None = None) -> dict:
     """Every result of one search (§2.3): {postings, errors, complete, pages}. The page is read once for the search
-    the site made of his link, then `/widgets` from 0, ten at a time; the reading ends at a page with no result, one
+    the site made of the user's link, then `/widgets` from 0, ten at a time; the reading ends at a page with no result, one
     shorter than the first, one adding no result not already read, or once the total is read; `complete` is False
-    only when MAX_PAGES ended it. A first reply whose total isn't the page's own fails the search: his filters weren't
+    only when MAX_PAGES ended it. A first reply whose total isn't the page's own fails the search: the user's filters weren't
     kept. A page that fails raises BoardError, Stopped on a second 429; a result that won't parse is listed in errors,
     still on the site; a job two results list is one posting."""
     where = where or site(client, link)

@@ -1,5 +1,4 @@
-// Implements docs/architecture.md §6 (Proof, the new interface: Tonight, The workspace and Postings; issue 2019, Robin,
-// Dec 28: "review only when I ask"), in jsdom: a page with no review says "Not reviewed" with Review and its price beside
+// Implements docs/architecture.md §6 (Proof, the new interface: Tonight, The workspace and Postings; issue 2019), in jsdom: a page with no review says "Not reviewed" with Review and its price beside
 // it, on its Tonight row, in the workspace's Review tab and in the posting's drawer, and its next step is the form's; Review
 // asks first and sends only on its button; a sent page and a projected one offer none; and Use revised names a
 // projected score only where there is one. Recorded fixtures, no network.

@@ -1,12 +1,12 @@
 // Implements docs/architecture.md §6 (Proof, the new interface: Applications; docs/console/applications.md). An
 // application's detail, in the kit's Drawer (the plan's §4.5, §17.3, §17.6): the job title its heading and the company
-// under it, then his notes on the posting, the kit's note box (issue 700); Sent, with Change date on a day he
+// under it, then the user's notes on the posting, the kit's note box (issue 700); Sent, with Change date on a day the user
 // recorded by hand, the sent links (the page that was sent, the confirmation page, the form as it was filled) and "It
 // wasn't sent after all" until an outcome is recorded; Where it stands, its changes newest first, and once turned down
 // its Day and note and Undo (issue 2518); How it went out;
 // the notes, each with Edit and Delete, Delete asking first; and on a filled form not sent yet, what the form was
 // given, its count line, Submit and Record as sent. Every action redraws its row and this detail in place from the
-// reply; the drawer stays open, and what he is typing stays.
+// reply; the drawer stays open, and what the user is typing stays.
 
 import { useState } from "react";
 import { Link } from "react-router";
@@ -220,7 +220,7 @@ export interface DetailProps {
 export function Detail({ row, open, onClose, onRow, unsend, undo, undoMark }: DetailProps) {
   const [dialog, setDialog] = useState<"outcome" | "turned" | "date" | "record" | "unsend" | "confirmation" | null>(null);
   if (row === null) return null;
-  const version = row.outside_said ? null : versionWord(row.variant);   // no version of his went out (issue 2516)
+  const version = row.outside_said ? null : versionWord(row.variant);   // no version of the user's went out (issue 2516)
   const filled = isFilled(row);
   const undated = undatedLine(row);
   const history = historyLines(row);

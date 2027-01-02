@@ -1,13 +1,13 @@
 <!--
 mend_text.md: the mend pass of the whole-text writer (architecture.md 2.6, The whole-text writer; Fable's design of
-Dec 7, docs/writer/DESIGN.md section 6, with Robin's rulings of Dec 10 in docs/writer/DEC10-CHANGES.md; issue 1166, the
+Dec 7, docs/writer/DESIGN.md section 6; issue 1166, the
 writer's third of five builds). Sent by llm.call through writer.mend, at most twice a text (rule 8), only for a text
 with a flag from section 7; a reply not the shape ends that pass with no change.
 
 The text of DESIGN.md section 6, with one line added under "How to clear a flag" for the long sentence
 (DEC10-CHANGES.md item 5): a long sentence is split at its join and no other word changes. Its length line is Fable's
 of Dec 13, docs/writer/judgment/: a text over its stated limit is cut by judgment, never a figure or a tool's name
-because it is one (Robin, Dec 13). This file is docs/writer/judgment/mend_text.md byte for byte.
+because it is one. This file is docs/writer/judgment/mend_text.md byte for byte.
 Fields: {kind} {question} {limit} {section} {flagged} {sources} {rewrites}
 The reply is parsed by writer.MendReply.
 -->

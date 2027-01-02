@@ -1,18 +1,18 @@
 """
-IBM's career site, www.ibm.com/careers: Robin's search on it read through the search API its search page calls, `POST
+IBM's career site, www.ibm.com/careers: the user's search on it read through the search API its search page calls, `POST
 https://www-api.ibm.com/search/api/v2`, page by page to its end, each result carrying its whole description. Implements
 docs/architecture.md §2.3 (Search boards, The IBM reader), with the search links of §2.2 and the link shapes of §5
 (issue 417).
 
-A search link is the page Robin filtered, `https://www.ibm.com/careers/search?{query}`, kept as he gave it
-(company.searches, §1): each filter a `field_keyword_{NN}[{i}]` parameter (his job areas `field_keyword_08`, his levels
-`field_keyword_18`, his country `field_keyword_05`), a keyword `q`, the page's own page number `p`. Recorded in
-Playwright from his link on Nov 23, the page sends an Elasticsearch body to the search API, `appId` `careers`, `scopes`
+A search link is the page the user filtered, `https://www.ibm.com/careers/search?{query}`, kept as the user gave it
+(company.searches, §1): each filter a `field_keyword_{NN}[{i}]` parameter (the user's job areas `field_keyword_08`, the user's levels
+`field_keyword_18`, the user's country `field_keyword_05`), a keyword `q`, the page's own page number `p`. Recorded in
+Playwright from the user's link on Nov 23, the page sends an Elasticsearch body to the search API, `appId` `careers`, `scopes`
 `careers2`: `post_filter` every value of one field any of them (`bool.should` of `term`s), every field all of them
 (`bool.must`), `q` a `simple_query_string`, `size` 30 and `from` the offset. The reader sends the same, sorted by `_id`
 whatever the page sorts by: the page sorts by `_score` and `pageviews`, which tie at 0 on a filter with no keyword, and
 two reads of one page listed different jobs; sorted by `_id` the 721 came once each. A link with a parameter beyond
-those fails its search rather than being read wider than he asked. A result's `body` is the job's whole description,
+those fails its search rather than being read wider than the user asked. A result's `body` is the job's whole description,
 plain text, so no job's own page is read: careers.ibm.com, where the job's page is, answers a plain client with an AWS
 WAF challenge (a 202 with no body, `x-amzn-waf-action: challenge`), and a job read alone, or one whose result carries
 no body, is asked of the same API by its id. The JSON never leaves this module; the pace is ats/sites.py's.
@@ -37,7 +37,7 @@ PAGE = 30                                            # results a page, as the si
 SORT = [{"_id": "asc"}]                              # the one order its pages hold steady in (§2.3)
 FIELDS = ["_id", "title", "url", "body", "language", "field_keyword_05", "field_keyword_17", "field_keyword_19",
           "field_keyword_21", "field_text_01"]       # what a result is asked for: `body` is its description (§2.3)
-SET = {"p"}                                          # his link's parameters that only page it (§2.2, §2.3)
+SET = {"p"}                                          # the user's link's parameters that only page it (§2.2, §2.3)
 GAP = sites.GAP
 RETRY_AFTER = sites.RETRY_AFTER
 MAX_WAIT = sites.MAX_WAIT
@@ -107,9 +107,9 @@ def _query(link: str) -> list[tuple[str, str]]:
 
 
 def filters(link: str) -> dict:
-    """His link as the search's body asks it (§2.3), `p` aside: {query, fields}, `fields` each field's values in his
+    """The user's link as the search's body asks it (§2.3), `p` aside: {query, fields}, `fields` each field's values in the user's
     link's order. A parameter the reader doesn't read raises BoardError, so the search fails rather than being read
-    wider than his link."""
+    wider than the user's link."""
     query, fields = "", {}
     for key, value in _query(link):
         if key == "q":

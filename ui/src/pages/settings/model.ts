@@ -143,7 +143,7 @@ export function raiseQuestion(row: SettingRow, next: unknown): string {
 /** The knob whose place the night's control takes: read only while the switch was never saved. */
 export const NIGHT_KNOB = "nightly_budget";
 
-/** One field of the night's control, as he typed it. */
+/** One field of the night's control, as the user typed it. */
 export type NightPatch = Partial<Readonly<Record<"start" | "end" | "budget", string>>>;
 
 export function budgetText(budget: number | null): string {

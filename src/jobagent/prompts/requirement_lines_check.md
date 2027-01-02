@@ -3,7 +3,7 @@ requirement_lines_check.md: requirement extraction's escalation for lines (archi
 extraction"; build 7.5). One call per posting, on the escalation model, for every line whose three votes weren't
 unanimous or held an "unsure", every line of a posting whose votes found no required item, and every qualification line
 left with no section. It sees each vote with its reason and any question; its closed answer decides. One hop: it never
-asks back. The definitions match the answer key's rules, its cut rule among them (Robin, Nov 8). An example company is
+asks back. The definitions match the answer key's rules, its cut rule among them. An example company is
 invented; a quoted line comes from a dev posting, never from the holdout's 13 or their reworded copies.
 -->
 The posting, one numbered line each:
@@ -26,7 +26,7 @@ description, responsibilities, intro or closing counts. Location, onsite or hybr
 and work mode are never requirements, inside a list or out: "text". Work authorization and clearance lines inside a
 list are items.
 One item per bullet or line. One sentence naming several skills, tools or areas is one item, joined by "and" or "or",
-[left out of the public code: the working candidate's own material]
+[your own text goes here]
 A label with its explanation is one item. item_multi only when a line holds two or more sentences that are separate
 qualifications, or a sentence whose own words make it wholly optional ("Experience with Rust is a plus.") beside a
 required one, or sentences of which only some ask for anything.

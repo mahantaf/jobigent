@@ -122,7 +122,7 @@ export function fillProgress(submit: Pick<Schemas["SubmitView"], "filled" | "fie
   return { words: "Filling the form on the server.", label: "Fields filled", shape: "bar", amount: null };
 }
 
-/** A pile sent to the model from his click: "12 of 39 read". */
+/** A pile sent to the model from the user's click: "12 of 39 read". */
 export function pileProgress(read: number, of: number): Progress {
   return { words: `${read} of ${of} read`, label: "Read", shape: "bar", amount: { now: read, of } };
 }

@@ -1,13 +1,13 @@
 """
-Google's career site: Robin's search on it read from the data its results page carries, page by page to its end.
+Google's career site: the user's search on it read from the data its results page carries, page by page to its end.
 Implements docs/architecture.md §2.3 (Search boards, The Google reader), with the search links of §2.2 and the link
 shapes of §5 (issue 391).
 
-A search link is the results page Robin filtered, `https://www.google.com/about/careers/applications/jobs/results/?{query}`
-(or on `google.com`), kept as he gave it (company.searches, §1). Recorded in Playwright on Nov 22, the page calls no
+A search link is the results page the user filtered, `https://www.google.com/about/careers/applications/jobs/results/?{query}`
+(or on `google.com`), kept as the user gave it (company.searches, §1). Recorded in Playwright on Nov 22, the page calls no
 JSON of its own: the server renders it with its results in the page, in `AF_initDataCallback` blocks, `ds:1`
 `[jobs, null, total, page size]`, 20 a page, and the next page is the same link with `page=N`. So the reader fetches
-the results page itself, his query kept whole but `page`, which it sets, and reads `ds:1`. Each result carries its
+the results page itself, the user's query kept whole but `page`, which it sets, and reads `ds:1`. Each result carries its
 description, its qualifications and its responsibilities, so no job page is fetched for a listed job; a job's own
 page, `.../jobs/results/{id}`, carries the job alone in `ds:0`, `[job]` (`[]` for an id the site doesn't have), which is how a
 job link added is read. The page's data never leaves this module; the pace is ats/sites.py's.
@@ -98,7 +98,7 @@ def posting_url(host: str, job_id) -> str:
 
 
 def filters(link: str) -> list[tuple[str, str]]:
-    """The search's parameters from his link, every one kept but `page` (§2.3)."""
+    """The search's parameters from the user's link, every one kept but `page` (§2.3)."""
     parts = _parts(link)
     return [(k, v) for k, v in parse_qsl(parts.query if parts else "", keep_blank_values=True) if k not in DROPPED]
 

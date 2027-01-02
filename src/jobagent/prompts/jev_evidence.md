@@ -1,7 +1,6 @@
 <!--
-jev_evidence.md: which piece of the applicant's work shows that he has done one line of a job posting
-(architecture.md 2.6, The form questions: evidence for each line. 3, Decisions. Robin, Nov 29: the content
-must answer the responsibilities). Sent by llm.decide to Jev, never by llm.call. One call per line, at most
+jev_evidence.md: which piece of the applicant's work shows that the user has done one line of a job posting
+(architecture.md 2.6, The form questions: evidence for each line. 3, Decisions). Sent by llm.decide to Jev, never by llm.call. One call per line, at most
 eight lines a posting, the core lines first.
 
 The state is {title, line}: the job's title and one line of the role's work as jev_work.md ranked it, cut to

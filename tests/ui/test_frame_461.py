@@ -3,7 +3,7 @@ Issue 461: the new console's frame in a browser (docs/architecture.md §6, Proof
 harness's fixtures (tests/ui/harness.py) in Chromium, one browser a module, and drawn in WebKit. The frame at 1440,
 1024 and 390 px with nothing scrolling sideways; the spend meter's three forms from a fixture, nothing drawn before the
 read lands and the client's sentence when it fails; the reset's words; what runs now; the theme kept across a reload
-and the system's followed until he picks; focus on the heading after a page change; Back's scroll and focus; the
+and the system's followed until the user picks; focus on the heading after a page change; Back's scroll and focus; the
 keys list; the skip link; More; motion checks 1 and 14 (tests/ui/motion.py) at 1440 px light, 390 px dark and 1024 px
 light with reduced motion; and the page's scans in tests/ui/test_scans.py (issue 1227). Marked slow: they need the build and a browser.
 """
@@ -214,7 +214,7 @@ def test_the_theme_follows_the_system_until_he_picks_and_is_kept_across_a_reload
     page.reload()
     page.wait_for_selector("main h1")
     assert page.get_attribute("html", "data-theme") == "dark" and page.evaluate(ground) == "rgb(15, 20, 28)"
-    page.emulate_media(color_scheme="light")                                     # his pick holds over the system's
+    page.emulate_media(color_scheme="light")                                     # the user's pick holds over the system's
     page.wait_for_timeout(100)
     assert page.evaluate(ground) == "rgb(15, 20, 28)"
 
@@ -247,7 +247,7 @@ def test_a_page_change_focuses_the_heading_and_back_restores_scroll_and_focus(ha
     settled(page, "No such page.")
     assert page.url.endswith("#/nowhere")
     motion.no_lost_scroll(600, page.evaluate("scrollY"))
-    assert motion.focused(page) == "A:Open Tonight"                               # the control he left from
+    assert motion.focused(page) == "A:Open Tonight"                               # the control the user left from
     assert "Open Tonight" in page.evaluate("window.__flashed")                    # flashed once
     page.go_forward()
     settled(page, "Tonight")
@@ -289,7 +289,7 @@ def test_the_skip_link_and_the_keys_list(harness):
     assert "Newsreader" in page.evaluate("getComputedStyle(document.querySelector('dialog.keys-list .quote')).fontFamily")
     page.keyboard.press("Escape")
     page.wait_for_selector("dialog.keys-list:not([open])", state="attached")
-    assert motion.focused(page) == "H1:Applications"                               # back to where he was
+    assert motion.focused(page) == "H1:Applications"                               # back to where the user was
     page.evaluate("""() => { const i = document.createElement('input'); i.id = 'typed'; i.setAttribute('aria-label', 'typed');
         document.querySelector('main').append(i); i.focus(); }""")
     page.keyboard.type("?")

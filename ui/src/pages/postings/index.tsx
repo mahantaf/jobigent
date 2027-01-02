@@ -69,7 +69,7 @@ function onPostings(path: string): boolean {
 }
 
 /** A posting opened from elsewhere, `#/postings/:id`: the list asked with `open` over every posting tells its tab. One
- * opened from a row of this page is where it is already, and so is one he comes Back to. True while its place isn't
+ * opened from a row of this page is where it is already, and so is one the user comes Back to. True while its place isn't
  * known: the ask is out, or it failed. */
 function useOpened(id: number | null, here: boolean, onTab: (tab: ListTab) => void): boolean {
   const told = useRef<number | null>(null);
@@ -141,7 +141,7 @@ export function Component() {
     rememberTab(next);
     setTicked(new Set());
   }, []);
-  // One search over both list tabs: the words in the box go with him to the other tab (§6).
+  // One search over both list tabs: the words in the box go with the user to the other tab (§6).
   const carryWords = useCallback((from: ListTab, to: ListTab) => {
     setStates((was) => {
       const { typed, filters: { q } } = was[from];
@@ -175,7 +175,7 @@ export function Component() {
     setOpening(openId);
   }, [setTab, openId]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const cameBack = useMemo(() => readLeft(leftOn(location)) !== null, [location.key, location.pathname, location.search]);   // as the entry was when he got here
+  const cameBack = useMemo(() => readLeft(leftOn(location)) !== null, [location.key, location.pathname, location.search]);   // as the entry was when the user got here
   const seeking = useOpened(openId, fromRow(location.state) || cameBack, onOpenedTab);
   const jumped = useRef(left === null ? "" : wordsLeft(left));   // the words whose first reply may open the other tab: had
   // Nothing is kept while a posting opened from elsewhere has no place yet, so a reload looks for it again.
@@ -298,13 +298,13 @@ export function Component() {
   }, [page, read.isPlaceholderData, filters]);
   const countedWith = read.isPlaceholderData ? readWith.current : filters;
   // Another tab's count is counted under this tab's filters, so it shows only while there are none (issue 1459), or none
-  // but the search, whose words go to that tab with him, and none of that tab's own.
+  // but the search, whose words go to that tab with the user, and none of that tab's own.
   const besidesWords = (f: Filters) => filtersOn({ ...f, q: "" }) > 0;
   const uncounted = (t: ListTab) => besidesWords(filters) || besidesWords(countedWith) || filters.q.trim() !== countedWith.q.trim()
     || (filters.q.trim() !== "" && besidesWords(states[t].filters));
   const other: ListTab | null = listTab === "you" ? "poller" : listTab === "poller" ? "you" : null;
   // A search that finds nothing here and something under the other tab opens that tab: on the first reply to its words
-  // alone, so a row he archives never moves him, and he can still go back to the empty one.
+  // alone, so a row the user archives never moves the user, and the user can still go back to the empty one.
   const words = filters.q.trim();
   const settled = page !== undefined && !read.isPlaceholderData && !read.isFetching;
   const found = page !== undefined && !read.isPlaceholderData && words !== "" && page.total === 0 && other !== null

@@ -2,7 +2,7 @@
    tokens (docs/console/plan/prototype/css/tokens.css; DESIGN.md §6.2 to §6.4 and §7.2): every color in both themes,
    the colors a button takes by what it does (issue 1075), the type scale, the spacing and the row height, the two
    motion curves and `--m`, which multiplies every distance and is 0 under reduced motion. The system's theme holds
-   until he picks one; then `data-theme` on <html> decides. The two fonts are files beside this one (fonts/, with
+   until the user picks one; then `data-theme` on <html> decides. The two fonts are files beside this one (fonts/, with
    their licenses), each variable and Latin only. */
 
 @font-face {
