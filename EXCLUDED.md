@@ -875,10 +875,12 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_public_export_demo.py`: fails on the example data (tests/test_public_export_demo.py)
 - `tests/test_public_export_errors.py`: fails on the example data (tests/test_public_export_errors.py)
 - `tests/test_public_export_limits.py`: fails on the example data (tests/test_public_export_limits.py)
+- `tests/test_public_export_passages.py`: fails on the example data (tests/test_public_export_passages.py)
 - `tests/test_public_export_workers.py`: fails on the example data (tests/test_public_export_workers.py)
 - `tests/test_public_front.py`: fails on the example data (tests/test_public_front.py)
 - `tests/test_public_port_747.py`: holds his own text
 - `tests/test_publications_research_558.py`: holds his own text
+- `tests/test_questions.py`: fails on the example data (tests/test_questions.py::test_his_own_ledger_gives_the_two_it_always_did)
 - `tests/test_questions_709.py`: holds his own text
 - `tests/test_queue_chosen_skips.py`: fails on the example data (tests/test_queue_chosen_skips.py)
 - `tests/test_queue_form.py`: fails on the example data (tests/test_queue_form.py)
@@ -904,6 +906,7 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/test_reply_fixture.py`: fails on the example data (tests/test_reply_fixture.py)
 - `tests/test_requirement_eval.py`: holds his own text
 - `tests/test_research_710.py`: holds his own text
+- `tests/test_resume_file_names.py`: fails on the example data (tests/test_resume_file_names.py)
 - `tests/test_resume_spelling_1041.py`: holds his own text
 - `tests/test_review.py`: holds his own text
 - `tests/test_review_bullets.py`: holds his own text
@@ -1124,14 +1127,11 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/ui/test_back_to_a_list.py`: fails on the example data (tests/ui/test_back_to_a_list.py)
 - `tests/ui/test_back_to_stopped_by_rules.py`: fails on the example data (tests/ui/test_back_to_stopped_by_rules.py)
 - `tests/ui/test_batch_working.py`: fails on the example data (tests/ui/test_batch_working.py)
-- `tests/ui/test_built.py`: fails on the example data (tests/ui/test_built.py)
 - `tests/ui/test_compare_form_live_489.py`: fails on the example data (tests/ui/test_compare_form_live_489.py)
-- `tests/ui/test_empty_lines.py`: fails on the example data (tests/ui/test_empty_lines.py)
 - `tests/ui/test_extension_on_proof.py`: fails on the example data (tests/ui/test_extension_on_proof.py)
 - `tests/ui/test_fill_words_472.py`: fails on the example data (tests/ui/test_fill_words_472.py::test_the_bridge_expects_the_manifest_s_exact_version_and_the_console_s_limit)
 - `tests/ui/test_fixtures_460.py`: fails on the example data (tests/ui/test_fixtures_460.py::test_every_route_a_query_reads_has_a_fixture)
 - `tests/ui/test_form_fixtures_473.py`: fails on the example data (tests/ui/test_form_fixtures_473.py::test_tonight_s_answers_card_names_the_job_s_fields)
-- `tests/ui/test_form_marks_713.py`: holds his own text
 - `tests/ui/test_form_marks_fixtures_713.py`: fails on the example data (tests/ui/test_form_marks_fixtures_713.py::test_the_cards_sentences_are_the_design_s_word_for_word)
 - `tests/ui/test_half_price_2079.py`: fails on the example data (tests/ui/test_half_price_2079.py)
 - `tests/ui/test_harness.py`: fails on the example data (tests/ui/test_harness.py::test_another_folders_fixture_is_read_again_and_ui_samples_once)
@@ -1152,18 +1152,18 @@ working candidate's own configuration or material; everything else here runs on 
 - `tests/ui/test_page_reads_turned_down.py`: fails on the example data (tests/ui/test_page_reads_turned_down.py)
 - `tests/ui/test_postings.py`: fails on the example data (tests/ui/test_postings.py)
 - `tests/ui/test_postings_478.py`: holds his own text
-- `tests/ui/test_postings_drawer_479.py`: holds his own text
 - `tests/ui/test_postings_drawer_batch.py`: fails on the example data (tests/ui/test_postings_drawer_batch.py)
 - `tests/ui/test_postings_ticks_and_targets.py`: fails on the example data (tests/ui/test_postings_ticks_and_targets.py)
 - `tests/ui/test_row_marks.py`: fails on the example data (tests/ui/test_row_marks.py)
 - `tests/ui/test_rows.py`: fails on the example data (tests/ui/test_rows.py)
+- `tests/ui/test_sample_counts.py`: fails on the example data (tests/ui/test_sample_counts.py::test_every_sample_s_counts_are_its_text_s)
+- `tests/ui/test_sample_words.py`: fails on the example data (tests/ui/test_sample_words.py)
 - `tests/ui/test_scans.py`: fails on the example data (tests/ui/test_scans.py)
 - `tests/ui/test_search_476.py`: holds his own text
 - `tests/ui/test_search_kinds.py`: fails on the example data (tests/ui/test_search_kinds.py)
 - `tests/ui/test_serving.py`: fails on the example data (tests/ui/test_serving.py)
 - `tests/ui/test_settings_483.py`: fails on the example data (tests/ui/test_settings_483.py)
 - `tests/ui/test_settings_night_1502.py`: fails on the example data (tests/ui/test_settings_night_1502.py)
-- `tests/ui/test_side_panel_998.py`: holds his own text
 - `tests/ui/test_tonight.py`: fails on the example data (tests/ui/test_tonight.py)
 - `tests/ui/test_tonight_465.py`: holds his own text
 - `tests/ui/test_tonight_466.py`: holds his own text
@@ -1194,38 +1194,19 @@ working candidate's own configuration or material; everything else here runs on 
 - `ui/sample/applications.page.json`: holds his own text
 - `ui/sample/applications.page@outside.json`: holds his own text
 - `ui/sample/applications.page@turned-down.json`: holds his own text
-- `ui/sample/applications.{application_id}.fixes.json`: holds his own text
-- `ui/sample/applications.{application_id}@escaped.json`: holds his own text
-- `ui/sample/applications.{application_id}@form-built.json`: holds his own text
 - `ui/sample/applications.{application_id}@form-marks.json`: holds his own text
-- `ui/sample/applications.{application_id}@form-plan.json`: holds his own text
-- `ui/sample/applications.{application_id}@form-yc-thin.json`: holds his own text
-- `ui/sample/applications.{application_id}@highlight-a.json`: holds his own text
-- `ui/sample/applications.{application_id}@highlight-b.json`: holds his own text
-- `ui/sample/applications.{application_id}@highlight-c.json`: holds his own text
-- `ui/sample/applications.{application_id}@highlight-d.json`: holds his own text
-- `ui/sample/applications.{application_id}@highlight-e.json`: holds his own text
 - `ui/sample/ingest@link-alone.json`: holds his own text
 - `ui/sample/notifications.json`: holds his own text
 - `ui/sample/notifications.{notification_id}@alarm-backup-failed-2026-11-22t10-10-00z.json`: holds his own text
 - `ui/sample/notifications@arrived.json`: holds his own text
 - `ui/sample/notifications@read.json`: holds his own text
 - `ui/sample/postings.json`: holds his own text
-- `ui/sample/postings.{posting_id}.json`: holds his own text
 - `ui/sample/postings.{posting_id}@archived.json`: holds his own text
-- `ui/sample/postings.{posting_id}@check-off.json`: holds his own text
-- `ui/sample/postings.{posting_id}@checked.json`: holds his own text
-- `ui/sample/postings.{posting_id}@escaped.json`: holds his own text
-- `ui/sample/postings.{posting_id}@long.json`: holds his own text
-- `ui/sample/postings.{posting_id}@outside.json`: holds his own text
-- `ui/sample/postings.{posting_id}@skip.json`: holds his own text
 - `ui/sample/postings@archived.json`: holds his own text
 - `ui/sample/postings@dropped.json`: holds his own text
 - `ui/sample/postings@notes-empty.json`: holds his own text
 - `ui/sample/postings@notes.json`: holds his own text
-- `ui/sample/postings@search.json`: holds his own text
 - `ui/sample/postings@skipped.json`: holds his own text
-- `ui/sample/postings@you.json`: holds his own text
 - `ui/sample/settings.json`: holds his own text
 - `ui/sample/settings@empty.json`: holds his own text
 - `ui/sample/settings@refused.json`: holds his own text
@@ -1243,19 +1224,17 @@ working candidate's own configuration or material; everything else here runs on 
 - `ui/test/elsewhere-again.test.ts`: holds his own text
 - `ui/test/elsewhere.test.ts`: holds his own text
 - `ui/test/failed-search.test.ts`: holds his own text
-- `ui/test/highlight-475.test.ts`: holds his own text
 - `ui/test/notifications-open.test.ts`: holds his own text
 - `ui/test/postings-counts.test.ts`: holds his own text
 - `ui/test/postings-leaving.test.ts`: holds his own text
 - `ui/test/postings-places.test.ts`: holds his own text
 - `ui/test/postings-search.test.ts`: holds his own text
 - `ui/test/workers-2084.test.ts`: holds his own text
-- `ui/test/workspace-713.test.ts`: holds his own text
 
 ## Passages left out in place
 
-Files published with passages of the working candidate's own material replaced by a line or string
-saying "left out of the public code: the working candidate's own material".
+Files published with passages of the working candidate's own material cut, written as an example, or
+replaced by a line or string saying "left out of the public code: the working candidate's own material".
 
 - `src/jobagent/agents/apply.py`: 1 passage
 - `src/jobagent/agents/discover.py`: 2 passages
@@ -1271,51 +1250,60 @@ saying "left out of the public code: the working candidate's own material".
 - `src/jobagent/calibrate.py`: 1 passage
 - `src/jobagent/db.py`: 3 passages
 - `src/jobagent/prompts/apply_field.md`: 1 passage
-- `src/jobagent/prompts/evidence_check.md`: 1 passage
+- `src/jobagent/prompts/entailment_judge.md`: 1 passage
+- `src/jobagent/prompts/evidence_check.md`: 2 passages
+- `src/jobagent/prompts/form_read.md`: 7 passages
 - `src/jobagent/prompts/item_clear.md`: 1 passage
-- `src/jobagent/prompts/jev_answerable.md`: 10 passages
-- `src/jobagent/prompts/jev_degree.md`: 2 passages
+- `src/jobagent/prompts/jev_answerable.md`: 18 passages
+- `src/jobagent/prompts/jev_degree.md`: 3 passages
 - `src/jobagent/prompts/jev_domain.md`: 2 passages
-- `src/jobagent/prompts/jev_draft.md`: 24 passages
-- `src/jobagent/prompts/jev_evidence.md`: 9 passages
+- `src/jobagent/prompts/jev_draft.md`: 25 passages
+- `src/jobagent/prompts/jev_evidence.md`: 30 passages
 - `src/jobagent/prompts/jev_fields.md`: 4 passages
-- `src/jobagent/prompts/jev_gate.md`: 6 passages
-- `src/jobagent/prompts/jev_interest.md`: 11 passages
+- `src/jobagent/prompts/jev_gate.md`: 7 passages
+- `src/jobagent/prompts/jev_interest.md`: 23 passages
 - `src/jobagent/prompts/jev_level.md`: 2 passages
 - `src/jobagent/prompts/jev_options.md`: 1 passage
-- `src/jobagent/prompts/jev_plan_check.md`: 9 passages
+- `src/jobagent/prompts/jev_plan_check.md`: 13 passages
 - `src/jobagent/prompts/jev_question.md`: 12 passages
 - `src/jobagent/prompts/jev_requirements.md`: 2 passages
 - `src/jobagent/prompts/jev_research.md`: 1 passage
 - `src/jobagent/prompts/jev_rules.md`: 18 passages
 - `src/jobagent/prompts/jev_select.md`: 2 passages
-- `src/jobagent/prompts/jev_text.md`: 35 passages
-- `src/jobagent/prompts/jev_topic.md`: 12 passages
-- `src/jobagent/prompts/letter_judgment.md`: 1 passage
-- `src/jobagent/prompts/letter_mindset_judgment.md`: 1 passage
-- `src/jobagent/prompts/letter_write.md`: 1 passage
+- `src/jobagent/prompts/jev_text.md`: 44 passages
+- `src/jobagent/prompts/jev_topic.md`: 25 passages
+- `src/jobagent/prompts/letter_judgment.md`: 10 passages
+- `src/jobagent/prompts/letter_mindset_judgment.md`: 10 passages
+- `src/jobagent/prompts/letter_write.md`: 4 passages
 - `src/jobagent/prompts/name_reader.md`: 1 passage
-- `src/jobagent/prompts/outsider_read.md`: 4 passages
+- `src/jobagent/prompts/outsider_read.md`: 6 passages
 - `src/jobagent/prompts/page_read_judge.md`: 1 passage
 - `src/jobagent/prompts/posting_requirements.md`: 1 passage
 - `src/jobagent/prompts/previous/read_outside_dec15.md`: 2 passages
-- `src/jobagent/prompts/previous/read_text_dec12.md`: 1 passage
-- `src/jobagent/prompts/previous/read_text_dec13.md`: 1 passage
-- `src/jobagent/prompts/previous/read_text_dec15.md`: 1 passage
-- `src/jobagent/prompts/previous/write_text_dec12.md`: 2 passages
-- `src/jobagent/prompts/previous/write_text_dec13.md`: 2 passages
-- `src/jobagent/prompts/previous/write_text_dec15.md`: 2 passages
+- `src/jobagent/prompts/previous/read_text_dec12.md`: 5 passages
+- `src/jobagent/prompts/previous/read_text_dec13.md`: 6 passages
+- `src/jobagent/prompts/previous/read_text_dec15.md`: 5 passages
+- `src/jobagent/prompts/previous/write_text_dec12.md`: 14 passages
+- `src/jobagent/prompts/previous/write_text_dec13.md`: 14 passages
+- `src/jobagent/prompts/previous/write_text_dec15.md`: 14 passages
+- `src/jobagent/prompts/read_facts.md`: 1 passage
+- `src/jobagent/prompts/read_text.md`: 2 passages
 - `src/jobagent/prompts/recruiter_review.md`: 2 passages
 - `src/jobagent/prompts/requirement_items.md`: 1 passage
 - `src/jobagent/prompts/requirement_lines.md`: 12 passages
 - `src/jobagent/prompts/requirement_lines_check.md`: 1 passage
 - `src/jobagent/prompts/requirement_split.md`: 2 passages
 - `src/jobagent/prompts/review_requirements.md`: 1 passage
-- `src/jobagent/prompts/tailor_answer.md`: 4 passages
-- `src/jobagent/prompts/tailor_facts.md`: 5 passages
-- `src/jobagent/prompts/tailor_plan.md`: 27 passages
-- `src/jobagent/prompts/tailor_resume.md`: 14 passages
+- `src/jobagent/prompts/revise_letter.md`: 3 passages
+- `src/jobagent/prompts/select_text.md`: 3 passages
+- `src/jobagent/prompts/tailor_answer.md`: 14 passages
+- `src/jobagent/prompts/tailor_facts.md`: 8 passages
+- `src/jobagent/prompts/tailor_plan.md`: 36 passages
+- `src/jobagent/prompts/tailor_resume.md`: 21 passages
 - `src/jobagent/prompts/triage.md`: 3 passages
+- `src/jobagent/prompts/write_text.md`: 5 passages
+- `src/jobagent/prompts/write_text_onecall.md`: 6 passages
+- `src/jobagent/prompts/write_text_split.md`: 5 passages
 - `src/jobagent/refresh.py`: 7 passages
 - `src/jobagent/research.py`: 1 passage
 - `src/jobagent/sections.py`: 1 passage

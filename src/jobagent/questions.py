@@ -41,6 +41,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from jobagent import ats, db, gate as jev_gate, llm
 from jobagent.posting_sections import cut
+from jobagent.verify.ledger import employer_short
 
 QUESTION, ANSWERABLE, LEVEL = "jev_question", "jev_answerable", "jev_level"   # prompts of blocks
 TOPIC, INTEREST = "jev_topic", "jev_interest"                                  # prompts of choices
@@ -1361,7 +1362,7 @@ INTEREST_TRIES = 3                                   # the interests jev_interes
 INTEREST_WORK, CLOSING_WORK = "interest_meets_work", "closing_meets_work"   # jev_answerable.md's two allow blocks
 JOBIGENT, RESEARCH, NORTHWIND = "jobigent", "research", "northwind"            # a topic's family, from its projects
 JOBIGENT_PROJECT = "job-agent"                       # a topic that tells Jobigent holds it
-RESEARCH_EMPLOYERS = ("Tidewater", "Lanternfish University")   # claims.yaml's employer of his papers and his thesis
+RESEARCH_KINDS = ("research", "degree")              # the kinds of claims.yaml's roles that hold papers and a thesis
 BACKGROUND_TOPIC = "northwind"                         # the background line's topic (4.3, step 5)
 CLAIMS_PATH = db.ROOT / "config" / "claims.yaml"
 NO_LINES, WORK_FAILED, NO_ANSWERED = "no_lines", "work_failed", "no_answered_line"   # why a letter has no plan
@@ -1401,13 +1402,22 @@ def project_employers(path=None) -> dict:
     return {pid: (p or {}).get("employer") for pid, p in items}
 
 
-def family(topic: dict, employers: dict) -> str:
+def research_employers(path=None) -> frozenset[str]:
+    """The employers of the ledger's roles of kind research or degree (RESEARCH_KINDS), each with its short form in
+    meta.employer_short, as projects name it: whose projects are papers or a thesis (issue 2573)."""
+    data = llm.load_yaml((path or CLAIMS_PATH).read_text(encoding="utf-8")) or {}
+    short = employer_short(data)
+    held = [r["employer"] for r in data.get("roles") or [] if r.get("kind") in RESEARCH_KINDS]
+    return frozenset(held) | {short[e] for e in held if e in short}
+
+
+def family(topic: dict, employers: dict, research: frozenset[str]) -> str:
     """A topic's family (Fable 4.3), from its projects: Jobigent when they hold job-agent, research when every one is a
-    paper or his thesis (an employer of RESEARCH_EMPLOYERS in the ledger), Northwind otherwise."""
+    paper or his thesis (an employer of `research`, research_employers'), Northwind otherwise."""
     projects = list(topic.get("projects") or [])
     if JOBIGENT_PROJECT in projects:
         return JOBIGENT
-    if projects and all(employers.get(p) in RESEARCH_EMPLOYERS for p in projects):
+    if projects and all(employers.get(p) in research for p in projects):
         return RESEARCH
     return NORTHWIND
 
@@ -1425,7 +1435,8 @@ def _answered(work: dict) -> list[dict]:
 
 
 def letter_plan(work: dict, topics: list[dict], *, domain_read: dict | None = None, claim: str = "second",
-                early_career: bool = False, employers: dict | None = None) -> dict:
+                early_career: bool = False, employers: dict | None = None,
+                research: frozenset[str] | None = None) -> dict:
     """The letter's plan in Python over the stored reads (Fable 4.3, steps 1 to 6 and 9; never a model's choice):
     the lead line and its topic (`lead`); the second line, of another family where one is answered, never the lead's
     topic nor a whole project and one of its parts beside each other (Fable, Nov 30, 2.2 rule 4), and one Jobigent topic
@@ -1434,8 +1445,9 @@ def letter_plan(work: dict, topics: list[dict], *, domain_read: dict | None = No
     place. The interest and the closing (steps 7 and 8) are Jev's reads, added by `plan_for_letter`. With no answered
     line, no plan: {state: none, reason, mark}."""
     employers = project_employers() if employers is None else employers
+    research = research_employers() if research is None else research
     by_id = {t["id"]: t for t in topics}
-    fam = lambda tid: family(by_id.get(tid) or {"id": tid}, employers)   # noqa: E731
+    fam = lambda tid: family(by_id.get(tid) or {"id": tid}, employers, research)   # noqa: E731
     if not work.get("work"):
         reason = NO_LINES if not work.get("lines") or work.get("reason") == NO_WORK_LINES else WORK_FAILED
         return {"state": NONE, "reason": reason, "mark": NO_MATCH, "error": work.get("error"), "claim": claim}
@@ -1527,7 +1539,7 @@ def closing_for(a: _Asker, plan: dict, closings: list[dict]) -> dict:
 
 def plan_for_letter(conn: sqlite3.Connection, job_id: int | None, posting: dict, mat: dict, *, notes=None,
                     company: str | None = None, early_career: bool = False, claim: str = "second",
-                    employers: dict | None = None) -> dict:
+                    employers: dict | None = None, research: frozenset[str] | None = None) -> dict:
     """A cover letter's whole plan (Fable 4.3): the role's work read or reused (read_work, read_evidence, domain, each
     kept on posting.work), then letter_plan, then the interest and the closing for the lead. `posting` holds id, title,
     sections and work; `mat` his {topics, interests, closings}. Returns the plan with `interest_read`,
@@ -1541,7 +1553,7 @@ def plan_for_letter(conn: sqlite3.Connection, job_id: int | None, posting: dict,
     else:
         d = None
     plan = letter_plan(work, mat["topics"], domain_read=d, claim=claim, early_career=early_career,
-                       employers=employers)
+                       employers=employers, research=research)
     plan["failed"] = dict(work.get("failed") or {})
     if plan["state"] != "planned":
         return plan

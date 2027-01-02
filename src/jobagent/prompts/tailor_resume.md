@@ -55,7 +55,6 @@ trait in words ("self-starter", "fast learner", "passionate").
 ## How to route a posting, when no variant is given
 
 [left out of the public code: the working candidate's own material]
-| Accessibility engineering | A, with G4 in place of G4b, and WCAG 2.1 in the Program Analysis row |
 
 [left out of the public code: the working candidate's own material]
 
@@ -75,7 +74,7 @@ trait in words ("self-starter", "fast learner", "passionate").
 5. With rewrites off, Python prints the variant's summary word for word: return
    [left out of the public code: the working candidate's own material]
    Place a posting phrase where it reads naturally; if it doesn't read naturally
-   [left out of the public code: the working candidate's own material]
+   in the summary,
    leave it out.
 [left out of the public code: the working candidate's own material]
 
@@ -113,8 +112,7 @@ version that fits the posting, and never print two:
 
 ## Projects entries
 
-Jobigent's bullets (J1, J5, J6, J7 and J8) print in its Projects entry, J7 always second there,
-the thesis's (T1) in theirs, and Driftwood's L3d in a Driftwood entry. Python adds an entry when you
+Jobigent's bullets (J1, J5, J6, J7 and J8) print in its Projects entry, J7 always second there. Python adds an entry when you
 [left out of the public code: the working candidate's own material]
 
 ## Rules for every word you write
@@ -131,9 +129,8 @@ the thesis's (T1) in theirs, and Driftwood's L3d in a Driftwood entry. Python ad
   claim about what he did (built, led, designed, evaluated) needs a tagged
   project whose `role` line says it.
 - Plain ASCII text only, and no LaTeX, no markdown. Write `5x` for five times
-  and `%` as itself; Python formats and links it. Keep a citation such as
-  [left out of the public code: the working candidate's own material]
-  of its bullet, and the name "Driftwood", as written in the bank, so they stay links.
+  and `%` as itself; Python formats and links it. Keep a citation whole, at the end
+  of its bullet, as written in the bank, so they stay links.
 - No long dashes and no double hyphens. No semicolons in a bullet.
 - Never: leverage, utilize, spearhead, orchestrate (the verb), pivotal, robust,
   seamless, cutting-edge, state-of-the-art, comprehensive, holistic, synergy,
@@ -166,8 +163,7 @@ starting on page 1 needs more above it.
 
 A line marked `[your_change]` is Robin's own change, in his words. `summary_asked`
 says whether it asks for a different summary: "yes" only when his words ask to
-change what the summary says ("say in the summary that I led the move to
-microservices"), then write that summary in `summary`; "no" when they don't, or
+change what the summary says, then write that summary in `summary`; "no" when they don't, or
 only mention it ("drop that bullet and leave the summary as it is"), and with no
 change. Python prints the summary you write only on "yes", and the page's own
 summary otherwise.

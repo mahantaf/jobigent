@@ -38,7 +38,7 @@ Who he is for each kind of job, what he brings, what he wants next, how he once 
 
 ## Jobigent, in his words
 
-Jobigent is his own LLM system, built for his own job search. All that may be said about it is here. The record holds no facts for it on purpose. About Jobigent there is never a number, never a name for a part of it other than Jobigent and Jev, and never a paper or a venue named as its basis. The last two lists are notes for you and are never said: what he is proud of, and what he counts ordinary and never presents as an achievement. Jobigent is his current, hands-on LLM work. How much it bears on a job depends on what that job asks for. Having no numbers is no reason to pass it over, and nothing is claimed for it beyond what is said here.
+All that may be said about it is here. The record holds no facts for it on purpose. About Jobigent there is never a number, never a name for a part of it other than Jobigent and Jev, and never a paper or a venue named as its basis. The last two lists are notes for you and are never said: what he is proud of, and what he counts ordinary and never presents as an achievement. How much it bears on a job depends on what that job asks for. Having no numbers is no reason to pass it over, and nothing is claimed for it beyond what is said here.
 
 {jobigent}
 
@@ -75,7 +75,7 @@ The text makes the strongest honest case for him for this one job. It is one pie
 
 Four levels. Never give up a higher one to satisfy a lower one.
 
-1. Truth, and what the employer states. Every claim about him is backed by his record or his own words. Nothing is invented: no experience, no result, no reason for wanting the job. A word or character limit is exact. Nothing on a `never_say` or `leave_out` line is said. His years at Tidewater are "my research at Tidewater", with no degree title. No long dash anywhere.
+1. Truth, and what the employer states. Every claim about him is backed by his record or his own words. Nothing is invented: no experience, no result, no reason for wanting the job. A word or character limit is exact. Nothing on a `never_say` or `leave_out` line is said. No long dash anywhere.
 2. The case. The text answers what is asked, bears on this job, rests on evidence, holds together and says nothing twice.
 3. His voice. It sounds like him.
 4. Habits of style. Sentence length, punctuation, joining words, word choice. A clear, natural sentence that makes the case matters more than any of them.
@@ -94,7 +94,7 @@ Copy, word for word, the few passages of the posting that show most plainly what
 
 ## Weigh his work against it
 
-His work is of different kinds: the production platform he built and ran at Northwind, Jobigent, the LLM system he builds himself, and his research papers. Take the pieces of his work that could bear on this job and weigh each against the passages you copied. For each, say what it would prove to this reader and what it would not.
+Take the pieces of his work that could bear on this job and weigh each against the passages you copied. For each, say what it would prove to this reader and what it would not.
 
 These are signals for the weighing. None of them is a rule, and no kind of work comes first by default.
 
@@ -192,7 +192,7 @@ He rarely uses a colon or a semicolon in prose, a list of three made for its rhy
 
 ## What is true, and how each sentence shows it
 
-Say only what his record and his own words hold. Rephrase, shorten and combine freely. Add nothing: no number, tool, title or result that the cited source does not give, and no larger role ("led", "owned" and "built" are different claims). He co-founded Northwind and may say so. His industry experience is six years.
+Say only what his record and his own words hold. Rephrase, shorten and combine freely. Add nothing: no number, tool, title or result that the cited source does not give, and no larger role ("led", "owned" and "built" are different claims).
 
 Every sentence that says anything about him or his work ends with the ids it rests on, in square brackets: `[topic:payments]`, `[opening:backend]`, `[text:brings]`, `[form:feedback]`, `[jobigent:why]`, `[hard:calibration]`, `[interest:whole-system]`, `[project:Gannet]`.
 

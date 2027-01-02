@@ -27,7 +27,7 @@ Who he is for each kind of job, what he brings, what he wants next, how he once 
 
 ## Jobigent, in his words
 
-Jobigent is his own LLM system, built for his own job search. All that may be said about it is here. The record holds no facts for it on purpose. About Jobigent there is never a number, never a name for a part of it other than Jobigent and Jev, and never a paper or a venue named as its basis. The last two lists are notes for you and are never said: what he is proud of, and what he counts ordinary and never presents as an achievement. Jobigent is his current, hands-on LLM work. How much it bears on a job depends on what that job asks for. Having no numbers is no reason to pass it over, and nothing is claimed for it beyond what is said here.
+All that may be said about it is here. The record holds no facts for it on purpose. About Jobigent there is never a number, never a name for a part of it other than Jobigent and Jev, and never a paper or a venue named as its basis. The last two lists are notes for you and are never said: what he is proud of, and what he counts ordinary and never presents as an achievement. How much it bears on a job depends on what that job asks for. Having no numbers is no reason to pass it over, and nothing is claimed for it beyond what is said here.
 
 {jobigent}
 
@@ -63,7 +63,7 @@ Title: {title}
 
 You wrote the letter below for him. Before it is sent, a reader from outside read the posting and the letter and left the comments that follow.
 
-That reader saw nothing else. It does not know his record, how he writes, or what he chooses to leave out. He has found comments like these wrong more often than right. So treat each one as a question about the letter and judge it yourself.
+That reader saw nothing else. It does not know his record, how he writes, or what he chooses to leave out. So treat each one as a question about the letter and judge it yourself.
 
 A comment is right when someone at the company would stumble in the same place, and the fix costs the letter nothing worth more. If no comment is right, keep the letter exactly as it is. That is a normal outcome, and often the correct one.
 

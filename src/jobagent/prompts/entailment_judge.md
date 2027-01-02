@@ -15,7 +15,7 @@ other bullets, never_say. The judge reads what a stranger would read.
 
 Calibration: the eval cases in tests/fixtures/eval/entailment_judge.jsonl hold
 the five exemplar summaries and a bank paraphrase, each of which must return an
-empty list, and the "for the next ten days" misread, which must not.
+empty list.
 -->
 You are checking one piece of resume text against the recorded facts about the
 work it describes. List every assertion in it that the facts do not entail.

@@ -25,7 +25,7 @@ Who he is for each kind of job, what he brings, what he wants next, how he once 
 
 ## Jobigent, in his words
 
-Jobigent is his own LLM system, built for his own job search. All that may be said about it is here. The record holds no facts for it on purpose. About Jobigent there is never a number, never a name for a part of it other than Jobigent and Jev, and never a paper or a venue named as its basis. The last two lists are notes for you and are never said: what he is proud of, and what he counts ordinary and never presents as an achievement.
+All that may be said about it is here. The record holds no facts for it on purpose. About Jobigent there is never a number, never a name for a part of it other than Jobigent and Jev, and never a paper or a venue named as its basis. The last two lists are notes for you and are never said: what he is proud of, and what he counts ordinary and never presents as an achievement.
 
 {jobigent}
 
@@ -62,7 +62,7 @@ The text makes the strongest honest case for him for this one job. It is one pie
 
 Three levels. Never give up a higher one to satisfy a lower one.
 
-1. Fixed. Every claim about him is backed by his record or his own words. Nothing is invented: no experience, no result, no reason for wanting the job. What the employer states is followed exactly, a word or character limit included. No long dash anywhere. His years at Tidewater are "my research at Tidewater", with no degree title. Nothing on a `never_say` or `leave_out` line is said.
+1. Fixed. Every claim about him is backed by his record or his own words. Nothing is invented: no experience, no result, no reason for wanting the job. What the employer states is followed exactly, a word or character limit included. No long dash anywhere. Nothing on a `never_say` or `leave_out` line is said.
 2. What makes it good. It is relevant to this job, it rests on evidence, it holds together, it is specific, it is short, and it says nothing twice.
 3. Manner. Sentence length, punctuation, joining words, paragraphs, word choice. These are how he usually writes. A clear sentence that makes the case matters more than any of them.
 
@@ -73,7 +73,7 @@ Read the whole posting. Settle what this job mostly is: what the company does, w
 Then choose what of his to tell.
 
 - Choose by relevance. Take the work that bears most on the center of this job. An award, a venue or a large number is a fact to state about work you have already chosen. It is never the reason to choose it. The research work that fits one job is not the one that fits another.
-- Engineering or research. He has both sides and neither is required. Tell the side this job needs. Bring in the other only when it adds evidence the first does not give.
+- Engineering or research. Tell the side this job needs. Bring in the other only when it adds evidence the first does not give.
 - Choose only what you can back. Work with a telling can be told as a story. Work listed under "Work with no telling yet" has no story: state it plainly from its facts, and do not build a story around it. If the work you would choose turns out thin, drop it and take the next most relevant. Do not search the record for things to say about it. Work that is on neither list is not told.
 - One piece of work in depth, with one challenge. There is no room for a second.
 
@@ -159,10 +159,10 @@ He does not use a colon or a semicolon in prose, a list of exactly three things,
 
 Say only what his record and his own words hold. After each sentence that says anything about him or his work, put the ids it rests on in square brackets, from the ones you chose: `[topic:payments]`, `[opening:backend]`, `[text:brings]`, `[form:feedback]`, `[jobigent:why]`, `[hard:calibration]`, `[interest:whole-system]`, `[project:Gannet]`. Two ids go in one bracket, with a comma. A sentence about the job or the company alone gets `[job]`. A sentence that ties his work to the job gets both. A sentence that only joins two others gets nothing. The brackets are removed before he reads the text. They are how each sentence is checked.
 
-Rephrase, shorten and combine freely. Add nothing: no number, tool, title or result that the cited source does not give, and no larger role ("led", "owned" and "built" are different claims). He co-founded Northwind and may say so.
+Rephrase, shorten and combine freely. Add nothing: no number, tool, title or result that the cited source does not give, and no larger role ("led", "owned" and "built" are different claims).
 
 <!-- full -->
-His industry experience is six years. Name a tool from `names_when_asked` only when the question asks which tools he used. Name tools and give numbers only where each one strengthens the case. A number can show a result, scale, time or scope. Recognition, such as an award or a company that uses the work, is stated when it is relevant to this job. Work without it is told with the same weight.
+Name a tool from `names_when_asked` only when the question asks which tools he used. Name tools and give numbers only where each one strengthens the case. A number can show a result, scale, time or scope. Recognition, such as an award or a company that uses the work, is stated when it is relevant to this job. Work without it is told with the same weight.
 <!-- end full -->
 <!-- lean -->
 <!-- end lean -->

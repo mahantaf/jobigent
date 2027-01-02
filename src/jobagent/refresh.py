@@ -236,7 +236,7 @@ def build(corpus: tailor.Corpus, tex: str, application_id: int) -> tailor.Compil
     folder.mkdir(parents=True)
     for name in ("resume-common.sty", "bullets.tex"):
         shutil.copyfile(corpus.latex / name, folder / name)
-    path = folder / f"{tailor.FILENAME}.tex"
+    path = folder / f"{tailor.file_name()}.tex"
     path.write_text(tex, encoding="utf-8")
     return tailor.compile_latex(path)
 

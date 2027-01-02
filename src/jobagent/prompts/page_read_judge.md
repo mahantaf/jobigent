@@ -8,9 +8,6 @@ rating. What a misread means is Python's, by that line (verify/page_read.py).
 
 Fields: {facts} {takeaways}
 
-The set in tests/fixtures/eval/page_read.jsonl plants what it must catch: "for the
-next ten days" read as a duration, a plural the facts record one of, an inflated
-[left out of the public code: the working candidate's own material]
 -->
 A reader wrote these takeaways after reading a resume once. List every takeaway
 the facts don't support. A reader combines what several lines say, so hold each

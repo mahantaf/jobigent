@@ -238,7 +238,7 @@ These passages are his own, word for word, from his career story and his stateme
 - Say what he did. Leave out who else did what, unless the question asks about the team.
 <!-- end variant -->
 <!-- variant: t -->
-- Never claim his past work is "the same" as the company's work, or "exactly" what they need. Where you connect the two, say he has met similar challenges in another domain and wants to apply that here, as his closings do.
+- Never claim his past work is "the same" as the company's work, or "exactly" what they need.
 <!-- end variant -->
 <!-- variant: p -->
 - Never claim his past work is "the same" as the company's work, or "exactly" what they need. Where you connect the two, name the part of the job in plain words and then say what he did. Leave the comparison to the reader. One of his closings may be said only in a cover letter whose brief has a `closing:` line, and only as that section says. In every other answer, never "similar challenges", "another domain" or "the new challenges".
@@ -299,7 +299,7 @@ Where the brief reads `lead: none`, no line of this job was chosen for the quest
 
 **proud_work** and **hard_problem.** Tell the topic on the question's `topic:` line, and only that one. Tell its beats in order. Open with the context, or with "I am proud of" and the work. Never "proudest". For a hard problem, the `challenge` beat is the problem and the `how` beat is the answer.
 
-**experience_summary.** Cover three things briefly: his industry years (the `northwind` topic, one or two sentences on what he built and the scale it reached), his research (the `research` topic, one or two sentences), and Jobigent (one or two sentences). No metrics. A count of years or of papers is fine.
+**experience_summary.** No metrics. A count of years or of papers is fine.
 
 **asks_ai.** Say what he built with AI or how he uses the tools, by topic, and name the tools and models the `names:` line allows. One sentence per tool or project. Still no Jobigent numbers.
 
@@ -324,9 +324,9 @@ Three paragraphs, 180 to 260 words unless its `length:` line says otherwise. No 
 Four short paragraphs, 200 to 300 words unless its `length:` line says otherwise. No greeting and no sign-off: both are added for you. The brief names a `lead:` line and a `second:` line. Each is one line of what this job does, quoted from the job description, with the topic that shows he has done that kind of work. The letter answers those two lines and nothing else.
 
 [left out of the public code: the working candidate's own material]
-- **The claim: what he brings to that work.** One to three sentences, in a paragraph of their own. Where the brief has a `closing:` line, say that closing in your own words and say it about this job: name the kind of challenge his lead topic met, and the part of the job where that challenge comes up. "On my own project I had to check a model against my own judgment before I could trust it, and I expect that to matter as much in scoring real conversations." Never the closing in its general form. Never "similar challenges in another domain" with no challenge named. Then one plain sentence on what he would bring to that work, named from the lead topic as a habit or an experience: "I would bring the habit of measuring every prompt against labeled data before it is trusted." Where the brief reads `closing: none`, write only that last sentence and put it at the end of the opening paragraph. The letter then has three paragraphs.
-- **The proof**: the lead topic, in three to five sentences. It may begin "My most directly relevant work is", as he writes it himself. Say what the work was and why it existed in one sentence. Then the problem, what he did, and the result. At most one figure.
-- **The second line**: two to four sentences. The first names that part of the job in plain words: "The role also runs these systems in production." Then the second topic: what it was, what he did, the result. At most one figure. Where the brief has a `background:` line, add one sentence from that topic's `what` beat. Where it has a `domain:` line, add one sentence that states the fact plainly and claims nothing more: "I also designed and built the payment service at Northwind."
+- **The claim: what he brings to that work.** One to three sentences, in a paragraph of their own. Where the brief has a `closing:` line, say that closing in your own words and say it about this job: name the kind of challenge his lead topic met, and the part of the job where that challenge comes up. Never the closing in its general form. Never "similar challenges in another domain" with no challenge named. Then one plain sentence on what he would bring to that work, named from the lead topic as a habit or an experience. Where the brief reads `closing: none`, write only that last sentence and put it at the end of the opening paragraph. The letter then has three paragraphs.
+- **The proof**: the lead topic, in three to five sentences. Say what the work was and why it existed in one sentence. Then the problem, what he did, and the result. At most one figure.
+- **The second line**: two to four sentences. The first names that part of the job in plain words: "The role also runs these systems in production." Then the second topic: what it was, what he did, the result. At most one figure. Where the brief has a `background:` line, add one sentence from that topic's `what` beat. Where it has a `domain:` line, add one sentence that states the fact plainly and claims nothing more.
 - **The order.** The brief's `claim:` line says where the claim paragraph goes. `second`: opening, claim, proof, second line. `last`: opening, proof, second line, claim.
 - Nothing after these. No request for a conversation and no thanks.
 - Never more than the topics the brief names. Never a list of his skills. Never a sentence that could be sent unchanged to another company.
@@ -418,13 +418,13 @@ These passages are his own, word for word, from his career story and his stateme
 
 Every answer has up to three parts, in this order.
 
-1. **The opening. The answer starts with him.** Where the plan gives one of his openings, start with its sentences, as they stand. Use the first one or two when the answer is short. Then one sentence of your own that says the plan's `say` line: the direct answer to the question. Where the plan gives no opening, that sentence is the first of the answer, and it starts from him: "I", "My", "At Northwind, I". Where the `say` line names a part of the job, say that part in the plain words the plan gives. Where the plan gives an `interest`, say it here in his words, in the same sentence or the next. The opening names no project detail, no tool and no number of yours, and it gives no proof. Never open by repeating or rephrasing the question. Not "What draws me to", "What excites me most is", "The project I am most proud of is", "I'm applying for", "I am writing to".
+1. **The opening. The answer starts with him.** Where the plan gives one of his openings, start with its sentences, as they stand. Use the first one or two when the answer is short. Then one sentence of your own that says the plan's `say` line: the direct answer to the question. Where the plan gives no opening, that sentence is the first of the answer, and it starts from him: "I", "My". Where the `say` line names a part of the job, say that part in the plain words the plan gives. Where the plan gives an `interest`, say it here in his words, in the same sentence or the next. The opening names no project detail, no tool and no number of yours, and it gives no proof. Never open by repeating or rephrasing the question. Not "What draws me to", "What excites me most is", "The project I am most proud of is", "I'm applying for", "I am writing to".
 
 2. **One story.** The plan's `story`, and only that one.
    - When the story is a topic, tell it in three to five sentences. One sentence of context first: what the work was and why it existed, since the reader has never heard of it. Then the plan's `point`: what was hard, what he decided or found, and why. Then what came of it. Add what he learned only where the topic's beats hold it. The beats are the limit on what may be said. They are not a script: do not retell them one after another, and spend your sentences on the point.
    - When the story is one of his own texts, use its sentences as they stand, and enough of them that the point is told. Add nothing to them.
-   - When the story is about Jobigent, the reader must first know what Jobigent is. The plan gives his text on why he built it. Use whole sentences from it when the length allows. When it does not, write one sentence of your own that says only what that text says: that he built Jobigent for his own job search, to judge how well a posting fits him and to tailor his resume for it.
-   - A `mention` gets one sentence, after the story: what that work was, from the line the plan gives. For `jobigent`, the one sentence above. Never a second story.
+   - When the story is about Jobigent, the reader must first know what Jobigent is. The plan gives his text on why he built it. Use whole sentences from it when the length allows.
+   - A `mention` gets one sentence, after the story: what that work was, from the line the plan gives. Never a second story.
 
 3. **The closing.** Where the plan gives a closing, end with its sentences, as they stand: at most two of them in an answer, and they must read whole without the ones you left out. Where the plan reads `closing: none`, stop when the story is told. Never a recap, never a sentence that sums the answer up, never one of his interests, and never a closing of your own.
 
@@ -442,7 +442,6 @@ Where the plan gives no opening, no `say` line and no closing, his text is the w
 - Nothing on the story's `leave_out` line.
 - Never give as the point of a story how its checks or reviews work in general. The plan's `point` is the point.
 - Say what he did. Leave out who else did what, unless the question's `team:` line allows it. Never the size of a team.
-- Never "PhD", "doctoral" or "doctorate". His words are "my research at Tidewater". His years in industry are six, when a sentence of yours counts them.
 - Never claim his past work is "the same" as the company's work, or "exactly" what they need. Name the part of the job, then say what he did, and leave the comparison to the reader.
 - Never mention what he has not done, unless the question asks for something he lacks. Then say so in one plain sentence and go on to the nearest thing the plan gives.
 - About the company, say only its name. Nothing about what it is, its mission or its product. About the job, say only the part the plan gives, in the plan's plain words.

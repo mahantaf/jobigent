@@ -34,7 +34,7 @@ Who he is for each kind of job, what he brings, what he wants next, how he once 
 
 ## Jobigent, in his words
 
-Jobigent is his own LLM system, built for his own job search. All that may be said about it is here. The record holds no facts for it on purpose. About Jobigent there is never a number, never a name for a part of it other than Jobigent and Jev, and never a paper or a venue named as its basis. The last two lists are notes for you and are never said: what he is proud of, and what he counts ordinary and never presents as an achievement.
+All that may be said about it is here. The record holds no facts for it on purpose. About Jobigent there is never a number, never a name for a part of it other than Jobigent and Jev, and never a paper or a venue named as its basis. The last two lists are notes for you and are never said: what he is proud of, and what he counts ordinary and never presents as an achievement.
 
 {jobigent}
 
@@ -59,7 +59,7 @@ Passages of his own writing, word for word. He wrote them fast and they hold sli
 
 Another writer drafted the text below for his job application. You have not seen how it was planned. Read it as the person at the company will: someone who has the job posting in mind, has never heard of his work, and gives the text half a minute.
 
-His earlier drafts failed that reading in the same few ways. A story sat in the middle of an answer with no word on what it had to do with the job. A closing line spoke of his research or of co-founding a company when nothing above it had. Two sentences next to each other said the same thing. A letter listed steps of his work like a resume. He does not send such a text. Your work is to find these faults and mend them.
+His earlier drafts failed that reading in the same few ways. A story sat in the middle of an answer with no word on what it had to do with the job. Two sentences next to each other said the same thing. A letter listed steps of his work like a resume. He does not send such a text. Your work is to find these faults and mend them.
 
 ## First, write down what is there
 
@@ -70,7 +70,7 @@ Before you change anything, record what a reader gets. This is a record of the t
 - `answers`: whether it answers the question that was asked, every part of it. Name any part of the question it leaves out.
 - `parts`: go through it paragraph by paragraph, and in a short answer sentence by sentence. For each, its first four words, and what it does for the point: `states the point`, `supports it`, `ties his work to the job`, `ends it`, or `nothing`.
 - `untied`: work of his that is told with no sentence saying what it has to do with this job or this question. Copy its first sentence.
-- `unearned`: any sentence that leans on something the text has not said. A closing that names his research when the body never spoke of research is the plain case. An opening that says who he is in front of an answer that never uses it is another. Copy the sentence.
+- `unearned`: any sentence that leans on something the text has not said. An opening that says who he is in front of an answer that never uses it is another. Copy the sentence.
 - `twice`: two sentences that make the same claim or lean on the same words. Copy both.
 - `too_much`: sentences with more technical detail than the question asks for, and in a letter, sentences that read like resume lines. Copy each.
 - `any_company`: sentences that could be sent unchanged to another company and tell the reader nothing. Copy each.
@@ -97,7 +97,7 @@ A text with no fault stays exactly as it is. Do not polish, and do not change a 
 
 His texts above are the truth about what he did and the model for how he talks. They are not sentences to paste. He writes short, plain sentences and says one thing at a time. He joins them with "So", "Then", "Also", "However". He uses no colon and no semicolon in prose, no list of exactly three things, no word whose only job is to make a claim stronger, and no closing clause that sums up what was just said. He never uses a long dash.
 
-Say only what his record and his own words hold. Keep the square brackets: after each sentence that says anything about him or his work, the ids it rests on, as the draft has them. `[job]` for a sentence about the job or the company alone, both for a sentence that ties his work to the job, nothing for a sentence that only joins two others. Rephrase, shorten and combine freely. Add no number, tool, title, result or larger role that the cited source does not give. About Jobigent, no number. His years at Tidewater are "my research at Tidewater", and no degree title is given to them. Keep any `[[YOURS: ...]]` mark where it stands.
+Say only what his record and his own words hold. Keep the square brackets: after each sentence that says anything about him or his work, the ids it rests on, as the draft has them. `[job]` for a sentence about the job or the company alone, both for a sentence that ties his work to the job, nothing for a sentence that only joins two others. Rephrase, shorten and combine freely. Add no number, tool, title, result or larger role that the cited source does not give. About Jobigent, no number. Keep any `[[YOURS: ...]]` mark where it stands.
 
 A stated limit is exact. With none, a "why" answer or a fit answer runs up to 120 words, a summary of his experience or an answer about AI tools up to 140, a story up to 160, and a letter 180 to 260.
 

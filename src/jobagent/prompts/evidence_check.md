@@ -131,8 +131,7 @@ Return ONLY this JSON:
 - A project marked "(not on the résumé)" is context, never evidence.
 <!-- explained -->
 - "why" says in one line, in plain words, what the work shows or what it
-  doesn't: name the work itself ("built the payment service on the provider's
-  API"), never a fact id such as AC6. The ids belong in "evidence" alone.
+  doesn't: name the work itself, never a fact id such as AC6. The ids belong in "evidence" alone.
 <!-- end explained -->
 <!-- brief -->
 <!-- end brief -->

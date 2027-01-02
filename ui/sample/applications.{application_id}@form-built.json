@@ -1,0 +1,570 @@
+{
+  "id": 302,
+  "posting_id": 1202,
+  "company": "Larkspur Health",
+  "title": "Platform Engineer, Developer Experience and Internal Tooling for the Clinical Data Group",
+  "variant": "A",
+  "submitted_at": null,
+  "outcome": "pending",
+  "has_page": true,
+  "outside_said": null,
+  "posting": {
+    "id": 1202,
+    "company": "Larkspur Health",
+    "title": "Platform Engineer, Developer Experience and Internal Tooling for the Clinical Data Group",
+    "location": "Remote, United States",
+    "locations": [
+      "Remote, United States",
+      "Denver, CO"
+    ],
+    "url": "https://jobs.example.com/larkspur/1202",
+    "apply_url": null,
+    "state": "tailored",
+    "archived_at": null,
+    "verdict": "apply",
+    "fit": 78,
+    "reason": "Developer tooling and CI work, which your build cache and deploy tool show.",
+    "rationale": "The role owns build, test and deploy tooling. Two of its three asks are on the page.",
+    "role": "Internal developer tooling: CI, build and deploy, for a clinical data platform.",
+    "role_kind": "backend",
+    "flags": [
+      "no_sponsorship"
+    ],
+    "flags_said": [
+      "Says it does not sponsor visas"
+    ],
+    "jd_text": "Larkspur Health builds the records platform hospitals use to share clinical data.\n\nWhat you will do\n- Own the internal tools our engineers use to ship: build, test and deploy.\n- Work with the clinical data group to make their pipelines faster and safer.\n\nWhat you bring\n- Four or more years building backend services in Python or Go.\n- Experience with CI systems and developer tooling.\n- Clear writing and patient code review.\n\nLarkspur Health does not sponsor visas for this role."
+  },
+  "review": {
+    "engine": "typed",
+    "score": 81.2,
+    "verdict": "send",
+    "model": "sample-model",
+    "flags_said": [
+      "Says it does not sponsor visas"
+    ],
+    "scorecard": null,
+    "stored": {
+      "engine": "typed"
+    }
+  },
+  "fixes": {
+    "fixes": [],
+    "gaps": [],
+    "refused": null,
+    "refused_said": null,
+    "words_refused": null,
+    "revising": null
+  },
+  "form": {
+    "source": "page",
+    "source_said": "Read from its page",
+    "read_at": "2026-11-28 09:12:00",
+    "why": null,
+    "note": null,
+    "gone": false,
+    "counts": {
+      "usual": 0,
+      "written": 2,
+      "cover_letter": 1,
+      "yours": 0,
+      "yours_at_submit": 0
+    },
+    "line": "0 usual fields the profile answers, 2 written questions, a cover letter, 0 questions for you, 0 consents at submit.",
+    "flags": [],
+    "drafted": [
+      {
+        "name": "cover_letter",
+        "label": "Cover letter",
+        "cover_letter": true,
+        "required": false,
+        "limit": "200 to 300 words",
+        "characters_limit": false,
+        "sentences_limit": false,
+        "state": "drafted",
+        "text": "Dear Hiring Manager,\n\nI co-founded Northwind, a cargo routing platform for businesses, and led its engineering.\n\nOn my own project I had to check a model against my own judgment before I trusted it to decide anything about a job posting for me. So I labeled postings by hand and measured the model against those labels. Larkspur needs evaluation loops that tell whether a billing agent got a claim right, and that is the same habit applied to bills.\n\nI also did research at Tidewater, published in 2019.\n\nI want to work on agent evaluation next. I would bring the habit of measuring a model against labeled data before it is trusted.\n\nBest,\nSam Rivera",
+        "research": {
+          "state": "ok",
+          "reason": null
+        },
+        "words": 110,
+        "characters": 609,
+        "sentences": 7,
+        "passed": true,
+        "failures": [],
+        "earlier": null,
+        "flagged": [],
+        "second_read": null,
+        "edit": null,
+        "edit_said": null,
+        "redraft_said": null,
+        "whole": {
+          "model": "claude-sonnet-5-5",
+          "at": "2026-12-10T10:01:00Z",
+          "passes": 1,
+          "letter": true,
+          "plan": {
+            "point": "He measures a model against labeled data before he trusts it.",
+            "wants": "He wants to work on agent evaluation next.",
+            "lead": {
+              "work": [
+                "topic:jobigent-calibration"
+              ],
+              "why": "Checking a model against his own labels is the center of this job."
+            },
+            "tie": {
+              "need": "evaluation loops for billing agents",
+              "quote": "tell whether a billing agent got a claim right",
+              "how": "he built the same check for his own screener"
+            },
+            "shows": "His research at Tidewater and its paper.",
+            "brings": "The habit of measuring a model before it is trusted.",
+            "not_his": [
+              "Medical billing codes"
+            ],
+            "left_out": [
+              "the number of postings he labeled",
+              "The move to Kubernetes, which this letter has no room for."
+            ]
+          },
+          "first_text": "I co-founded Northwind, a cargo routing platform for businesses, and led its engineering.\n\nOn my own project I had to check a model against my own judgment before I trusted it to decide anything about a job posting for me. So I first labeled 300 postings by hand and measured the model against those labels. Larkspur needs evaluation loops that tell whether a billing agent got a claim right, and that is the same habit applied to bills.\n\nI also did research at Tidewater, published in 2019.\n\nI want to work on agent evaluation next. I would bring the habit of measuring a model against labeled data before it is trusted.",
+          "read": {
+            "model": "claude-opus-5-5",
+            "said": "He checks a model against his own labels before he trusts it.",
+            "answers": "yes",
+            "parts": [
+              {
+                "starts": "I co-founded Northwind, a",
+                "does": "states the point"
+              },
+              {
+                "starts": "On my own project",
+                "does": "supports it"
+              },
+              {
+                "starts": "I also did research",
+                "does": "nothing"
+              },
+              {
+                "starts": "I want to work",
+                "does": "ends it"
+              }
+            ],
+            "faults": [
+              {
+                "kind": "untied",
+                "sentences": [
+                  "I also did research at Tidewater, published in 2019."
+                ]
+              }
+            ],
+            "changed": true,
+            "what_changed": "Cut the number of postings, which the point does not need.",
+            "mark": null,
+            "withdrawn": false
+          },
+          "report": {
+            "other_side": true,
+            "ends_on_wish": false,
+            "ties": 1,
+            "share": [
+              {
+                "kind": "who",
+                "words": 23,
+                "share": 21
+              },
+              {
+                "kind": "story",
+                "words": 40,
+                "share": 36
+              },
+              {
+                "kind": "why",
+                "words": 8,
+                "share": 7
+              },
+              {
+                "kind": "tie",
+                "words": 23,
+                "share": 21
+              },
+              {
+                "kind": "brings",
+                "words": 16,
+                "share": 15
+              }
+            ],
+            "about_you": 72,
+            "about_job": 28,
+            "figures": [
+              "2019"
+            ],
+            "tools": []
+          },
+          "flags": [
+            {
+              "n": 2,
+              "sentence": "On my own project I had to check a model against my own judgment before I trusted it to decide anything about a job posting for me.",
+              "check": "long",
+              "kind": "shown",
+              "why": "long: split it at its join",
+              "words": 27
+            }
+          ],
+          "outside": {
+            "model": "openai/gpt-5.2",
+            "point": "He built a check of a model against his own labels and wants evaluation work.",
+            "mark": null,
+            "comments": [
+              {
+                "n": [
+                  3
+                ],
+                "kind": "too_detailed",
+                "sentences": [
+                  {
+                    "n": 3,
+                    "text": "On my own project I had to check a model against my own judgment before I trusted it to decide anything about a job posting for me."
+                  }
+                ],
+                "quote": "On my own project",
+                "comment": "The sentence runs long before the reader learns what the project was."
+              },
+              {
+                "n": [
+                  6
+                ],
+                "kind": "no_tie",
+                "sentences": [
+                  {
+                    "n": 6,
+                    "text": "I also did research at Tidewater, published in 2019."
+                  }
+                ],
+                "quote": "I also did research",
+                "comment": "The research is named and nothing says what it has to do with billing agents."
+              },
+              {
+                "n": [
+                  7,
+                  8
+                ],
+                "kind": "undersells",
+                "sentences": [
+                  {
+                    "n": 7,
+                    "text": "I want to work on agent evaluation next."
+                  },
+                  {
+                    "n": 8,
+                    "text": "I would bring the habit of measuring a model against labeled data before it is trusted."
+                  }
+                ],
+                "quote": "I want to work",
+                "comment": "The close says what he would bring in general words, after a letter of specific ones."
+              }
+            ]
+          }
+        }
+      },
+      {
+        "name": "why_work",
+        "label": "Why do you want to work at Larkspur Health?",
+        "cover_letter": false,
+        "required": false,
+        "limit": "no limit stated, drafted to at most 120 words",
+        "characters_limit": false,
+        "sentences_limit": false,
+        "state": "drafted",
+        "text": "Larkspur Health builds scheduling for clinics with more than one site. I want to work on software where a failed handoff means a patient misses a visit, which is the kind of failure I spent years preventing at a cargo routing company.",
+        "interest": {
+          "id": "reliable-software",
+          "name": "I want to build software that makes other systems more reliable.",
+          "section": "responsibilities",
+          "close": null
+        },
+        "research": {
+          "state": "ok",
+          "reason": null
+        },
+        "words": 42,
+        "characters": 234,
+        "sentences": 2,
+        "passed": false,
+        "failures": [
+          "sentence 2: it copies 8 words in a row from the job description"
+        ],
+        "earlier": null,
+        "flagged": [],
+        "second_read": null,
+        "edit": null,
+        "edit_said": null,
+        "redraft_said": null,
+        "whole": {
+          "model": "claude-sonnet-5-5",
+          "at": "2026-12-10T10:01:00Z",
+          "passes": 1,
+          "letter": false,
+          "plan": {
+            "point": "He wants work where a failure costs a person something.",
+            "wants": null,
+            "lead": null,
+            "tie": null,
+            "shows": null,
+            "brings": null,
+            "not_his": [],
+            "left_out": []
+          },
+          "first_text": null,
+          "read": {
+            "model": "claude-opus-5-5",
+            "said": "He checks a model against his own labels before he trusts it.",
+            "answers": "yes",
+            "parts": [
+              {
+                "starts": "I co-founded Northwind, a",
+                "does": "states the point"
+              },
+              {
+                "starts": "On my own project",
+                "does": "supports it"
+              },
+              {
+                "starts": "I also did research",
+                "does": "nothing"
+              },
+              {
+                "starts": "I want to work",
+                "does": "ends it"
+              }
+            ],
+            "faults": [
+              {
+                "kind": "untied",
+                "sentences": [
+                  "Larkspur Health builds scheduling for clinics with more than one site."
+                ]
+              }
+            ],
+            "changed": false,
+            "what_changed": null,
+            "mark": "The reader found a fault and left it",
+            "withdrawn": false
+          },
+          "report": null,
+          "flags": [
+            {
+              "n": 2,
+              "sentence": "I want to work on software where a failed handoff means a patient misses a visit, which is the kind of failure I spent years preventing at a cargo routing company.",
+              "check": "posting_copy",
+              "kind": "fails",
+              "why": "it copies 8 words in a row from the job description ('builds scheduling for clinics with more than one')",
+              "words": null
+            },
+            {
+              "n": 2,
+              "sentence": "I want to work on software where a failed handoff means a patient misses a visit, which is the kind of failure I spent years preventing at a cargo routing company.",
+              "check": "long",
+              "kind": "shown",
+              "why": "long: split it at its join",
+              "words": 31
+            }
+          ]
+        }
+      },
+      {
+        "name": "anything_else",
+        "label": "Is there anything else you would like us to know?",
+        "cover_letter": false,
+        "required": false,
+        "limit": "no limit stated, drafted to at most 120 words",
+        "characters_limit": false,
+        "sentences_limit": false,
+        "state": "drafted",
+        "mark": "company_only",
+        "reason": "no_working_source",
+        "text": "Larkspur Health builds scheduling for clinics with more than one site. I want to work on software where a failed handoff means a patient misses a visit, which is the kind of failure I spent years preventing.",
+        "interest": {
+          "id": "reliable-software",
+          "name": "I want to build software that makes other systems more reliable.",
+          "section": "responsibilities",
+          "close": null
+        },
+        "research": {
+          "state": "ok",
+          "reason": null
+        },
+        "words": 37,
+        "characters": 207,
+        "sentences": 2,
+        "passed": true,
+        "failures": [],
+        "earlier": null,
+        "flagged": [],
+        "second_read": null,
+        "edit": null,
+        "edit_said": null,
+        "redraft_said": null
+      }
+    ],
+    "yours": [],
+    "at_submit": [],
+    "earlier_page": false,
+    "drafted_at": "2026-11-28 09:14:00",
+    "model": "claude-sonnet-5-5",
+    "has_drafts": true,
+    "can_paste": true,
+    "pending": null,
+    "sent": false,
+    "link": null,
+    "suggestions": []
+  },
+  "form_page": null,
+  "fill": null,
+  "fill_job_id": null,
+  "cost": {
+    "total": 0.61,
+    "calls": 7,
+    "steps": [
+      {
+        "step": "tailor_resume",
+        "label": "Tailor",
+        "jobs": 1,
+        "calls": 4,
+        "cost": 0.43,
+        "prompts": [
+          {
+            "prompt": "tailor",
+            "label": "Write the page",
+            "calls": 3,
+            "cost": 0.38,
+            "thinking_share": 0.4
+          },
+          {
+            "prompt": "page_read",
+            "label": "Read the page",
+            "calls": 1,
+            "cost": 0.05,
+            "thinking_share": null
+          }
+        ],
+        "quoted": {
+          "jobs": 1,
+          "low": 0.35,
+          "high": 0.48,
+          "cost": 0.43
+        }
+      },
+      {
+        "step": "review_resume",
+        "label": "Review",
+        "jobs": 1,
+        "calls": 3,
+        "cost": 0.18,
+        "prompts": [
+          {
+            "prompt": "review_typed",
+            "label": "Review",
+            "calls": 3,
+            "cost": 0.18,
+            "thinking_share": 0.2
+          }
+        ]
+      }
+    ]
+  },
+  "submit": {
+    "waiting": null,
+    "pending": null,
+    "line": null,
+    "ask": null,
+    "confirmation": false,
+    "confirmation_page": null,
+    "left": [],
+    "screen": false,
+    "browser": null
+  },
+  "live": {
+    "state": "ended",
+    "state_said": null,
+    "frame": null,
+    "ends_at": null,
+    "reason": null,
+    "reason_said": null,
+    "viewport": null,
+    "ask": false
+  },
+  "revised": null,
+  "page": {
+    "sections": [
+      {
+        "section": "Experience",
+        "roles": [
+          {
+            "role": "Software Engineer, Fernway Systems",
+            "bullets": [
+              {
+                "key": "F1",
+                "text": "Built a build cache for a monorepo of 40 services that cut the median CI run from 22 to 9 minutes."
+              },
+              {
+                "key": "F2",
+                "text": "Wrote the deploy tool four teams use to ship, with one command to roll back a release."
+              },
+              {
+                "key": "F3",
+                "text": "Moved the test suite to run in parallel across 8 workers, so a pull request waits 6 minutes instead of 25."
+              }
+            ]
+          },
+          {
+            "role": "Backend Engineer, Tallow Labs",
+            "bullets": [
+              {
+                "key": "T1",
+                "text": "Designed an event pipeline in Python that handled 2 million records a day for the analytics team."
+              },
+              {
+                "key": "T2",
+                "text": null
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "section": "Projects",
+        "roles": [
+          {
+            "role": "Quillmark, an open source linter",
+            "bullets": [
+              {
+                "key": "Q1",
+                "text": "Wrote a linter for configuration files that 300 repositories run in their CI."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "jobs": [],
+  "step": "reviewed",
+  "step_said": "Reviewed",
+  "next_step": "fill",
+  "next_step_said": "Fill the form",
+  "previous": {
+    "application_id": 301,
+    "company": "Brightwater",
+    "title": "Backend Engineer, Billing"
+  },
+  "next": {
+    "application_id": 309,
+    "company": "Meridian Rail",
+    "title": "Software Engineer, Scheduling"
+  },
+  "built": {
+    "job_id": 11,
+    "kind": "tailor_resume"
+  }
+}

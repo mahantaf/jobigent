@@ -5,7 +5,7 @@ model, no database."""
 
 from jobagent import api as api_module, contract
 
-FINDING = {"sentence": "I built a payment service.", "claim": "a payment service", "against": "his record",
+FINDING = {"sentence": "I built a project 5.", "claim": "a project 5", "against": "his record",
            "problem": "Say whose service."}
 FINDING2 = {"sentence": "I led the team.", "claim": "led", "against": "his record", "problem": "He did not lead it."}
 NOTE = {"about": "paragraph 2", "note": "The last sentence trails off."}

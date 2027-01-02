@@ -110,8 +110,8 @@ export function markOf(q: WrittenQuestion): { kind: "company_only" | "part_yours
   return { kind: q.mark, title, line, lacks: q.mark === "part_yours" ? q.lacks ?? null : null };
 }
 
-/** The chosen topic's line: "Chose the payment service, close to thorough monitoring." for a close choice, else
- * "Chose the payment service.", and the section that decided it. */
+/** The chosen topic's line: "Chose the project 5, close to thorough monitoring." for a close choice, else
+ * "Chose the project 5.", and the section that decided it. */
 export function topicLine(c: WriterChoice | null | undefined): { said: string; decided: string } | null {
   if (!c) return null;
   const said = c.close ? `Chose ${c.name}, close to ${c.close.name}.` : `Chose ${c.name}.`;

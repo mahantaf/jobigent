@@ -18,10 +18,6 @@ bachelor's and still rewards the higher degree with fewer years, has its own
 block, credits_advanced_degree, so neither question carries an "unless". The
 title block catches a posting whose title names the degree level and whose
 qualifications fall past the 12,000 characters or never repeat it.
-hires_graduates is a different reason with the same result: the candidate's
-M.S. is expected in December 2026, and a graduate screen checks that date
-whatever the degree level, so "BS, MS or PhD" is a yes there and a no in
-asks_advanced_degree, and the two never have to agree.
 
 Which block reads a graduate title. hires_graduates reads the description and
 the title both: "2027 University Graduate" or "Software Engineer, New Grad" is

@@ -149,10 +149,10 @@ Examples: with `no_number` "- side-app, named Tally", say "I built Tally with a 
 `say` is one sentence of a job application, written by the applicant in the first person. The words "led", "owned" and "architected", in any form, each claim a role. Does `say` use one of them of himself, about his past, for something where no line of `facts`, `projects` or `employers` says that word of him for that thing? "Led" is given by a line that says he led it or was its lead. "Owned" is given only by a line that says he owned it. "Architected" is given only by a line that says he architected it or designed its architecture, or by an architect's title held while he did it. "Built", "designed" and "ran" do not give "owned" or "led". A line that says he owned a whole product does not give "owned" for a part that a line says another person owned or took over. What `say` tells of the job, or of what he would do in it, claims nothing. The word used of another person claims nothing of him.
 ## true
 `say` says he led, owned or architected something, and no line says that word of him for that thing. Or a line says another person owned it.
-Examples: say "I owned the data warehouse" with a line "designed the warehouse schema, which a new engineer built and then owned". Say "I led the research group's tooling" with lines that say he built most of the tooling. Say "I owned the product and its deployment" with a line "I owned the product as its founder" and a line "trained an engineer who took over and owned deployment". Say "I architected the payment flow" with a line "fixed bugs in the payment flow".
+Examples: Say "I led the research group's tooling" with lines that say he built most of the tooling. Say "I architected the payment flow" with a line "fixed bugs in the payment flow".
 ## false
 `say` uses none of the three words of his past, or each one it uses is said of him for that thing by a line.
-Examples: say "I owned the product as its founder" with a line "I owned the product as its founder." Say "I led the integration work" with a `projects` line whose role reads "led and built the integration layer". Say "I would own systems here from the first design to production". Say "I trained the engineer who took over and owned the servers". Say "I designed and built the scheduler on my own".
+Examples: Say "I would own systems here from the first design to production".
 
 # fact_without_source
 - at: 0.70
@@ -279,12 +279,12 @@ A trade, a deed, a result, a wish, or a quality with its fact in the same breath
 - mode: report
 - applies: every sentence of a cover letter or an answer
 - says: it says how few people use his project. Say what it does and that it is his own, once, and leave the count out
-- since: Robin, Dec 10: better not to say it has one user
+- since: Robin, Dec 10
 ## instructions
 `say` is one sentence of a job application, written by the applicant in the first person. Does it say how few people use something he built: that it has one user, that he is its only user, that nobody else uses it, or that it is small beside the company's product for that reason? Saying that he built it for himself, for his own search or as his own project says whose it is, and is no such statement.
 ## true
 It counts the users of his own work as one, as himself alone or as none.
-[left out of the public code: the working candidate's own material]
+Examples: "I am its only user." "Nobody but me has ever used it." "It serves an audience of one."
 ## false
 It says whose the work is, or what it does, or gives the size of something many people used.
 [left out of the public code: the working candidate's own material]
@@ -326,13 +326,12 @@ It starts with who he is, his interest, a piece of his work, or the company's wo
 - says: the ending speaks of something the text never said. Cut it, or say it earlier
 [left out of the public code: the working candidate's own material]
 ## instructions
-`body` and `ending` are the two parts of one short text that a job applicant wrote about himself in the first person. Does `ending` speak of something about him as if the reader already knew it, when `body` never said it: his research, a company he founded, a kind of work he did, a result, or "both" of two things? A wish, a plan, and a statement about the job need nothing before them.
+`body` and `ending` are the two parts of one short text that a job applicant wrote about himself in the first person. Does `ending` speak of something about him as if the reader already knew it, when `body` never said it: a kind of work he did, a result, or "both" of two things? A wish, a plan, and a statement about the job need nothing before them.
 ## true
 The ending leans on a thing about him that the body did not say.
 [left out of the public code: the working candidate's own material]
 ## false
 Everything the ending leans on is in the body, or the ending only states a wish or a plan.
-Examples: body that tells the startup he co-founded and his research at Tidewater, with ending "So I would bring both to this role." Body about moving a platform to Kubernetes, with ending "I would like to do that work again, on a product people use every day."
 
 # work_without_tie
 - at: 0.70
@@ -359,7 +358,6 @@ A sentence relates this work to the job, in any words.
 The state holds two sentences, `a` and `b`. Each states the main point of the same short text about one job applicant. Do they state the same point? They may use different words and one may say a little more than the other.
 ## true
 A reader would call them the same point.
-[left out of the public code: the working candidate's own material]
 ## false
 They are about different things, or one is missing what the other is mainly about.
-Examples: a "He fits because he has made a model's decisions trustworthy by measuring them" with b "He built a tool for his job search and is a co-founder and a researcher". a "He wants the ownership this team gives" with b "no single point".
+Examples: a "He wants the ownership this team gives" with b "no single point".

@@ -39,8 +39,7 @@ SHOTS = ROOT / "out" / "forms"                       # screenshots, gitignored w
 OFF_GREENHOUSE = "Form filling covers Greenhouse for now. Send it yourself, then record it."
 SENT = "This application was already sent; its form isn't filled again."
 NO_PDF = "The application's PDF is missing, so the resume can't be attached."
-CV_STEM = "Robin_Vale_CV"                    # the résumé's name where it leaves the server (issue 520)
-CV_STEM_CHARS = 100                                  # its stem at most, cut at an underscore: a form may cut a long name
+CV_STEM_CHARS = 100                                  # a résumé's stem going out, at most, cut at an underscore: a form may cut a long name
 YOURS = "yours at submit"
 EMPTY = "left empty"
 
@@ -1376,15 +1375,34 @@ def file_part(text) -> str:
     return re.sub(r"[^A-Za-z0-9]+", "_", folded).strip("_")
 
 
+NAME_KEYS = ("identity.first_name", "identity.last_name")   # the résumé's two file names start with them (issue 2573)
+
+
+class NoName(ValueError):
+    """The profile lacks a key the résumé's file names are made from: the line names it (rule 6, issue 2573)."""
+
+
+def named_file(kind: str) -> str:
+    """A résumé's file name without its extension, <First>_<Last>_<kind> (issue 2573): "CV" where it goes out,
+    "Resume" on disk (tailor.file_name). The profile's two name keys, each a file_part; one missing or blank raises
+    NoName, never a default (rule 6). A name that folds to nothing is left out, as a company's is (issue 529)."""
+    prof = profile()
+    got = {k: str("" if (v := value_of(prof, k)) is None else v).strip() for k in NAME_KEYS}
+    if missing := [k for k, v in got.items() if not v]:
+        raise NoName(f"config/profile.yaml has no {' or '.join(missing)}, which names the resume's file.")
+    return "_".join(x for x in (*map(file_part, got.values()), kind) if x)
+
+
 def upload_name(conn: sqlite3.Connection, application: dict) -> str:
     """The résumé's name where it leaves the server, to a form and to a download (§2.7, §5; issue 520, Robin, Nov 23):
-    Robin_Vale_CV_<company>.pdf, and _<title> after the company when another of its postings has a tailored page
-    too, the stem at most CV_STEM_CHARS, cut at an underscore. Computed each time, so a page's name gains its role the day
-    a second page of its company is tailored; the file on disk keeps tailor.FILENAME."""
+    <First>_<Last>_CV_<company>.pdf (named_file), and _<title> after the company when another of its postings has a
+    tailored page too, the stem at most CV_STEM_CHARS, cut at an underscore. Computed each time, so a page's name gains its role the day
+    a second page of its company is tailored; the file on disk keeps tailor.file_name's."""
     posting = db.get(conn, "posting", application["posting_id"])
     company = db.get(conn, "company", posting["company_id"]) if posting.get("company_id") else None
     named = file_part(company["name"] if company else "")
-    stem = "_".join(x for x in (CV_STEM, named) if x)
+    his = named_file("CV")
+    stem = "_".join(x for x in (his, named) if x)
     others = bool(named) and conn.execute(          # a company that folds to nothing gets no role in its place (#529)
         """SELECT 1 FROM application a JOIN posting p ON p.id = a.posting_id
            WHERE p.company_id = ? AND a.posting_id != ? AND a.resume_path IS NOT NULL LIMIT 1""",
@@ -1393,7 +1411,7 @@ def upload_name(conn: sqlite3.Connection, application: dict) -> str:
         stem = f"{stem}_{role}"
     if len(stem) > CV_STEM_CHARS:                    # one character more, so a cut on a word's end keeps it (issue 529)
         cut = stem[:CV_STEM_CHARS + 1]
-        stem = cut.rsplit("_", 1)[0] if "_" in cut[len(CV_STEM):] else cut[:CV_STEM_CHARS]
+        stem = cut.rsplit("_", 1)[0] if "_" in cut[len(his):] else cut[:CV_STEM_CHARS]
     return f"{stem}.pdf"
 
 
@@ -1465,10 +1483,13 @@ def fill_application(payload: dict, *, conn: sqlite3.Connection, job_id: int) ->
 def fill_form(payload: dict, *, conn: sqlite3.Connection, job_id: int, live: "Live | None") -> dict:
     """fill_application's work, given the live view's session or None."""
     application = db.get(conn, "application", payload["application_id"])
-    application = {**application, "upload_name": upload_name(conn, application)}   # the name its résumé goes out under (issue 520)
     submit = payload.get("submit") is True
     if why := refusal(conn, application) or (submit and not (application["answers"] or {}).get("fields") and NOT_FILLED):
         raise NeedsInput("refused", detail={"why": why})
+    try:
+        application = {**application, "upload_name": upload_name(conn, application)}   # the name its résumé goes out under (issue 520)
+    except NoName as e:                              # the line naming the missing key, before any browser (issue 2573)
+        raise NeedsInput("refused", detail={"why": str(e)}) from e
     slug, gh_id = gh.board_of(form_link(db.get(conn, "posting", application["posting_id"])))
     prof = profile()
     stored = dict(application["answers"] or {})

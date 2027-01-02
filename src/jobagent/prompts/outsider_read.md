@@ -19,17 +19,14 @@ Pass rule, applied in Python (agents/tailor.py), never by the model:
   FAIL  any number whose measures == "unclear"
   FAIL  the entailment judge finds an assertion in `restatement` that the
         project's facts don't support. That is a misread, and it catches
-        what the reader can't report about themselves: "for the next ten
-        days" read as a duration.
+        what the reader can't report about themselves.
   WARN  result == "not stated"
 
 Calibration, 2026-10-19. Version 1 made the reader a technical recruiter who
 isn't an engineer. Run cold on 18 bullets, that reader listed ordinary
 engineering words (cache, deploy, sharding, services) as unclear in all 18,
 so the rule above would have failed every bullet, including the ones that
-read fine. The real signal was elsewhere: it found seven genuine ambiguities
-("through the broker" read as a travel broker; "as DevOps lead" attached to
-the wrong person; "the best of which" with two antecedents), and it showed
+read fine. The real signal was elsewhere: it found seven genuine ambiguities, and it showed
 the rewritten cache bullets were understood where the old ones weren't.
 Version 2 reads as an engineer from another industry: engineering vocabulary
 is known, industry and company vocabulary is not. Recruiter-level keyword

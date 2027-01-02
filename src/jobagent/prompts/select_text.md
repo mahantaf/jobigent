@@ -27,7 +27,7 @@ Who he is for each kind of job, what he brings, what he wants next, how he once 
 
 ## Jobigent, in his words
 
-Jobigent is his own LLM system, built for his own job search. All that may be said about it is here. The record holds no facts for it on purpose. About Jobigent there is never a number, never a name for a part of it other than Jobigent and Jev, and never a paper or a venue named as its basis. The last two lists are notes for you and are never said: what he is proud of, and what he counts ordinary and never presents as an achievement. Jobigent is his current, hands-on LLM work. How much it bears on a job depends on what that job asks for. Having no numbers is no reason to pass it over, and nothing is claimed for it beyond what is said here.
+All that may be said about it is here. The record holds no facts for it on purpose. About Jobigent there is never a number, never a name for a part of it other than Jobigent and Jev, and never a paper or a venue named as its basis. The last two lists are notes for you and are never said: what he is proud of, and what he counts ordinary and never presents as an achievement. How much it bears on a job depends on what that job asks for. Having no numbers is no reason to pass it over, and nothing is claimed for it beyond what is said here.
 
 {jobigent}
 
@@ -60,7 +60,7 @@ Copy, word for word, the few passages of the posting that show most plainly what
 
 ## Weigh his work against it
 
-His work is of different kinds: the production platform he built and ran at Northwind, Jobigent, the LLM system he builds himself, and his research papers. Take the pieces of his work that could bear on this job and weigh each against the passages you copied. For each, say what it would prove to this reader and what it would not.
+Take the pieces of his work that could bear on this job and weigh each against the passages you copied. For each, say what it would prove to this reader and what it would not.
 
 These are signals for the weighing. None of them is a rule, and no kind of work comes first by default.
 

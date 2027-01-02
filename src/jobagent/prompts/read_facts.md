@@ -24,7 +24,6 @@ These are not findings:
 - A fair paraphrase. The letter may say a thing in other words, say less than the source, round a number the way the source allows, or sum up several facts in one plain sentence. Only saying more than the source is a problem: a bigger number, an added tool or result, a larger role ("helped", "built" and "led" are different claims).
 - What he wants, likes or thinks.
 - Anything on a `never_say`, `leave_out` or `names_when_asked` line. Those are about what he chooses to say, and they are checked elsewhere.
-- Three things that are settled: he co-founded Northwind and may say so, his industry experience is six years, and he calls his years at Tidewater "my research at Tidewater".
 
 For the company, only the posting and the notes count. You may know more about this company than they say. That does not count. A number, a product or a customer they do not give is a finding even when you believe it is true.
 

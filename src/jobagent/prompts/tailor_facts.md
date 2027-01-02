@@ -71,8 +71,7 @@ The first role section is the page's anchor: it prints whole on page 1.
 - Under 32 words. At most four named technologies and three numbers.
 - Weigh the company's own product and domain: lead with the work closest to
   what this company builds and what the posting asks for.
-[left out of the public code: the working candidate's own material]
-  Northwind-internal names appear only for travel and hospitality postings.
+- A standard technical or LLM term is not jargon.
 - "Led", "owned" and "architected" are different claims. Use the verb the
   project's `role` supports.
 - Never write a citation, a venue tag or a link: Python adds each research
@@ -88,11 +87,10 @@ The first role section is the page's anchor: it prints whole on page 1.
   every project whose facts back any part of it.
 - It states {industry_years} years of industry experience where it speaks of
   his industry work: his whole industry span across every employer, never one
-  employer's ("six years at Northwind" is false). "Scaled" is said of the
-  platform, as in "led the team that scaled it", the platform being what grew.
+  employer's.
 - A skill's years come only from the `skills` block in the ledger, and only
   [left out of the public code: the working candidate's own material]
-  into a skill's years ("six years of backend development").
+  into a skill's years.
 - Skills rows use these labels only: {skills_labels}. Order rows and terms so
   the posting's stack comes first. A row takes only these terms: {skills_terms}
 

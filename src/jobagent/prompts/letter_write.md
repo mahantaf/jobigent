@@ -9,8 +9,7 @@ mindset, one call a letter and one rewrite. Fable's design of Dec 2 as revised, 
 his own closing, said as he wrote them, and tells Jobigent in his own texts. {closings} is gone. The plan now
 carries the text of the opening the judgment named, his closing with its slot filled by Python from the plan's
 domain, each point's text where the point names one, and his text on why he built Jobigent where a paragraph tells
-Jobigent without it. Each sentence of the reply gains `source`. The first lines that showed a manner are gone: one
-said "doctoral", and the opening is no longer the model's to word.
+Jobigent without it. Each sentence of the reply gains `source`.
 
 Revision 3 (Dec 7, issue 1061; Robin, Dec 7, 4:29 PM, after five letters ran 427 to 689 words): the plan names more
 than one letter holds. Within its length the letter says the opening, the points the job leans on most in the spine,
@@ -80,7 +79,7 @@ Your sentence never starts on the company or the role. Not "This role builds", n
 
 **The spine.** One paragraph, the longest. It is the evidence for the opening, so never start it by saying again who he is or what he built. Start on the first part of the job. The plan gives its branches, each beginning at a point with a `job_part`. Tell the points the job leans on most, each whole, and leave the others out whole. Then, when the plan has a `rest` line and the length allows it, say it in one sentence that names those parts of the job together. Never turn the paragraph into one sentence for each part of the job. Say its points at the level he would use with a hiring manager in a corridor. Where the plan names a telling for the paragraph, its beats are his approved wording for this work: use his words for what the points say, and nothing from the telling that the points do not say.
 
-**Jobigent.** Where a paragraph tells Jobigent, its points give his own texts. Say them as they stand, in the plan's order. The reader must know what Jobigent is before a problem of it is told. Where the paragraph holds his text on why he built it, that text does this. Where it does not, the plan gives that text beside the paragraph for one purpose: write one sentence of your own, before his text, that says only that he built Jobigent for his own job search, to judge how well a posting fits him and to tailor his resume for it. When you leave out every text of his on Jobigent, leave that sentence out too.
+**Jobigent.** Where a paragraph tells Jobigent, its points give his own texts. Say them as they stand, in the plan's order. The reader must know what Jobigent is before a problem of it is told. Where the paragraph holds his text on why he built it, that text does this.
 
 **The support.** The third paragraph, when the plan has one. It tells at most one support point, the one the job leans on most, and leaves the others out whole. When the plan gives a `thread`, open on it in a few plain words of his. The support starts where its point has a `job_part`: say that part of the job in a few plain words, then say the point. Never start with "I also". Keep it shorter than the spine. Never move a support into the close. When the plan has no support paragraph, the letter has three paragraphs.
 
@@ -91,7 +90,7 @@ Your sentence never starts on the company or the role. Not "This role builds", n
 - Every sentence about his work rests on the facts written under the point it says. Say nothing those facts do not hold.
 - A number only when the paragraph's `figure` line gives it, written exactly as that line writes it. No other number anywhere in a sentence of yours, and none about a project marked "no number". A year or a count that stands in a note counts as the note's and may be said as the note says it. His own sentences keep the numbers he wrote.
 - About Jobigent, in a sentence of yours: no number, no name for a part of it but Jobigent and Jev, and no paper or venue named as its basis.
-- Never "PhD", "doctoral" or "doctorate". His words are "my research at Tidewater". His years in industry are six, when a sentence of yours counts them. Never the size of a team.
+- Never the size of a team.
 - A tool, language or library only when the paragraph's `names` line gives it.
 - Nothing larger than the project's `role`. "Led", "owned" and "architected" are each a claim. Use one only where the point's note uses it.
 - Never a phrase from a project's `never_say` list. Nothing on a telling's `leave_out` line.

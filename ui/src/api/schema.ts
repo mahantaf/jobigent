@@ -19,7 +19,8 @@ export interface paths {
   "/next/": {
     /**
      * Proof Page
-     * @description Proof's index.html, or with no build the classic console, so the address always works (§6).
+     * @description Proof's index.html, or with no build the classic console, so the address always works (§6);
+     * with neither, how to build it (issue 2573).
      */
     get: operations["proof_page_next__get"];
   };
@@ -5680,7 +5681,8 @@ export interface operations {
   };
   /**
    * Proof Page
-   * @description Proof's index.html, or with no build the classic console, so the address always works (§6).
+   * @description Proof's index.html, or with no build the classic console, so the address always works (§6);
+   * with neither, how to build it (issue 2573).
    */
   proof_page_next__get: {
     responses: {

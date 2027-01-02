@@ -18,8 +18,8 @@ calls read, and never reads a prompt file (§3):
   target_traits  the variant's through-line traits from cv-rules.md's THE THROUGH-LINE section
 
 The page is read from the .tex that was compiled, so the review sees what
-printed. The variant's letter is an argument, because the tailor's file is
-always Robin_Vale_Resume.tex, and it never reaches a field.
+printed. The variant's letter is an argument, because the tailor's file has
+one name for every variant (tailor.file_name), and it never reaches a field.
 
 Functions raise on missing input and never exit or print (§2.6).
 """

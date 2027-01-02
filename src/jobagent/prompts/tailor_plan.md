@@ -73,7 +73,6 @@ outside the plan to show a trait. Never state a trait in words ("self-starter",
 ## How to route a posting, when no variant is given
 
 [left out of the public code: the working candidate's own material]
-| Accessibility engineering | A, with WCAG 2.1 in the Program Analysis row |
 
 [left out of the public code: the working candidate's own material]
 
@@ -106,14 +105,12 @@ outside the plan to show a trait. Never state a trait in words ("self-starter",
    Robin's change below asks for a different summary. With rewrites on, or for
 <!-- end lean -->
    that change, write the summary from the bullets this page prints, in his own
-   words, starting from the variant's summary as an example of the register. Keep
-   [left out of the public code: the working candidate's own material]
-   led the team that scaled it. Every sentence states his own work, with a subject
+   words, starting from the variant's summary as an example of the register. Every sentence states his own work, with a subject
    [left out of the public code: the working candidate's own material]
    posting asks for. Never copy the posting: no five words in a row from it.
    [left out of the public code: the working candidate's own material]
    Place a posting phrase where it reads naturally; if it doesn't read naturally
-   [left out of the public code: the working candidate's own material]
+   in the summary,
    leave it out.
 [left out of the public code: the working candidate's own material]
 
@@ -158,7 +155,7 @@ You build the page requirement by requirement:
    work, as the version groups say.
 3. Counts follow the posting, never a fixed number. Where the posting barely asks
    for industry skills, the industry roles stay short and favour bullets that show
-   [left out of the public code: the working candidate's own material]
+   leading.
    Where it asks for engineering depth, each requirement gets its bullet; a
    research job may need heavy industry experience too.
 <!-- explained -->
@@ -176,31 +173,14 @@ You build the page requirement by requirement:
    Education, Publications, Peer-Review Service, Skills. Jobigent's
    entry comes first in Projects on every title. Python sets the order this way
    itself.
-5. Research Experience holds bullets of published papers only, never the
-   five-papers line (G10): the summary and Publications already say it. A Brackwater version (G5 or G5b) prints in Research Experience on every page, directly
-   before or directly after Marlpit's version when Marlpit prints; Marlpit prints
-   directly after Brackwater or the AI-code detector, and is never last. A role
-   prints at most 6 bullets, so plan at most six papers there, Brackwater among
-   them. Gannet prints only for a requirement about accessibility
-   or testing as a field: accessibility, accessible, a11y, WCAG, ARIA, screen
-   [left out of the public code: the working candidate's own material]
-   prints only for one about program analysis (static or dynamic analysis),
-   [left out of the public code: the working candidate's own material]
-   load testing, a testing framework) admits neither. Driftwood prints only for a
-   [left out of the public code: the working candidate's own material]
-   RabbitMQ) or inter-service communication. Python checks each against the requirement the plan names
-   [left out of the public code: the working candidate's own material]
-   both describe observability and monitoring; L17 and L19 both describe leadership and management; L19 and L21
-   [left out of the public code: the working candidate's own material]
-   Northwind and designed major features with the CEO from key customers'
+5. Research Experience holds bullets of published papers only. A role
    [left out of the public code: the working candidate's own material]
    coach).
 6. With rewrites off the summary is the variant's, word for word, unless Robin's
    change asks for a different one. A summary you write, at most three sentences,
-   [left out of the public code: the working candidate's own material]
-   platform in terms of distributed systems or microservices; never stretch one
+   from the bullets the page prints, in his own words: never stretch one
    project into a research theme; no bullet-level detail, such as named models or
-   mechanisms; never names the CEO, whose line lives in L21. The posting's phrases
+   mechanisms. The posting's phrases
    go in skills rows, never the summary: Python fails a summary sharing five words
    in a row with the posting. Every sentence states his own work, with a subject
    he did (built, led, studied, published), never what the posting asks for: no
@@ -217,19 +197,8 @@ You build the page requirement by requirement:
    plan, never here. A spare doesn't print, unless page 2 comes out under its floor:
    then Python adds them in your order until it holds enough. So each keeps every
    rule a printed bullet keeps: it is in the bank, it is no second version of a piece
-   of work the page or an earlier spare prints, it overlaps none of them, and Gannet,
-   Driftwood, the thesis and L17 stand only under a requirement that admits them.
+   of work the page or an earlier spare prints, it overlaps none of them.
 <!-- end lean -->
-
-[left out of the public code: the working candidate's own material]
-- systems engineering depth: the split into microservices, or Kubernetes, Docker
-  [left out of the public code: the working candidate's own material]
-  panels;
-- velocity without shortcuts: zero-downtime Kubernetes and CI/CD;
-- comfort with ambiguity and curiosity about agents: the research role and Jobigent;
-- Python: the skills block.
-The order there: Summary, Industry Experience, Projects, Research Experience, Education,
-Publications, Skills.
 
 ## Selections
 
@@ -240,7 +209,6 @@ Publications, Skills.
 
 These print in the role the bank gives them and count toward that role's 6, but
 [left out of the public code: the working candidate's own material]
-the variant. Never rewrite a pinned line. The bank's pins: {pinned}
 
 ## Versions of one bullet
 
@@ -252,9 +220,8 @@ version that fits the posting, and never print two:
 ## Projects entries
 
 Jobigent's bullets (J1, J5, J6, J7 and J8) print in its Projects entry, J7 always second there,
-when the posting's requirements let the entry print (the Jobigent line below them),
-the thesis's (T1) in theirs, and Driftwood's L3d in a Driftwood entry. Python adds an entry when you
-[left out of the public code: the working candidate's own material]
+when the posting's requirements let the entry print (the Jobigent line below them). Python adds an entry when you
+choose one of its bullets and removes one left empty.
 
 ## Rules for every word you write
 
@@ -270,9 +237,8 @@ the thesis's (T1) in theirs, and Driftwood's L3d in a Driftwood entry. Python ad
   claim about what he did (built, led, designed, evaluated) needs a tagged
   project whose `role` line says it.
 - Plain ASCII text only, and no LaTeX, no markdown. Write `5x` for five times
-  and `%` as itself; Python formats and links it. Keep a citation such as
-  [left out of the public code: the working candidate's own material]
-  of its bullet, and the name "Driftwood", as written in the bank, so they stay links.
+  and `%` as itself; Python formats and links it. Keep a citation whole, at the end
+  of its bullet, as written in the bank, so they stay links.
 - No long dashes and no double hyphens. No semicolons in a bullet.
 - A standard compound keeps its hyphen: fine-tuned, open-source, end-to-end,
   AI-generated.
@@ -330,14 +296,13 @@ Follow his change unless it breaks a rule of this page or needs words the bank
 doesn't hold. His words never add a fact, a number or a technology, and with
 rewrites off every bullet prints as the bank holds it. The rules hold as on any
 page: at most 6 bullets in a role, a pinned bullet in its place, one version of a
-piece of work, no held bullet, L21 as the bank has it, and never the five-papers line.
+piece of work, no held bullet, L21 as the bank has it.
 When you can't follow his change, return the previous attempt unchanged and say
 which in `change_refused`, in one or two plain sentences that name no bank ID, for
 example: "Your change needs wording the bank doesn't hold. With rewrites off, add
 the bullet to the bank first." Otherwise `change_refused` is empty.
 `summary_asked` says whether his change asks for a different summary: "yes" only
-when his words ask to change what the summary says ("say in the summary that I led
-the move to microservices"), then write that summary in `summary`; "no" when they
+when his words ask to change what the summary says, then write that summary in `summary`; "no" when they
 don't, or only mention it ("drop that bullet and leave the summary as it is").
 Python prints the summary you write only on "yes", and the variant's summary
 otherwise.

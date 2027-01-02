@@ -1,0 +1,65 @@
+{
+  "fixes": [
+    {
+      "op": "swap",
+      "out": "L4",
+      "in": "L7"
+    }
+  ],
+  "gaps": [
+    {
+      "requirement": "Kubernetes in production"
+    }
+  ],
+  "refused": null,
+  "refused_said": null,
+  "words_refused": null,
+  "revising": null,
+  "rows": [
+    {
+      "do": "Swap",
+      "where": "Software Engineer",
+      "out": "L4",
+      "in": "L7",
+      "bullet": "L7",
+      "full": [
+        {
+          "label": "Out",
+          "text": "Built the freight service's cache layer."
+        },
+        {
+          "label": "In",
+          "text": "Cut the search page's load time by moving its queries to a read replica."
+        }
+      ],
+      "why": "The posting asks for performance work first.",
+      "effect": "+2.1"
+    }
+  ],
+  "groups": [
+    [
+      0
+    ]
+  ],
+  "ticked": [
+    true
+  ],
+  "remembered": false,
+  "projection": {
+    "now": 74.5,
+    "score": 76.6,
+    "chosen": [
+      0
+    ]
+  },
+  "projection_said": "76.6 if you take the ticked fix",
+  "waiting": null,
+  "gap_lines": [
+    "Kubernetes in production"
+  ],
+  "change": "swap",
+  "change_refused": null,
+  "fixes_unasked": false,
+  "review_verdict": "send",
+  "asking_fixes": null
+}

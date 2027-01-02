@@ -583,7 +583,7 @@ def build_page(corpus: tailor.Corpus, posting: dict, variant: str, items: list[d
 def compiler(corpus: tailor.Corpus, folder: Path) -> Callable[[str], tailor.Compiled]:
     """A compile of a .tex in its own numbered folder under `folder`, beside today's two files it reads, as a rebuild
     compiles (refresh.build)."""
-    count = [0]
+    count, name = [0], tailor.file_name()            # a profile with no name stops here (issue 2573)
 
     def compile_page(tex: str) -> tailor.Compiled:
         count[0] += 1
@@ -592,7 +592,7 @@ def compiler(corpus: tailor.Corpus, folder: Path) -> Callable[[str], tailor.Comp
         here.mkdir(parents=True)
         for name in ("resume-common.sty", "bullets.tex"):
             shutil.copyfile(corpus.latex / name, here / name)
-        path = here / f"{tailor.FILENAME}.tex"
+        path = here / f"{name}.tex"
         path.write_text(tex, encoding="utf-8")
         return tailor.compile_latex(path)
     return compile_page

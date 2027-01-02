@@ -141,7 +141,7 @@ Examples: "Software Engineer", "Software Engineer III", "Staff Software Engineer
 - label: senior, 6 or more years required
 - python: none
 - with: senior_title
-- since: Robin, Dec 24: "skip at 6+ years only when the title says Senior", "5 passes everywhere", Senior with no years stated goes to triage; he holds a master's degree
+- since: Robin, Dec 24: "skip at 6+ years only when the title says Senior", "5 passes everywhere", Senior with no years stated goes to triage
 ## instructions
 Does `description` require 6 or more years of experience?
 ## true

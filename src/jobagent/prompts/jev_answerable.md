@@ -83,7 +83,6 @@ It asks for a reason, a wish, an opinion, a plan or a personal fact, and not for
 Does `work` list a piece of the applicant's work that is the kind of thing `label` asks for, so that telling that work would answer the question?
 ## true
 At least one line of `work` is plainly what the question asks for: a hard technical problem when it asks for one, a system he built when it asks for one, AI work when it asks about AI, or enough different lines to summarize his experience when it asks for an overview.
-Examples: asked "What's the hardest problem you've ever solved?", with a line on a scheduler redesigned when its data outgrew it. Asked "Please describe your AI experience.", with a line on a system of LLM agents he built. Asked "What is your Experience Summary?", with lines on a platform, research and an AI project.
 ## false
 No line of `work` is what the question asks for. It names a field, a tool, a kind of product or a kind of event that no line mentions, or it sets a condition no line meets.
 Examples: asked "describe the most complex bug or failure you debugged in an AI/agent system", with lines only on backend and infrastructure problems. Asked "Tell us about your experience with HIPAA-regulated data", with no line on health data. Asked "Tell us about a time you disagreed with your manager", with lines only on technical work. Asked "Describe a consumer mobile app you shipped", with no line on mobile apps.
@@ -121,11 +120,11 @@ Examples: the one line "Build internal tools fast.". The one line "Retool is the
 ## instructions
 Does a line of `interests` plainly bear on what `company_facts` says this company builds or on the problem it works on, so that the applicant has a real reason of his own to be interested in this company and not just any company?
 ## true
-The interest and a company fact are about the same kind of thing. He wants to build reliable agents and the company builds agents. He cares whether a model's output can be trusted and the company measures it.
+The interest and a company fact are about the same kind of thing.
 [left out of the public code: the working candidate's own material]
 ## false
 The interest has nothing to do with what the facts say the company builds. A link that would fit any company does not count. A fact about how the team works or about its culture is never a reason here.
-Examples: an interest about AI agents with the fact "sells payroll software to dental offices". An interest about seeing his work used in a close team with the fact "builds a database for time series". Any interest with facts that hold only a slogan. Any interest with "none".
+Examples: an interest about AI agents with the fact "sells payroll software to dental offices". Any interest with facts that hold only a slogan. Any interest with "none".
 
 # interest_meets_working
 - group: holds
@@ -134,11 +133,11 @@ Examples: an interest about AI agents with the fact "sells payroll software to d
 ## instructions
 Does a line of `interests` plainly bear on what `working_facts` says working at this company is like, so that the applicant has a real reason of his own for wanting to work there?
 ## true
-The interest and a fact are about the same thing. He misses seeing his work used by real people and the team ships to customers every week. He misses meetings and code reviews and the team works together in person.
+The interest and a fact are about the same thing.
 [left out of the public code: the working candidate's own material]
 ## false
 `working_facts` is "none", or holds only pay, benefits, perks or a slogan about culture, or the interest has nothing to do with what it says.
-Examples: any interest with the fact "competitive salary and equity". Any interest with the fact "we are a world-class team". An interest about meetings and code reviews with the fact "fully asynchronous, with no meetings". Any interest with "none".
+Examples: any interest with the fact "competitive salary and equity". Any interest with the fact "we are a world-class team". Any interest with "none".
 
 # work_meets_company
 - group: allow
@@ -148,10 +147,9 @@ Examples: any interest with the fact "competitive salary and equity". Any intere
 Is the piece of work in `work` plainly about the same kind of problem that `company_facts` says this company works on, so that naming it would honestly explain his interest in the company?
 ## true
 The work and the company's product deal with the same kind of problem, even in another domain.
-Examples: a study on telling AI-generated code from human-written code, with the fact "builds a tool that reviews pull requests". A system of LLM agents with checks on every model reply, with the fact "builds agents that answer customer calls". A scheduler that kept data from slow outside servers fresh, with the fact "syncs inventory from thousands of supplier systems". A payment service with invoices and refunds, with the fact "builds billing software for clinics".
 ## false
 The work is close only to what the role does, or it shares only a tool or a general skill with what the company builds.
-Examples: a scheduler for slow outside servers, with the fact "builds voice agents". A move to an orchestrator with no downtime, with the fact "sells a note-taking app". Published research on accessibility testing, with the fact "sells payroll software to dental offices". Any work with facts that hold only a slogan.
+Examples: Any work with facts that hold only a slogan.
 
 # interest_or_work_meets_role
 - group: holds
@@ -161,7 +159,6 @@ Examples: a scheduler for slow outside servers, with the fact "builds voice agen
 Does at least one line of `interests` or of `work` plainly bear on what `role` says this job does, so that the applicant can say why he wants this role's work from what he has given?
 ## true
 The role's main work is the kind of thing one of his interests names or one of his pieces of work did.
-Examples: a role that owns backend services end to end, with a line on a platform he built from its first line of code. A role that builds agent harnesses and evaluation, with the interest in agent evaluation. A role that keeps a platform reliable, with a line on high availability work.
 ## false
 `role` is empty or says too little, or nothing in `interests` or `work` is near what the role does.
 Examples: a role that designs hardware test fixtures, with lines only on software. A role described only as "join our team". A role in enterprise sales, with lines only on engineering.

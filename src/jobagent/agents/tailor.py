@@ -48,7 +48,6 @@ from jobagent.verify import ai_tells, clarity, knockouts, ledger, pdf, plain, re
 ROOT = Path(__file__).resolve().parents[3]
 CONFIG = ROOT / "config"                             # tests point this at a tiny ledger and bank of their own
 OUT = ROOT / "out"
-FILENAME = "Robin_Vale_Resume"               # recruiters see filenames; generic reads better (cv-rules.md)
 COMPILE_TIMEOUT = 180                                # seconds: a cold, throttled Mac that may fetch a package (§2.6)
 ONLY_CACHED = False                                  # every compile from Tectonic's cache, never the network: the tests set it
 TECTONIC_INSTALLED = Path.home() / ".local" / "bin" / "tectonic"   # the build guide's; launchd's PATH lacks it
@@ -1390,7 +1389,7 @@ def plan_failures(corpus: Corpus, reply: dict, posting: dict, company: str | Non
         if feeds and BRACKWATER not in before | after:  # either before or after Marlpit (Robin, Nov 10)
             out.append(fail("structure", bid, put_feed))
         if not before & set(MARLPIT_AFTER):
-            out.append(fail("structure", bid, f"Put {bid} (Marlpit) directly after the Brackwater bullet or the AI-code detector's."))
+            out.append(fail("structure", bid, f"Put {bid} (Marlpit) directly after the Brackwater bullet or the AI-project 11's."))
         if at == len(research) - 1:
             out.append(fail("structure", bid, f"Move {bid} (Marlpit) up: it is never the last paper in Research Experience."))
     for a, b in overlaps(corpus):
@@ -2132,6 +2131,13 @@ def relative(path: Path) -> str:
         return str(path)
 
 
+def file_name() -> str:
+    """A page's file name on disk without its extension, <First>_<Last>_Resume, from the profile (apply.named_file; issue
+    2573): recruiters see file names, and a generic one reads better (cv-rules.md)."""
+    from jobagent.agents import apply
+    return apply.named_file("Resume")
+
+
 def write_tex(corpus: Corpus, tex: str, job_id: int, n: int | str) -> Path:
     """The pass's working directory, with the two files the .tex reads copied in,
     so nothing in config/ is touched (§2.6)."""
@@ -2139,7 +2145,7 @@ def write_tex(corpus: Corpus, tex: str, job_id: int, n: int | str) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
     for name in ("resume-common.sty", "bullets.tex"):
         shutil.copyfile(corpus.latex / name, folder / name)
-    path = folder / f"{FILENAME}.tex"
+    path = folder / f"{file_name()}.tex"
     path.write_text(tex, encoding="utf-8")
     return path
 
@@ -2163,21 +2169,21 @@ def retire_pages(posting_id: int, path: str) -> None:
 
 def place_files(posting_id: int, job_id: int, pdf_path: Path) -> str:
     """Move the page's three files into its own folder; its resume_path (§2.6)."""
-    final = final_dir(posting_id, job_id)
+    name, final = file_name(), final_dir(posting_id, job_id)
     for suffix in PAGE_FILES:
-        os.replace(pdf_path.with_suffix(suffix), final / f"{FILENAME}{suffix}")
-    return relative(final / f"{FILENAME}.pdf")
+        os.replace(pdf_path.with_suffix(suffix), final / f"{name}{suffix}")
+    return relative(final / f"{name}.pdf")
 
 
 def copy_files(posting_id: int, job_id: int, pdf_path: Path) -> str:
     """Copy the page's three files into its own folder, each whole, leaving the originals
     so a retry after a crash can copy again; its resume_path (§2.6, §5)."""
-    final = final_dir(posting_id, job_id)
+    name, final = file_name(), final_dir(posting_id, job_id)
     for suffix in PAGE_FILES:
-        partial = final / f"{FILENAME}{suffix}.partial"
+        partial = final / f"{name}{suffix}.partial"
         shutil.copyfile(pdf_path.with_suffix(suffix), partial)
-        os.replace(partial, final / f"{FILENAME}{suffix}")
-    return relative(final / f"{FILENAME}.pdf")
+        os.replace(partial, final / f"{name}{suffix}")
+    return relative(final / f"{name}.pdf")
 
 
 def record_page(conn, posting: dict, path: str, *, model: str, prompt_hash: str, variant: str, columns: dict) -> int:
@@ -2788,6 +2794,7 @@ def tailor_loop(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> dict
         return {"posting_id": posting_id, "skipped": posting["state"]}
     if not (posting["jd_text"] or "").strip():       # the review could never read it, so nothing is paid for (§2.6)
         return {"posting_id": posting_id, "skipped": "no_posting_text"}
+    file_name()                                      # a profile with no name stops here, before anything is paid for (issue 2573)
     from_triage = plans_from_triage(posting)         # no extraction call, so no must-have check (issue 2071)
     if not from_triage and (found := knockout_check(conn, posting, job_id, payload)):   # a flag, never a rejection: back to triaged (rule 1)
         return {"posting_id": posting_id, "skipped": "knockout", "knockout": found}
@@ -3854,8 +3861,8 @@ REFUSALS = [   # a plan page's rule layers' lines, as rule_said words them: (pat
      lambda m, b, h, n: "Research Experience has to keep the Brackwater bullet beside Marlpit."),
     (re.compile(re.escape(RESEARCH_FULL)),
      lambda m, b, h, n: f"Research Experience holds at most {clarity.MAX_PER_ROLE} papers, the Brackwater paper among them."),
-    (re.compile(r"Put \S+ \(Marlpit\) directly after the Brackwater bullet or the AI-code detector's\."),
-     lambda m, b, h, n: "In Research Experience, Marlpit has to follow the Brackwater paper or the AI-code detector's."),
+    (re.compile(r"Put \S+ \(Marlpit\) directly after the Brackwater bullet or the AI-project 11's\."),
+     lambda m, b, h, n: "In Research Experience, Marlpit has to follow the Brackwater paper or the AI-project 11's."),
     (re.compile(r"Move \S+ \(Marlpit\) up: .*"),
      lambda m, b, h, n: "Marlpit is never the last paper in Research Experience."),
     (re.compile(r"Drop (\S+) from Research Experience: it holds published papers only\."),
@@ -4475,7 +4482,7 @@ def revise_resume(payload: dict, *, conn: sqlite3.Connection, job_id: int) -> di
     if refused:                                      # refused on a name: its line and way out, for the job's card (#72, round 6)
         return {"posting_id": posting_id, "skipped": refused,
                 **({"refused": refused, "way_out": way_out(refused)} if told.get("names") else {})}
-    tectonic()                                       # before anything is paid for
+    tectonic(), file_name()                          # before anything is paid for
     passes = llm.policy()["tailor_passes"]
     before = review.page_hash(plan.pdf_path)
     began_from = revise_start(conn, posting)
@@ -4905,7 +4912,7 @@ def auto_revise(conn: sqlite3.Connection, job_id: int, posting: dict) -> dict:
     words = [{**fix_said(f), "why": WORDS_ONLY} for f in usable if f["action"] not in STRUCTURAL]
     if not fixes:
         return {"posting_id": posting_id, AUTO: True, "skipped": "no_usable_fix", "fixes_skipped": words}
-    tectonic()                                       # before anything is compiled
+    tectonic(), file_name()                          # before anything is compiled
     before, began_from = review.page_hash(pdf_path), revise_start(conn, posting)
     remove_work_dir(job_id)
     run = Run(conn, job_id, posting)
@@ -5496,16 +5503,15 @@ def answer_fields(corpus: Corpus, posting: dict, company: str, page: str, asked:
 
 GREETING = "Dear Hiring Manager,"                    # a cover letter's first line, added in Python (Robin, Nov 12, part 6)
 SIGN_OFF = "Best,"                                   # above his name, from identity.first_name and identity.last_name
-NAME_KEYS = ("identity.first_name", "identity.last_name")
 
 
 def signed_name() -> tuple[str | None, list[str]]:
     """His name for a cover letter's last line, from the profile, never a default (rule 6): (name, the keys missing)."""
     from jobagent.agents import apply
     prof = apply.profile()
-    got = {k: apply.value_of(prof, k) for k in NAME_KEYS}
+    got = {k: apply.value_of(prof, k) for k in apply.NAME_KEYS}
     missing = [k for k, v in got.items() if v is None or not str(v).strip()]
-    return (None if missing else " ".join(str(got[k]).strip() for k in NAME_KEYS)), missing
+    return (None if missing else " ".join(str(got[k]).strip() for k in apply.NAME_KEYS)), missing
 
 
 def letter(body: str, name: str) -> str:
@@ -6875,12 +6881,14 @@ def letter_plan_of(conn: sqlite3.Connection, job_id: int, ctx: dict, mat: dict, 
     743): the posting's work read or reused and the plan made from it (questions.plan_for_letter), the claim's place
     from policy.letter_claim_place. Under report the letter is written as before and the plan is only stored."""
     from jobagent import questions
+    claims = Path(CONFIG) / "claims.yaml"
     posting = {**dict(ctx.get("posting") or {}), "title": ctx["title"], "sections": ctx["sections"]}
     if posting.get("id") is not None:                # the work as stored now: an earlier read this job may have kept it
         posting["work"] = (db.get(conn, "posting", posting["id"]) or {}).get("work") or {}
     return questions.plan_for_letter(conn, job_id, posting, mat, notes=ctx.get("notes"), company=ctx.get("company"),
                                      early_career=early, claim=questions.claim_place(),
-                                     employers=questions.project_employers(Path(CONFIG) / "claims.yaml"))
+                                     employers=questions.project_employers(claims),
+                                     research=questions.research_employers(claims))
 
 
 def posting_work(conn: sqlite3.Connection, ctx: dict) -> dict:

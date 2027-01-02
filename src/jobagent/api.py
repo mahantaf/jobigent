@@ -44,7 +44,7 @@ from urllib.parse import parse_qs, quote, urlsplit, urlunsplit
 from fastapi import Body as FastBody
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddleware
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from starlette.routing import Match
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, model_validator
 
@@ -68,6 +68,14 @@ IMMUTABLE = {"Cache-Control": "public, max-age=31536000, immutable"}   # assets/
 # llm.call and llm.decide refuse inside a request whose route isn't here (llm.refuse_in_request).
 MODEL_ROUTES: frozenset[str] = frozenset({"POST /api/applications/{application_id}/answers"})
 UI_BUILD_MISSING = "The new interface isn't built here, so /next/ shows the classic console"
+UI_NOT_BUILT = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The interface isn't built</title></head>
+<body><h1>The interface isn't built</h1>
+<p>In this checkout, run these two commands, then reload this page:</p>
+<pre>npm --prefix ui ci
+npm --prefix ui run build</pre></body></html>
+"""                                                  # /next/ with no build and no classic console (§6; issue 2573)
 UI_BUILD_HOW = ("The runner builds it on the next update. To build it by hand, in this checkout: "
                 "`npm --prefix ui ci`, then `npm --prefix ui run build`.")
 # The backup's copy off the server (issue 942; docs/server.md, Backup and restore): scripts/backup-db.sh writes one line
@@ -4141,6 +4149,15 @@ SESSION_OVER = "This browser session already ended."
 BROWSER_NOT_FILLED = "Only a form filled in your browser can be ended here, and this one isn't."
 
 
+def name_going_out(conn, row: dict) -> str:
+    """apply.upload_name, or a 409 whose line names the profile's missing name key (§5; issues 520 and 2573)."""
+    from jobagent.agents import apply as apply_agent
+    try:
+        return apply_agent.upload_name(conn, row)
+    except apply_agent.NoName as e:
+        raise HTTPException(409, str(e)) from e
+
+
 def browser_start(conn, application_id: int) -> dict:
     """POST /api/applications/:id/browser/start (§2.7 part three, §5): {token, plan}, recording answers.browser
     {token, started_at, n}; a new start replaces the token, and clears the last try's question. 409, saying why, for a
@@ -4159,7 +4176,7 @@ def browser_start(conn, application_id: int) -> dict:
                    "n": int((stored.get("browser") or {}).get("n") or 0) + 1}
         db.update(conn, "application", application_id, {"answers": {**stored, "browser": browser, "unconfirmed": None}})
         return {"token": browser["token"],
-                "plan": apply_agent.browser_plan({**row, "upload_name": apply_agent.upload_name(conn, row)})}   # issue 520
+                "plan": apply_agent.browser_plan({**row, "upload_name": name_going_out(conn, row)})}   # issue 520
 
 
 def page_answers(conn, application_id: int, body: PageAnswersIn) -> dict:
@@ -4183,6 +4200,7 @@ def page_answers(conn, application_id: int, body: PageAnswersIn) -> dict:
     posting = db.get(conn, "posting", before["posting_id"])
     if posting.get("archived_at") is None and posting.get("copy_of") is None \
             and not (apply_agent.page_refusal(conn, before) or apply_agent.submit_job(conn, application_id)):
+        name_going_out(conn, before)                 # no name in the profile: refused before Jev is paid (issue 2573)
         found = field_read.read(conn, None, raw, triage.company_name(conn, posting), console=True)
     with db.transaction(conn):
         row = db.get(conn, "application", application_id)
@@ -4205,7 +4223,7 @@ def page_answers(conn, application_id: int, body: PageAnswersIn) -> dict:
         jev = {"jev_fields": field_read.record(found)} if found is not None else {}
         db.update(conn, "application", application_id, {"answers": {**stored, "fields": trace, "url": body.url, "counts": counts,
                                                                     "browser": browser, "unconfirmed": None, **jev}})
-        return {"token": browser["token"], "url": body.url, "resume": apply_agent.upload_name(conn, row),   # issue 520
+        return {"token": browser["token"], "url": body.url, "resume": name_going_out(conn, row),   # issue 520
                 "confirm": {"url": apply_agent.CONFIRM_URL.pattern, "thanks": apply_agent.THANKS.pattern, "flags": "i"},
                 "fields": entries, "counts": counts}
 
@@ -5124,6 +5142,8 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
 
     @app.get("/")
     def console_page():
+        if not console.is_file():                    # the public repository has none: Proof is its interface (issue 2573)
+            return RedirectResponse("/next/", status_code=307)
         return FileResponse(console, media_type="text/html")
 
     @app.get("/next")
@@ -5132,10 +5152,13 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
 
     @app.get("/next/")
     def proof_page():
-        """Proof's index.html, or with no build the classic console, so the address always works (§6)."""
+        """Proof's index.html, or with no build the classic console, so the address always works (§6);
+        with neither, how to build it (issue 2573)."""
         index = ui_dist / "index.html"
         if index.is_file():
             return FileResponse(index, media_type="text/html", headers=NO_CACHE)
+        if not console.is_file():
+            return HTMLResponse(UI_NOT_BUILT, headers=NO_CACHE)
         return FileResponse(console, media_type="text/html", headers=NO_CACHE)
 
     @app.get("/next/{path:path}")
@@ -5879,11 +5902,11 @@ def create_app(db_path=None, console: Path = CONSOLE_PATH, ui_dist: Path = UI_DI
 
     @app.get("/api/applications/{application_id}/resume")
     def resume(application_id: int, request: Request):
-        from jobagent.agents import apply as apply_agent  # the name it goes out under (issue 520)
         with connect() as conn:
             row = db.get(conn, "application", application_id)
-            name = apply_agent.upload_name(conn, row) if row else None
-        return pdf_reply(request, resume_file(row), filename=name)   # one address, every page (issue 381)
+            path = resume_file(row)
+            name = name_going_out(conn, row)         # the name it goes out under (issue 520)
+        return pdf_reply(request, path, filename=name)   # one address, every page (issue 381)
 
     # The new console's Applications (issue 1817); before /api/applications/{application_id}, which would read "page" as an id
     @app.get("/api/applications/page", responses=contract.responses("/api/applications/page"))

@@ -65,7 +65,6 @@ It names a piece of the role's work, with or without something about the applica
 [left out of the public code: the working candidate's own material]
 ## false
 It speaks only of the applicant, or of what the company is or sells, or of the application.
-[left out of the public code: the working candidate's own material]
 
 # opening_halves_unrelated
 - applies: cover letters, and answers asked why this company
@@ -76,10 +75,8 @@ It speaks only of the applicant, or of what the company is or sells, or of the a
 Does `opening` join two statements, one about the applicant and one about the company or the role, where neither explains the other?
 ## true
 A liking, a wish or a fact of his stands beside what the company sells or builds, joined by "and" or a comma. Either half could be swapped for another and the sentence would read the same.
-[left out of the public code: the working candidate's own material]
 ## false
 It makes one statement. Or it makes two that are about the same kind of work, so that the first is a reason for the second.
-Examples: "I am interested in designing the harness around an agent, and this team builds the harnesses that take an agent's work from a specification to a result someone can review.", "I enjoy integrations with outside systems that are messy and different from each other, and this role starts with paid media integrations.", "I like working where research and engineering meet.", "This role owns large production systems where reliability is not negotiable.".
 
 # reads_like_resume
 - applies: every section

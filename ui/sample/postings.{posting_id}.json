@@ -1,0 +1,456 @@
+{
+  "id": 1401,
+  "user_id": 1,
+  "company_id": 44,
+  "url": "https://job-boards.greenhouse.io/lattice/jobs/4001401",
+  "title": "Backend Engineer, Payments Platform",
+  "location": "Remote, US",
+  "remote": null,
+  "source": "poll",
+  "jd_fetched_at": null,
+  "first_seen": "2026-11-25T08:40:00Z",
+  "last_seen": "2026-11-25T01:10:00Z",
+  "triage_verdict": "apply",
+  "triage_score": 82,
+  "variant": "B",
+  "triage_flags": [
+    "yoe_above_5"
+  ],
+  "triage_rationale": "Apply: every required row is met or partly met.",
+  "triage_fields": {
+    "actually_about": "Builds and runs the backend services that pay merchants out and reconcile the ledger each night.",
+    "title_misleading": false,
+    "seniority_read": "at target",
+    "location_fit": "us",
+    "required_missing": [],
+    "evidence_match": [],
+    "variant": "B",
+    "export_risk": "none",
+    "export_quote": "",
+    "flags": [],
+    "verdict": "apply",
+    "rationale": "Apply: every required row is met or partly met.",
+    "requirements": [
+      {
+        "text": "3+ years building production backend services in Python or Go",
+        "section": "required",
+        "kind": "experience",
+        "weight": 5,
+        "join_said": "any of",
+        "parts": [
+          {
+            "text": "Python",
+            "kind": "technical",
+            "status": "met",
+            "evidence": [
+              "CH2"
+            ],
+            "why": "Python services.",
+            "optional": false
+          },
+          {
+            "text": "Go",
+            "kind": "technical",
+            "status": "missing",
+            "evidence": [],
+            "why": "No Go in the facts.",
+            "optional": false
+          }
+        ],
+        "join": "or"
+      },
+      {
+        "text": "Experience with PostgreSQL at scale",
+        "section": "required",
+        "kind": "technical",
+        "weight": 4,
+        "status": "met",
+        "evidence": [
+          "LM4"
+        ],
+        "why": "Moved the consignments data to PostgreSQL.",
+        "join_said": "all of"
+      },
+      {
+        "text": "Experience designing APIs other teams depend on",
+        "section": "required",
+        "kind": "experience",
+        "weight": 4,
+        "join_said": "all of",
+        "join": "and",
+        "parts": [
+          {
+            "text": "Experience designing APIs other teams depend on",
+            "kind": "experience",
+            "optional": false,
+            "status": "met",
+            "evidence": [
+              "LM7"
+            ],
+            "why": "Designed the partner REST API."
+          }
+        ]
+      },
+      {
+        "text": "Experience with event streaming (Kafka or similar)",
+        "section": "required",
+        "kind": "technical",
+        "weight": 3,
+        "join_said": "all of",
+        "join": "and",
+        "parts": [
+          {
+            "text": "Experience with event streaming (Kafka or similar)",
+            "kind": "technical",
+            "optional": false,
+            "status": "missing",
+            "evidence": [],
+            "why": "No streaming system in the facts."
+          }
+        ]
+      },
+      {
+        "text": "Payments or ledger experience",
+        "section": "preferred",
+        "kind": "domain",
+        "weight": 2,
+        "join_said": "all of",
+        "join": "and",
+        "parts": [
+          {
+            "text": "Payments or ledger experience",
+            "kind": "domain",
+            "optional": false,
+            "status": "partial",
+            "evidence": [
+              "LM4"
+            ],
+            "why": "Consignment billing, not payments."
+          }
+        ]
+      },
+      {
+        "text": "Experience with Terraform",
+        "section": "preferred",
+        "kind": "technical",
+        "weight": 1,
+        "join_said": "all of",
+        "join": "and",
+        "parts": [
+          {
+            "text": "Experience with Terraform",
+            "kind": "technical",
+            "optional": false,
+            "status": "missing",
+            "evidence": [],
+            "why": "No Terraform in the facts."
+          }
+        ]
+      }
+    ],
+    "soft": [
+      "clear written communication"
+    ]
+  },
+  "triage_model": "claude-sonnet-5-5",
+  "triage_prompt_hash": null,
+  "triage_at": "2026-11-25T08:40:00Z",
+  "state": "triaged",
+  "triage_scoring": {
+    "rows": [
+      {
+        "n": 1,
+        "scored": true,
+        "status": "met",
+        "credit": 1.0,
+        "quote_found": true,
+        "parts": [
+          {
+            "p": 1,
+            "status": "met",
+            "counted": true,
+            "credit": 1.0,
+            "evidence": [
+              "CH2"
+            ],
+            "facts": {
+              "CH2": "ran the Python services behind a freight API that partner depots called"
+            },
+            "projects": {
+              "CH2": "Driftwood"
+            }
+          },
+          {
+            "p": 2,
+            "status": "missing",
+            "counted": true,
+            "credit": 0.0,
+            "evidence": [],
+            "facts": {},
+            "projects": {}
+          }
+        ]
+      },
+      {
+        "n": 2,
+        "scored": true,
+        "status": "met",
+        "credit": 1.0,
+        "quote_found": true,
+        "facts": {
+          "LM4": "moved the consignments data to PostgreSQL and kept nightly reports under ten minutes"
+        },
+        "projects": {
+          "LM4": "northwind"
+        },
+        "evidence": [
+          "LM4"
+        ],
+        "parts": [
+          {
+            "p": 1,
+            "status": "met",
+            "counted": true,
+            "evidence": [
+              "LM4"
+            ],
+            "facts": {
+              "LM4": "moved the consignments data to PostgreSQL and kept nightly reports under ten minutes"
+            },
+            "projects": {
+              "LM4": "northwind"
+            },
+            "credit": 1.0
+          }
+        ]
+      },
+      {
+        "n": 3,
+        "scored": true,
+        "status": "met",
+        "credit": 1.0,
+        "quote_found": true,
+        "parts": [
+          {
+            "p": 1,
+            "status": "met",
+            "counted": true,
+            "credit": 1.0,
+            "evidence": [
+              "LM7"
+            ],
+            "facts": {
+              "LM7": "designed the REST API the partner apps were built on"
+            },
+            "projects": {
+              "LM7": "northwind"
+            }
+          }
+        ]
+      },
+      {
+        "n": 4,
+        "scored": true,
+        "status": "missing",
+        "credit": 0.0,
+        "quote_found": true,
+        "parts": [
+          {
+            "p": 1,
+            "status": "missing",
+            "counted": true,
+            "credit": 0.0,
+            "evidence": [],
+            "facts": {},
+            "projects": {}
+          }
+        ]
+      },
+      {
+        "n": 5,
+        "scored": true,
+        "status": "partial",
+        "credit": 0.5,
+        "quote_found": true,
+        "parts": [
+          {
+            "p": 1,
+            "status": "partial",
+            "counted": true,
+            "credit": 0.5,
+            "evidence": [
+              "LM4"
+            ],
+            "facts": {
+              "LM4": "moved the consignments data to PostgreSQL and kept nightly reports under ten minutes"
+            },
+            "projects": {
+              "LM4": "northwind"
+            }
+          }
+        ]
+      },
+      {
+        "n": 6,
+        "scored": true,
+        "status": "missing",
+        "credit": 0.0,
+        "quote_found": true,
+        "parts": [
+          {
+            "p": 1,
+            "status": "missing",
+            "counted": true,
+            "credit": 0.0,
+            "evidence": [],
+            "facts": {},
+            "projects": {}
+          }
+        ]
+      }
+    ],
+    "fit": 82,
+    "score": 82
+  },
+  "triage_block_hash": null,
+  "evidence_fields": {},
+  "evidence_scoring": {},
+  "evidence_model": null,
+  "evidence_prompt_hash": null,
+  "evidence_at": null,
+  "requirement_list": [],
+  "requirement_list_model": null,
+  "requirement_list_prompt_hash": null,
+  "state_changed_at": null,
+  "archived_at": null,
+  "requirement_list_source": null,
+  "knockout": {},
+  "apply_url": null,
+  "apply_url_source": null,
+  "poll_gate": null,
+  "role_group": "other",
+  "role_kind": "general",
+  "copy_of": null,
+  "kept_at": null,
+  "open_checked_at": "2026-11-25T09:31:00Z",
+  "open_result": "closed",
+  "closed_at": "2026-11-25T09:31:00Z",
+  "open_unknowns": 0,
+  "published": null,
+  "deadline": null,
+  "deadline_source": null,
+  "company": "Lattice Works",
+  "wave": null,
+  "triage_pending": null,
+  "decided_by": "model",
+  "gate_1_reason": null,
+  "location_read": "us",
+  "added_by": "poller",
+  "score_disagrees": false,
+  "score_check": [],
+  "review_first": [],
+  "evidence_read": "unchecked",
+  "unchecked_because": "no_rows",
+  "score_account": {
+    "losses": [
+      {
+        "n": 4,
+        "text": "Experience with event streaming (Kafka or similar)",
+        "section": "required",
+        "weight": 3,
+        "status": "missing",
+        "reason": "missing",
+        "reason_said": "missing"
+      },
+      {
+        "n": 5,
+        "text": "Payments or ledger experience",
+        "section": "preferred",
+        "weight": 2,
+        "status": "partial",
+        "reason": "partial",
+        "reason_said": "partial"
+      },
+      {
+        "n": 6,
+        "text": "Experience with Terraform",
+        "section": "preferred",
+        "weight": 1,
+        "status": "missing",
+        "reason": "missing",
+        "reason_said": "missing"
+      }
+    ],
+    "deductions": [],
+    "no_scored": false,
+    "before_check": null,
+    "to_check": []
+  },
+  "verdict_line": "Apply: every required row is met or partly met.",
+  "just_under": false,
+  "last_activity_at": "2026-11-25T08:40:00Z",
+  "last_activity": "triaged",
+  "last_activity_job_state": null,
+  "awaits_triage": false,
+  "pending_job": null,
+  "triage_pending_said": null,
+  "last_activity_said": "triaged",
+  "unchecked_because_said": "the reply lists no requirements",
+  "triage_flags_said": [
+    "asks for 5+ years"
+  ],
+  "review_first_said": [],
+  "sent": false,
+  "fill_job_id": null,
+  "links": [
+    {
+      "id": 1401,
+      "url": "https://job-boards.greenhouse.io/lattice/jobs/4001401",
+      "location": "Remote, US"
+    },
+    {
+      "id": 1451,
+      "url": "https://job-boards.greenhouse.io/lattice/jobs/4001451",
+      "location": "New York, NY"
+    }
+  ],
+  "copies": [
+    {
+      "id": 1451,
+      "url": "https://job-boards.greenhouse.io/lattice/jobs/4001451",
+      "location": "New York, NY",
+      "state": "discovered",
+      "first_seen": "2026-11-25T08:40:00Z",
+      "last_seen": "2026-11-25T08:40:00Z",
+      "on_board": true
+    }
+  ],
+  "has_text": true,
+  "jd_html": null,
+  "note_count": 2,
+  "note_first": null,
+  "notes": [
+    {
+      "id": 12,
+      "text": "Ask Priya about the team first.\nShe said the payments group is hiring two more in January.",
+      "created_at": "2026-11-29T17:42:00Z",
+      "edited_at": "2026-11-30T09:05:00Z"
+    },
+    {
+      "id": 9,
+      "text": "Set aside until the Lattice onsite is done.",
+      "created_at": "2026-11-28T16:10:00Z",
+      "edited_at": null
+    }
+  ],
+  "requirement_extraction": {},
+  "requirement_list_previous": [],
+  "sections": {},
+  "work": {},
+  "deadline_read": {},
+  "jd_text": "About the team\n\nThe Payments Platform team keeps money moving for every merchant on Lattice Works: ledgers, payouts and the services that reconcile them each night.\n\nWhat you'll do\n\n- Design and run Python and Go services behind the payouts API.\n- Own the reconciliation jobs end to end, from schema to alerting.\n- Work with product and finance on the next ledger.\n\nWhat we're looking for\n\n- 3+ years building production backend services in Python or Go\n- Experience with PostgreSQL at scale\n- Experience designing APIs other teams depend on\n- Experience with event streaming (Kafka or similar)\n\nNice to have\n\n- Payments or ledger experience\n- Experience with Terraform\n\nBenefits\n\nRemote in the US, with a stipend for a home office.",
+  "page_application_id": null,
+  "review_score": null,
+  "review_verdict": null,
+  "outside_said": null
+}
